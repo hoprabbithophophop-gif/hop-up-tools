@@ -35,7 +35,7 @@ button:focus-visible{outline:3px solid #6B5BD6;outline-offset:2px}
 .choices{position:relative;z-index:2;display:flex;flex-direction:column;gap:10px;margin:0 12px 18px}
 .choices button{background:var(--paper);border-radius:14px;padding:14px 16px;font-weight:700;font-size:16px;min-height:52px;text-align:left;box-shadow:0 4px 0 rgba(40,30,60,.16)}
 .choices button:active{transform:translateY(2px)}
-.choices button.pri{background:var(--mc);color:#fff;text-align:center}
+.choices button.pri{background:var(--mc);color:#fff}
 .cardsDemo{position:relative;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 12px 10px;opacity:0;transition:opacity .4s}
 .cardsDemo.show{opacity:1}
 .cardsDemo div{background:#fff;border-radius:12px;padding:10px;text-align:center;font-weight:800;box-shadow:0 0 0 3px var(--mc2);animation:glow 1.2s ease-in-out infinite}
@@ -64,6 +64,7 @@ button:focus-visible{outline:3px solid #6B5BD6;outline-offset:2px}
 #ctl{position:relative;flex:1;display:flex;flex-direction:column;background:linear-gradient(#FBF7F2,#F1EAF4);border-top:1px solid rgba(40,30,60,.08);min-height:0}
 #inner{padding:8px 14px 2px;font-size:14.5px;font-weight:700;line-height:1.5;min-height:48px;color:#4A4460;text-wrap:pretty}
 #memo{padding:0 14px 4px;font-size:13px;line-height:1.45;min-height:22px;color:#7A7390}
+#inner,#memo{transition:opacity .5s}#inner.fade,#memo.fade{opacity:0}
 #wave{position:relative;flex:1;margin:0 10px 10px;border-radius:18px;border:2px solid transparent;display:flex;align-items:center;justify-content:center;font-weight:800;color:rgba(232,76,122,.75);font-size:15px;overflow:hidden;min-height:110px}
 
 #wave .hint{display:none}

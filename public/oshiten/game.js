@@ -615,7 +615,9 @@ function spawn(g,cls){const el=document.createElement('div');el.className='fan v
 function hands(k){const h=$('#hands');h.className='';void h.offsetWidth;h.className=k;clearTimeout(h._t);h._t=setTimeout(()=>{h.className='';h.style.translate=''},620)}
 function aim(el){const h=$('#hands'),st=stage();if(!el||!st)return;const b=el.getBoundingClientRect(),sb=st.getBoundingClientRect();const dx=clamp((b.left+b.width/2-(sb.left+sb.width/2))*.45,-sb.width*.22,sb.width*.22);h.style.translate=dx.toFixed(1)+'px 0'}
 function stars(){const s=$('#stars');s.classList.remove('go');void s.offsetWidth;s.classList.add('go')}
-const inner=t=>{phr($('#inner'),t||'')},memo=t=>{phr($('#memo'),t||'')};
+// 心の声と客の様子は 出してから数秒で薄れて消える（ずっと残さない）
+const lineOf=(sel,ms)=>{let tok=0;return t=>{const el=$(sel),k=++tok;el.classList.remove('fade');phr(el,t||'');if(t)sleep(ms/SPEED).then(()=>{if(k!==tok)return;el.classList.add('fade');sleep(520).then(()=>{if(k===tok){phr(el,'');el.classList.remove('fade')}})})}};
+const inner=lineOf('#inner',4200),memo=lineOf('#memo',3200);
 let bubTok=0;
 async function bubble(t,el){const b=$('#bubble'),tok=++bubTok;phr(b,t);b.classList.remove('pop');void b.offsetWidth;b.classList.add('show','pop');const talk=el&&!t.startsWith('（');if(talk)el.classList.add('on');await sleep(Math.min(1600,300+t.length*70)/SPEED);if(el)el.classList.remove('on')}
 const bubbleOff=()=>{bubTok++;$('#bubble').classList.remove('show')};
@@ -689,7 +691,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
     const unlike=false;
     if(e.tone==='深'&&choice==='n')addSus(6,'deep-accident');
     if(cast&&e.ann&&choice!=='k'&&!g.per.caught){g.per.caught=1;addSus(12,'cast-contradiction')}
-    if(e.ann&&choice==='k'){out='good';G.st.good++;G.st.repeatHit++;txt='（「覚えて…？」って顔で出ていった）'}
+    if(e.ann&&choice==='k'){out='good';G.st.good++;G.st.repeatHit++;txt=G.toldRep?'（ぱっと明るい顔で出ていった）':'（「覚えて…？」って顔で出ていった）';G.toldRep=1}
     else if(v===2){out='good';G.st.good++;txt=e.last?'（今日いちばんの顔だった）':e.silent?'（小さく振り返してくれた）':'（ぱっと明るい顔で出ていった）'}
     else if(v===1){out='neutral';G.st.neutral++;txt='（にこにこ会釈して行った）'}
     else{out='bad';G.st.mismatch++;txt='（一瞬 間があった）';
