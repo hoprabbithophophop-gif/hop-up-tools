@@ -784,7 +784,7 @@ async function runGame(total,o={}){const id=++runId;CLIP.tok++;SPEED=window.__sp
   const seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0;
   let run0,ready;if(PRE&&PRE.total===total){run0=PRE.run;ready=PRE.ready;PRE=null}else{run0=buildRun(total,seed);Q.ppl.clear();Q.spr.clear();setLine(run0,-1);ready=Promise.all(run0.seq.map(x=>sprite(x.per)))}
   G={id,seed,total,hl:[],guided:o.skipIntro&&G&&G.guided?{...G.guided}:{},rev:[],run:run0,i:0,sus:0,susMax:0,log:[],recent:[],streak:0,mcSeen:0,st:{good:0,neutral:0,mismatch:0,pass:0,pushed:0,omai:0,omaiTotal:0,mcHit:0,mcTotal:0,flowTap:0,flowMiss:0,flowTotal:0,repeatHit:0,repeatTotal:0,engTotal:0}};
-  window.__G=G;FLOW.length=0;awake(true);store.set('oshiten_seen','1');
+  window.__G=G;FLOW.length=0;awake(true);histPush();store.set('oshiten_seen','1');
   setLine(run0,-1);queueOn($('#qcv'));
   show('main');stage().querySelectorAll('.fan').forEach(e=>e.remove());bubbleOff();inner('');memo('');$('#cards').classList.remove('show');$('#over').className='';$("#wave .hint").classList.toggle("show",!!o.skipIntro);clkStart(o.skipIntro?50:30);
   // 開いたらすぐ列。事情は最初の数人のあいだ、心の声として流す【仮：どの行を残すか】
@@ -955,6 +955,9 @@ document.addEventListener('contextmenu',e=>e.preventDefault());document.addEvent
 // iPhone で素早く続けて押すと画面が拡大されるのを止める（ボタンと入力欄はそのまま押せるようにする）
 {let lastT=0;document.addEventListener('touchend',e=>{const n=e.timeStamp;if(n-lastT<350&&!(e.target.closest&&e.target.closest('button,a,input,select,textarea,label'))){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))}lastT=n},{passive:false});document.addEventListener('dblclick',e=>e.preventDefault())}
 $('#quit').onclick=e=>{const b=e.currentTarget;if(b.dataset.arm){delete b.dataset.arm;b.textContent='やめる';title()}else{b.dataset.arm='1';b.textContent='もう一度押すとやめる';clearTimeout(b._t);b._t=setTimeout(()=>{delete b.dataset.arm;b.textContent='やめる'},2200)}};
+// 遊んでいる間に「戻る」をされても サイトを出ずに題名の画面へ戻る（履歴に目印を1つだけ置く。題名の画面でもう一度戻れば 前のページへ出られる）
+let HIST=false;function histPush(){if(HIST)return;try{history.pushState({oshiten:1},'');HIST=true}catch(e){}}
+addEventListener('popstate',()=>{HIST=false;if($('#title').hidden)title()});
 $('#start').onclick=()=>runGame(300);
 $('#short').onclick=()=>runGame(70);
 {const m=gen(777,'bony');Object.assign(m,{female:1,old:0,bags:0,stubble:0,glasses:1,grx:1.6,gsw:1.7,top:'blazer',cloth:'#33383F',collarIn:1,inn:'#F4F0EA',short:0,print:0,h:166,exp:'neutral',grin:0,cA:.4,cB:.4,browTail:-.9,browAr:.5,hairT:'gen',hl:'chin',fr:'center',hv:9.2,hs:3,flip:0});
