@@ -760,7 +760,7 @@ function child(r,base,mom){const v=r()<.34?'a':r()<.5?'b':'c',girl=v==='b'||(v==
   if(mom){Object.assign(kid,{skin:mom.skin,iris:mom.iris,dbl:mom.dbl,eti:mom.eti,browAr:mom.browAr,browTail:mom.browTail,nose:mom.nose});if(!HG.includes(mom.hair)&&!HDY.includes(mom.hair)){kid.hair=mom.hair;kid.brow=sh(mom.hair,-.12)}}
   return kid}
 async function doKids(){const o=$('#over');const r=mul(G.seed+77);
-  const off=Math.floor(r()*9000);let mom,kid;for(let k=0;k<400;k++){mom=gen(40000+off+k);if(mom.female&&mom.age!=='o'&&mom.hairT!=='wavy')break}kid=child(r,50000+off,mom);
+  const off=Math.floor(r()*9000);const wantF=r()<.5;let mom,kid;for(let k=0;k<400;k++){mom=gen(40000+off+k);if(!!mom.female===wantF&&mom.age!=='o'&&mom.hairT!=='wavy')break}kid=child(r,50000+off,mom);// 保護者は お母さんの回と お父さんの回がある。文ではどちらも「親御さん」と呼ぶ
   const a=spawn({per:{p:mom},i:G.i}),b=spawn({per:{p:kid},i:G.i},'kid');a.style.zIndex=1;
   inner('');memo('');
   await Promise.all([sleep(1100/SPEED).then(()=>move(a,112,72,1700,'ease-out')),move(b,125,40,1900,'ease-out')]);// 子どもが先に来て 保護者はあとから
@@ -771,9 +771,9 @@ async function doKids(){const o=$('#over');const r=mul(G.seed+77);
   // 選ばせずに 3つとも順にやる（実際のお見送りでも全部するため）
   G.kidsChoice='all';hlPush('kids',kid,'…だ だいすきです！');
   await overSay('','（しゃがんで目を合わせたら 真っ赤になって ぶんぶん頷いた）');
-  await overSay('','（「来てくれてありがとう」 お母さんの方が泣きそうになってた）');
+  await overSay('','（「来てくれてありがとう」 親御さんの方が泣きそうになってた）');
   hands('two');await overSay('','（両手いっぱいで振り返してくれた ちいさい手だった）');
-  await overSay('','（お母さんが深々と頭下げて ふたりゆっくり出てった） 後ろの大人たちが目を細めて見てる');
+  await overSay('','（親御さんが深々と頭下げて ふたりゆっくり出てった） 後ろの大人たちが目を細めて見てる');
   o.className='';await Promise.all([move(a,null,-46,2700,'ease-in'),move(b,null,-30,2700,'ease-in')]);a.remove();b.remove()}
 // ---- 1回の流れ
 async function runGame(total,o={}){const id=++runId;CLIP.tok++;SPEED=window.__speed||1;
