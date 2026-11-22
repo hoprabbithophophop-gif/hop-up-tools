@@ -933,8 +933,20 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden||$('#result
 // ---- 起動
 bindTap($('#story'));bindTap($('#over'));
 // 下の枠は返し方のボタンを出す場所だけにする。手を振るのは客の顔を押した時だけ（下の枠を押しても何も起きない）
-$('#stage').addEventListener('pointerdown',e=>{if(PAUSED||!G||e.target.closest('button'))return;if(Q.cheerOK){waveTap();return}// 始まる前は 並んでいる客を押しても手を振れる
-  const fs=[...new Set(document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest&&x.closest('.fan')).filter(Boolean))];const t=fs[0];if(t&&t._tap)t._tap();else stray()});
+// 指を置いたまま なぞっても 通った客に手を振れる（1回のなぞりで 同じ人には1回だけ）。誰にも当たらずに指を離した時だけ 空振りに数える
+{const fanAt=e=>[...new Set(document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest&&x.closest('.fan')).filter(Boolean))][0];let sw=null;
+  const touch=e=>{const t=fanAt(e);if(t&&t._tap&&!sw.seen.has(t)){sw.seen.add(t);t._tap()}};
+  $('#stage').addEventListener('pointerdown',e=>{if(PAUSED||!G||e.target.closest('button'))return;if(Q.cheerOK){waveTap();return}// 始まる前は 並んでいる客を押しても手を振れる
+    sw={id:e.pointerId,seen:new Set()};touch(e)});
+  addEventListener('pointermove',e=>{if(!sw||sw.id!==e.pointerId||PAUSED||!G||Q.cheerOK)return;touch(e)});
+  const end=e=>{if(!sw||sw.id!==e.pointerId)return;const n=sw.seen.size;sw=null;if(!n)stray()};addEventListener('pointerup',end);addEventListener('pointercancel',end)}
+// ボタンと話の枠は 指を離すまでに少し動いても 長く押しても 押したことにする（なぞる・長押しをする人でも進めるように）。結果の画面はスクロールするので除く
+{let pd=null,clicked=0;const tgt=e=>{const x=e.target.closest&&e.target.closest('button,#over,#story,#title');return x&&!x.closest('#result,#cards')?x:null};
+  addEventListener('click',()=>{clicked=performance.now()},true);
+  addEventListener('pointerdown',e=>{const x=tgt(e);pd=x?{id:e.pointerId,x}:null},true);
+  addEventListener('pointerup',e=>{if(!pd||pd.id!==e.pointerId)return;const x=pd.x,t0=performance.now();pd=null;const u=document.elementFromPoint(e.clientX,e.clientY);if(!u||!(x===u||x.contains(u)))return;
+    setTimeout(()=>{if(clicked>=t0-5||!x.isConnected||x.disabled)return;x.click()},90)},true);
+  addEventListener('pointercancel',()=>{pd=null},true)}
 $('#cards').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b&&G&&G.cardRes&&!PAUSED&&!$('#cards').classList.contains('arm')){try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}G.cardRes(b.dataset.v)}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true)});addEventListener('pagehide',()=>setPause(true));
 $('#pause').onclick=()=>setPause(false);

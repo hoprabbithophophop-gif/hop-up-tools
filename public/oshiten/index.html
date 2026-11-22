@@ -5,7 +5,7 @@
 :root{--mc:#E84C7A;--mc2:#FFD3E0;--ink:#2B2540;--paper:#FFFDF8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#1c1a24;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif;color:var(--ink);overscroll-behavior:none}
-#app{position:relative;margin:0 auto;max-width:480px;height:100dvh;min-height:520px;overflow:hidden;background:#EFEAF2;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#app{position:relative;margin:0 auto;max-width:480px;height:100dvh;min-height:520px;overflow:hidden;background:#EFEAF2;user-select:none;-webkit-user-select:none;touch-action:none}
 .scr{position:absolute;inset:0;display:flex;flex-direction:column}
 .scr[hidden]{display:none}
 button{font:inherit;color:inherit;cursor:pointer;border:0}
@@ -90,7 +90,7 @@ button:focus-visible{outline:3px solid #6B5BD6;outline-offset:2px}
 #over.soft{background:rgba(255,246,236,.24)}
 #main.open #over{pointer-events:none}#main.open #over .dlg{pointer-events:auto}
 /* 結果 */
-#result{background:linear-gradient(#FFF7EF,#F3ECF6);padding:22px 18px;overflow:auto}
+#result{background:linear-gradient(#FFF7EF,#F3ECF6);padding:22px 18px;overflow:auto;touch-action:pan-y}
 #result h2{margin:6px 0 2px;font-size:22px}
 #result .lead{font-size:13px;opacity:.7;margin:0 0 14px}
 #result dl{display:grid;grid-template-columns:1fr auto;gap:8px 12px;margin:0 0 16px;background:#fff;border-radius:16px;padding:16px;box-shadow:0 4px 14px rgba(40,30,60,.08)}
