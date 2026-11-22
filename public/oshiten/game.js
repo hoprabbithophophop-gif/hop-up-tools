@@ -499,19 +499,21 @@ function buildRun(total,seed){
   while(s<need&&guard++<2000){const x=pick(light.length?light:heavy);if(x.laps<L){x.laps++;s++}else{const y=pick(news);if(y.laps<2){y.laps++;s++}else if(guard>1500){pick(heavy).laps++;s++}}}
   // 列の再現: 通ったら最後尾に並び直す
   const line=shf(people.slice()),seq=[];
-  // 連れ：若い初回の2〜3人を列の中で隣同士にしておく（最後の1人が話しかけてくる）
-  {const nG=Math.max(1,Math.round(6*k));const yn=shf(line.filter(x=>x.layer==='new'&&x.laps===1&&!x.tl&&x.p.age==='y'));
-   for(let q=0;q<nG&&yn.length>=2;q++){const m=yn.splice(0,(yn.length>=3&&r()<.4)?3:2);m.forEach(x=>{x.pal=q+1;line.splice(line.indexOf(x),1)});line.splice(1+Math.floor(r()*(line.length-1)),0,...m)}}
+  // 連れ：若い初回の3〜4人を列の中で隣同士にしておく（先頭の1人が話しかけてきて 同年代の2〜3人がすぐ後ろに続く）。若い人が足りない時は 1回だけ来る初回の人を若い人に替える
+  {const nG=Math.max(1,Math.round(6*k));const c1=shf(line.filter(x=>x.layer==='new'&&x.laps===1&&!x.tl)),yn=c1.filter(x=>x.p.age==='y'),ot=c1.filter(x=>x.p.age!=='y');
+   for(let q=0;q<nG&&yn.length+ot.length>=3;q++){const n=Math.min(yn.length+ot.length,r()<.5?4:3),m=[];
+     while(m.length<n){let x=yn.shift();if(!x){x=ot.shift();let y,t=0;do{y=gen(20000+Math.floor(r()*900000))}while(y.age!=='y'&&t++<200);x.p=y}m.push(x)}
+     m.forEach(x=>{x.pal=q+1;line.splice(line.indexOf(x),1)});let at,t2=0;do{at=Math.min(line.length,5+Math.floor(r()*Math.max(1,line.length-5)))}while(t2++<50&&line[at-1]&&line[at]&&line[at-1].pal&&line[at-1].pal===line[at].pal);line.splice(at,0,...m)}}
   while(seq.length<need&&line.length){const x=line.shift();x.done=(x.done||0)+1;seq.push({per:x,lap:x.done});if(x.done<x.laps)line.push(x)}
   const last={layer:'new',p:gen(30000+Math.floor(r()*900000)),laps:1};seq.push({per:last,lap:1});
   const N=seq.length;
-  const palEnd=[];seq.forEach((x,i)=>{const nx=seq[i+1];if(x.per.pal){if(nx&&nx.per.pal===x.per.pal)x.tight=1;else if(i>4&&seq[i-1].tight){x.grp=1;palEnd.push(i)}}});
+  const palEnd=[];seq.forEach((x,i)=>{const q=x.per.pal;if(!q)return;x.pm=1;const nx=seq[i+1],pv=seq[i-1],hasNx=!!nx&&nx.per.pal===q,first=!(pv&&pv.per.pal===q);if(first&&i>4&&hasNx){x.grp=1;palEnd.push(i)}else if(hasNx)x.tight=1});
   // 話しかけてくる客の位置（後半ほど密）
   const nE=Math.max(6,Math.round(43*k)),slots=new Set([3,N-1,...palEnd]);let g2=0;
   const feat=people.filter(x=>x.layer==='cast').slice(0,5);feat.forEach(x=>x.feat=1);
-  while(slots.size<nE&&g2++<5000){const i=Math.floor(r()*N);const w=i>N*.8?1:.38;if(i>3&&r()<w)slots.add(i)}
+  while(slots.size<nE&&g2++<5000){const i=Math.floor(r()*N);const w=i>N*.8?1:.38;if(i>3&&r()<w&&!(seq[i].pm&&!seq[i].grp))slots.add(i)}
   const bw=[N*.4,N*.6],kw=[N*.3,N*.8];let breakAt,kidsAt,g3=0;
-  do{breakAt=Math.floor(U(bw[0],bw[1]));kidsAt=Math.floor(U(kw[0],kw[1]))}while((Math.abs(breakAt-kidsAt)<N*.08||slots.has(breakAt)||slots.has(kidsAt))&&g3++<500);
+  do{breakAt=Math.floor(U(bw[0],bw[1]));kidsAt=Math.floor(U(kw[0],kw[1]))}while((Math.abs(breakAt-kidsAt)<N*.08||slots.has(breakAt)||slots.has(kidsAt)||seq[breakAt].pm||seq[kidsAt].pm)&&g3++<500);
   // おまいつの5人は 必ず1回は話しかけてくる
   feat.forEach(x=>{const mine=seq.map((q,i)=>q.per===x?i:-1).filter(i=>i>4&&i<N-1&&i!==breakAt&&i!==kidsAt);if(mine.length&&!mine.some(i=>slots.has(i)))slots.add(mine[Math.floor(r()*mine.length)])});
   // 始まる前に手を振りまくった分だけ 前半に話しかけてくる人が増える。その候補（実際に話しかけるかは始まった時に決める）
@@ -608,7 +610,7 @@ function move(el,from,to,ms,ease){if(from==null)from=curX(el);if(el._a)el._a.can
 function spawn(g,cls){const el=document.createElement('div');el.className='fan vis '+(cls||'');const p=g.alt&&g.per.alt&&!g.per.mc?g.per.alt:g.per.p;for(const q in p.mvars)el.style.setProperty(q,p.mvars[q]);
   if(g.per.mc){el.classList.add('mcp');const late=G&&g.i>G.run.N*.8;el.style.setProperty('--pulse',isEng(g)?(G.mcSeen?(late?.45:.75):1.7):(late?.3:.5))}
   el.innerHTML=`<div class="stp" style="--sp:${(.46+Math.random()*.16).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s"><svg viewBox="37 4 126 180" aria-hidden="true">${person(p)}</svg></div>`;if(g.per&&g.per.layer){const per=g.per;
-    if(g.grp||g.tight)el.classList.add('pal');
+    if(g.grp||g.tight||g.pm)el.classList.add('pal');
     else if(per.layer==='new'&&g.lap===1&&!per.tl)el.classList.add('shy');
     else if(g.lap>=2||per.layer==='cast')el.classList.add('easy')}
   stage().insertBefore(el,$('#table'));return el}
@@ -696,7 +698,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
     else if(v===1){out='neutral';G.st.neutral++;txt='（にこにこ会釈して行った）'}
     else{out='bad';G.st.mismatch++;txt='（一瞬 間があった）';
       if(e.kind==='new'&&choice==='k'){txt='（「誰かと間違えてる…？」って顔をした）';addSus(5,'new-individual');if(!G.toldNew){G.toldNew=1;setTimeout(()=>inner('（初めての人に 知ってる風は変か…）'),600)}}
-      if(e.kind==='grp'&&choice==='k'){txt='（連れの子が先に流されていった）';if(!G.toldGrp){G.toldGrp=1;setTimeout(()=>inner('（連れの子には 軽く返すのがいいのか）'),600)}}}
+      if(e.kind==='grp'&&choice==='k'){txt='（連れの子たちが 後ろで待たされていた）';if(!G.toldGrp){G.toldGrp=1;setTimeout(()=>inner('（連れの子には 軽く返すのがいいのか）'),600)}}}
     if(out==='good'&&e.kind==='grp')txt='（みんなで笑いながら出ていった）';
     if(g.per.feat&&choice==='k'){if(out==='bad')G.st.mismatch--;else if(out==='neutral')G.st.neutral--;if(out!=='good')G.st.good++;out='good';G.st.omai++;stars();txt='（「覚えてくれてる…！？」って振り返った）';if(!G.toldOmai){G.toldOmai=1;setTimeout(()=>inner('（顔を覚えててよかった）'),500)}}
     if(out==='good'&&!unlike){G.streak++;if(G.streak%3===0)addSus(-2,'good-streak')}else G.streak=0;
@@ -743,14 +745,17 @@ async function doBreak(){const o=$('#over');o.className='show';$('#ochoices').in
   hands('two');await overSay('','（列の前の方の人たちが いっせいに手を振り返してくれた）');
   await overSay('スタッフ','「再開しまーす！」');o.className=''}
 // 子ども：未就学の男の子／未就学の女の子／小学校低学年 のどれか。大人を縮めるのでなく 顔の形と部品の大きさから描き分ける
-function child(r,base){const v=r()<.34?'a':r()<.5?'b':'c',girl=v==='b'||(v==='c'&&r()<.5),pre=v!=='c';let kid;
+function child(r,base,mom){const v=r()<.34?'a':r()<.5?'b':'c',girl=v==='b'||(v==='c'&&r()<.5),pre=v!=='c';let kid;
   for(let k=0;k<400;k++){kid=gen(base+k,'round');if(!!kid.female===girl&&kid.age==='y'&&kid.hairT==='gen'&&!kid.buzz)break}
   const P=pre?{cw:25.5,len:.8,eyeY:4.8,ea:6.1,eo:3.1,lo:3.8,ir:.6,nw:2.0,mw:4.0,sw:36,nl:4,h:102}:{cw:24.5,len:.86,eyeY:3.4,ea:5.6,eo:2.7,lo:3.2,ir:.55,nw:2.4,mw:4.6,sw:40,nl:6,h:112};
   Object.assign(kid,P,{jw:P.cw-1.6,chin:5,k1:.68,k2:.97,neck:.42,browTh:.5,browY:-1.6,old:0,bags:0,stubble:0,glasses:0,grin:0,exp:'smile',cA:-1.2,cB:-1.2,dp:.5,sock:.14,mole:0,
     top:'tee',cloth:['#F2B33D','#6FC3E8','#F28AA8','#8BD17C','#F59A5B'][Math.floor(r()*5)],print:0,short:1,inn:0,collarIn:0},girl?{hl:'chin',fr:'bangs'}:{hl:'ear',fr:'bangs'});
+  // 親子に見えるよう 肌・目の色・髪の色・目元と眉と鼻の形は保護者から受け継ぐ（白髪と染めた色は受け継がない）
+  if(HDY.includes(kid.hair)){kid.hair=HB[0];kid.brow=sh(kid.hair,-.12)}
+  if(mom){Object.assign(kid,{skin:mom.skin,iris:mom.iris,dbl:mom.dbl,eti:mom.eti,browAr:mom.browAr,browTail:mom.browTail,nose:mom.nose});if(!HG.includes(mom.hair)&&!HDY.includes(mom.hair)){kid.hair=mom.hair;kid.brow=sh(mom.hair,-.12)}}
   return kid}
 async function doKids(){const o=$('#over');const r=mul(G.seed+77);
-  const off=Math.floor(r()*9000);let mom,kid;for(let k=0;k<400;k++){mom=gen(40000+off+k);if(mom.female&&mom.age!=='o'&&mom.hairT!=='wavy')break}kid=child(r,50000+off);
+  const off=Math.floor(r()*9000);let mom,kid;for(let k=0;k<400;k++){mom=gen(40000+off+k);if(mom.female&&mom.age!=='o'&&mom.hairT!=='wavy')break}kid=child(r,50000+off,mom);
   const a=spawn({per:{p:mom},i:G.i}),b=spawn({per:{p:kid},i:G.i},'kid');a.style.zIndex=1;
   inner('');memo('');
   await Promise.all([sleep(1100/SPEED).then(()=>move(a,112,72,1700,'ease-out')),move(b,125,40,1900,'ease-out')]);// 子どもが先に来て 保護者はあとから
