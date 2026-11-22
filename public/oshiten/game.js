@@ -675,7 +675,11 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
   let mv=null;if(e.staller)await move(el,112,62,e.approach,'ease-out');else{mv=move(el,112,-6,e.approach+e.windowMs).then(()=>null);el.classList.add('cling');await sleep(230/SPEED)}
   bubble(e.say,el);$('#guide').classList.remove('show');inner(e.inner);
   $('#wave .hint').classList.remove('show');{const cd=$('#cards');cd.classList.add('show','arm');sleep(300).then(()=>cd.classList.remove('arm'))}FLOW.forEach(f=>f.ex=1);
-  let res;const pickP=new Promise(r=>res=r);G.cardRes=v=>res(v);el.style.cursor='pointer';if(e.hasMC&&!G.mcRing2){G.mcRing2=1;el.classList.add('tapme')}el._mcTap=!!e.hasMC;el._tap=()=>{if(e.hasMC)res('mc');else stray()};
+  let res;const pickP=new Promise(r=>res=r);G.cardRes=v=>res(v);el.style.cursor='pointer';if(e.hasMC&&!G.mcRing2){G.mcRing2=1;el.classList.add('tapme')}el._mcTap=!!e.hasMC;let seenMC=false;
+  // 推し色の服を押しても その人は流れていかない。喜ぶ間だけ足が止まり、そのあと返し方も選べる
+  el._tap=()=>{if(!e.hasMC||seenMC){stray();return}seenMC=true;el._mcTap=false;el.classList.remove('tapme');G.st.mcHit++;G.mcSeen=1;hands('two');aim(el);stars();el.classList.add('glad');
+    const sv=el.querySelector('svg');if(sv)sv.animate([{transform:'translateY(0)'},{transform:'translateY(-14px)'},{transform:'translateY(0)'},{transform:'translateY(-8px)'},{transform:'translateY(0)'}],{duration:520,easing:'ease-out'});
+    memo('（服を見たら 口を覆って喜んだ）');const a=el._a;if(a&&mv){try{a.pause()}catch(_){}sleep(1000/SPEED).then(()=>{if(el._a===a&&a.playState==='paused'&&!PAUSED)try{a.play()}catch(_){}})}};
   let choice=null;
   if(e.staller){const t0=performance.now();let told=false;
     for(let kk=0;kk<Math.round(32/SPEED);kk++){const v=await Promise.race([pickP.then(x=>x),sleep(120).then(()=>null)]);if(v&&!told){told=true;bubble('──それでね 去年の秋のあの現場が最後で──',el)}}
@@ -686,8 +690,9 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
   G.cardRes=null;el._tap=null;el._mcTap=false;$('#cards').classList.remove('show');decided();
   const cast=g.per.layer==='cast';let out,txt;
   if(e.hasMC)G.mcSeen=1;
-  if(choice===null){G.st.pass++;txt='（目が合わないまま行っちゃった）';out='pass'}
-  else if(choice==='mc'){G.st.mcHit++;G.st.good++;out='good';txt='（服を見たら 口を覆って喜んだ）';stars()}
+  if(choice===null&&seenMC){G.st.good++;out='good';txt='（服を見たら 口を覆って喜んだ）'}
+  else if(choice===null){G.st.pass++;txt='（目が合わないまま行っちゃった）';out='pass'}
+  
   else{const v=e.kind==='cast'?{s:1,k:1,n:2,l:1}[choice]:e.kind==='new'?{s:2,k:0,n:1,l:1}[choice]:e.kind==='grp'?{s:1,k:0,n:2,l:0}[choice]:TBL[e.tone][choice];
     if(choice==='l')stage().animate([{transform:'translateY(0)'},{transform:'translateY(6px)'},{transform:'translateY(0)'},{transform:'translateY(4px)'},{transform:'translateY(0)'}],{duration:560,easing:'ease-in-out'});else if(choice==='n')hands('one');else if(choice==='s')stars();
     const unlike=false;
@@ -703,8 +708,8 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
     if(g.per.feat&&choice==='k'){if(out==='bad')G.st.mismatch--;else if(out==='neutral')G.st.neutral--;if(out!=='good')G.st.good++;out='good';G.st.omai++;stars();txt='（「覚えてくれてる…！？」って振り返った）';if(!G.toldOmai){G.toldOmai=1;setTimeout(()=>inner('（顔を覚えててよかった）'),500)}}
     if(out==='good'&&!unlike){G.streak++;if(G.streak%3===0)addSus(-2,'good-streak')}else G.streak=0;
     if(g.per.tl&&choice==='k'&&!e.repeat){txt='（「え なんで知って…」と固まった）'}}
-  if(choice==='mc')hlPush('mc',fp(g),e.say);else if(g.per.feat&&choice==='k')hlPush('omai',fp(g),e.say);else if(e.ann&&choice==='k')hlPush('rep',fp(g),e.say);else if(out==='good')hlPush('good',fp(g),e.say);
-  {const b=bestOf(e,g);const miss=out==='bad'||out==='pass'||(e.hasMC&&choice!=='mc')||(e.ann&&choice!=='k'&&choice!=='mc');
+  if(seenMC)hlPush('mc',fp(g),e.say);else if(g.per.feat&&choice==='k')hlPush('omai',fp(g),e.say);else if(e.ann&&choice==='k')hlPush('rep',fp(g),e.say);else if(out==='good')hlPush('good',fp(g),e.say);
+  {const b=bestOf(seenMC?Object.assign({},e,{hasMC:false}):e,g);const miss=out==='bad'||out==='pass'||(e.hasMC&&!seenMC)||(e.ann&&choice!=='k'&&choice!==null);
    if(miss)G.rev.push({p:g.alt&&g.per.alt&&!g.per.mc?g.per.alt:g.per.p,seq:g.i+1,say:e.say,choice,best:b.best,why:b.why})}
   memo(txt);if(e.first)inner('（今ので合ってた？ 顔を見るしかない）');
   bubbleOff();await move(el,null,-46,out==='pass'?600:e.pace==='fast'?550:850,'ease-in');el.remove()}
