@@ -941,11 +941,12 @@ bindTap($('#story'));bindTap($('#over'));
   addEventListener('pointermove',e=>{if(!sw||sw.id!==e.pointerId||PAUSED||!G||Q.cheerOK)return;touch(e)});
   const end=e=>{if(!sw||sw.id!==e.pointerId)return;const n=sw.seen.size;sw=null;if(!n)stray()};addEventListener('pointerup',end);addEventListener('pointercancel',end)}
 // ボタンと話の枠は 指を離すまでに少し動いても 長く押しても 押したことにする（なぞる・長押しをする人でも進めるように）。結果の画面はスクロールするので除く
-{let pd=null,clicked=0;const tgt=e=>{const x=e.target.closest&&e.target.closest('button,#over,#story,#title');return x&&!x.closest('#result,#cards')?x:null};
-  addEventListener('click',()=>{clicked=performance.now()},true);
+{let pd=null,clicked=0,eat=null;const tgt=e=>{const x=e.target.closest&&e.target.closest('button,#over,#story,#title');return x&&!x.closest('#result,#cards')?x:null};
+  // こちらで押したことにした直後に 端末の方のタップが遅れて届いたら 捨てる（1回の操作で2回進まないように）
+  addEventListener('click',e=>{if(eat&&e.isTrusted&&performance.now()-eat.t<500&&(eat.x===e.target||eat.x.contains(e.target))){eat=null;e.stopPropagation();e.preventDefault();return}clicked=performance.now()},true);
   addEventListener('pointerdown',e=>{const x=tgt(e);pd=x?{id:e.pointerId,x}:null},true);
   addEventListener('pointerup',e=>{if(!pd||pd.id!==e.pointerId)return;const x=pd.x,t0=performance.now();pd=null;const u=document.elementFromPoint(e.clientX,e.clientY);if(!u||!(x===u||x.contains(u)))return;
-    setTimeout(()=>{if(clicked>=t0-5||!x.isConnected||x.disabled)return;x.click()},90)},true);
+    setTimeout(()=>{if(clicked>=t0-5||!x.isConnected||x.disabled)return;eat={x,t:performance.now()};x.click()},90)},true);
   addEventListener('pointercancel',()=>{pd=null},true)}
 $('#cards').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b&&G&&G.cardRes&&!PAUSED&&!$('#cards').classList.contains('arm')){try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}G.cardRes(b.dataset.v)}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true)});addEventListener('pagehide',()=>setPause(true));
