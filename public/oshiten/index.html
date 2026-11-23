@@ -70,6 +70,9 @@ button:focus-visible{outline:3px solid #6B5BD6;outline-offset:2px}
 #wave .hint{display:none}
 #cards{position:absolute;inset:0;padding:6px;background:#F6EEF4;border-radius:16px;display:none;grid-template-columns:1fr 1fr;gap:8px;z-index:2}
 #cards.show{display:grid}
+/* 初めての回：まだ覚えていない返し方のボタンは出さない（場所は動かさない） */
+#cards[data-has] button{visibility:hidden}
+#cards[data-has*="s"] button[data-v="s"],#cards[data-has*="l"] button[data-v="l"],#cards[data-has*="n"] button[data-v="n"],#cards[data-has*="k"] button[data-v="k"]{visibility:visible}
 #cards button{color:var(--ink);background:#fff;border-radius:14px;font-weight:800;font-size:17px;box-shadow:0 4px 0 rgba(40,30,60,.16);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px}
 #cards button small{font-weight:600;font-size:11px;opacity:.6}
 #cards button:active{transform:translateY(2px);background:var(--mc2)}
