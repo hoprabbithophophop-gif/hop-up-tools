@@ -803,8 +803,9 @@ async function tutorial(id){const ok=()=>id===runId,st0=JSON.stringify(G.st),r=m
   await learn('s',()=>[{tone:'軽',kind:'new',say:pick(NEWSAY),tg:['eng','話しかけられたら 返してあげて！','s']}]);if(!ok())return;await rest();if(!ok())return;
   // 聞く
   await learn('sl',()=>[{tone:'深',say:pick(SAY['深']),tg:['deep','大事な話だよ 最後まで聞いてあげて','l']}]);if(!ok())return;await rest();if(!ok())return;
-  // ノリ（いつも来てくれる人）
-  await learn('sln',t=>[{tone:'軽',kind:'cast',say:pick(SAY['軽']),inner:'（いつもの人だ！）',tg:['cast','いつも来てくれる人だよ ノリよく返してね','n']},G.run.feat[t%G.run.feat.length]]);if(!ok())return;await rest();if(!ok())return;
+  // ノリ（いつも来てくれる人。推し色の服はまだ教えていないので 着ていない人から選ぶ）
+  const nori=G.run.feat.filter(x=>!x.mc).concat(G.run.feat).slice(0,5);
+  await learn('sln',t=>[{tone:'軽',kind:'cast',say:pick(SAY['軽']),inner:'（いつもの人だ！）',tg:['cast','いつも来てくれる人だよ ノリよく返してね','n']},nori[t%nori.length]]);if(!ok())return;await rest();if(!ok())return;
   // 個別
   await learn(null,()=>[{tone:'CD',say:pick(SAY['CD']),tg:['info','教えてくれたことに 言葉で返してあげて','k']}]);if(!ok())return;await rest();if(!ok())return;
   // 推し色の服
