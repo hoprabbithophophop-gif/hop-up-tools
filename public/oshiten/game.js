@@ -635,14 +635,14 @@ function addSus(d,why){if(G.tut&&d>0)return;const s=G.sus;G.sus=Math.max(0,Math.
 const FLOW=[];
 const faceSvg=p=>`<svg viewBox="37 4 126 180" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${person(p)}</svg>`;
 let gq=Promise.resolve();
-let gTok=0,gCur=null;
+let gTok=0,gCur=null,gStick=0;
 function guide(key,t,card,stick){if(!G||G.guided[key])return;const el=$('#guide'),id=G.id,now=performance.now();
   if(gCur&&now-gCur.t<1300/SPEED&&G.guided)G.guided[gCur.key]=0;  // 読む間もなく次が来たものは、次の機会にもう一度出す
   G.guided[key]=1;const tok=++gTok;gCur={key,t:now};
   document.querySelectorAll('#cards .tip').forEach(x=>x.classList.remove('tip'));$('#cards').classList.remove('tipall');
   phr(el.querySelector('.tx'),t);el.classList.remove('show');void el.offsetWidth;el.classList.add('show');
   const cb=card&&document.querySelector(`#cards button[data-v="${card}"]`);if(cb)cb.classList.add('tip');if(card==='all')$('#cards').classList.add('tipall');
-  if(!stick)sleep(Math.max(2600,t.length*150)/SPEED).then(()=>{if(tok!==gTok)return;el.classList.remove('show');if(cb)cb.classList.remove('tip');$('#cards').classList.remove('tipall');gCur=null})}
+  if(!stick&&!gStick)sleep(Math.max(2600,t.length*150)/SPEED).then(()=>{if(tok!==gTok)return;el.classList.remove('show');if(cb)cb.classList.remove('tip');$('#cards').classList.remove('tipall');gCur=null})}
 const guideOff=()=>{gTok++;gCur=null;$('#guide').classList.remove('show');document.querySelectorAll('#cards .tip').forEach(x=>x.classList.remove('tip'));$('#cards').classList.remove('tipall')};
 window.__wave=()=>waveTap();
 function waveTap(){if(Q.cheerOK){const n=performance.now();if(!Q.cheer||n-Q.cheer>450)Q.cheer=n;if(G&&(!G.lastCheer||n-G.lastCheer>180)){G.lastCheer=n;G.cheerN=(G.cheerN||0)+1}}const f=FLOW.find(x=>!x.tapped);hands('two');if(f)f.wave();else if(!Q.cheerOK)stray()}
@@ -665,6 +665,8 @@ function setExtra(){if(G)G.extra=Math.max(0,Math.floor(((G.cheerN||0)-3)/2))}
 const isEng=g=>!!g.eng&&!(g.bonus>((G&&G.extra)||0));
 function doEngage(g){let decided;const dp=new Promise(r=>decided=r);const done=engageBody(g,decided).then(decided,decided);return{dp,done}}
 async function engageBody(g,decided){const e=g.eng,el=spawn(g);
+  // 話しかけられた時の声は、返し方を選ぶまで出したままにする（客が話し始めても引っ込めない）
+  const g0=gTok;gStick=1;
   if(e.tg){G.guided[e.tg[0]]=0;guide(e.tg[0],e.tg[1],e.tg[2],1)}
   else if(e.first)guide('eng','話しかけられたら 返してあげて！','all');
   else if(e.hasMC)guide('mc','私の色の服を着てくれてる！');
@@ -676,10 +678,11 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
   else if(e.tone==='深')guide('deep','大事な話だよ 最後まで聞いてあげて','l');
   else if(e.silent)guide('sil','緊張してる人には にっこりしてあげて','s');
   else if(e.tone==='感謝'||e.tone==='推し')guide('listen','気持ちは 最後まで聞いてあげて','l');
-  else if(e.tone==='CD'||e.tone==='遠征'||e.tone==='記念')guide('info','教えてくれたことに 言葉で返してあげて','k');G.st.engTotal++;if(e.ann)G.st.repeatTotal++;if(e.hasMC)G.st.mcTotal++;if(g.per.feat)G.st.omaiTotal++;
+  else if(e.tone==='CD'||e.tone==='遠征'||e.tone==='記念')guide('info','教えてくれたことに 言葉で返してあげて','k');
+  gStick=0;const gNew=gTok!==g0;G.st.engTotal++;if(e.ann)G.st.repeatTotal++;if(e.hasMC)G.st.mcTotal++;if(g.per.feat)G.st.omaiTotal++;
   G.waveRes=null;memo('');inner('');
   let mv=null;if(e.staller)await move(el,112,62,e.approach,'ease-out');else{mv=move(el,112,-6,e.approach+e.windowMs).then(()=>null);el.classList.add('cling');await sleep(230/SPEED)}
-  bubble(e.say,el);if(!e.tut)$('#guide').classList.remove('show');inner(e.inner);
+  bubble(e.say,el);if(!gNew)$('#guide').classList.remove('show');inner(e.inner);
   $('#wave .hint').classList.remove('show');{const cd=$('#cards');cd.classList.add('show','arm');sleep(300).then(()=>cd.classList.remove('arm'))}FLOW.forEach(f=>f.ex=1);
   let res;const pickP=new Promise(r=>res=r);G.cardRes=v=>res(v);el.style.cursor='pointer';if(e.hasMC&&!G.mcRing2){G.mcRing2=1;el.classList.add('tapme')}el._mcTap=!!e.hasMC;let seenMC=false;
   // 推し色の服を押しても その人は流れていかない。喜ぶ間だけ足が止まり、そのあと返し方も選べる
@@ -689,11 +692,11 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
   let choice=null;
   if(e.staller){const t0=performance.now();let told=false;
     for(let kk=0;kk<Math.round(32/SPEED);kk++){const v=await Promise.race([pickP.then(x=>x),sleep(120).then(()=>null)]);if(v&&!told){told=true;bubble('──それでね 去年の秋のあの現場が最後で──',el)}}
-    G.cardRes=null;$('#cards').classList.remove('show');decided();
+    G.cardRes=null;$('#cards').classList.remove('show');if(gNew)guideOff();decided();
     await sleep(260/SPEED);el.style.transform='translateX(-50%) rotate(-7deg)';G.st.pushed++;memo('（後ろから押し出された）');if(!G.pushSeen){G.pushSeen=1;inner('（立ち止まる人は こうやって流されるんだ）')}
     bubbleOff();await move(el,null,-46,480,'ease-in');el.remove();return}
   choice=await Promise.race([pickP,mv]);el.classList.remove('cling');
-  G.cardRes=null;el._tap=null;el._mcTap=false;$('#cards').classList.remove('show');if(e.tut)guideOff();decided();
+  G.cardRes=null;el._tap=null;el._mcTap=false;$('#cards').classList.remove('show');if(gNew)guideOff();decided();
   const cast=g.per.layer==='cast';let out,txt;
   if(e.hasMC)G.mcSeen=1;
   if(choice===null&&seenMC){G.st.good++;out='good';txt='（服を見たら 口を覆って喜んだ）'}
