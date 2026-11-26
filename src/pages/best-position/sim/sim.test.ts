@@ -1,0 +1,208 @@
+// 実行: node --experimental-strip-types --test src/pages/best-position/sim/sim.test.ts
+// ベスポジの計算部分の確認。完成の線(docs/definition-of-done.md)のシナリオ1〜4と「出さない条件」のうち、数値で確かめられる所を見る。
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { MEMBERS, MEMBER_HOME_X, SONG_LEN, buildVenue } from "./model.ts";
+import type { Spot, Venue, VenueKind } from "./model.ts";
+import { genCrowd, simulateEntry } from "./crowd.ts";
+import type { Crowd } from "./crowd.ts";
+import { canStand, findBest, meanVisible } from "./analyze.ts";
+import { aimAt, coverBy, crowdOccs, dollOccs, evalView, oshiPoints, project } from "./view.ts";
+import {
+  DEFAULT_RAISE, TICK, behindSkipSpot, camPos, grainOf, newRun, selfSatisfaction, someoneBehind, stepRun, zoomQuality,
+} from "./run.ts";
+import type { Input, RunSetup } from "./run.ts";
+
+const NOBODY = 9999; // 自分を入れずに全員入場させる時の番号
+
+function backCenter(venue: Venue, crowd: Crowd, no: number): Spot {
+  const free = simulateEntry(venue, crowd, no, -1).freeAtTurn.map((i) => venue.spots[i]).filter((s) => s.zone === "floor" && !s.women);
+  return free.sort((p, q) => (q.row - p.row) * 2 + Math.abs(p.x) - Math.abs(q.x))[0];
+}
+function makeSetup(kind: VenueKind, seed: number, no: number, hCm: number, oshi: number, pick: (v: Venue, c: Crowd) => Spot): RunSetup {
+  const venue = buildVenue(kind), crowd = genCrowd(seed, venue), spot = pick(venue, crowd);
+  return { venue, placed: simulateEntry(venue, crowd, no, spot.id).placed, spot, h: hCm / 100, oshi };
+}
+/** 推しにまっすぐ向け続けて撮る */
+function play(setup: RunSetup, fixed: Partial<Input>, seconds = SONG_LEN) {
+  const st = newRun(), behind = someoneBehind(setup), skip = behindSkipSpot(setup);
+  let maxShake = 0, byBox = 0, byDoll = 0, byHead = 0, byArm = 0, focus = 0;
+  while (st.t < seconds - 1e-6) {
+    const raise = fixed.raise ?? DEFAULT_RAISE, step = fixed.step ?? 0;
+    const a = aimAt(camPos(setup, raise, step), oshiPoints(setup.venue, setup.oshi, st.t).body[2]);
+    const f = stepRun(setup, st, { yaw: a.yaw, pitch: a.pitch, zoom: fixed.zoom ?? 1, raise, step }, behind, skip);
+    maxShake = Math.max(maxShake, f.shake);
+    byBox += f.ev.byBox; byDoll += f.ev.byDoll; byHead += f.ev.byHead; byArm += f.ev.byArm; focus += f.focusNear * TICK;
+  }
+  return { st, maxShake, byBox, byDoll, byHead, byArm, focus };
+}
+
+test("同じ並びの番号なら、観客の並びは同じになる", () => {
+  const venue = buildVenue("mall");
+  const a = simulateEntry(venue, genCrowd(123456, venue), 200, 309).order;
+  const b = simulateEntry(venue, genCrowd(123456, venue), 200, 309).order;
+  assert.deepEqual(a, b);
+  // 自分の立ち位置を変えても、自分より前の番号の人の場所は変わらない
+  const c = simulateEntry(venue, genCrowd(123456, venue), 200, 300).order;
+  assert.deepEqual(a.slice(0, 199), c.slice(0, 199));
+  const d = simulateEntry(venue, genCrowd(123457, venue), 200, 309).order;
+  assert.notDeepEqual(a, d);
+});
+
+test("シナリオ1: 最前列が横に埋まる → 推しの立ち位置側に寄る → センター前が固まって端が残る", () => {
+  for (const kind of ["mall", "livehouse"] as VenueKind[]) {
+    const venue = buildVenue(kind);
+    const rows: string[] = [];
+    for (let seed = 1; seed <= 20; seed++) {
+      const crowd = genCrowd(seed, venue);
+      const order = simulateEntry(venue, crowd, NOBODY, -1).order.map((o) => ({ s: venue.spots[o.spotId], p: crowd.people[o.no - 1] }));
+      // (1) 最初の20人: 半分以上が最前列に入り、最前列の人は会場の幅の半分以上に広がる。3列目より後ろはほぼ空
+      const first = order.slice(0, 20).filter((e) => e.s.row === 0);
+      const xs = first.map((e) => e.s.x);
+      const span = (Math.max(...xs) - Math.min(...xs)) / (venue.areaHalfW * 2);
+      const deep20 = order.slice(0, 20).filter((e) => e.s.row >= 3).length;
+      // (2) 21〜100人目: 推しの立ち位置側に寄る(自分の推しの立ち位置までの左右の距離が、でたらめに立った時より短い)
+      const mid = order.slice(20, 100).filter((e) => e.p.aim !== "edge");
+      const own = mid.reduce((a, e) => a + Math.abs(e.s.x - MEMBER_HOME_X[e.p.oshi] * 1.4), 0) / mid.length;
+      const rnd = mid.reduce((a, e, i) => a + Math.abs(mid[(i * 7 + 3) % mid.length].s.x - MEMBER_HOME_X[e.p.oshi] * 1.4), 0) / mid.length;
+      // (3) 200人目: センター前は埋まり、端は空きが残る
+      const taken = new Set(order.slice(0, 200).map((e) => e.s.id));
+      const center = venue.spots.filter((s) => s.zone === "floor" && Math.abs(s.x) < 2.5 && s.row < 8 && !s.women);
+      const edge = venue.spots.filter((s) => s.zone === "floor" && (s.col < 3 || s.col >= venue.cols - 3) && s.row >= 4 && !s.women);
+      const cf = center.filter((s) => taken.has(s.id)).length / center.length;
+      const ef = edge.filter((s) => taken.has(s.id)).length / edge.length;
+      // 順番: 最前列が8割埋まる時点 < センター前が8割埋まる時点 < 端が8割埋まる時点
+      const when = (set: Spot[], frac: number) => {
+        const ids = new Set(set.map((s) => s.id));
+        let c = 0;
+        for (let i = 0; i < order.length; i++) if (ids.has(order[i].s.id) && ++c >= frac * set.length) return i + 1;
+        return Infinity;
+      };
+      const frontRow = venue.spots.filter((s) => s.zone === "floor" && s.row === 0 && !s.women);
+      const tFront = when(frontRow, 0.8), tCenter = when(center, 0.8), tEdge = when(edge, 0.8);
+      rows.push(`${kind} 種${seed}: 最前列${first.length}/20人 幅${(span * 100).toFixed(0)}% 3列目以降${deep20}人 | 推しまでの距離 ${own.toFixed(2)}m(でたらめ ${rnd.toFixed(2)}m) | 200人目 センター前${(cf * 100).toFixed(0)}% 端${(ef * 100).toFixed(0)}% | 8割埋まる順 最前列${tFront}人目 センター前${tCenter}人目 端${tEdge}人目`);
+      assert.ok(first.length >= 10, `最前列 ${first.length}`);
+      assert.ok(span >= 0.5, `幅 ${span}`);
+      assert.ok(deep20 <= 2, `3列目以降 ${deep20}`);
+      assert.ok(own < rnd * 0.85, `寄り ${own} vs ${rnd}`);
+      assert.ok(cf >= 0.95 && ef <= 0.6, `センター前 ${cf} 端 ${ef}`);
+      assert.ok(tFront < tCenter && tCenter < tEdge, `順 ${tFront} ${tCenter} ${tEdge}`);
+    }
+    console.log(rows.slice(0, 3).join("\n"));
+  }
+});
+
+test("出さない条件: 身長150cmで、どの番号・どの会場でも最良が0にならない", async () => {
+  let min = 1, count = 0;
+  for (const kind of ["mall", "livehouse"] as VenueKind[]) {
+    const venue = buildVenue(kind);
+    for (let seed = 1; seed <= 5; seed++) {
+      const crowd = genCrowd(seed, venue);
+      for (const no of [1, 60, 120, 200, 260, 300]) for (const women of [false, true]) {
+        const b = await findBest(venue, crowd, no, 1.5, (seed + no) % MEMBERS, women, undefined, 1e9);
+        min = Math.min(min, b.value); count++;
+        assert.ok(b.value > 0.1, `${kind} 種${seed} ${no}番 女性限定${women}: ${b.value}`);
+      }
+    }
+  }
+  console.log(`150cm の最良: ${count}通りの最小 ${min.toFixed(2)}`);
+});
+
+test("シナリオ2: 150cm・200番・商業施設型・正面後方で、0点固定にならない", () => {
+  let zero = 0;
+  const lines: string[] = [];
+  for (let seed = 1; seed <= 10; seed++) {
+    const setup = makeSetup("mall", seed, 200, 150, seed % MEMBERS, (v, c) => backCenter(v, c, 200));
+    const best = Math.max(...[DEFAULT_RAISE, 0.85].flatMap((r) => [-1, 0, 1].map((s) => meanVisible(setup.venue, setup.placed, setup.spot, 1.5, setup.oshi, r, s, 45))));
+    lines.push(`種${seed}: ${best.toFixed(2)}`);
+    if (best <= 0.02) zero++;
+  }
+  console.log("正面後方で構えを変えた時の最良:", lines.join(" "));
+  assert.equal(zero, 0);
+});
+
+test("シナリオ3: 撮り方の代償と、後ろの人への影響", () => {
+  // 170cm・120番・商業施設型・空いている中でいちばん前のまん中
+  const pick = (v: Venue, c: Crowd) => {
+    const free = simulateEntry(v, c, 120, -1).freeAtTurn.map((i) => v.spots[i]).filter((s) => s.zone === "floor" && !s.women);
+    return free.sort((p, q) => p.row * 2 + Math.abs(p.x) - (q.row * 2 + Math.abs(q.x)))[0];
+  };
+  const setup = makeSetup("mall", 3, 120, 170, 2, pick);
+  assert.ok(someoneBehind(setup), "後ろに人がいる場所で確かめる");
+  // 寄ると前の頭が画面から外れる(手前3mの観客が画面に占める割合が減る)
+  const cam = camPos(setup, DEFAULT_RAISE, 0), t = 10;
+  const a = aimAt(cam, oshiPoints(setup.venue, setup.oshi, t).body[2]);
+  const occs = crowdOccs(setup.placed, t);
+  const cover = (zoom: number) => coverBy({ ...cam, yaw: a.yaw, pitch: a.pitch, zoom }, occs, -1, 1, -1, 1, 18, 32, 3);
+  console.log(`手前の観客が画面に占める割合: 1倍 ${cover(1).toFixed(2)} / 3倍 ${cover(3).toFixed(2)} / 5倍 ${cover(5).toFixed(2)}`);
+  assert.ok(cover(1) > 0.3 && cover(3) < cover(1) * 0.6);
+  // 最大まで寄ると画質が荒れる
+  assert.equal(grainOf(1), 0);
+  assert.equal(grainOf(5), 1);
+  assert.ok(zoomQuality(5) < zoomQuality(2));
+  const normal = play(setup, {}), zoom3 = play(setup, { zoom: 3 }), zoomed = play(setup, { zoom: 5 });
+  // 腕を上げすぎるとブレる
+  const high = play(setup, { raise: 1 }, 10);
+  console.log(`ブレの強さ: ふつう ${normal.maxShake.toFixed(2)} / 上げすぎ ${high.maxShake.toFixed(2)}`);
+  assert.equal(normal.maxShake, 0);
+  assert.ok(high.maxShake > 0.9);
+  // 170cmで腕を上げて撮ると、真後ろの150cmの人の画面に自分の頭と腕が写る(その人から見た推しの点を自分が隠している)
+  const up = play(setup, { raise: 0.85 });
+  console.log(`真後ろの人から見た推しを自分が隠した量(90秒中の秒数換算): ふつう ${normal.st.behindBlockedByMe.toFixed(1)} / 腕を上げる ${up.st.behindBlockedByMe.toFixed(1)}`);
+  assert.ok(up.st.behindBlockedByMe > 5);
+  // 膝を曲げると、自分はブレて点数が下がり、真後ろの人は良くなり、自己満足度が上がる
+  const knee = play(setup, { raise: 0.05 });
+  console.log(`点数の元: ふつう ${normal.st.sum.toFixed(1)} / 膝 ${knee.st.sum.toFixed(1)} / 3倍 ${zoom3.st.sum.toFixed(1)} / 5倍 ${zoomed.st.sum.toFixed(1)} | 真後ろの人の見え具合: ふつう ${normal.st.behindSum.toFixed(1)} / 膝 ${knee.st.behindSum.toFixed(1)} | 自己満足度: ふつう ${selfSatisfaction(normal.st)} / 膝 ${selfSatisfaction(knee.st)}`);
+  assert.ok(knee.maxShake > 0.3);
+  assert.ok(knee.st.sum < normal.st.sum);
+  assert.ok(knee.st.behindSum > normal.st.behindSum);
+  assert.equal(selfSatisfaction(normal.st), 0);
+  assert.equal(selfSatisfaction(knee.st), 100);
+  // 最大まで寄ると、荒れない倍率(3倍)より点数が下がる
+  assert.ok(zoomed.st.sum < zoom3.st.sum);
+  // 手前の頭が大きく入るとピントを取られる: すぐ前の人の頭へ向けるとピントが手前に移る
+  const front = setup.placed.filter((p) => p.z < setup.spot.z - 0.2 && p.z > setup.spot.z - 0.8).sort((p, q) => Math.abs(p.x - setup.spot.x) - Math.abs(q.x - setup.spot.x))[0];
+  const st = newRun();
+  let fn = 0;
+  for (let i = 0; i < 60; i++) {
+    const c = camPos(setup, 0.3, 0);
+    const h = aimAt(c, { x: front.x, y: front.h - 0.1, z: front.z });
+    fn = stepRun(setup, st, { yaw: h.yaw, pitch: h.pitch, zoom: 2, raise: 0.3, step: 0 }, true, -1).focusNear;
+  }
+  console.log(`すぐ前の頭へ向けた時のピント(1=手前): ${fn.toFixed(2)} / 推しへ向けて撮った時に手前へ取られた秒数 ${normal.focus.toFixed(1)}`);
+  assert.ok(fn > 0.9);
+});
+
+test("シナリオ4: ステージ横は機材と人形の重なり、上の階は頭が入らず全員が小さく収まる", () => {
+  let boxHit = 0, dollHit = 0;
+  for (const oshi of [0, 2, 5]) {
+    const side = makeSetup("mall", 2, 150, 150, oshi, (v, c) => simulateEntry(v, c, 150, -1).freeAtTurn.map((i) => v.spots[i]).filter((s) => s.zone === "side" && s.x < 0)[0]);
+    const r = play(side, {});
+    boxHit += r.byBox; dollHit += r.byDoll;
+    console.log(`ステージ横(推し${oshi}): 機材に隠れた点 ${r.byBox} / ほかの人形に隠れた点 ${r.byDoll} / 観客の頭 ${r.byHead}`);
+  }
+  assert.ok(boxHit > 0 && dollHit > 0);
+  const upper = makeSetup("mall", 2, 150, 150, 2, (v, c) => simulateEntry(v, c, 150, -1).freeAtTurn.map((i) => v.spots[i]).filter((s) => s.zone === "upper").sort((p, q) => Math.abs(p.x) - Math.abs(q.x))[0]);
+  const u = play(upper, {});
+  console.log(`上の階: 観客の頭に隠れた点 ${u.byHead} / 腕 ${u.byArm} / 点数の元 ${u.st.sum.toFixed(1)}`);
+  assert.equal(u.byHead + u.byArm, 0);
+  // 全員が画面に収まる(ステージのまん中へ向けた等倍の画面に、6人の頭と足元が全部入る)。そして小さい
+  const cam = camPos(upper, DEFAULT_RAISE, 0);
+  const a = aimAt(cam, { x: 0, y: upper.venue.stageH + 0.8, z: -1.6 });
+  let allIn = true, size = 0;
+  for (let t = 1; t < SONG_LEN; t += 3) for (let m = 0; m < MEMBERS; m++) {
+    const pts = oshiPoints(upper.venue, m, t);
+    for (const p of [pts.face[0], pts.legs[0]]) {
+      const pr = project({ ...cam, yaw: a.yaw, pitch: a.pitch, zoom: 1 }, p);
+      if (Math.abs(pr.xn) > 1 || Math.abs(pr.yn) > 1) allIn = false;
+    }
+    size = Math.max(size, evalView(upper.venue, { ...cam, yaw: a.yaw, pitch: a.pitch, zoom: 1 }, pts, [], dollOccs(upper.venue, t, m)).size);
+  }
+  const floor = makeSetup("mall", 2, 150, 150, 2, (v) => v.spots.filter((s) => s.zone === "floor" && s.row === 3 && Math.abs(s.x) < 0.3)[0]);
+  const fc = camPos(floor, DEFAULT_RAISE, 0), fp = oshiPoints(floor.venue, 2, 1), fa = aimAt(fc, fp.body[2]);
+  const floorSize = evalView(floor.venue, { ...fc, yaw: fa.yaw, pitch: fa.pitch, zoom: 1 }, fp, [], []).size;
+  console.log(`等倍で見た上半身の大きさ(画面の縦に占める割合): 上の階 最大 ${(size * 100).toFixed(1)}% / 前から4列目 ${(floorSize * 100).toFixed(1)}%`);
+  assert.ok(allIn);
+  assert.ok(size < floorSize * 0.5);
+  assert.ok(canStand(upper.spot, false) && canStand(upper.spot, true));
+});

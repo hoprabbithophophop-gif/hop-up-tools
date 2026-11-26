@@ -33,6 +33,8 @@ const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[
   { path: "/crossword/:id", load: () => import("./pages/crossword/CrosswordPage") },
   // ランキングだけを見る画面（回は始めない）
   { path: "/crossword/:id/ranking", load: () => import("./pages/crossword/RankingPage") },
+  // ベスポジ（リリイベの撮影可能タイムに向けて立ち位置と撮り方を試すリハーサル。未公開・トップの一覧には載せていない）
+  { path: "/best-position", load: () => import("./pages/best-position/BestPositionPage") },
   { path: "/news", load: () => import("./pages/news/NewsListPage") },
   { path: "/news/:id", load: () => import("./pages/news/NewsArticlePage") },
   { path: "/privacy", load: () => import("./pages/PrivacyPage") },
