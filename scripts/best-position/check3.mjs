@@ -1,0 +1,34 @@
+// 手元の確認用。会場図のステージの色の印と、保存した動画の長さを確かめる。
+import { chromium } from "@playwright/test";
+const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(String(e)));
+await page.goto("http://localhost:5199/best-position", { waitUntil: "networkidle" });
+await page.waitForFunction(() => window.__bp?.page);
+await page.screenshot({ path: "scripts/best-position/out/c3-setup.png", fullPage: true });
+await page.evaluate(() => window.__bp.page.setCond({ seed: 123456, no: 200, venue: "mall", women: false, oshi: 4, hCm: 150 }));
+await page.getByRole("button", { name: "入場する" }).click();
+await page.evaluate(() => window.__bp.page.setShown(80));
+await page.waitForTimeout(100);
+await page.screenshot({ path: "scripts/best-position/out/c3-entry80.png", fullPage: true });
+await page.getByRole("button", { name: "とばす" }).click().catch(() => {});
+await page.waitForTimeout(300);
+await page.getByRole("button", { name: "上の階" }).click();
+await page.getByRole("button", { name: "ここに立つ" }).click();
+await page.evaluate(() => { window.__bpAuto = { aim: true, speed: 60, zoom: 3 }; });
+await page.getByRole("button", { name: "撮影をはじめる" }).click();
+await page.waitForFunction(() => window.__bp.page.phase === "result", null, { timeout: 60000 });
+await page.getByRole("button", { name: /動画にして保存/ }).click();
+await page.getByRole("link", { name: "動画を保存する" }).waitFor({ timeout: 130000 });
+const info = await page.evaluate(async () => {
+  const a = [...document.querySelectorAll("a")].find((x) => x.download);
+  const b = await (await fetch(a.href)).blob();
+  const v = document.createElement("video");
+  v.src = a.href; v.muted = true;
+  await new Promise((r) => { v.onloadedmetadata = r; v.onerror = r; });
+  return { size: b.size, type: b.type, duration: v.duration, w: v.videoWidth, h: v.videoHeight };
+});
+await page.screenshot({ path: "scripts/best-position/out/c3-result.png", fullPage: true });
+console.log(JSON.stringify({ info, errors }));
+await browser.close();

@@ -1,6 +1,6 @@
 // 上から見た会場図。入場の様子・立ち位置選び・答え合わせの色地図で同じ図を使う。
 import type { Spot, Venue } from "./sim/model";
-import { WOMEN_COLS, WOMEN_ROWS } from "./sim/model";
+import { MEMBER_HOME_X, WOMEN_COLS, WOMEN_ROWS } from "./sim/model";
 
 interface Props {
   venue: Venue;
@@ -17,6 +17,10 @@ interface Props {
   bestSpot?: number;
   /** 場所ごとの塗り色(入場の図で、その人の推しの衣装の色を出す) */
   tint?: Map<number, string>;
+  /** 人形の衣装の色(ステージの上に、基準の立ち位置の順で印を置く) */
+  memberColors?: string[];
+  /** 自分の推し(印を太枠にする) */
+  oshi?: number;
   label: string;
 }
 
@@ -31,7 +35,7 @@ export function heatColor(v: number): string {
   return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * t)).join(",")})`;
 }
 
-export default function TopMap({ venue, occupied, selectable, selected, onPick, heat, bestSpot, tint, label }: Props) {
+export default function TopMap({ venue, occupied, selectable, selected, onPick, heat, bestSpot, tint, memberColors, oshi, label }: Props) {
   const mall = venue.kind === "mall";
   const bottom = mall ? 12.6 : 8.4;
   const W = HALF_W * 2 * S, H = (bottom - TOP) * S;
@@ -63,7 +67,10 @@ export default function TopMap({ venue, occupied, selectable, selected, onPick, 
       {venue.boxes.map((b, i) => (
         <rect key={i} x={px(b.x0)} y={pz(b.z0)} width={(b.x1 - b.x0) * S} height={(b.z1 - b.z0) * S} fill={b.kind === "stage" ? "#191c1d" : b.kind === "speaker" ? "#585f6c" : "#c6c6c6"} />
       ))}
-      <text x={px(0)} y={pz(-2)} fill="#ffffff" fontSize="11" fontWeight="700" textAnchor="middle" dominantBaseline="middle">ステージ</text>
+      <text x={px(0)} y={pz(-2.6)} fill="#ffffff" fontSize="11" fontWeight="700" textAnchor="middle" dominantBaseline="middle">ステージ</text>
+      {memberColors?.map((c, m) => (
+        <rect key={c} x={px(MEMBER_HOME_X[m]) - 6} y={pz(-1.2) - 6} width={12} height={12} fill={c} stroke="#ffffff" strokeWidth={m === oshi ? 2.5 : 0} />
+      ))}
       <rect x={wx0} y={wz0} width={WOMEN_COLS * venue.pitch * S + 4 + venue.pitch * S / 2} height={WOMEN_ROWS * venue.pitch * S + 4} fill="#edeeef" />
       <text x={wx0 + 26} y={wz0 - 3} fill="#585f6c" fontSize="9">女性限定エリア</text>
       {mall && <text x={px(-HALF_W) + 2} y={pz(0.95)} fill="#585f6c" fontSize="9">ステージ横</text>}

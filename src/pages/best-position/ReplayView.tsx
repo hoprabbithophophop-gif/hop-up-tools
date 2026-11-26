@@ -52,7 +52,7 @@ export default function ReplayView({ setup, rec }: Props) {
       tRef.current = 0; setT(0);
       playRef.current = true; setPlaying(true);
       setSave("rec");
-      mr.start(1000);
+      mr.start();
     } catch (e) {
       console.error(e);
       recRef.current = false;

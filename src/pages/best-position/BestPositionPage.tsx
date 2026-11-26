@@ -213,6 +213,7 @@ export default function BestPositionPage() {
           <span className="font-black" style={{ fontSize: "2rem", letterSpacing: "-0.02em" }}>ベスポジ</span>
           <span className="font-bold" style={{ fontSize: "0.875rem", marginLeft: "0.6rem" }}>自分なりのベストなポジションを見つける</span>
         </h1>
+        <p className="text-sm text-secondary" style={{ marginTop: "0.4rem" }}>リリイベの撮影可能タイムに向けたリハーサル</p>
 
         {phase === "setup" && (
           <section aria-label="条件">
@@ -279,9 +280,9 @@ export default function BestPositionPage() {
             </p>
             <div style={{ marginTop: 8 }}>
               <TopMap venue={venue} occupied={occupied} selectable={shown >= preCount && !confirmed ? selectable : undefined} selected={spotId >= 0 ? spotId : undefined}
-                onPick={shown >= preCount && !confirmed ? (id) => setSpotId(id) : undefined} tint={tint} label="上から見た会場図" />
+                onPick={shown >= preCount && !confirmed ? (id) => setSpotId(id) : undefined} tint={tint} memberColors={MEMBER_COLORS} oshi={cond.oshi} label="上から見た会場図" />
             </div>
-            <p className="text-xs text-secondary" style={{ marginTop: 4 }}>色のついた四角 = 人がいる場所(色はその人の推しの衣装の色) / 白い枠 = 選べる空き / 黒 = 自分</p>
+            <p className="text-xs text-secondary" style={{ marginTop: 4 }}>ステージの上の印 = 人形の立ち位置(白い枠が推し) / 色のついた四角 = 人がいる場所(色はその人の推し) / 白い枠 = 選べる空き / 黒 = 自分</p>
             {shown < preCount && <button type="button" style={{ ...subBtn, marginTop: 12 }} onClick={() => setShown(preCount)}>とばす</button>}
             {shown >= preCount && !confirmed && (
               <>
@@ -365,7 +366,7 @@ export default function BestPositionPage() {
 
             <h2 className="font-bold" style={{ marginTop: "2.4rem", fontSize: 16 }}>{cond.hCm}cmで推しが見えていた場所</h2>
             <div style={{ marginTop: 8 }}>
-              <TopMap venue={venue} occupied={new Set(setup.placed.map((p) => p.spotId))} selected={spotId} heat={heat} bestSpot={best?.spotId} label="上から見た会場図。推しが見えていた場所ほど色が濃い" />
+              <TopMap venue={venue} occupied={new Set(setup.placed.map((p) => p.spotId))} selected={spotId} heat={heat} bestSpot={best?.spotId} memberColors={MEMBER_COLORS} oshi={cond.oshi} label="上から見た会場図。推しが見えていた場所ほど色が濃い" />
             </div>
             <div className="flex items-center text-xs text-secondary" style={{ gap: 6, marginTop: 6 }}>
               <span>見えない</span>
