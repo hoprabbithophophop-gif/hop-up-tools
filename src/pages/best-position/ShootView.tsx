@@ -104,7 +104,7 @@ export default function ShootView({ setup, tilt, onDone, onCancel }: Props) {
     const behindSkip = behindSkipSpot(setup);
     let acc = 0, leadLeft = LEAD_IN, sent = false, raf = 0, drawErrors = 0;
     let frame: Frame | null = null;
-    let shownRemain = -1, shownLead = -1, shownNote = "";
+    let shownRemain = -1, shownLead = -1, shownNote = "", lostShown = false;
 
     const readInput = (t: number): Input => {
       const k = ctl.current;
@@ -150,6 +150,7 @@ export default function ShootView({ setup, tilt, onDone, onCancel }: Props) {
         doneRef.current({ state: st, frames, ticks });
         return;
       }
+      if (view && view.lost !== lostShown) { lostShown = view.lost; setNoDraw(view.lost); }
       if (drawOk && view && !view.lost) {
         try {
           const rect = { x: 0, y: 0, w: size.w, h: size.h };
@@ -224,6 +225,7 @@ export default function ShootView({ setup, tilt, onDone, onCancel }: Props) {
   const changeRaise = (v: number) => { ctl.current.raise = v; setRaise(v); };
   const changeZoom = (v: number) => { const z = ZOOM_MIN + (ZOOM_MAX - ZOOM_MIN) * v; ctl.current.zoom = z; setZoom(z); };
   const move = (d: number) => { const s = Math.max(-1, Math.min(1, ctl.current.step + d)); ctl.current.step = s; setStep(s); };
+  const statusText = noDraw ? "この端末では会場の絵を出せません。曲はそのまま進み、点数まで出ます。" : note || (lead > 0 ? (touchMode ? "指でなぞって見回す" : "スマホを傾けて見回す") : "");
   const btn = "text-white font-bold";
   const btnStyle = { minWidth: 96, height: 48, background: "rgba(0,0,0,0.55)", fontSize: 14, touchAction: "manipulation" as const };
 
@@ -239,22 +241,22 @@ export default function ShootView({ setup, tilt, onDone, onCancel }: Props) {
         <div className="absolute left-0 right-0 top-0" style={{ height: 4, background: "rgba(255,255,255,0.3)" }}>
           <div style={{ height: 4, width: `${Math.max(0, 100 - (remain / SONG_LEN) * 100)}%`, background: "#fff" }} />
         </div>
-        <div className="absolute text-white font-bold" style={{ left: 12, top: 12, fontSize: 14, textShadow: "0 0 3px #000" }} aria-live="off">
+        <div className="absolute text-white font-bold" style={{ left: 8, top: 12, fontSize: 14, background: "rgba(0,0,0,0.6)", padding: "4px 8px" }} aria-live="off">
           {lead > 0 ? "まもなく曲が始まります" : `のこり ${remain}秒`}
         </div>
         <button type="button" className="absolute text-white" style={{ right: 4, top: 4, width: 48, height: 48, fontSize: 18, background: "rgba(0,0,0,0.4)" }} aria-label="撮影をやめる" onClick={onCancel}>✕</button>
         {lead > 0 && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-white font-black" style={{ fontSize: 72, textShadow: "0 0 8px #000" }}>{lead}</div>
         )}
-        <div className="absolute left-0 right-0 text-center text-white pointer-events-none" style={{ top: 44, fontSize: 14, textShadow: "0 0 3px #000" }} role="status">
-          {noDraw ? "この端末では会場の絵を出せません。曲はそのまま進み、点数まで出ます。" : note || (lead > 0 && (touchMode ? "指でなぞって見回す" : "スマホを傾けて見回す"))}
+        <div className="absolute left-0 right-0 flex justify-center pointer-events-none" style={{ top: 56, padding: "0 56px" }} role="status">
+          {statusText && <span className="text-white font-bold" style={{ fontSize: 14, background: "rgba(0,0,0,0.6)", padding: "4px 8px" }}>{statusText}</span>}
         </div>
         <VSlider side="left" label="寄る" value={(zoom - ZOOM_MIN) / (ZOOM_MAX - ZOOM_MIN)} onChange={changeZoom} valueText={`${zoom.toFixed(1)}倍`} />
         <VSlider side="right" label="腕" value={raise} onChange={changeRaise} lowZone={KNEE_ZONE} highZone={1 - HIGH_ZONE} lowLabel="膝を曲げる" highLabel="上げすぎ"
-          valueText={raise < KNEE_ZONE ? "膝" : raise > HIGH_ZONE ? "高い" : "腕の高さ"} />
+          valueText={raise < KNEE_ZONE ? "膝" : raise > HIGH_ZONE ? "上げすぎ" : "ふつう"} />
         <div className="absolute left-0 right-0 flex items-center justify-center" style={{ bottom: 12, gap: 8 }}>
           <button type="button" className={btn} style={{ ...btnStyle, opacity: step <= -1 ? 0.4 : 1 }} disabled={step <= -1} onClick={() => move(-1)}>← 半歩</button>
-          <span className="text-white" style={{ fontSize: 12, textShadow: "0 0 3px #000", minWidth: 40, textAlign: "center" }} aria-label="立っている位置">{step < 0 ? "左" : step > 0 ? "右" : "元の位置"}</span>
+          <span className="text-white" style={{ fontSize: 12, background: "rgba(0,0,0,0.6)", padding: "4px 6px", minWidth: 40, textAlign: "center" }} aria-label="立っている位置">{step < 0 ? "左" : step > 0 ? "右" : "元の位置"}</span>
           <button type="button" className={btn} style={{ ...btnStyle, opacity: step >= 1 ? 0.4 : 1 }} disabled={step >= 1} onClick={() => move(1)}>半歩 →</button>
         </div>
       </div>

@@ -146,6 +146,16 @@ test("シナリオ3: 撮り方の代償と、後ろの人への影響", () => {
   console.log(`ブレの強さ: ふつう ${normal.maxShake.toFixed(2)} / 上げすぎ ${high.maxShake.toFixed(2)}`);
   assert.equal(normal.maxShake, 0);
   assert.ok(high.maxShake > 0.9);
+  // 後ろに誰もいない場所(正面のいちばん後ろ・上の階)でも、上げすぎるとブレる。上げすぎの手前ではブレない
+  const lonePicks = [
+    (v: Venue, c: Crowd) => backCenter(v, c, 200),
+    (v: Venue, c: Crowd) => simulateEntry(v, c, 200, -1).freeAtTurn.map((i) => v.spots[i]).filter((x) => x.zone === "upper")[0],
+  ];
+  for (const pk of lonePicks) {
+    const lone = makeSetup("mall", 4, 200, 150, 1, pk);
+    assert.ok(play(lone, { raise: 1 }, 6).maxShake > 0.9);
+    assert.equal(play(lone, { raise: 0.85 }, 6).maxShake, 0);
+  }
   // 170cmで腕を上げて撮ると、真後ろの150cmの人の画面に自分の頭と腕が写る(その人から見た推しの点を自分が隠している)
   const up = play(setup, { raise: 0.85 });
   console.log(`真後ろの人から見た推しを自分が隠した量(90秒中の秒数換算): ふつう ${normal.st.behindBlockedByMe.toFixed(1)} / 腕を上げる ${up.st.behindBlockedByMe.toFixed(1)}`);

@@ -125,7 +125,9 @@ export function stepRun(setup: RunSetup, st: RunState, input: Input, behind: boo
   const t = st.t;
   const knee = input.raise < KNEE_ZONE;
   if (knee) { st.kneeTotal += dt; st.kneeStreak += dt; } else st.kneeStreak = 0;
-  const high = input.raise > HIGH_ZONE && behind;
+  // 後ろに人がいればその人に止められて、いなくても伸ばしきった腕が続かずにブレる
+  void behind;
+  const high = input.raise > HIGH_ZONE;
   st.highStreak = high ? st.highStreak + dt : 0;
   if (st.highStreak > 1) st.angry = Math.min(1, st.angry + dt * 3);
   else st.angry = Math.max(0, st.angry - dt * 1.5);

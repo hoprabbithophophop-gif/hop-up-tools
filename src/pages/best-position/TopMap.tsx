@@ -15,6 +15,8 @@ interface Props {
   heat?: Float32Array | null;
   /** 最良の場所 */
   bestSpot?: number;
+  /** 場所ごとの塗り色(入場の図で、その人の推しの衣装の色を出す) */
+  tint?: Map<number, string>;
   label: string;
 }
 
@@ -29,7 +31,7 @@ export function heatColor(v: number): string {
   return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * t)).join(",")})`;
 }
 
-export default function TopMap({ venue, occupied, selectable, selected, onPick, heat, bestSpot, label }: Props) {
+export default function TopMap({ venue, occupied, selectable, selected, onPick, heat, bestSpot, tint, label }: Props) {
   const mall = venue.kind === "mall";
   const bottom = mall ? 12.6 : 8.4;
   const W = HALF_W * 2 * S, H = (bottom - TOP) * S;
@@ -63,7 +65,7 @@ export default function TopMap({ venue, occupied, selectable, selected, onPick, 
       ))}
       <text x={px(0)} y={pz(-2)} fill="#ffffff" fontSize="11" fontWeight="700" textAnchor="middle" dominantBaseline="middle">ステージ</text>
       <rect x={wx0} y={wz0} width={WOMEN_COLS * venue.pitch * S + 4 + venue.pitch * S / 2} height={WOMEN_ROWS * venue.pitch * S + 4} fill="#edeeef" />
-      <text x={wx0} y={wz0 - 3} fill="#585f6c" fontSize="9">女性限定エリア</text>
+      <text x={wx0 + 26} y={wz0 - 3} fill="#585f6c" fontSize="9">女性限定エリア</text>
       {mall && <text x={px(-HALF_W) + 2} y={pz(0.95)} fill="#585f6c" fontSize="9">ステージ横</text>}
       {mall && <text x={px(HALF_W) - 2} y={pz(0.95)} fill="#585f6c" fontSize="9" textAnchor="end">ステージ横</text>}
       {mall && <rect x={px(-4.6)} y={pz(11)} width={9.2 * S} height={1.1 * S} fill="#f3f4f5" />}
@@ -75,7 +77,7 @@ export default function TopMap({ venue, occupied, selectable, selected, onPick, 
         const can = selectable?.has(s.id);
         let fill = "none";
         if (heat) fill = heatColor(heat[s.id]);
-        else if (occ) fill = "#777777";
+        else if (occ) fill = tint?.get(s.id) ?? "#777777";
         else if (can) fill = "#ffffff";
         return (
           <g key={s.id}>

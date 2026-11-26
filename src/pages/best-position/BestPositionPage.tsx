@@ -49,6 +49,9 @@ export default function BestPositionPage() {
   const [progress, setProgress] = useState(0);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const bestCache = useRef(new Map<string, BestResult>());
+  // 番号の欄に打っている途中の文字(空も許す)。欄を離れたら、決まった値の表示に戻す
+  const [noText, setNoText] = useState<string | null>(null);
+  const [seedText, setSeedText] = useState<string | null>(null);
 
   useEffect(() => { document.title = "ベスポジ 自分なりのベストなポジションを見つける | hop-up-tools"; }, []);
 
@@ -98,6 +101,15 @@ export default function BestPositionPage() {
     for (let i = 0; i < Math.min(shown, order.length); i++) if (order[i].spotId !== spotId) set.add(order[i].spotId);
     return set;
   }, [extraIds, full, confirmed, pre, shown, spotId]);
+
+  // 入場の図で、人の点をその人の推しの衣装の色にする(推しの立ち位置側に寄っていく様子が見える)
+  const tint = useMemo(() => {
+    const m = new Map<number, string>();
+    const order = full && confirmed ? full.order : pre.order;
+    for (const o of order) if (o.no !== no) m.set(o.spotId, MEMBER_COLORS[crowd.people[o.no - 1].oshi]);
+    for (const e of crowd.extras) m.set(e.spotId, MEMBER_COLORS[e.person.oshi]);
+    return m;
+  }, [full, confirmed, pre, crowd, no]);
 
   const setup: RunSetup | null = useMemo(() => {
     if (!full || spotId < 0) return null;
@@ -211,11 +223,12 @@ export default function BestPositionPage() {
             <div style={fieldGap}>
               <p className={label}>整理番号(1〜{venue.tickets})</p>
               <div className="flex items-center" style={{ gap: 8, marginTop: 6 }}>
-                <input type="number" inputMode="numeric" min={1} max={venue.tickets} value={cond.no} aria-label="整理番号"
-                  onChange={(e) => setCond((c) => ({ ...c, no: Math.min(venue.tickets, Math.max(1, Math.round(Number(e.target.value)) || 1)) }))}
+                <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} value={noText ?? String(cond.no)} aria-label="整理番号"
+                  onChange={(e) => { const v = e.target.value.replace(/[^0-9]/g, ""); setNoText(v); if (v) setCond((c) => ({ ...c, no: Math.min(venue.tickets, Math.max(1, Number(v))) })); }}
+                  onBlur={() => setNoText(null)}
                   style={{ width: 112, height: 48, padding: "0 0.8rem", fontSize: 16, fontWeight: 700, background: "#fff" }} />
                 <span className="font-bold">番</span>
-                <button type="button" style={subBtn} onClick={() => setCond((c) => ({ ...c, no: 1 + Math.floor(Math.random() * venue.tickets) }))}>くじで引く</button>
+                <button type="button" style={subBtn} onClick={() => { setNoText(null); setCond((c) => ({ ...c, no: 1 + Math.floor(Math.random() * venue.tickets) })); }}>くじで引く</button>
               </div>
             </div>
             <div style={fieldGap}>
@@ -245,10 +258,11 @@ export default function BestPositionPage() {
             <div style={fieldGap}>
               <p className={label}>観客の並びの番号</p>
               <div className="flex items-center" style={{ gap: 8, marginTop: 6 }}>
-                <input type="number" inputMode="numeric" value={cond.seed} aria-label="観客の並びの番号"
-                  onChange={(e) => setCond((c) => ({ ...c, seed: Math.max(0, Math.min(999999, Math.round(Number(e.target.value)) || 0)) }))}
+                <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={6} value={seedText ?? String(cond.seed)} aria-label="観客の並びの番号"
+                  onChange={(e) => { const v = e.target.value.replace(/[^0-9]/g, ""); setSeedText(v); if (v) setCond((c) => ({ ...c, seed: Number(v) })); }}
+                  onBlur={() => setSeedText(null)}
                   style={{ width: 128, height: 48, padding: "0 0.8rem", fontSize: 16, fontWeight: 700, background: "#fff" }} />
-                <button type="button" style={subBtn} onClick={() => setCond((c) => ({ ...c, seed: newSeed() }))}>並びを変える</button>
+                <button type="button" style={subBtn} onClick={() => { setSeedText(null); setCond((c) => ({ ...c, seed: newSeed() })); }}>並びを変える</button>
               </div>
               <p className="text-sm text-secondary" style={{ marginTop: 6 }}>同じ番号なら、観客は同じ並びになります。</p>
             </div>
@@ -265,9 +279,9 @@ export default function BestPositionPage() {
             </p>
             <div style={{ marginTop: 8 }}>
               <TopMap venue={venue} occupied={occupied} selectable={shown >= preCount && !confirmed ? selectable : undefined} selected={spotId >= 0 ? spotId : undefined}
-                onPick={shown >= preCount && !confirmed ? (id) => setSpotId(id) : undefined} label="上から見た会場図" />
+                onPick={shown >= preCount && !confirmed ? (id) => setSpotId(id) : undefined} tint={tint} label="上から見た会場図" />
             </div>
-            <p className="text-xs text-secondary" style={{ marginTop: 4 }}>灰色 = 人がいる場所 / 白い枠 = 選べる空き / 黒 = 自分</p>
+            <p className="text-xs text-secondary" style={{ marginTop: 4 }}>色のついた四角 = 人がいる場所(色はその人の推しの衣装の色) / 白い枠 = 選べる空き / 黒 = 自分</p>
             {shown < preCount && <button type="button" style={{ ...subBtn, marginTop: 12 }} onClick={() => setShown(preCount)}>とばす</button>}
             {shown >= preCount && !confirmed && (
               <>

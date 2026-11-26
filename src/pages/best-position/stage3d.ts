@@ -475,5 +475,8 @@ export class StageView {
     this.targets.clear();
     this.blitMat.dispose();
     this.renderer.dispose();
+    // 画面から外れた後は、絵の土台(WebGL)をブラウザに返す。やり直しを重ねても溜まらないように
+    const r = this.renderer, cv = r.domElement;
+    setTimeout(() => { if (!cv.isConnected) r.forceContextLoss(); }, 0);
   }
 }
