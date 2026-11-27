@@ -3,9 +3,11 @@
 // 点数・「取れたはずの最良」・答え合わせの色地図・真後ろの人の見え具合は、全部ここを通す。
 import {
   ARM_FWD, ARM_R, HEAD_R, PHONE_H, PHONE_R, MEMBERS, MEMBER_HEIGHT, SHOULDER_DROP, TORSO_B,
-  armTopOf, memberPos, shoulderHalf,
+  memberPos, shoulderHalf,
 } from "./model.ts";
 import type { Box, Placed, Venue } from "./model.ts";
+import { bodyOfPerson, primsOf } from "./body.ts";
+import type { Body, Prims } from "./body.ts";
 
 /** 邪魔になる人ひとりぶんの形 */
 export interface Occ {
@@ -19,6 +21,10 @@ export interface Occ {
   armX: number;
   /** 上げた腕(スマホ)のてっぺんの高さ。上げていなければ 0 */
   armTop: number;
+  /** 観客と自分は、人型の素材に合わせた部品で当たりを見る(ステージ上の人形には無い) */
+  prims?: Prims;
+  /** 絵を描く係が読む、体の作り(関節の位置など) */
+  body?: Body;
 }
 
 export interface CamPose { x: number; y: number; z: number; yaw: number; pitch: number; zoom: number }
@@ -28,12 +34,21 @@ export interface P3 { x: number; y: number; z: number }
 export const TAN_V = 0.692;
 export const ASPECT = 9 / 16;
 
-export function personOcc(p: Placed, t: number): Occ {
-  const at = armTopOf(p, t);
+/** 体から、当たりを見る形を作る(x,z=立っている場所、y0=足元の高さ) */
+export function occOfBody(body: Body, x: number, y0: number, z: number): Occ {
   return {
-    x: p.x, z: p.z, y0: p.floorY, top: p.floorY + p.h, a: shoulderHalf(p.female),
-    armX: p.x + p.armSide * 0.1, armTop: at ? p.floorY + at : 0,
+    x, z, y0, top: y0 + body.h, a: shoulderHalf(body.sex === "female"),
+    armX: x + (body.phone ? body.phone.x : 0), armTop: body.phone ? y0 + body.phone.y : 0,
+    prims: primsOf(body, x, y0, z), body,
   };
+}
+const occCache = new WeakMap<Placed, Occ>();
+/** 観客1人ぶん。構えは曲の間じゅう変わらないので、同じ人の分は使い回す */
+export function personOcc(p: Placed, t: number): Occ {
+  void t;
+  let o = occCache.get(p);
+  if (!o) { o = occOfBody(bodyOfPerson(p), p.x, p.floorY, p.z); occCache.set(p, o); }
+  return o;
 }
 export function crowdOccs(placed: Placed[], t: number, skipSpotId = -1): Occ[] {
   const out: Occ[] = [];
@@ -91,6 +106,37 @@ function hitSphere(ox: number, oy: number, oz: number, dx: number, dy: number, d
   const qx = ox + dx * s - cx, qy = oy + dy * s - cy, qz = oz + dz * s - cz;
   return qx * qx + qy * qy + qz * qz < r * r;
 }
+// 線が、楕円の玉(中心 c・半径 r)に当たるか
+function hitEll(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number,
+  cx: number, cy: number, cz: number, rx: number, ry: number, rz: number): boolean {
+  return hitSphere(ox / rx, oy / ry, oz / rz, dx / rx, dy / ry, dz / rz, cx / rx, cy / ry, cz / rz, 1);
+}
+// 線が、両端の丸い棒(a→b・太さ r)に当たるか(2本の線分のいちばん近い所の距離で見る)
+function hitCap(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number,
+  ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number): boolean {
+  const ex = bx - ax, ey = by - ay, ez = bz - az;
+  const wx = ox - ax, wy = oy - ay, wz = oz - az;
+  const A = dx * dx + dy * dy + dz * dz, B = dx * ex + dy * ey + dz * ez, C = ex * ex + ey * ey + ez * ez;
+  const D = dx * wx + dy * wy + dz * wz, E = ex * wx + ey * wy + ez * wz;
+  const den = A * C - B * B;
+  let s = den > 1e-12 ? (B * E - C * D) / den : 0;
+  if (s < 0.002) s = 0.002; else if (s > 0.998) s = 0.998;
+  let u = C > 1e-12 ? (B * s + E) / C : 0;
+  if (u < 0) u = 0; else if (u > 1) u = 1;
+  s = (B * u - D) / A;
+  if (s < 0.002) s = 0.002; else if (s > 0.998) s = 0.998;
+  const qx = wx + dx * s - ex * u, qy = wy + dy * s - ey * u, qz = wz + dz * s - ez * u;
+  return qx * qx + qy * qy + qz * qz < r * r;
+}
+function hitPrims(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, p: Prims): 0 | 1 | 2 {
+  const e = p.ell, c = p.cyl, k = p.cap;
+  for (let i = 0; i < e.length; i += 6) if (hitEll(ox, oy, oz, dx, dy, dz, e[i], e[i + 1], e[i + 2], e[i + 3], e[i + 4], e[i + 5])) return 1;
+  for (let i = 0; i < c.length; i += 6) if (hitCyl(ox, oy, oz, dx, dy, dz, c[i], c[i + 1], c[i + 2], c[i + 3], c[i + 4], c[i + 5])) return 1;
+  for (let i = 0; i < k.length; i += 8) if (hitCap(ox, oy, oz, dx, dy, dz, k[i], k[i + 1], k[i + 2], k[i + 3], k[i + 4], k[i + 5], k[i + 6])) return k[i + 7] as 1 | 2;
+  const f = p.phone;
+  if (f && hitCyl(ox, oy, oz, dx, dy, dz, f[0], f[1], f[2], f[3], f[4], f[5])) return 2;
+  return 0;
+}
 function hitBox(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, b: Box): boolean {
   let t0 = 0.002, t1 = 0.998;
   const o = [ox, oy, oz], d = [dx, dy, dz], lo = [b.x0, b.y0, b.z0], hi = [b.x1, b.y1, b.z1];
@@ -115,7 +161,12 @@ export function hitOccs(o: P3, t: P3, occs: Occ[]): 0 | 1 | 2 {
     const s = l2 > 1e-9 ? ((c.x - o.x) * dx + (c.z - o.z) * dz) / l2 : 0;
     if (s < -0.1 || s > 1.1) continue;
     const lx = o.x + dx * s - c.x, lz = o.z + dz * s - c.z;
-    if (lx * lx + lz * lz > 0.16) continue;
+    if (lx * lx + lz * lz > 0.25) continue;
+    if (c.prims) {
+      const h = hitPrims(o.x, o.y, o.z, dx, dy, dz, c.prims);
+      if (h) return h;
+      continue;
+    }
     if (hitSphere(o.x, o.y, o.z, dx, dy, dz, c.x, c.top - HEAD_R, c.z, HEAD_R)) return 1;
     if (hitCyl(o.x, o.y, o.z, dx, dy, dz, c.x, c.z, c.a, TORSO_B, c.y0, c.top - SHOULDER_DROP)) return 1;
     if (c.armTop > 0 && (hitCyl(o.x, o.y, o.z, dx, dy, dz, c.armX, c.z - ARM_FWD, ARM_R, ARM_R, c.top - SHOULDER_DROP, c.armTop)
@@ -185,6 +236,21 @@ export function evalView(venue: Venue, pose: CamPose, pts: OshiPoints, occs: Occ
   const a = project(pose, pts.face[0]), b = project(pose, pts.body[3]);
   ev.size = a.depth > 0 && b.depth > 0 ? Math.abs(a.yn - b.yn) / 2 : 0;
   return ev;
+}
+
+/**
+ * 確認用。画面を W×H の画素に分け、画素ごとに「計算の上で観客に当たるか」を返す(1=当たる)。行は画面の下から上の順。
+ * 絵(stage3d の crowdMask)と突き合わせる。
+ */
+export function calcMask(pose: CamPose, occs: Occ[], W: number, H: number): Uint8Array {
+  const cam = { x: pose.x, y: pose.y, z: pose.z };
+  const out = new Uint8Array(W * H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const d = rayDir(pose, ((i + 0.5) / W) * 2 - 1, ((j + 0.5) / H) * 2 - 1);
+    const len = Math.hypot(d.x, d.y, d.z), reach = 60;
+    if (hitOccs(cam, { x: cam.x + (d.x / len) * reach, y: cam.y + (d.y / len) * reach, z: cam.z + (d.z / len) * reach }, occs)) out[j * W + i] = 1;
+  }
+  return out;
 }
 
 /** 画面の指定の範囲を格子で見て、手前の観客(near メートル以内。0 なら全部)で埋まっている割合を返す */

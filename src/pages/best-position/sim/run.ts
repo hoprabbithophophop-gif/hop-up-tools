@@ -1,7 +1,8 @@
 // 1曲ぶんの進行と採点。決まった刻みで進め、操作の記録から同じ場面を何度でも作り直せるようにする(見返し用)。
-import { ARM_FWD, MEMBER_HOME_X, SHOULDER_DROP, SONG_LEN } from "./model.ts";
+import { ARM_FWD, MEMBER_HOME_X, SONG_LEN } from "./model.ts";
 import type { Placed, Spot, Venue } from "./model.ts";
-import { aimAt, crowdOccs, dollOccs, evalView, focusCover, hitOccs, oshiPoints } from "./view.ts";
+import { aimAt, crowdOccs, dollOccs, evalView, focusCover, hitOccs, occOfBody, oshiPoints } from "./view.ts";
+import { bodyOfPlayer } from "./body.ts";
 import type { CamPose, Occ, ViewEval } from "./view.ts";
 
 export const TICK = 1 / 30;
@@ -43,9 +44,10 @@ export function camPos(setup: RunSetup, raise: number, step: number) {
 export function playerOcc(setup: RunSetup, raise: number, step: number): Occ {
   const knee = raise < KNEE_ZONE;
   const x = setup.spot.x + step * HALF_STEP;
-  const top = setup.spot.floorY + setup.h - (knee ? KNEE_DROP : 0);
-  const phoneTop = setup.spot.floorY + camHeight(setup.h, raise) + 0.08;
-  return { x, z: setup.spot.z, y0: setup.spot.floorY, top, a: 0.19, armX: x + 0.06, armTop: phoneTop > top - SHOULDER_DROP + 0.12 ? phoneTop : 0 };
+  // 膝を曲げた時は体ごと下がる(足元を床より下に置く形で表す)
+  const drop = knee ? KNEE_DROP : 0;
+  const body = bodyOfPlayer(setup.h, camHeight(setup.h, raise) + drop);
+  return occOfBody(body, x, setup.spot.floorY - drop, setup.spot.z);
 }
 /**
  * 真後ろの人が立つ場所。「後ろ」は、推しの基準の立ち位置を向いて立った時の背中側に半歩。

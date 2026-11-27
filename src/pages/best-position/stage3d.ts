@@ -1,9 +1,9 @@
 // 会場の絵を描く係(Three.js)。寸法は sim/ の計算と同じ値を使い、絵と計算がずれないようにする。
 import * as THREE from "three";
-import {
-  ARM_FWD, ARM_R, HEAD_R, MEMBERS, MEMBER_HEIGHT, PHONE_H, PHONE_R, SHOULDER_DROP, TORSO_B,
-  armTopOf, memberPos, shoulderHalf,
-} from "./sim/model";
+import { HEAD_R, MEMBERS, MEMBER_HEIGHT, SHOULDER_DROP, TORSO_B, memberPos } from "./sim/model";
+import { PHONE_H, PHONE_W, bodyOfPerson } from "./sim/body";
+import { OneBody, buildCrowd, hideInCrowd } from "./crowdMesh";
+import type { Crowd } from "./crowdMesh";
 import type { Placed, Venue } from "./sim/model";
 import { ASPECT, TAN_V } from "./sim/view";
 import type { CamPose, Occ } from "./sim/view";
@@ -15,8 +15,6 @@ export const MEMBER_COLOR_NAMES = ["赤", "青", "黄", "緑", "紫", "オレン
 export interface Fx { focusNear: number; grain: number }
 export interface Rect { x: number; y: number; w: number; h: number }
 
-const CLOTHES = [0x22252b, 0x3a3f4a, 0x1d2a44, 0x5b5f66, 0xd9d9d6, 0x8a7f6d, 0x2d3b2f, 0x6b2f3a, 0xbfc5cc];
-const HAIR = [0x16130f, 0x241a12, 0x3a2a1c, 0x1c1c1c, 0x4a3524];
 const SKIN = 0xe6c9ad;
 const NEAR_SPLIT = 2.4;
 /** スマホの6面。客席の後ろ側(＋z)を向く面だけ光る画面、ほかは黒い本体 */
@@ -46,13 +44,10 @@ export class StageView {
   private targets = new Map<string, THREE.WebGLRenderTarget>();
   private venue: Venue | null = null;
   private placed: Placed[] = [];
-  private heads: THREE.InstancedMesh | null = null;
-  private bodies: THREE.InstancedMesh | null = null;
-  private arms: THREE.InstancedMesh | null = null;
-  private grips: THREE.InstancedMesh | null = null;
+  private crowd: Crowd | null = null;
   private screens: THREE.InstancedMesh | null = null;
   private dolls: { root: THREE.Group; armL: THREE.Mesh; armR: THREE.Mesh }[] = [];
-  private me: { root: THREE.Group; head: THREE.Mesh; body: THREE.Mesh; arm: THREE.Mesh; grip: THREE.Mesh; screen: THREE.Mesh } | null = null;
+  private me: { root: THREE.Group; bodies: OneBody[]; screen: THREE.Mesh } | null = null;
   private world = new THREE.Group();
   private dummy = new THREE.Object3D();
   private zero = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -183,67 +178,37 @@ export class StageView {
       w.add(root);
       this.dolls.push({ root, armL, armR });
     }
-    // 観客(まとめて描く)
-    const n = placed.length;
-    const headG = new THREE.SphereGeometry(1, 12, 9);
-    const bodyG = new THREE.CylinderGeometry(1, 1, 1, 12);
-    bodyG.translate(0, 0.5, 0);
-    const armG = new THREE.CylinderGeometry(1, 1, 1, 8);
-    armG.translate(0, 0.5, 0);
-    this.heads = new THREE.InstancedMesh(headG, new THREE.MeshLambertMaterial(), n);
-    this.bodies = new THREE.InstancedMesh(bodyG, new THREE.MeshLambertMaterial(), n);
-    this.arms = new THREE.InstancedMesh(armG, new THREE.MeshLambertMaterial({ color: 0x4a4d55 }), n);
-    // 手(スマホの下半分を両手で持つ)と、スマホ(後ろの人から見える面が光る画面)
-    this.grips = new THREE.InstancedMesh(new THREE.BoxGeometry(PHONE_R * 2, PHONE_H * 0.5, 0.05), new THREE.MeshLambertMaterial({ color: SKIN }), n);
-    this.screens = new THREE.InstancedMesh(new THREE.BoxGeometry(0.085, PHONE_H, 0.014), phoneMats(), n);
-    const col = new THREE.Color();
-    for (let i = 0; i < n; i++) {
-      this.placeBody(i, true);
-      const p = placed[i];
-      this.heads.setColorAt(i, col.setHex(HAIR[Math.floor(p.tone * 997) % HAIR.length]));
-      this.bodies.setColorAt(i, col.setHex(CLOTHES[Math.floor(p.tone * 7919) % CLOTHES.length]));
-    }
-    for (const im of [this.heads, this.bodies, this.arms, this.grips, this.screens]) {
-      im.frustumCulled = false;
-      w.add(im);
-    }
+    // 観客(配布されている人型の素材。全員ぶんを1つの形にまとめて描く)
+    this.crowd = buildCrowd(placed);
+    w.add(this.crowd.mesh);
+    // スマホ(後ろの人から見える面が光る画面)
+    this.screens = new THREE.InstancedMesh(new THREE.BoxGeometry(PHONE_W, PHONE_H, 0.012), phoneMats(), placed.length);
+    this.screens.frustumCulled = false;
+    for (let i = 0; i < placed.length; i++) this.placePhone(i, true);
+    w.add(this.screens);
     // 自分の体(真後ろの人の画面にだけ出す)
-    const mk = (g: THREE.BufferGeometry, mat: THREE.Material) => new THREE.Mesh(g, mat);
     const meRoot = new THREE.Group();
-    const meHead = mk(new THREE.SphereGeometry(HEAD_R, 14, 10), lam(0x1c1c1c));
-    const meBodyG = new THREE.CylinderGeometry(1, 1, 1, 14);
-    meBodyG.translate(0, 0.5, 0);
-    const meBody = mk(meBodyG, lam(0x2b2e36));
-    const meArmG = new THREE.CylinderGeometry(1, 1, 1, 8);
-    meArmG.translate(0, 0.5, 0);
-    const meArm = mk(meArmG, lam(0x2b2e36));
-    const meGrip = mk(new THREE.BoxGeometry(PHONE_R * 2, PHONE_H * 0.5, 0.05), lam(SKIN));
-    const meScreen = new THREE.Mesh(new THREE.BoxGeometry(0.085, PHONE_H, 0.014), phoneMats());
-    meRoot.add(meHead, meBody, meArm, meGrip, meScreen);
+    const meBodies = [new OneBody("female"), new OneBody("male")];
+    const meScreen = new THREE.Mesh(new THREE.BoxGeometry(PHONE_W, PHONE_H, 0.012), phoneMats());
+    meRoot.add(meBodies[0].mesh, meBodies[1].mesh, meScreen);
     meRoot.visible = false;
     w.add(meRoot);
-    this.me = { root: meRoot, head: meHead, body: meBody, arm: meArm, grip: meGrip, screen: meScreen };
+    this.me = { root: meRoot, bodies: meBodies, screen: meScreen };
   }
 
-  private placeBody(i: number, show: boolean) {
+  private placePhone(i: number, show: boolean) {
     const p = this.placed[i];
-    if (!show) {
-      this.heads!.setMatrixAt(i, this.zero);
-      this.bodies!.setMatrixAt(i, this.zero);
-    } else {
+    const ph = show ? bodyOfPerson(p).phone : null;
+    if (!ph) this.screens!.setMatrixAt(i, this.zero);
+    else {
       const d = this.dummy;
       d.rotation.set(0, 0, 0);
-      d.position.set(p.x, p.floorY + p.h - HEAD_R, p.z);
-      d.scale.setScalar(HEAD_R);
+      d.scale.set(1, 1, 1);
+      d.position.set(p.x + ph.x, p.floorY + ph.y - PHONE_H / 2, p.z + ph.z);
       d.updateMatrix();
-      this.heads!.setMatrixAt(i, d.matrix);
-      d.position.set(p.x, p.floorY, p.z);
-      d.scale.set(shoulderHalf(p.female), p.h - SHOULDER_DROP, TORSO_B);
-      d.updateMatrix();
-      this.bodies!.setMatrixAt(i, d.matrix);
+      this.screens!.setMatrixAt(i, d.matrix);
     }
-    this.heads!.instanceMatrix.needsUpdate = true;
-    this.bodies!.instanceMatrix.needsUpdate = true;
+    this.screens!.instanceMatrix.needsUpdate = true;
   }
 
   private update(t: number, me: Occ | null, hideSpotId: number) {
@@ -256,57 +221,22 @@ export class StageView {
       d.armL.rotation.z = Math.PI - sw;
       d.armR.rotation.z = -(Math.PI - sw);
     }
-    const dm = this.dummy;
-    dm.rotation.set(0, 0, 0);
-    for (let i = 0; i < this.placed.length; i++) {
-      const p = this.placed[i];
-      const hidden = p.spotId === hideSpotId;
-      const at = hidden ? 0 : armTopOf(p, t);
-      if (!at) {
-        this.arms!.setMatrixAt(i, this.zero);
-        this.grips!.setMatrixAt(i, this.zero);
-        this.screens!.setMatrixAt(i, this.zero);
-        continue;
-      }
-      const ax = p.x + p.armSide * 0.1, az = p.z - ARM_FWD, sy = p.floorY + p.h - SHOULDER_DROP, top = p.floorY + at;
-      dm.position.set(ax, sy, az);
-      dm.scale.set(ARM_R, top - sy, ARM_R);
-      dm.updateMatrix();
-      this.arms!.setMatrixAt(i, dm.matrix);
-      dm.scale.set(1, 1, 1);
-      dm.position.set(ax, top - PHONE_H * 0.75, az);
-      dm.updateMatrix();
-      this.grips!.setMatrixAt(i, dm.matrix);
-      dm.position.set(ax, top - PHONE_H / 2, az + 0.058);
-      dm.updateMatrix();
-      this.screens!.setMatrixAt(i, dm.matrix);
-    }
-    this.arms!.instanceMatrix.needsUpdate = true;
-    this.grips!.instanceMatrix.needsUpdate = true;
-    this.screens!.instanceMatrix.needsUpdate = true;
     if (hideSpotId !== this.hiddenSpot) {
       for (let i = 0; i < this.placed.length; i++) {
-        const s = this.placed[i].spotId;
-        if (s === hideSpotId) this.placeBody(i, false);
-        else if (s === this.hiddenSpot) this.placeBody(i, true);
+        const sp = this.placed[i].spotId;
+        if (sp === hideSpotId) this.placePhone(i, false);
+        else if (sp === this.hiddenSpot) this.placePhone(i, true);
       }
+      hideInCrowd(this.crowd!, hideSpotId);
       this.hiddenSpot = hideSpotId;
     }
     const a = this.me!;
     a.root.visible = !!me;
     if (me) {
-      const sy = me.top - SHOULDER_DROP;
-      a.head.position.set(me.x, me.top - HEAD_R, me.z);
-      a.body.position.set(me.x, me.y0, me.z);
-      a.body.scale.set(me.a, sy - me.y0, TORSO_B);
-      const up = me.armTop > 0;
-      a.arm.visible = a.grip.visible = a.screen.visible = up;
-      if (up) {
-        a.arm.position.set(me.armX, sy, me.z - ARM_FWD);
-        a.arm.scale.set(ARM_R, me.armTop - sy, ARM_R);
-        a.grip.position.set(me.armX, me.armTop - PHONE_H * 0.75, me.z - ARM_FWD);
-        a.screen.position.set(me.armX, me.armTop - PHONE_H / 2, me.z - ARM_FWD + 0.058);
-      }
+      const b = me.body ?? null;
+      for (const ob of a.bodies) ob.update(b, me.x, me.y0, me.z);
+      a.screen.visible = !!(b && b.phone);
+      if (b && b.phone) a.screen.position.set(me.x + b.phone.x, me.y0 + b.phone.y - PHONE_H / 2, me.z + b.phone.z);
     }
   }
   private hiddenSpot = -1;
@@ -415,8 +345,11 @@ export class StageView {
       m.material = flat(c);
     });
     paint(this.world, 0x000000);
-    for (const im of [this.heads!, this.bodies!]) im.material = flat(0xff0000);
-    for (const im of [this.arms!, this.grips!, this.screens!]) im.material = flat(0xff00ff);
+    // 観客: 体=赤、上げている腕とスマホ=赤紫(頂点ごとの確認用の色に差し替えて描く)
+    const cg = this.crowd!.mesh.geometry;
+    cg.setAttribute("color", this.crowd!.probeColor);
+    this.crowd!.mesh.material = [new THREE.MeshBasicMaterial({ vertexColors: true })];
+    this.screens!.material = flat(0xff00ff);
     this.dolls.forEach((d, m) => d.root.traverse((x) => { if ((x as THREE.Mesh).isMesh) (x as THREE.Mesh).material = flat(m === this.oshi ? 0x00ff00 : 0x0000ff); }));
     if (this.me) this.me.root.traverse((x) => { if ((x as THREE.Mesh).isMesh) (x as THREE.Mesh).material = flat(0x00ffff); });
     const bg = this.scene.background;
@@ -432,6 +365,7 @@ export class StageView {
     r.setRenderTarget(null);
     this.scene.background = bg;
     for (const [m, mat, ic] of swaps) { m.material = mat; if (ic) (m as THREE.InstancedMesh).instanceColor = ic; }
+    cg.setAttribute("color", this.crowd!.color);
     const out = { crowd: 0, crowdLower: 0, arms: 0, oshi: 0, others: 0, me: 0, oshiTopRow: -1, oshiBottomRow: -1, crowdTopRow: -1 };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 4, R = px[i] > 127, G = px[i + 1] > 127, B = px[i + 2] > 127;
@@ -455,6 +389,49 @@ export class StageView {
       crowdTop: out.crowdTopRow / H,
     };
   }
+
+  /**
+   * 確認用。観客(と、渡されていれば自分の体)だけを描いて、画素ごとに「人がいるか」を返す(1=いる)。
+   * 計算側の当たりの形と、絵の形がずれていないかを突き合わせるために使う。行は画面の下から上の順。
+   */
+  crowdMask(t: number, pose: CamPose, me: Occ | null = null, hideSpotId = -1, W = 180, H = 320): Uint8Array {
+    const r = this.renderer;
+    this.update(t, me, hideSpotId);
+    const rt = this.target(W, H, false);
+    const keep = new Set<THREE.Object3D>([this.crowd!.mesh, this.screens!, this.me!.root]);
+    const hidden: THREE.Object3D[] = [];
+    for (const o of this.world.children) if (!keep.has(o) && o.visible) { o.visible = false; hidden.push(o); }
+    const cg = this.crowd!.mesh.geometry, cm = this.crowd!.mesh.material;
+    cg.setAttribute("color", this.crowd!.probeColor);
+    this.crowd!.mesh.material = [new THREE.MeshBasicMaterial({ vertexColors: true })];
+    const sm = this.screens!.material;
+    this.screens!.material = new THREE.MeshBasicMaterial({ color: 0xff00ff });
+    const meMats: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
+    this.me!.root.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh) { meMats.push([m, m.material]); m.material = new THREE.MeshBasicMaterial({ color: 0xff0000 }); } });
+    const bg = this.scene.background;
+    this.scene.background = new THREE.Color(0x000000);
+    r.setRenderTarget(rt);
+    r.setScissorTest(false);
+    r.setViewport(0, 0, W, H);
+    this.setCamera(pose, 0.05, 90);
+    r.clear();
+    r.render(this.scene, this.camera);
+    const px = new Uint8Array(W * H * 4);
+    r.readRenderTargetPixels(rt, 0, 0, W, H, px);
+    r.setRenderTarget(null);
+    this.scene.background = bg;
+    for (const o of hidden) o.visible = true;
+    cg.setAttribute("color", this.crowd!.color);
+    this.crowd!.mesh.material = cm;
+    this.screens!.material = sm;
+    for (const [m, mat] of meMats) m.material = mat;
+    const out = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) out[i] = px[i * 4] > 127 ? 1 : 0;
+    return out;
+  }
+
+  /** 確認用。観客の体の三角の数 */
+  get crowdTriangles(): number { return this.crowd ? this.crowd.triangles : 0; }
 
   private clearWorld() {
     this.world.traverse((o) => {

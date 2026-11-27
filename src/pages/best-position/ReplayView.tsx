@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SONG_LEN } from "./sim/model";
 import { TICK, behindPose, behindSkipSpot, playerOcc } from "./sim/run";
+import { calcMask, crowdOccs } from "./sim/view";
 import type { RunSetup } from "./sim/run";
 import { StageView } from "./stage3d";
 import { REC } from "./ShootView";
@@ -120,6 +121,23 @@ export default function ReplayView({ setup, rec }: Props) {
             const i = Math.min(rec.ticks - 1, Math.max(0, Math.floor(x / TICK))), o = i * REC;
             drawn = -1;
             return view.probe(i * TICK, behindPose(setup, i * TICK), playerOcc(setup, rec.frames[o + 8], rec.frames[o + 9]), skip);
+          },
+          // 絵と計算の突き合わせ(観客と自分の体が、同じ画素にあるか)
+          mismatch: (x: number, which: "mine" | "behind", zoom = 0) => {
+            const i = Math.min(rec.ticks - 1, Math.max(0, Math.floor(x / TICK))), o = i * REC, f = rec.frames, tt = i * TICK;
+            drawn = -1;
+            const W = 180, H = 320;
+            const me = which === "behind" ? playerOcc(setup, f[o + 8], f[o + 9]) : null;
+            const pose = which === "behind" ? behindPose(setup, tt) : { x: f[o], y: f[o + 1], z: f[o + 2], yaw: f[o + 3], pitch: f[o + 4], zoom: zoom || f[o + 5] };
+            const hide = which === "behind" ? skip : -1;
+            const a = view.crowdMask(tt, pose, me, hide, W, H);
+            const occs = crowdOccs(setup.placed, tt, hide);
+            if (me) occs.push(me);
+            const b = calcMask(pose, occs, W, H);
+            let both = 0, onlyDrawn = 0, onlyCalc = 0;
+            for (let k = 0; k < W * H; k++) { if (a[k] && b[k]) both++; else if (a[k]) onlyDrawn++; else if (b[k]) onlyCalc++; }
+            const n = W * H;
+            return { drawn: (both + onlyDrawn) / n, calc: (both + onlyCalc) / n, onlyDrawn: onlyDrawn / n, onlyCalc: onlyCalc / n, triangles: view.crowdTriangles, masks: zoom < 0 || which === "behind" ? [Array.from(a), Array.from(b)] : null };
           },
           probeMine: (x: number) => {
             const i = Math.min(rec.ticks - 1, Math.max(0, Math.floor(x / TICK))), o = i * REC, f = rec.frames;
