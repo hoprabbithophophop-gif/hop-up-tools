@@ -6,6 +6,7 @@
 // 動画は真ん中に固定（動画本体の上には何も描かない）。
 // 再生開始はハイ！テンションと同じ流儀: ユーザーのタップの中で同期的に play() を呼ぶ。
 import { useCallback, useEffect, useRef, useState } from "react";
+import IconCredit from "@/components/IconCredit";
 import YouTubePlayer, { type YouTubePlayerApi } from "../hi-tension/components/YouTubePlayer";
 import LoadingDots from "../hi-tension/components/LoadingDots";
 import { ARENA_BG, ALL_HI_MEMBERS } from "../hi-tension/data";
@@ -1304,7 +1305,7 @@ export default function HaiToDiamondPage() {
               <p style={{ margin: "0.2rem 0 0", fontSize: "0.75rem", color: "#777", textAlign: "center", lineHeight: 1.5, textShadow: "0 0 8px rgba(0,0,0,0.8)" }}>
                 楽曲・映像の著作権は権利者に帰属します。<br />
                 権利者からの申し出により直ちに公開を停止します。<br />
-                <span style={{ fontSize: "0.625rem", color: "#6b7076" }}>Gem icon by Font Awesome (CC BY 4.0)</span>
+                <span style={{ fontSize: "0.625rem", color: "#6b7076" }}><IconCredit label="Icon" /></span>
               </p>
             </>
           ) : null}

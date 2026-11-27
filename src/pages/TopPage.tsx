@@ -5,6 +5,7 @@ import FaIcon from "./hi-tension/components/FaIcon";
 import { faBullhorn, faGem } from "@fortawesome/free-solid-svg-icons";
 import ContactModal from "@/components/ContactModal";
 import NewsNoticeLink from "@/components/NewsNoticeLink";
+import IconCredit from "@/components/IconCredit";
 
 const TOOLS: { to: string; num: string; section: string; title: string; desc: string; wip?: boolean }[] = [
   {
@@ -133,7 +134,7 @@ export default function TopPage() {
              style={{ background: "transparent", border: "none", padding: 0, fontFamily: "inherit", cursor: "pointer", color: "#777", fontSize: "0.6875rem" }}>お問い合わせ</button>
         </div>
         <p style={{ fontSize: "0.625rem", color: "#c6c6c6", margin: "1.2rem 0 0" }}>
-          Icons: Font Awesome (CC BY 4.0) / Material Symbols by Google (Apache License 2.0)
+          <IconCredit label="Icons" material />
         </p>
       </footer>
 

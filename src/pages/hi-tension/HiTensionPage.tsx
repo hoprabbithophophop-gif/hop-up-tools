@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import IconCredit from "@/components/IconCredit";
 import { useNavigate, useLocation } from "react-router-dom";
 import HiTensionEntry from "./components/HiTensionEntry";
 import YouTubePlayer, { type YouTubePlayerApi } from "./components/YouTubePlayer";
@@ -1866,7 +1867,7 @@ export default function HiTensionPage() {
                 権利者からの申し出により直ちに公開を停止します。
                 {isLandscape ? " " : <br />}
                 <span style={{ fontSize: "0.5rem", color: "#999" }}>
-                  Hand icon by Font Awesome (CC BY 4.0)
+                  <IconCredit label="Icons" />
                 </span>
               </p>
             </div>
