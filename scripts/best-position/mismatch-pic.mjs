@@ -4,18 +4,19 @@ const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--ena
 const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
 await page.goto("http://localhost:5199/best-position", { waitUntil: "networkidle" });
 await page.waitForFunction(() => window.__bp?.page);
-await page.evaluate(() => window.__bp.page.setCond({ seed: 42, no: 200, venue: "mall", women: false, oshi: 0, hCm: 170 }));
+const cond = JSON.parse(process.env.BP_COND || "null") || { seed: 42, no: 200, venue: "mall", women: false, oshi: 0, hCm: 170 };
+await page.evaluate(([c, w]) => { window.__bp.page.setCond(c); window.__which = w; }, [cond, process.env.BP_WHICH || "behind"]);
 await page.getByRole("button", { name: "入場する" }).click();
 await page.getByRole("button", { name: "とばす" }).click().catch(() => {});
 await page.waitForTimeout(300);
 await page.getByRole("button", { name: process.argv[2] || "正面の後ろ" }).click();
 await page.getByRole("button", { name: "ここに立つ" }).click();
-await page.evaluate(() => { window.__bpAuto = { aim: true, speed: 60, zoom: 1, raise: 0.8 }; });
+await page.evaluate((r) => { window.__bpAuto = { aim: true, speed: 60, zoom: 1, raise: r }; }, +(process.env.BP_RAISE || 0.8));
 await page.getByRole("button", { name: "撮影をはじめる" }).click();
 await page.waitForFunction(() => window.__bp.page.phase === "result", null, { timeout: 120000 });
 await page.waitForFunction(() => window.__bp.replay);
 await page.evaluate(() => {
-  const m = window.__bp.replay.mismatch(40, "behind", 0).masks; window.__bp.replay.seek(40);
+  const m = window.__bp.replay.mismatch(5, window.__which, window.__which === "mine" ? -5 : 0).masks; window.__bp.replay.seek(5);
   const W = 180, H = 320, cv = document.createElement("canvas");
   cv.width = W; cv.height = H; cv.id = "diffpic"; cv.style.cssText = "position:fixed;left:0;top:0;width:360px;height:640px;z-index:9999;image-rendering:pixelated";
   const g = cv.getContext("2d"), im = g.createImageData(W, H);

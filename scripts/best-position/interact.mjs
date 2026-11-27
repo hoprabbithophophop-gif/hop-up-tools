@@ -31,7 +31,8 @@ async function open(browser, mode) {
 const pose = (page) => page.evaluate(() => { const f = window.__bp.shoot.frame(); return { yaw: f.pose.yaw, pitch: f.pose.pitch, zoom: f.pose.zoom, y: f.pose.y, x: f.pose.x, t: window.__bp.shoot.state().t, touch: window.__bp.shoot.state().touch }; });
 const tiltEvent = (page, alpha, beta, gamma) => page.evaluate(([a, b, g]) => window.dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: a, beta: b, gamma: g })), [alpha, beta, gamma]);
 
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+// 描き方: ふだんはパソコンの画像処理の部品(GPU)を使う。BP_SOFT=1 で、GPU を使わない描き方(遅い)にする
+const browser = await chromium.launch({ args: process.env.BP_SOFT ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] : ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] });
 
 // 1. 傾きを許可した時: 傾けると視界が動く
 {

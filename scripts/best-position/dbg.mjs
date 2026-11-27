@@ -1,0 +1,18 @@
+import { chromium } from "@playwright/test";
+const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
+await page.goto("http://localhost:5199/best-position", { waitUntil: "networkidle" });
+await page.waitForFunction(() => window.__bp?.page);
+await page.getByRole("button", { name: "入場する" }).click();
+await page.getByRole("button", { name: "とばす" }).click().catch(() => {});
+await page.waitForTimeout(200);
+await page.getByRole("button", { name: "正面の後ろ" }).click();
+await page.getByRole("button", { name: "ここに立つ" }).click();
+await page.getByRole("button", { name: "撮影をはじめる" }).click();
+await page.waitForFunction(() => window.__bp?.shoot?.frame(), null, { timeout: 15000 });
+const ab = await page.getByRole("slider", { name: "腕" }).boundingBox();
+console.log(ab, await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e.outerHTML.slice(0, 200); }, [ab.x + ab.width / 2, ab.y + 4]));
+await page.mouse.click(ab.x + ab.width / 2, ab.y + 4);
+await page.waitForTimeout(200);
+console.log(await page.evaluate(() => ({ raise: window.__bp.shoot.ctl.raise, y: window.__bp.shoot.frame().pose.y, fr: window.__bp.shoot.frame().angry })));
+await browser.close();

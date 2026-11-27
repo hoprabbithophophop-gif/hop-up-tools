@@ -128,7 +128,7 @@ export default function ReplayView({ setup, rec }: Props) {
             drawn = -1;
             const W = 180, H = 320;
             const me = which === "behind" ? playerOcc(setup, f[o + 8], f[o + 9]) : null;
-            const pose = which === "behind" ? behindPose(setup, tt) : { x: f[o], y: f[o + 1], z: f[o + 2], yaw: f[o + 3], pitch: f[o + 4], zoom: zoom || f[o + 5] };
+            const pose = which === "behind" ? behindPose(setup, tt) : { x: f[o], y: f[o + 1], z: f[o + 2], yaw: f[o + 3], pitch: f[o + 4], zoom: Math.abs(zoom) || f[o + 5] };
             const hide = which === "behind" ? skip : -1;
             const a = view.crowdMask(tt, pose, me, hide, W, H);
             const occs = crowdOccs(setup.placed, tt, hide);

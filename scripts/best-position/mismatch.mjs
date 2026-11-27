@@ -37,8 +37,8 @@ for (const c of cases) {
 rows.sort((a, b) => b.diff - a.diff);
 console.log(rows.slice(0, 12).map((r) => JSON.stringify(r)).join("\n"));
 const mean = (k) => rows.reduce((a, r) => a + r[k], 0) / rows.length;
-for (const w of ["mine", "behind"]) {
-  const g = rows.filter((r) => r.which === w);
+for (const w of ["mine1", "mine3", "mine5", "behind0"]) {
+  const g = rows.filter((r) => r.which + r.zoom === w);
   console.log(JSON.stringify({ which: w, scenes: g.length, over: g.filter((r) => r.diff > 0.05 || Math.abs(r.bias) > 0.025).length, worstDiff: Math.max(...g.map((r) => r.diff)), worstBias: g.reduce((a, r) => Math.abs(r.bias) > Math.abs(a) ? r.bias : a, 0), meanDiff: +(g.reduce((a, r) => a + r.diff, 0) / g.length).toFixed(3) }));
 }
 console.log(JSON.stringify({ scenes: rows.length, worstDiff: +worst.toFixed(3), worstBias: +worstBias.toFixed(3), meanDiff: +mean("diff").toFixed(3), meanBias: +mean("bias").toFixed(3), pass: worst <= 0.05 && Math.abs(worstBias) <= 0.025, errors }));

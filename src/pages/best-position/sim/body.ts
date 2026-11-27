@@ -15,6 +15,8 @@ export const PHONE_H = 0.16;
 export const PHONE_FWD = 0.28;
 /** 手の中心から指先までの長さ(身長を1として) */
 const HAND_LEN = 0.05;
+/** 手の当たりの玉の半径(身長を1として。手のひらの幅の半分より少し小さい)【仮】 */
+const HAND_R = 0.024;
 /** 素材の男性は肩が広めに作られているので、横幅を少し詰める【仮】 */
 const MALE_WIDTH = 0.92;
 
@@ -62,7 +64,7 @@ function bendArm(uj: number[], o: number, side: -1 | 1, tx: number, ty: number, 
   const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
   const hgt = Math.sqrt(Math.max(0, l1 * l1 - a * a));
   // ひじを逃がす向き(外・下・少し後ろ)から、腕の向きの成分を抜く
-  let px = side * 0.55, py = -1, pz = 0.25;
+  let px = side * 0.3, py = -1, pz = 0.2;
   const k = px * dx + py * dy + pz * dz;
   px -= k * dx; py -= k * dy; pz -= k * dz;
   const pl = Math.hypot(px, py, pz) || 1;
@@ -76,8 +78,9 @@ function bendArm(uj: number[], o: number, side: -1 | 1, tx: number, ty: number, 
 function holdPhone(b: Body, phoneX: number, phoneTop: number) {
   const { h, wk } = b;
   const gy = (phoneTop - PHONE_H * 0.72) / h, gz = (-PHONE_FWD + 0.025) / h;
-  bendArm(b.uj, 0, -1, (phoneX - PHONE_W * 0.55) / (h * wk), gy, gz);
-  bendArm(b.uj, 9, 1, (phoneX + PHONE_W * 0.55) / (h * wk), gy, gz);
+  // 手はスマホの左右の縁の外に置く(指が前腕の向きに伸びるので、内に寄せすぎると左右の手が交差する)
+  bendArm(b.uj, 0, -1, (phoneX - PHONE_W / 2 - 0.03) / (h * wk), gy, gz);
+  bendArm(b.uj, 9, 1, (phoneX + PHONE_W / 2 + 0.03) / (h * wk), gy, gz);
   b.up = [true, true];
   b.phone = { x: phoneX, y: phoneTop, z: -PHONE_FWD };
 }
@@ -143,9 +146,10 @@ export function primsOf(b: Body, x: number, y0: number, z: number): Prims {
     const S = P(0), E = P(3), H = P(6);
     cap.push(S[0], S[1], S[2], E[0], E[1], E[2], sh.rUp * h, kind);
     cap.push(E[0], E[1], E[2], H[0], H[1], H[2], sh.rLo * h, kind);
-    // 手(手の中心から指先へ、前腕の向きに伸ばす)
-    const fl = Math.hypot(H[0] - E[0], H[1] - E[1], H[2] - E[2]) || 1, hl = HAND_LEN * h / fl;
-    cap.push(H[0], H[1], H[2], H[0] + (H[0] - E[0]) * hl, H[1] + (H[1] - E[1]) * hl, H[2] + (H[2] - E[2]) * hl, sh.rHand * h, kind);
+    // 手は平たく、向きによって太くも細くも見える。中間の大きさの玉を、手の中心から少し指先寄りに置く
+    const fl = Math.hypot(H[0] - E[0], H[1] - E[1], H[2] - E[2]) || 1, hl = (HAND_LEN * 0.5 * h) / fl;
+    const hx = H[0] + (H[0] - E[0]) * hl, hy = H[1] + (H[1] - E[1]) * hl, hz = H[2] + (H[2] - E[2]) * hl;
+    cap.push(hx, hy, hz, hx, hy, hz, HAND_R * h, kind);
   }
   const ph = b.phone ? [x + b.phone.x, z + b.phone.z, PHONE_W / 2, 0.012, y0 + b.phone.y - PHONE_H, y0 + b.phone.y] : null;
   return { cyl, ell, cap, phone: ph };
