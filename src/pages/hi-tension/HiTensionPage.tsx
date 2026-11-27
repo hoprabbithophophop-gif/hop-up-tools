@@ -1867,7 +1867,7 @@ export default function HiTensionPage() {
                 権利者からの申し出により直ちに公開を停止します。
                 {isLandscape ? " " : <br />}
                 <span style={{ fontSize: "0.5rem", color: "#999" }}>
-                  <IconCredit label="Icons" />
+                  <IconCredit label="Icons" modified />
                 </span>
               </p>
             </div>
