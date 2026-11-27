@@ -24,7 +24,7 @@ const server = http.createServer((req, res) => {
 }).listen(5197);
 
 const out = { csp: (headers["Content-Security-Policy"] || "").slice(0, 60) + "…", errors: [], cspViolations: [] };
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const browser = await chromium.launch({ args: process.env.BP_SOFT ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] });
 const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
 page.on("pageerror", (e) => out.errors.push(String(e)));
 page.on("console", (m) => { const t = m.text(); if (/Content Security Policy|Refused to/i.test(t) && !/googlesyndication|doubleclick|adtrafficquality|google\.com|cloudflareinsights/.test(t)) out.cspViolations.push(t.slice(0, 200)); if (/context/i.test(t)) out.errors.push(t); });
