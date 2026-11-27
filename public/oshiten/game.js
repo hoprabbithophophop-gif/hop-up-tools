@@ -657,7 +657,17 @@ function stars(){const s=$('#stars');s.classList.remove('go');void s.offsetWidth
 const lineOf=(sel,ms)=>{let tok=0;return t=>{const el=$(sel),k=++tok;el.classList.remove('fade');phr(el,t||'');if(t)sleep(ms/SPEED).then(()=>{if(k!==tok)return;el.classList.add('fade');sleep(520).then(()=>{if(k===tok){phr(el,'');el.classList.remove('fade')}})})}};
 const inner=lineOf('#inner',4200),memo=lineOf('#memo',3200);
 let bubTok=0;
-async function bubble(t,el){const b=$('#bubble'),tok=++bubTok;phr(b,t);b.classList.remove('pop');void b.offsetWidth;b.classList.add('show','pop');const talk=el&&!t.startsWith('（');if(talk)el.classList.add('on');await sleep(Math.min(1600,300+t.length*70)/SPEED);if(el)el.classList.remove('on')}
+// 吹き出しは 話しかけてきた人の頭を起点に置く（縦に長い画面でも 返しの札から遠くならないように）。頭のてっぺんに少しだけ重ね、歩いている間も頭について行く。やめるボタンには重ねない
+const BUB_OVER=10;
+function bubPlace(b,el){const st=stage().getBoundingClientRect(),svg=el.querySelector('svg');if(!svg)return;
+  if(el._headY==null){try{el._headY=svg.getBBox().y}catch(e){return}}
+  const m=svg.getScreenCTM();if(!m)return;const r=svg.getBoundingClientRect(),hy=m.f+m.d*el._headY-st.top,hx=r.left+r.width/2-st.left;
+  const w=b.offsetWidth,h=b.offsetHeight,q=$('#quit').getBoundingClientRect();
+  let top=Math.max(8,hy+BUB_OVER-h),left=Math.min(Math.max(12,hx-w/2),st.width-12-w);
+  if(top<q.bottom-st.top+4)left=Math.max(left,Math.min(q.right-st.left+8,st.width-12-w));
+  b.style.left=left.toFixed(1)+'px';b.style.top=top.toFixed(1)+'px'}
+function bubFollow(b,el,tok){const f=()=>{if(tok!==bubTok||!el.isConnected)return;bubPlace(b,el);requestAnimationFrame(f)};f()}
+async function bubble(t,el){const b=$('#bubble'),tok=++bubTok;phr(b,t);if(el)bubFollow(b,el,tok);b.classList.remove('pop');void b.offsetWidth;b.classList.add('show','pop');const talk=el&&!t.startsWith('（');if(talk)el.classList.add('on');await sleep(Math.min(1600,300+t.length*70)/SPEED);if(el)el.classList.remove('on')}
 const bubbleOff=()=>{bubTok++;$('#bubble').classList.remove('show')};
 // むやみな連打：誰もいない所・振り終えた人・推し色でない人を続けて叩くと 挙動不審で少し怪しまれる
 const STRAY={t:[],cool:0};
