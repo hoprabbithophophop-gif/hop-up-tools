@@ -466,7 +466,7 @@ let PRE=null;
 const VOICE=['（拍手 鳴り止まない …え 目線が高い）','（手が細い 衣装の袖 …これ 推しのあの子の手だ）','（何て言えばいい 「中身ヲタクです」って？ 言えるわけない）','（何が起きてるのか分からないけど ここで騒いで中止にでもなったら 売上に影響が出てしまう！？）','（………やるしかない）'];
 const INTRO=[{t:'（拍手 鳴り止まない …え 目線が高い）'},{t:'（手が細い 衣装の袖 …これ あの子の手だ）'},{t:'（さっきまで客席の後ろの方で 叫んでたはずなのに）'},{t:'（夢か？ 夢だよな 昨日ほとんど寝てないし）'},{who:'メンバー',t:'（小声で）「…大丈夫？ ぼーっとしてる」'},{t:'（ウワーッ メンバーの顔がこんな近くに！？）'},{t:'「だ だいじょうぶ」'},{t:'（この声…この衣装…あの子だ！ リアルすぎる 夢じゃなくて 現実！？）'},{t:'（何て言えばいい 「中身ヲタクです」って？ 言えるわけない）'},{who:'スタッフ',t:'「このあとお見送り会を行います 参加券をお持ちの方はこちらにお並びくださーい！」'},{t:'（何が起きてるのか分からないけど ここで騒いで中止にでもなったら 売上に影響が出てしまう！？）'},{t:'（それに中止になったら TLで誕生日って言ってたあの人も 午後休の人も悲しんでしまう！）'},{t:'（………やるしかない）'}];
 const QUEUE=[{t:'（並んだ もう始まる）'},{who:'スタッフ',t:'「お客様 止まらず歩きながらでお願いしまーす！」'},{t:'（止まらないのか 1人あたり何秒だこれ）'},{t:'（あの子のお見送り 行った人はみんな「一人一人にまっすぐありがとうって言ってくれる」って言ってた）'},{demo:1,t:'（だったら 笑顔で返す ちゃんと言葉で返す 話に乗る あとは手を振る このへんか）'},{t:'（他推しの人にも 手くらいは振るよな あの子なら）'},{t:'（そういえばTLで「リリイベでメンカラ気づいてくれた！」「私も！」って流れてたな）'},{t:'（俺もメンカラT着てきたのに …今はあの子の衣装だ）'},{chip:1,t:'（自分の色の服の人がいたら 気づいてあげよう）'},{t:'（…とりあえず これで乗り切ろう）'}];
-const BUSTED=[{bg:'room',who:'マネージャー',t:'（控室のドアを閉めて）「…ねえ 今日 本当にあの子なの？」'},{t:'（え いや その …言えるわけない）'},{who:'マネージャー',t:'「答えて」'},{bg:'dark',t:'──ふっと 視界が揺れた'},{bg:'out',t:'（会場の外 …自分の手だ）'},{t:'数日経っても TLもニュースも 何も変わらなかった'},{t:'（あれは 何だったんだろう）'},{t:'スマホの中のあの子に聞いてみる 答えは返ってこない'}];
+const BUSTED=[{bg:'room',who:'マネージャー',t:'（控室のドアを閉めて）「…あの 今日 本当にご本人ですか？」'},{t:'（え いや その …言えるわけない）'},{who:'マネージャー',t:'「答えてください」'},{bg:'dark',t:'──ふっと 視界が揺れた'},{bg:'out',t:'（会場の外 …自分の手だ）'},{t:'数日経っても TLもニュースも 何も変わらなかった'},{t:'（あれは 何だったんだろう）'},{t:'スマホの中のあの子に聞いてみる 答えは返ってこない'}];
 const REQUEST=[{bg:'out',t:'（気がついたら モールの隅のベンチに座ってた 自分の手だ）'},{who:'推しの声',t:'「…おつかれさま 今日 代わってくれて ありがとう」'},{who:'推しの声',t:'「みんな 笑って帰ってくれてた」'},{who:'推しの声',t:'「あのね 私 人が多いと酔っちゃうの」'},{who:'推しの声',t:'「だから これからも お見送り 代わってくれないかな」'}];
 const SAY={軽:['かわいい〜〜！！','今日も最高でした！','衣装めっちゃ似合ってる','髪型かわいい！','おつかれさま〜！','ダンスきれっきれでした'],ネタ:['今日も顔が天才','結婚してください！','推しが尊くて無理','寿命のびました','視力よくなった気がする'],深:['ずっと支えにしてます','しんどい時 歌に救われました','人生変わりました 本当に','5年間ずっと好きです'],静:['（無言でぺこりと会釈）','（手を振って通る）','（照れて俯く）'],推し:['ずっと推してます','一番好きです！','推しててよかった','一生ついていきます'],CD:['CD10枚買いました！','新曲毎日聴いてます','今日のBメロの表情 最高でした','新曲の振り付け好きです'],感謝:['いつもありがとう！','元気もらってます','笑顔に助けられてます','出会ってくれてありがとう'],遠征:['夜行バスで来ました！','北海道から来ました','始発で来ました！','遠征してきました！'],記念:['今日が初めてです！','今日で10回目です','受験おわって来ました','就職決まりました！']};
 const NEWSAY=['は はじめまして…！','あの 初めて来ました','初めてなんですけど…','え えっと はじめまして'];
@@ -753,9 +753,9 @@ async function overSay(who,t){const o=$('#over');await say(o,$('#odlg'),who,t)}
 async function doBreak(){const o=$('#over');o.className='show';$('#ochoices').innerHTML='';inner('');memo('');
   await overSay('スタッフ','「一度止めまーす！」');
   const hot=G.sus>=40;$('#mgr').classList.add('glare');
-  await overSay('マネージャー',hot?'「…ねえ さっきから何回か いつもと違う 返し してるよね」':'「ねえ …今日なんか変じゃない？」');
-  $('#odlg').hidden=true;const c=await choose($('#ochoices'),[{t:'とぼける',v:'dodge'},{t:'ごまかす',v:'excuse'},{t:'黙る',v:'silence'}]);$('#odlg').hidden=false;G.breakChoice=c;
-  if(c==='silence'){addSus(10,'break');await overSay('マネージャー','「…黙るんだ。ふーん」')}else await overSay('マネージャー',hot?'「…そっか。お水 置いとくね あとで少し話そう」':'「そっか …お水 置いとくね」');
+  await overSay('マネージャー',hot?'「…あの さっきから何回か いつもと違う返しをしていますよね」':'「あの …今日 何かいつもと違いませんか？」');
+  $('#odlg').hidden=true;const c=await choose($('#ochoices'),[{t:'ごまかす',v:'excuse'},{t:'黙る',v:'silence'}]);$('#odlg').hidden=false;G.breakChoice=c;
+  if(c==='silence'){addSus(10,'break');await overSay('マネージャー','「…黙るんですね。分かりました」')}else await overSay('マネージャー',hot?'「…そうですか。お水 置いておきますね あとで少し話しましょう」':'「そうですか …お水 置いておきますね」');
   $('#mgr').classList.remove('glare');
   await overSay('','（冷たい …生き返る） 列は止まったままこっちを見てる');
   hands('two');await overSay('','（列の前の方の人たちが いっせいに手を振り返してくれた）');
@@ -841,7 +841,7 @@ async function runGame(total,o={}){const id=++runId;CLIP.tok++;SPEED=window.__sp
   // 終幕
   await sleep(500);queueOff();const busted=G.sus>=75;G.busted=busted;
   if(busted){if(!await story(BUSTED))return;return result(null)}
-  const line=G.sus>=40?'「おつかれさま。…今日ちょっといつもと違った気がするけど もしかして体調悪い？気づいてあげられなくてごめんね」':'「おつかれさま！ 今日すごく良かったよ」';
+  const line=G.sus>=40?'「おつかれさまでした。…今日は少しいつもと違った気がしますが もしかして体調が悪いですか？ 気づけなくてすみません」':'「おつかれさまでした！ 今日すごく良かったです」';
   if(!await story([{bg:'room',who:'マネージャー',t:line},{t:'（…バレてないよな）'},...REQUEST]))return;
   $('#sdlg .nx').hidden=true;const ans=await choose($('#schoices'),[{t:'引き受ける',v:'yes',pri:1},{t:'少し考えさせて',v:'later'}]);$('#sdlg .nx').hidden=false;if(id!==runId)return;
   result(ans)}
@@ -864,7 +864,9 @@ function result(ans){awake(false);show('result');const s=G.st,rows=[['見送っ�
 const fp=g=>g.alt&&g.per.alt&&!g.per.mc?g.per.alt:g.per.p;
 function hlPush(k,p,say){if(G&&!G.tut&&G.hl&&p&&G.hl.length<60)G.hl.push({k,p,say:String(say||''),seq:G.i+1})}
 const HLN={kids:'子どもが来てくれた',omai:'顔を覚えていた いつもの人',mc:'推しの色の服に気づけた',rep:'また来た人を覚えていた',good:'笑顔で帰ってくれた'};
-function pickHL(list){const ord=['kids','omai','mc','rep','good'],out=[];for(const k of ord){const x=list.find(y=>y.k===k);if(x)out.push(x);if(out.length>=3)break}
+// 子どもの場面は毎回かならず起きるので、ほかの名場面が3つに届かない時だけ入れる
+function pickHL(list){const ord=['omai','mc','rep','good'],out=[];for(const k of ord){const x=list.find(y=>y.k===k);if(x)out.push(x);if(out.length>=3)break}
+  for(const x of list){if(out.length>=3)break;if(x.k!=='kids'&&!out.includes(x))out.push(x)}
   for(const x of list){if(out.length>=3)break;if(!out.includes(x))out.push(x)}return out.sort((a,b)=>a.seq-b.seq)}
 function faceImg(p){const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="37 4 126 180" width="504" height="720"><style>${$('#pcss').textContent}</style>${person(p)}</svg>`;
   return new Promise(res=>{const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=504;c.height=720;c.getContext('2d').drawImage(im,0,0,504,720);res(c)}catch(e){res(null)}};im.onerror=()=>res(null);im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
