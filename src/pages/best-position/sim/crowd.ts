@@ -39,7 +39,8 @@ function makePerson(rng: () => number, no: number): Person {
     no, female, h, aim, oshi,
     womenArea: female && rng() < WOMEN_AREA_USE,
     films: rng() < FILM_RATIO,
-    armOff: -0.08 + rng() * 0.32,
+    // スマホは顔の前(てっぺんが あご の少し上〜頭のてっぺん)。現場でそうお願いされていて守られている(Hop の言葉 2026-11-27)
+    armOff: -0.14 + rng() * 0.14,
     armPhase: rng() * 6.283,
     armSide: rng() < 0.5 ? -1 : 1,
     vertical: false,
@@ -77,15 +78,19 @@ export function genCrowd(seed: number, venue: Venue): Crowd {
 }
 
 function cost(p: Person, s: Spot, venue: Venue): number {
+  // 優先入場では「前に行きたい」が誰にとっても一番強い(Hop の言葉 2026-11-27)。
+  // 1列ぶんの重みを 1 とし、左右の好みは全部足しても 2列ぶんに届かない大きさにする。
+  // 推しの立ち位置は数秒ごとに変わるので、推し側への寄りは弱い。
   const target = MEMBER_HOME_X[p.oshi] * 1.4;
-  const dx = Math.abs(s.x - target);
-  const noise = hash01(p.no * 131 + 7, s.id) * 0.5;
-  const ax = Math.abs(s.x);
+  const dx = Math.min(3, Math.abs(s.x - target));
+  const noise = hash01(p.no * 131 + 7, s.id) * 0.4;
+  const ax = Math.abs(s.x) / venue.areaHalfW; // 0=まん中 1=端
   // 最前列は誰にとっても特別(柵に手が届く・前に頭が無い)
   const rail = s.row === 0 ? -0.7 : 0;
-  if (p.aim === "front") return s.row * 0.8 + ax * 0.3 + dx * 0.3 + noise + rail;
-  if (p.aim === "oshi") return s.row * 0.3 + dx * 1.2 + ax * 0.1 + noise + rail;
-  return s.row * 0.25 + (venue.areaHalfW - Math.abs(s.x)) * 1.0 + noise;
+  if (p.aim === "front") return s.row + ax * 0.7 + dx * 0.2 + noise + rail;
+  if (p.aim === "oshi") return s.row + dx * 0.4 + ax * 0.2 + noise + rail;
+  // 端に寄る人も前には行く。同じ列なら端を選ぶ
+  return s.row + (1 - ax) * 1.4 + noise + rail;
 }
 
 export interface EntryResult {

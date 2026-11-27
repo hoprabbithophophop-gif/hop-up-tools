@@ -198,13 +198,10 @@ export const PHONE_H = 0.18;
 export const ARM_FWD = 0.14; // 腕は体より少しステージ側
 export function shoulderHalf(female: boolean): number { return female ? 0.18 : 0.2; }
 
-export const CHORUS: [number, number][] = [[22.5, 37.5], [60, 82.5]];
 /** その人が上げているスマホのてっぺんの高さ(床から)。上げていなければ 0 */
 export function armTopOf(p: Person, t: number): number {
   if (p.vertical) return p.h * 1.25;
   if (!p.films) return 0;
-  let boost = 0;
-  for (const [a, b] of CHORUS) if (t >= a && t < b) boost = 0.08;
-  const top = p.h + p.armOff + boost + 0.05 * Math.sin(t * 0.6 + p.armPhase);
-  return top > p.h - SHOULDER_DROP + 0.12 ? top : 0;
+  // 顔の前で構える。頭のてっぺんは越えない(揺れは 2cm)
+  return Math.min(p.h, p.h + p.armOff + 0.02 * Math.sin(t * 0.6 + p.armPhase));
 }

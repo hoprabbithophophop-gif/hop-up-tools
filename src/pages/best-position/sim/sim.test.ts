@@ -92,6 +92,23 @@ test("シナリオ1: 最前列が横に埋まる → 推しの立ち位置側に
   }
 });
 
+test("入場: 前に行きたい気持ちが一番強い。前に空きがあるのに2列以上後ろに立つ人はいない(Hop の言葉 2026-11-27)", () => {
+  for (const kind of ["mall", "livehouse"] as VenueKind[]) {
+    const venue = buildVenue(kind);
+    for (let seed = 1; seed <= 20; seed++) {
+      const order = simulateEntry(venue, genCrowd(seed, venue), NOBODY, -1).order;
+      const taken = new Set<number>();
+      // 同じ区分(女性限定エリアの中／外)で、空いている一番前の列
+      for (const o of order) {
+        const s = venue.spots[o.spotId];
+        const frontFree = Math.min(...venue.spots.filter((f) => f.zone === "floor" && f.women === s.women && !taken.has(f.id)).map((f) => f.row));
+        assert.ok(s.row - frontFree < 2, `${kind} 種${seed} ${o.no}番: ${s.row}列目に立ったが ${frontFree}列目が空いていた`);
+        taken.add(s.id);
+      }
+    }
+  }
+});
+
 test("出さない条件: 身長150cmで、どの番号・どの会場でも最良が0にならない", async () => {
   let min = 1, count = 0;
   for (const kind of ["mall", "livehouse"] as VenueKind[]) {
