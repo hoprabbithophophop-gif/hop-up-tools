@@ -49,10 +49,12 @@ test("同じ並びの番号なら、観客の並びは同じになる", () => {
   assert.notDeepEqual(a, d);
 });
 
-test("シナリオ1: 最前列が横に埋まる → 推しの立ち位置側に寄る → センター前が固まって端が残る", () => {
+// シナリオ1の読み方(2026-11-27 Hop 承認): 最前列から列ごとに埋まる。同じ列ではまん中が先で端が後。推し側への寄りは弱い。
+test("シナリオ1: 最前列が横に埋まる → 列ごとに後ろへ埋まる → 同じ列ではまん中が先で端が後(推し側への寄りは弱い)", () => {
   for (const kind of ["mall", "livehouse"] as VenueKind[]) {
     const venue = buildVenue(kind);
     const rows: string[] = [];
+    let ownSum = 0, rndSum = 0, rowPairs = 0, rowOk = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const crowd = genCrowd(seed, venue);
       const order = simulateEntry(venue, crowd, NOBODY, -1).order.map((o) => ({ s: venue.spots[o.spotId], p: crowd.people[o.no - 1] }));
@@ -61,34 +63,39 @@ test("シナリオ1: 最前列が横に埋まる → 推しの立ち位置側に
       const xs = first.map((e) => e.s.x);
       const span = (Math.max(...xs) - Math.min(...xs)) / (venue.areaHalfW * 2);
       const deep20 = order.slice(0, 20).filter((e) => e.s.row >= 3).length;
-      // (2) 21〜100人目: 推しの立ち位置側に寄る(自分の推しの立ち位置までの左右の距離が、でたらめに立った時より短い)
+      // (2) 推し側への寄り: 弱いが、でたらめよりは近い(20通りの平均で見る)
       const mid = order.slice(20, 100).filter((e) => e.p.aim !== "edge");
       const own = mid.reduce((a, e) => a + Math.abs(e.s.x - MEMBER_HOME_X[e.p.oshi] * 1.4), 0) / mid.length;
       const rnd = mid.reduce((a, e, i) => a + Math.abs(mid[(i * 7 + 3) % mid.length].s.x - MEMBER_HOME_X[e.p.oshi] * 1.4), 0) / mid.length;
-      // (3) 200人目: センター前は埋まり、端は空きが残る
-      const taken = new Set(order.slice(0, 200).map((e) => e.s.id));
-      const center = venue.spots.filter((s) => s.zone === "floor" && Math.abs(s.x) < 2.5 && s.row < 8 && !s.women);
-      const edge = venue.spots.filter((s) => s.zone === "floor" && (s.col < 3 || s.col >= venue.cols - 3) && s.row >= 4 && !s.women);
-      const cf = center.filter((s) => taken.has(s.id)).length / center.length;
-      const ef = edge.filter((s) => taken.has(s.id)).length / edge.length;
-      // 順番: 最前列が8割埋まる時点 < センター前が8割埋まる時点 < 端が8割埋まる時点
+      ownSum += own; rndSum += rnd;
       const when = (set: Spot[], frac: number) => {
         const ids = new Set(set.map((s) => s.id));
         let c = 0;
         for (let i = 0; i < order.length; i++) if (ids.has(order[i].s.id) && ++c >= frac * set.length) return i + 1;
         return Infinity;
       };
-      const frontRow = venue.spots.filter((s) => s.zone === "floor" && s.row === 0 && !s.women);
-      const tFront = when(frontRow, 0.8), tCenter = when(center, 0.8), tEdge = when(edge, 0.8);
-      rows.push(`${kind} 種${seed}: 最前列${first.length}/20人 幅${(span * 100).toFixed(0)}% 3列目以降${deep20}人 | 推しまでの距離 ${own.toFixed(2)}m(でたらめ ${rnd.toFixed(2)}m) | 200人目 センター前${(cf * 100).toFixed(0)}% 端${(ef * 100).toFixed(0)}% | 8割埋まる順 最前列${tFront}人目 センター前${tCenter}人目 端${tEdge}人目`);
+      // (3) 列ごとに後ろへ: r列目が8割埋まるのは、r+2列目が8割埋まるより先
+      // (4) 同じ列では、まん中の半分が8割埋まるのが、両端3つずつが8割埋まるより先
+      const line: string[] = [];
+      for (let r = 0; r <= 7; r++) {
+        const row = (rr: number) => venue.spots.filter((s) => s.zone === "floor" && s.row === rr && !s.women);
+        assert.ok(when(row(r), 0.8) < when(row(r + 2), 0.8), `${kind} 種${seed} ${r}列目より先に${r + 2}列目が埋まった`);
+        const center = row(r).filter((s) => Math.abs(s.x) < venue.areaHalfW * 0.5);
+        const edge = row(r).filter((s) => s.col >= venue.cols - 3 || (s.col < 3));
+        if (edge.length < 3) continue;
+        const tc = when(center, 0.8), te = when(edge, 0.8);
+        rowPairs++; if (tc < te) rowOk++;
+        if (r === 4) line.push(`5列目 まん中${tc}人目 端${te}人目`);
+      }
+      rows.push(`${kind} 種${seed}: 最前列${first.length}/20人 幅${(span * 100).toFixed(0)}% 3列目以降${deep20}人 | 推しまでの距離 ${own.toFixed(2)}m(でたらめ ${rnd.toFixed(2)}m) | ${line.join(" ")}`);
       assert.ok(first.length >= 10, `最前列 ${first.length}`);
       assert.ok(span >= 0.5, `幅 ${span}`);
       assert.ok(deep20 <= 2, `3列目以降 ${deep20}`);
-      assert.ok(own < rnd * 0.85, `寄り ${own} vs ${rnd}`);
-      assert.ok(cf >= 0.95 && ef <= 0.6, `センター前 ${cf} 端 ${ef}`);
-      assert.ok(tFront < tCenter && tCenter < tEdge, `順 ${tFront} ${tCenter} ${tEdge}`);
     }
     console.log(rows.slice(0, 3).join("\n"));
+    console.log(`${kind}: 推しまでの距離の平均 ${(ownSum / 20).toFixed(2)}m(でたらめ ${(rndSum / 20).toFixed(2)}m) / まん中が端より先に埋まった列 ${rowOk}/${rowPairs}`);
+    assert.ok(ownSum < rndSum, `寄り ${ownSum} vs ${rndSum}`);
+    assert.ok(rowOk >= rowPairs * 0.9, `まん中が先 ${rowOk}/${rowPairs}`);
   }
 });
 

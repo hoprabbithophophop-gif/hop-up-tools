@@ -33,7 +33,7 @@ function makePerson(rng: () => number, no: number): Person {
   for (let i = 0; i < MEMBERS; i++) { r -= OSHI_WEIGHT[i]; if (r < 0) { oshi = i; break; } }
   const a = rng();
   // 背が高い人は端に行きやすい(遠慮する)
-  const edgeP = h > 1.78 ? 0.5 : 0.12;
+  const edgeP = h > 1.78 ? 0.3 : 0.05;
   const aim: Aim = a < edgeP ? "edge" : a < edgeP + (1 - edgeP) * 0.47 ? "front" : "oshi";
   return {
     no, female, h, aim, oshi,
@@ -88,7 +88,7 @@ function cost(p: Person, s: Spot, venue: Venue): number {
   // 最前列は誰にとっても特別(柵に手が届く・前に頭が無い)
   const rail = s.row === 0 ? -0.7 : 0;
   if (p.aim === "front") return s.row + ax * 0.7 + dx * 0.2 + noise + rail;
-  if (p.aim === "oshi") return s.row + dx * 0.4 + ax * 0.2 + noise + rail;
+  if (p.aim === "oshi") return s.row + dx * 0.3 + ax * 0.5 + noise + rail;
   // 端に寄る人も前には行く。同じ列なら端を選ぶ
   return s.row + (1 - ax) * 1.4 + noise + rail;
 }
