@@ -368,8 +368,8 @@ const nearMC=c=>{if(!/^#[0-9a-f]{6}$/i.test(c||''))return false;const a=hsl(c),b
 // ほかのメンバーの色：題名の画面の8色のうち 選んでいない色（推し色に近い色は見分けにくいので除く）
 const otherMC=rnd=>{const O=MCS.map(x=>x[1]).filter(c=>c!==MC&&!nearMC(c));return O.length?O[Math.floor(rnd()*O.length)]:null};
 const otherTee=(p,rnd)=>{if(p.print&&CV.includes(p.cloth)){const c=otherMC(rnd);if(c){p.cloth=c;p.pc=lum(c)>.72?'#2B2B30':'#FFFFFF'}}if(CV.includes(p.inn)){const c=otherMC(rnd);if(c)p.inn=c}};
-// 推し色でない人のうち ほかの色の小物を付ける割合（acc）と バッジ無しの帽子をかぶる男性の割合（hat）【仮】
-const DEC={acc:.08,hat:.10};
+// 推し色でない人のうち ほかの色の小物を付ける割合（acc）と バッジ無しの帽子をかぶる男性の割合（hat）。少なめ・中・多めの3通りから 回ごとにくじ引きで決める
+const DECS=[{acc:.04,hat:.05},{acc:.08,hat:.10},{acc:.14,hat:.18}];
 function setMC(c){MC=c;const [h,s,l]=hsl(c),R=document.documentElement.style;R.setProperty('--mc',c);R.setProperty('--mc2',`hsl(${h} ${Math.round(s*85)}% 90%)`);{const n=parseInt(c.slice(1),16),lum=(.2126*(n>>16)+.7152*(n>>8&255)+.0722*(n&255))/255;R.setProperty('--mct',lum>.66?'#2B2540':'#fff');R.setProperty('--mcd',lum>.5?`hsl(${Math.round(h)} ${Math.round(s*100)}% 34%)`:c)}
   document.querySelectorAll('#hands path[data-mc]').forEach(p=>p.setAttribute('fill',c));store.set('oshiten_mc',c);document.querySelectorAll('#mcpick button').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
 // ---- タイトル演出（前のチャットでHopが「めっちゃいい」と言った15秒の演出をそのまま使う。変えたのは 700→300 と、はめ込みのための名前だけ）
@@ -557,7 +557,7 @@ function buildRun(total,seed){
   // 推し色でない人にも ほかのメンバーの色を混ぜる（帽子や小物を付けているだけでは 推し色の人と分からないようにする）
   // ・プリントTシャツの鮮やかな色は 題名の画面で選ばなかった色から選ぶ　・一部の人は ほかの色の小物を1つ付ける　・一部の男性は バッジ無しの帽子をかぶる
   // 顔を覚える遊びに関わる人（いつもの5人・特別な人・最後の人）には付けない。小物を付ける人の決まりは推し色の人と同じ（女性は若い人だけ）
-  {const rb=mul(seed+9191),HATC=['#2F3A56','#33383F','#8A8F96','#C9B89A'].filter(c=>!nearMC(c)),hc=()=>HATC[Math.floor(rb()*HATC.length)],hat=()=>rb()<.5?'cap':'beanie';
+  {const rb=mul(seed+9191),DEC=DECS[Math.floor(rb()*DECS.length)],HATC=['#2F3A56','#33383F','#8A8F96','#C9B89A'].filter(c=>!nearMC(c)),hc=()=>HATC[Math.floor(rb()*HATC.length)],hat=()=>rb()<.5?'cap':'beanie';
    [...people,last].forEach(x=>{if(x.mc)return;const p=x.p;otherTee(p,rb);if(x.feat||x.tl||x===last)return;const v=rb(),c=otherMC(rb);
      if(p.female){if(p.age==='y'&&c&&v<DEC.acc){p.acc=rb()<.5?'e':'h';p.accC=c}}
      else if(c&&v<DEC.acc){p.hat=hat();p.hatC=hc();p.acc='b';p.accC=c}
