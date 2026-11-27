@@ -219,17 +219,17 @@ function person(p){
   }
   if(p.flip)o.push(`</g>`);
   if(p.glasses){const gy=ye+.3, gw=p.ea*2+5.2;o.push(`<g fill="#fff" fill-opacity=".1" stroke="#2E2E36" stroke-width="${p.gsw||.95}"><rect x="${cx-p.ex-gw/2}" y="${gy-4.6}" width="${gw}" height="9" rx="${p.grx||3.4}"/><rect x="${cx+p.ex-gw/2}" y="${gy-4.6+p.asym}" width="${gw}" height="9" rx="${p.grx||3.4}"/><path d="M${cx-p.ex+gw/2},${gy-1.4} q${p.ex-gw/2},-1.6 ${2*p.ex-gw},${p.asym} M${cx-p.ex-gw/2},${gy-2} L${cx-cw-.6},${gy-2.8} M${cx+p.ex+gw/2},${gy-2+p.asym} L${cx+cw+.6},${gy-2.8}" fill="none"/></g>`)}
-  // 推し色の小物（1人に1つ）: h=髪留め / e=イヤリング / cap=キャップにバッジ / beanie=ニット帽にバッジ。暗い髪や帽子の上でも沈まないよう 白いふちを付ける
-  if(p.acc){const k=2.3,A=MC,AD=sh(MC,-.32),AL=sh(MC,.45),ey2=(ye+yn)/2+.5;
+  // 帽子（p.hat: cap=キャップ / beanie=ニット帽）と 小物（p.acc: h=髪留め / e=イヤリング / b=帽子のバッジ。1人に1つ）。小物の色は p.accC（無ければ推し色）。暗い髪や帽子の上でも沈まないよう 白いふちを付ける
+  if(p.hat||p.acc){const k=2.3,A=p.accC||MC,AD=sh(A,-.32),AL=sh(A,.45),ey2=(ye+yn)/2+.5;
     const dot=(x,y)=>`<circle cx="${R(x)}" cy="${R(y)}" r="${R(1.5*k+.55)}" fill="#fff" opacity=".92"/><circle cx="${R(x)}" cy="${R(y)}" r="${R(1.5*k)}" fill="${A}" stroke="${AD}" stroke-width=".45"/><circle cx="${R(x-.45*k)}" cy="${R(y-.5*k)}" r="${R(.42*k)}" fill="${AL}"/>`;
-    if(p.acc==='cap'){const HC=p.hatC||'#2F3A56',HD2=sh(HC,-.3),HL2=sh(HC,.14),yb=ye-18.5,V=`M${cx-cw*.98},${yb+.4} Q${cx},${yb-6.5} ${cx+cw*.98},${yb+.4} Q${cx+cw*.86},${yb+7} ${cx},${yb+7.6} Q${cx-cw*.86},${yb+7} ${cx-cw*.98},${yb+.4}Z`;
+    if(p.hat==='cap'){const HC=p.hatC||'#2F3A56',HD2=sh(HC,-.3),HL2=sh(HC,.14),yb=ye-18.5,V=`M${cx-cw*.98},${yb+.4} Q${cx},${yb-6.5} ${cx+cw*.98},${yb+.4} Q${cx+cw*.86},${yb+7} ${cx},${yb+7.6} Q${cx-cw*.86},${yb+7} ${cx-cw*.98},${yb+.4}Z`;
       o.push(`<path d="M${cx-cw-2.6},${yb} C${cx-cw-3.4},${top-15} ${cx-cw*.5},${top-17} ${cx},${top-17} C${cx+cw*.5},${top-17} ${cx+cw+3.4},${top-15} ${cx+cw+2.6},${yb}Z" fill="${HC}"/><path d="M${cx},${top-17} V${yb}" stroke="${HD2}" stroke-opacity=".5" stroke-width=".6"/><path d="M${cx-cw*.55},${top-15} Q${cx-cw*.62},${top} ${cx-cw*.6},${yb} M${cx+cw*.55},${top-15} Q${cx+cw*.62},${top} ${cx+cw*.6},${yb}" stroke="${HD2}" stroke-opacity=".35" stroke-width=".5" fill="none"/><ellipse cx="${cx-cw*.3}" cy="${top-9}" rx="9" ry="4" fill="${HL2}" opacity=".5" filter="url(#${u}b2)"/>`);
       o.push(`<path d="${V}" fill="#000" opacity=".28" transform="translate(0,2.2)" filter="url(#${u}b1)"/><path d="${V}" fill="${sh(HC,-.14)}"/><path d="M${cx-cw*.98},${yb+.4} Q${cx},${yb-6.5} ${cx+cw*.98},${yb+.4}" stroke="${HD2}" stroke-opacity=".6" stroke-width=".6" fill="none"/>`);
-      o.push(dot(cx-cw*.46,top-3.5))}
-    if(p.acc==='beanie'){const HC=p.hatC||'#8A8F96',HD2=sh(HC,-.3),yb=ye-15.5;let rib='';for(let x=-cw;x<=cw;x+=3.4)rib+=`M${R(cx+x)},${R(top-17+Math.abs(x)*.18)} L${R(cx+x*1.06)},${R(yb-8)} `;
+      if(p.acc==='b')o.push(dot(cx-cw*.46,top-3.5))}
+    if(p.hat==='beanie'){const HC=p.hatC||'#8A8F96',HD2=sh(HC,-.3),yb=ye-15.5;let rib='';for(let x=-cw;x<=cw;x+=3.4)rib+=`M${R(cx+x)},${R(top-17+Math.abs(x)*.18)} L${R(cx+x*1.06)},${R(yb-8)} `;
       o.push(`<path d="M${cx-cw-3.2},${yb} C${cx-cw-4.6},${top-15} ${cx-cw*.5},${top-18.5} ${cx},${top-18.5} C${cx+cw*.5},${top-18.5} ${cx+cw+4.6},${top-15} ${cx+cw+3.2},${yb} Q${cx},${yb-5.5} ${cx-cw-3.2},${yb}Z" fill="${HC}"/><defs><clipPath id="${u}hb"><path d="M${cx-cw-3.2},${yb} C${cx-cw-4.6},${top-15} ${cx-cw*.5},${top-18.5} ${cx},${top-18.5} C${cx+cw*.5},${top-18.5} ${cx+cw+4.6},${top-15} ${cx+cw+3.2},${yb}Z"/></clipPath></defs><path d="${rib}" stroke="${HD2}" stroke-opacity=".28" stroke-width=".7" fill="none" clip-path="url(#${u}hb)"/>`);
       o.push(`<path d="M${cx-cw-3.6},${yb+.4} Q${cx},${yb-5.2} ${cx+cw+3.6},${yb+.4} L${cx+cw+3.4},${yb-8} Q${cx},${yb-13.6} ${cx-cw-3.4},${yb-8}Z" fill="${sh(HC,-.1)}"/><path d="M${cx-cw-3.4},${yb-8} Q${cx},${yb-13.6} ${cx+cw+3.4},${yb-8}" stroke="${HD2}" stroke-opacity=".5" stroke-width=".6" fill="none"/>`);
-      o.push(dot(cx-cw*.5,yb-7.2))}
+      if(p.acc==='b')o.push(dot(cx-cw*.5,yb-7.2))}
     if(p.acc==='e')for(const sd of[-1,1])o.push(dot(cx+sd*(cw+1.2),ey2+5.6+1.5*k));
     if(p.acc==='h'){const hx=R(cx-cw*.80),hy=R(ye-12.5);o.push(`<g transform="rotate(-62 ${hx} ${hy})"><rect x="${R(hx-3.4*k-.55)}" y="${R(hy-k-.55)}" width="${R(6.8*k+1.1)}" height="${R(2*k+1.1)}" rx="${R(k+.55)}" fill="#fff" opacity=".92"/><rect x="${R(hx-3.4*k)}" y="${R(hy-k)}" width="${R(6.8*k)}" height="${R(2*k)}" rx="${R(k)}" fill="${A}" stroke="${AD}" stroke-width=".45"/><rect x="${R(hx-2.4*k)}" y="${R(hy-.6*k)}" width="${R(3*k)}" height="${R(.5*k)}" rx="${R(.25*k)}" fill="${AL}"/></g>`)}}
   o.push(`</g>`);
@@ -365,6 +365,11 @@ const MCS=[['ピンク','#E84C7A'],['赤','#E0353B'],['オレンジ','#F0862C'],
 let MC='#E84C7A';
 function hsl(hex){const n=parseInt(hex.slice(1),16),r=(n>>16)/255,gg=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,gg,b),mn=Math.min(r,gg,b),d=mx-mn,l=(mx+mn)/2;let h=0;if(d){h=mx===r?((gg-b)/d)%6:mx===gg?(b-r)/d+2:(r-gg)/d+4;h*=60;if(h<0)h+=360}return[h,d?d/(1-Math.abs(2*l-1)):0,l]}
 const nearMC=c=>{if(!/^#[0-9a-f]{6}$/i.test(c||''))return false;const a=hsl(c),b=hsl(MC);const dh=Math.min(Math.abs(a[0]-b[0]),360-Math.abs(a[0]-b[0]));return a[1]>.3&&a[2]>.25&&a[2]<.85&&dh<34};
+// ほかのメンバーの色：題名の画面の8色のうち 選んでいない色（推し色に近い色は見分けにくいので除く）
+const otherMC=rnd=>{const O=MCS.map(x=>x[1]).filter(c=>c!==MC&&!nearMC(c));return O.length?O[Math.floor(rnd()*O.length)]:null};
+const otherTee=(p,rnd)=>{if(p.print&&CV.includes(p.cloth)){const c=otherMC(rnd);if(c){p.cloth=c;p.pc=lum(c)>.72?'#2B2B30':'#FFFFFF'}}if(CV.includes(p.inn)){const c=otherMC(rnd);if(c)p.inn=c}};
+// 推し色でない人のうち ほかの色の小物を付ける割合（acc）と バッジ無しの帽子をかぶる男性の割合（hat）【仮】
+const DEC={acc:.08,hat:.10};
 function setMC(c){MC=c;const [h,s,l]=hsl(c),R=document.documentElement.style;R.setProperty('--mc',c);R.setProperty('--mc2',`hsl(${h} ${Math.round(s*85)}% 90%)`);{const n=parseInt(c.slice(1),16),lum=(.2126*(n>>16)+.7152*(n>>8&255)+.0722*(n&255))/255;R.setProperty('--mct',lum>.66?'#2B2540':'#fff');R.setProperty('--mcd',lum>.5?`hsl(${Math.round(h)} ${Math.round(s*100)}% 34%)`:c)}
   document.querySelectorAll('#hands path[data-mc]').forEach(p=>p.setAttribute('fill',c));store.set('oshiten_mc',c);document.querySelectorAll('#mcpick button').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
 // ---- タイトル演出（前のチャットでHopが「めっちゃいい」と言った15秒の演出をそのまま使う。変えたのは 700→300 と、はめ込みのための名前だけ）
@@ -546,9 +551,17 @@ function buildRun(total,seed){
    const ra=mul(seed+4242),HATC=['#2F3A56','#33383F','#8A8F96','#C9B89A'].filter(c=>!nearMC(c)),isAcc=out.map(()=>ra()<.4);
    if(out.length>=2){if(!isAcc.some(v=>v))isAcc[Math.floor(ra()*out.length)]=true;if(isAcc.every(v=>v))isAcc[Math.floor(ra()*out.length)]=false}
    out.forEach((x,xi)=>{x.mc=1;const p=x.p,open=['cardigan','blazer','check'].includes(p.top);
-     if(isAcc[xi]){if(p.female){p.acc=ra()<.5?'e':'h';x.ak=p.acc}else{p.acc=ra()<.5?'cap':'beanie';p.hatC=HATC[Math.floor(ra()*HATC.length)];x.ak='b'}return}
+     if(isAcc[xi]){if(p.female){p.acc=ra()<.5?'e':'h';x.ak=p.acc}else{p.hat=ra()<.5?'cap':'beanie';p.acc='b';p.hatC=HATC[Math.floor(ra()*HATC.length)];x.ak='b'}return}
      if(open?r()<.75:(p.age!=='y'&&r()<.35)){if(!open)Object.assign(p,p.female?{top:'cardigan',cloth:pick(['#F1EEE8','#D8D4CC','#6B7280','#2F3A56'])}:{top:'check',cloth:pick(['#3D4B63','#56705A','#5E7C9B','#7A5C48','#6C6A5C'].filter(c=>!nearMC(c)).concat('#6C6A5C')),c2:pick(['#F1EEE8','#2B2B30'])});Object.assign(p,{inn:MC,collarIn:0});x.mcIn=1}
      else Object.assign(p,{top:'tee',cloth:MC,pc:pcOf(MC),print:1+Math.floor(r()*6),short:1})})}
+  // 推し色でない人にも ほかのメンバーの色を混ぜる（帽子や小物を付けているだけでは 推し色の人と分からないようにする）
+  // ・プリントTシャツの鮮やかな色は 題名の画面で選ばなかった色から選ぶ　・一部の人は ほかの色の小物を1つ付ける　・一部の男性は バッジ無しの帽子をかぶる
+  // 顔を覚える遊びに関わる人（いつもの5人・特別な人・最後の人）には付けない。小物を付ける人の決まりは推し色の人と同じ（女性は若い人だけ）
+  {const rb=mul(seed+9191),HATC=['#2F3A56','#33383F','#8A8F96','#C9B89A'].filter(c=>!nearMC(c)),hc=()=>HATC[Math.floor(rb()*HATC.length)],hat=()=>rb()<.5?'cap':'beanie';
+   [...people,last].forEach(x=>{if(x.mc)return;const p=x.p;otherTee(p,rb);if(x.feat||x.tl||x===last)return;const v=rb(),c=otherMC(rb);
+     if(p.female){if(p.age==='y'&&c&&v<DEC.acc){p.acc=rb()<.5?'e':'h';p.accC=c}}
+     else if(c&&v<DEC.acc){p.hat=hat();p.hatC=hc();p.acc='b';p.accC=c}
+     else if(v<DEC.acc+DEC.hat){p.hat=hat();p.hatC=hc()}})}
   let firstE=true;const seenE=new Set();
   seq.forEach((g,i)=>{g.i=i;const per=g.per,p=per.p;
     if(g.lap>=3&&['cardigan','blazer','check'].includes(p.top)&&!per.mc&&!per.tl&&r()<.08){if(!per.alt)per.alt=Object.assign({},p,{top:'tee',cloth:p.inn&&p.inn!=='#F4F0EA'?p.inn:'#D8D4CC',print:0,short:1,collarIn:0});g.alt=1}
@@ -810,7 +823,7 @@ async function doKids(){const o=$('#over');const r=mul(G.seed+77);
 // 客は止めない。できなかったら 同じ種類の人がもう一度来る。この間は 怪しまれ度が上がらず、点数・名場面・振り返りにも入れない
 function setBtn(v){const c=$('#cards');if(v)c.dataset.has=v;else delete c.dataset.has}
 async function tutorial(id){const ok=()=>id===runId,st0=JSON.stringify(G.st),r=mul(G.seed+555),pick=a=>a[Math.floor(r()*a.length)];let n=Math.floor(r()*9000);
-  const P=(want)=>{let p;for(let k=0;k<200;k++){p=gen(70000+(n++));if(!want||want(p))break}if(nearMC(p.cloth))p.cloth='#6B7280';if(nearMC(p.inn))p.inn='#F4F0EA';return p};
+  const P=(want)=>{let p;for(let k=0;k<200;k++){p=gen(70000+(n++));if(!want||want(p))break}if(nearMC(p.cloth))p.cloth='#6B7280';if(nearMC(p.inn))p.inn='#F4F0EA';otherTee(p,r);return p};
   const flow=o=>{o=o||{};const g={per:{p:P(o.mc&&(p=>!(p.female&&p.age!=='y'))),layer:'new',mc:o.mc?1:0},lap:1,i:0,walk:o.walk};
     if(o.mc){const c=parseInt(MC.slice(1),16),lum=(.2126*(c>>16)+.7152*(c>>8&255)+.0722*(c&255))/255;Object.assign(g.per.p,{top:'tee',cloth:MC,pc:lum>.66?'#2B2540':'#FFFFFF',print:1,short:1,inn:0,collarIn:0})}return doFlow(g)};
   const rest=async()=>{flow();await sleep(1500/SPEED);if(!ok())return;flow();await sleep(1700/SPEED)};
