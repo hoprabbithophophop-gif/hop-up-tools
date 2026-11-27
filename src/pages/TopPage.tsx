@@ -30,6 +30,11 @@ const TOOLS: { to: string; num: string; section: string; title: string; desc: st
   },
 ];
 
+// クロスワードの中で使っているパズル（extension）と、お見送り会で一番する手を振る形（waving_hand）。
+// どちらも Material Symbols。上の段の Font Awesome と同じ塗りの重さに見えるよう、塗りつぶしの形で出す
+// Material Symbols は形の周りに余白があるので、上の段と同じ大きさに見えるよう一回り大きくし、はみ出した分を外の余白で戻す
+const symbolStyle = { fontSize: 43, margin: "-3.5px", color: "#191c1d", fontVariationSettings: "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24" } as const;
+
 export default function TopPage() {
   const [contactOpen, setContactOpen] = useState(false);
   useEffect(() => { document.title = "hop-up-tools"; }, []);
@@ -72,7 +77,8 @@ export default function TopPage() {
         )}
       </main>
 
-      <div style={{ display: "flex", justifyContent: "center", gap: "1.5rem", padding: "1.6rem 0 0.4rem" }}>
+      {/* 遊ぶ物のアイコン。5つを横一列にすると390pxで左右の余白が無くなるので、クロスワードから2行目にする（Hop 決定 2026-11-27） */}
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", columnGap: "1.5rem", rowGap: "0.4rem", padding: "1.6rem 0 0.4rem" }}>
         <Link
           to="/hi-tension"
           aria-label="ハイ！テンション Practice"
@@ -94,6 +100,22 @@ export default function TopPage() {
         >
           <FaIcon icon={faGem} size={36} color="#191c1d" />
         </Link>
+        <div style={{ flexBasis: "100%", height: 0 }} aria-hidden="true" />
+        <Link
+          to="/crossword"
+          aria-label="クロスワード"
+          style={{ display: "inline-flex", padding: "0.8rem", textDecoration: "none" }}
+        >
+          <span aria-hidden="true" className="material-symbols-outlined leading-none" style={symbolStyle}>extension</span>
+        </Link>
+        {/* 推し転は React の外の静的なページなので、Link でなく a で開く */}
+        <a
+          href="/oshiten/"
+          aria-label="推しに転生（一時的）したので、ヲタク知識でお見送り会300枚を乗り切る"
+          style={{ display: "inline-flex", padding: "0.8rem", textDecoration: "none" }}
+        >
+          <span aria-hidden="true" className="material-symbols-outlined leading-none" style={symbolStyle}>waving_hand</span>
+        </a>
       </div>
 
       {/* フッター */}
@@ -111,7 +133,7 @@ export default function TopPage() {
              style={{ background: "transparent", border: "none", padding: 0, fontFamily: "inherit", cursor: "pointer", color: "#777", fontSize: "0.6875rem" }}>お問い合わせ</button>
         </div>
         <p style={{ fontSize: "0.625rem", color: "#c6c6c6", margin: "1.2rem 0 0" }}>
-          Hand icon by Font Awesome (CC BY 4.0)
+          Icons: Font Awesome (CC BY 4.0) / Material Symbols by Google (Apache License 2.0)
         </p>
       </footer>
 
