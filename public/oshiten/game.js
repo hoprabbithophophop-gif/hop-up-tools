@@ -219,6 +219,19 @@ function person(p){
   }
   if(p.flip)o.push(`</g>`);
   if(p.glasses){const gy=ye+.3, gw=p.ea*2+5.2;o.push(`<g fill="#fff" fill-opacity=".1" stroke="#2E2E36" stroke-width="${p.gsw||.95}"><rect x="${cx-p.ex-gw/2}" y="${gy-4.6}" width="${gw}" height="9" rx="${p.grx||3.4}"/><rect x="${cx+p.ex-gw/2}" y="${gy-4.6+p.asym}" width="${gw}" height="9" rx="${p.grx||3.4}"/><path d="M${cx-p.ex+gw/2},${gy-1.4} q${p.ex-gw/2},-1.6 ${2*p.ex-gw},${p.asym} M${cx-p.ex-gw/2},${gy-2} L${cx-cw-.6},${gy-2.8} M${cx+p.ex+gw/2},${gy-2+p.asym} L${cx+cw+.6},${gy-2.8}" fill="none"/></g>`)}
+  // 推し色の小物（1人に1つ）: h=髪留め / e=イヤリング / cap=キャップにバッジ / beanie=ニット帽にバッジ。暗い髪や帽子の上でも沈まないよう 白いふちを付ける
+  if(p.acc){const k=2.3,A=MC,AD=sh(MC,-.32),AL=sh(MC,.45),ey2=(ye+yn)/2+.5;
+    const dot=(x,y)=>`<circle cx="${R(x)}" cy="${R(y)}" r="${R(1.5*k+.55)}" fill="#fff" opacity=".92"/><circle cx="${R(x)}" cy="${R(y)}" r="${R(1.5*k)}" fill="${A}" stroke="${AD}" stroke-width=".45"/><circle cx="${R(x-.45*k)}" cy="${R(y-.5*k)}" r="${R(.42*k)}" fill="${AL}"/>`;
+    if(p.acc==='cap'){const HC=p.hatC||'#2F3A56',HD2=sh(HC,-.3),HL2=sh(HC,.14),yb=ye-18.5,V=`M${cx-cw*.98},${yb+.4} Q${cx},${yb-6.5} ${cx+cw*.98},${yb+.4} Q${cx+cw*.86},${yb+7} ${cx},${yb+7.6} Q${cx-cw*.86},${yb+7} ${cx-cw*.98},${yb+.4}Z`;
+      o.push(`<path d="M${cx-cw-2.6},${yb} C${cx-cw-3.4},${top-15} ${cx-cw*.5},${top-17} ${cx},${top-17} C${cx+cw*.5},${top-17} ${cx+cw+3.4},${top-15} ${cx+cw+2.6},${yb}Z" fill="${HC}"/><path d="M${cx},${top-17} V${yb}" stroke="${HD2}" stroke-opacity=".5" stroke-width=".6"/><path d="M${cx-cw*.55},${top-15} Q${cx-cw*.62},${top} ${cx-cw*.6},${yb} M${cx+cw*.55},${top-15} Q${cx+cw*.62},${top} ${cx+cw*.6},${yb}" stroke="${HD2}" stroke-opacity=".35" stroke-width=".5" fill="none"/><ellipse cx="${cx-cw*.3}" cy="${top-9}" rx="9" ry="4" fill="${HL2}" opacity=".5" filter="url(#${u}b2)"/>`);
+      o.push(`<path d="${V}" fill="#000" opacity=".28" transform="translate(0,2.2)" filter="url(#${u}b1)"/><path d="${V}" fill="${sh(HC,-.14)}"/><path d="M${cx-cw*.98},${yb+.4} Q${cx},${yb-6.5} ${cx+cw*.98},${yb+.4}" stroke="${HD2}" stroke-opacity=".6" stroke-width=".6" fill="none"/>`);
+      o.push(dot(cx-cw*.46,top-3.5))}
+    if(p.acc==='beanie'){const HC=p.hatC||'#8A8F96',HD2=sh(HC,-.3),yb=ye-15.5;let rib='';for(let x=-cw;x<=cw;x+=3.4)rib+=`M${R(cx+x)},${R(top-17+Math.abs(x)*.18)} L${R(cx+x*1.06)},${R(yb-8)} `;
+      o.push(`<path d="M${cx-cw-3.2},${yb} C${cx-cw-4.6},${top-15} ${cx-cw*.5},${top-18.5} ${cx},${top-18.5} C${cx+cw*.5},${top-18.5} ${cx+cw+4.6},${top-15} ${cx+cw+3.2},${yb} Q${cx},${yb-5.5} ${cx-cw-3.2},${yb}Z" fill="${HC}"/><defs><clipPath id="${u}hb"><path d="M${cx-cw-3.2},${yb} C${cx-cw-4.6},${top-15} ${cx-cw*.5},${top-18.5} ${cx},${top-18.5} C${cx+cw*.5},${top-18.5} ${cx+cw+4.6},${top-15} ${cx+cw+3.2},${yb}Z"/></clipPath></defs><path d="${rib}" stroke="${HD2}" stroke-opacity=".28" stroke-width=".7" fill="none" clip-path="url(#${u}hb)"/>`);
+      o.push(`<path d="M${cx-cw-3.6},${yb+.4} Q${cx},${yb-5.2} ${cx+cw+3.6},${yb+.4} L${cx+cw+3.4},${yb-8} Q${cx},${yb-13.6} ${cx-cw-3.4},${yb-8}Z" fill="${sh(HC,-.1)}"/><path d="M${cx-cw-3.4},${yb-8} Q${cx},${yb-13.6} ${cx+cw+3.4},${yb-8}" stroke="${HD2}" stroke-opacity=".5" stroke-width=".6" fill="none"/>`);
+      o.push(dot(cx-cw*.5,yb-7.2))}
+    if(p.acc==='e')for(const sd of[-1,1])o.push(dot(cx+sd*(cw+1.2),ey2+5.6+1.5*k));
+    if(p.acc==='h'){const hx=R(cx-cw*.80),hy=R(ye-12.5);o.push(`<g transform="rotate(-62 ${hx} ${hy})"><rect x="${R(hx-3.4*k-.55)}" y="${R(hy-k-.55)}" width="${R(6.8*k+1.1)}" height="${R(2*k+1.1)}" rx="${R(k+.55)}" fill="#fff" opacity=".92"/><rect x="${R(hx-3.4*k)}" y="${R(hy-k)}" width="${R(6.8*k)}" height="${R(2*k)}" rx="${R(k)}" fill="${A}" stroke="${AD}" stroke-width=".45"/><rect x="${R(hx-2.4*k)}" y="${R(hy-.6*k)}" width="${R(3*k)}" height="${R(.5*k)}" rx="${R(.25*k)}" fill="${AL}"/></g>`)}}
   o.push(`</g>`);
   o.push(`</g></g>`);
   return o.join('');
@@ -528,7 +541,12 @@ function buildRun(total,seed){
    const cand=engPer.filter(x=>wMC(x)>0),nMC=Math.max(1,Math.round(nE*.12)),out=[];
    while(out.length<nMC&&cand.length){let t=0;cand.forEach(x=>t+=wMC(x));let v=r()*t,j=0;for(;j<cand.length-1;j++){if((v-=wMC(cand[j]))<0)break}out.push(cand.splice(j,1)[0])}
    const pcOf=c=>{const n=parseInt(c.slice(1),16);return(.2126*(n>>16)+.7152*(n>>8&255)+.0722*(n&255))/255>.66?'#2B2540':'#FFFFFF'};
-   out.forEach(x=>{x.mc=1;const p=x.p,open=['cardigan','blazer','check'].includes(p.top);
+   // 小物の人【仮：約4割】: 服は推し色にせず、小物を1つだけ付ける。女性は髪留めかイヤリング（半々）、男性は帽子にバッジ（キャップかニット帽）
+   // 推し色の人が2人以上いる回は 小物の人と服の人が必ず1人ずつは入る
+   const ra=mul(seed+4242),HATC=['#2F3A56','#33383F','#8A8F96','#C9B89A'].filter(c=>!nearMC(c)),isAcc=out.map(()=>ra()<.4);
+   if(out.length>=2){if(!isAcc.some(v=>v))isAcc[Math.floor(ra()*out.length)]=true;if(isAcc.every(v=>v))isAcc[Math.floor(ra()*out.length)]=false}
+   out.forEach((x,xi)=>{x.mc=1;const p=x.p,open=['cardigan','blazer','check'].includes(p.top);
+     if(isAcc[xi]){if(p.female){p.acc=ra()<.5?'e':'h';x.ak=p.acc}else{p.acc=ra()<.5?'cap':'beanie';p.hatC=HATC[Math.floor(ra()*HATC.length)];x.ak='b'}return}
      if(open?r()<.75:(p.age!=='y'&&r()<.35)){if(!open)Object.assign(p,p.female?{top:'cardigan',cloth:pick(['#F1EEE8','#D8D4CC','#6B7280','#2F3A56'])}:{top:'check',cloth:pick(['#3D4B63','#56705A','#5E7C9B','#7A5C48','#6C6A5C'].filter(c=>!nearMC(c)).concat('#6C6A5C')),c2:pick(['#F1EEE8','#2B2B30'])});Object.assign(p,{inn:MC,collarIn:0});x.mcIn=1}
      else Object.assign(p,{top:'tee',cloth:MC,pc:pcOf(MC),print:1+Math.floor(r()*6),short:1})})}
   let firstE=true;const seenE=new Set();
@@ -612,7 +630,8 @@ const stage=()=>$('#stage');
 function curX(el){return parseFloat(getComputedStyle(el).left)/el.parentElement.clientWidth*100}
 function move(el,from,to,ms,ease){if(from==null)from=curX(el);if(el._a)el._a.cancel();el.style.left=from+'%';const a=el.animate([{left:from+'%'},{left:to+'%'}],{duration:Math.max(1,ms/SPEED),easing:ease||'linear',fill:'forwards'});el._a=a;return a.finished.then(()=>{el.style.left=to+'%'},()=>{})}
 function spawn(g,cls){const el=document.createElement('div');el.className='fan vis '+(cls||'');const p=g.alt&&g.per.alt&&!g.per.mc?g.per.alt:g.per.p;for(const q in p.mvars)el.style.setProperty(q,p.mvars[q]);
-  if(g.per.mc){el.classList.add('mcp');const late=G&&g.i>G.run.N*.8;el.style.setProperty('--pulse',isEng(g)?(G.mcSeen?(late?.45:.75):1.7):(late?.3:.5))}
+  if(g.per.mc&&g.per.ak)el.classList.add('acc');  // 小物の人は光らせない（探す遊びにするため）。最初の「ここを押す」の輪は頭に出す
+  if(g.per.mc&&!g.per.ak){el.classList.add('mcp');const late=G&&g.i>G.run.N*.8;el.style.setProperty('--pulse',isEng(g)?(G.mcSeen?(late?.45:.75):1.7):(late?.3:.5))}
   el.innerHTML=`<div class="stp" style="--sp:${(.46+Math.random()*.16).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s"><svg viewBox="37 4 126 180" aria-hidden="true">${person(p)}</svg></div>`;if(g.per&&g.per.layer){const per=g.per;
     if(g.grp||g.tight||g.pm)el.classList.add('pal');
     else if(per.layer==='new'&&g.lap===1&&!per.tl)el.classList.add('shy');
@@ -646,7 +665,7 @@ function guide(key,t,card,stick){if(!G||G.guided[key])return;const el=$('#guide'
 const guideOff=()=>{gTok++;gCur=null;$('#guide').classList.remove('show');document.querySelectorAll('#cards .tip').forEach(x=>x.classList.remove('tip'));$('#cards').classList.remove('tipall')};
 window.__wave=()=>waveTap();
 function waveTap(){if(Q.cheerOK){const n=performance.now();if(!Q.cheer||n-Q.cheer>450)Q.cheer=n;if(G&&(!G.lastCheer||n-G.lastCheer>180)){G.lastCheer=n;G.cheerN=(G.cheerN||0)+1}}const f=FLOW.find(x=>!x.tapped);hands('two');if(f)f.wave();else if(!Q.cheerOK)stray()}
-function doFlow(g){const el=spawn(g);const mc=!!g.per.mc;G.st.flowTotal++;if(mc)G.st.mcTotal++;
+function doFlow(g){const el=spawn(g);const mc=!!g.per.mc,ak=akOf(g);G.st.flowTotal++;if(mc){G.st.mcTotal++;if(ak)G.st.acTotal++}
   const f={el,tapped:false,seen:false};FLOW.push(f);
   if(G.st.flowTotal===1){guide('tapP1','来てくれたよ！ 手を振ってあげて！')}else if(FLOW.length>=3)guide('one','一人ずつ振ってあげてね');
   f.wave=()=>{aim(el);if(G.tut&&gCur&&gCur.key==='tapP1')guideOff();if(!f.tapped){f.tapped=true;G.st.flowTap++;el.classList.add('waved');const sv=el.querySelector('svg');if(sv)sv.animate([{transform:'translateY(0)'},{transform:'translateY(-9px)'},{transform:'translateY(0)'}],{duration:340,easing:'ease-out'})}};
@@ -654,8 +673,8 @@ function doFlow(g){const el=spawn(g);const mc=!!g.per.mc;G.st.flowTotal++;if(mc)
   // 客を押す操作を教える：押すまで 最初の3人まで 客の上に指の印を出す
   if(!G.guided.tapP&&(G.fingN||0)<3&&!mc){G.fingN=(G.fingN||0)+1;el.insertAdjacentHTML('beforeend','<i class="fing" aria-hidden="true"><svg viewBox="0 0 60 72"><path d="M18 8a6 6 0 0 1 12 0v22l2-1a6 6 0 0 1 8 3l2-1a6 6 0 0 1 8 3l1 0a6 6 0 0 1 7 6v12c0 10-8 18-18 18h-6c-6 0-10-3-13-8L9 50a6 6 0 0 1 9-7V8z" fill="#fff" stroke="#2B2540" stroke-width="3" stroke-linejoin="round"/></svg></i>')}
   if(mc&&!G.mcRing){G.mcRing=1;el.classList.add('tapme')}
-  el._mcTap=mc;el._tap=()=>{if(!G.guided.tapP){G.guided.tapP=1;document.querySelectorAll('.fan .fing').forEach(x=>x.remove())}if(f.tapped&&(!mc||f.seen))stray();hands('two');f.wave();if(mc&&!f.seen){f.seen=true;if(G.tut)guideOff();el._mcTap=false;G.st.mcHit++;G.mcSeen=1;stars();hlPush('mc',fp(g),'（服を見たのに気づいて その場で小さく跳ねた）');el.classList.add('glad');el.querySelector('svg').animate([{transform:'translateY(0)'},{transform:'translateY(-14px)'},{transform:'translateY(0)'},{transform:'translateY(-8px)'},{transform:'translateY(0)'}],{duration:520,easing:'ease-out'});memo('（服を見たのに気づいて その場で小さく跳ねた）')}};
-  if(mc)guide('mc','私の色の服を着てくれてる！');
+  el._mcTap=mc;el._tap=()=>{if(!G.guided.tapP){G.guided.tapP=1;document.querySelectorAll('.fan .fing').forEach(x=>x.remove())}if(f.tapped&&(!mc||f.seen))stray();hands('two');f.wave();if(mc&&!f.seen){f.seen=true;if(G.tut)guideOff();el._mcTap=false;G.st.mcHit++;if(ak)G.st.acHit++;G.mcSeen=1;stars();hlPush('mc',fp(g),`（${mcThing(ak)}を見たのに気づいて その場で小さく跳ねた）`,ak);el.classList.add('glad');el.querySelector('svg').animate([{transform:'translateY(0)'},{transform:'translateY(-14px)'},{transform:'translateY(0)'},{transform:'translateY(-8px)'},{transform:'translateY(0)'}],{duration:520,easing:'ease-out'});memo(`（${mcThing(ak)}を見たのに気づいて その場で小さく跳ねた）`)}};
+  if(mc)guide('mc'+ak,mcVoice(ak));
   return move(el,112,-42,g.walk||1900).then(()=>{const k=FLOW.indexOf(f);if(k>=0)FLOW.splice(k,1);if(!f.tapped&&!f.ex)G.st.flowMiss++;el.remove()})}
 // 列の間隔：等間隔にしない。数人が詰まって来る／ふっと空く／ふつう、を混ぜる
 function gapMaker(seed){const r=mul(seed+991);let left=0,kind='n';return late=>{if(left<=0){const x=r();kind=x<.38?'b':x<.6?'l':'n';left=kind==='b'?2+Math.floor(r()*4):kind==='l'?1:1+Math.floor(r()*3)}left--;
@@ -669,7 +688,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
   const g0=gTok;gStick=1;
   if(e.tg){G.guided[e.tg[0]]=0;guide(e.tg[0],e.tg[1],e.tg[2],1)}
   else if(e.first)guide('eng','話しかけられたら 返してあげて！','all');
-  else if(e.hasMC)guide('mc','私の色の服を着てくれてる！');
+  else if(e.hasMC)guide('mc'+akOf(g),mcVoice(akOf(g)));
   else if(e.staller)guide('stall','止まる人は スタッフさんに任せてね');
   else if(e.ann)guide('rep','また来てくれた人だよ 覚えてるって伝えて','k');
   else if(e.kind==='grp')guide('grp','連れの子たちとは 一緒に盛り上がって！','n');
@@ -679,16 +698,16 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
   else if(e.silent)guide('sil','緊張してる人には にっこりしてあげて','s');
   else if(e.tone==='感謝'||e.tone==='推し')guide('listen','気持ちは 最後まで聞いてあげて','l');
   else if(e.tone==='CD'||e.tone==='遠征'||e.tone==='記念')guide('info','教えてくれたことに 言葉で返してあげて','k');
-  gStick=0;const gNew=gTok!==g0;G.st.engTotal++;if(e.ann)G.st.repeatTotal++;if(e.hasMC)G.st.mcTotal++;if(g.per.feat)G.st.omaiTotal++;
+  gStick=0;const gNew=gTok!==g0;G.st.engTotal++;if(e.ann)G.st.repeatTotal++;if(e.hasMC){G.st.mcTotal++;if(akOf(g))G.st.acTotal++}if(g.per.feat)G.st.omaiTotal++;
   G.waveRes=null;memo('');inner('');
   let mv=null;if(e.staller)await move(el,112,62,e.approach,'ease-out');else{mv=move(el,112,-6,e.approach+e.windowMs).then(()=>null);el.classList.add('cling');await sleep(230/SPEED)}
   bubble(e.say,el);if(!gNew)$('#guide').classList.remove('show');inner(e.inner);
   $('#wave .hint').classList.remove('show');{const cd=$('#cards');cd.classList.add('show','arm');sleep(300).then(()=>cd.classList.remove('arm'))}FLOW.forEach(f=>f.ex=1);
   let res;const pickP=new Promise(r=>res=r);G.cardRes=v=>res(v);el.style.cursor='pointer';if(e.hasMC&&!G.mcRing2){G.mcRing2=1;el.classList.add('tapme')}el._mcTap=!!e.hasMC;let seenMC=false;
   // 推し色の服を押しても その人は流れていかない。喜ぶ間だけ足が止まり、そのあと返し方も選べる
-  el._tap=()=>{if(!e.hasMC||seenMC){stray();return}seenMC=true;el._mcTap=false;el.classList.remove('tapme');G.st.mcHit++;G.mcSeen=1;hands('two');aim(el);stars();el.classList.add('glad');
+  el._tap=()=>{if(!e.hasMC||seenMC){stray();return}seenMC=true;el._mcTap=false;el.classList.remove('tapme');G.st.mcHit++;if(akOf(g))G.st.acHit++;G.mcSeen=1;hands('two');aim(el);stars();el.classList.add('glad');
     const sv=el.querySelector('svg');if(sv)sv.animate([{transform:'translateY(0)'},{transform:'translateY(-14px)'},{transform:'translateY(0)'},{transform:'translateY(-8px)'},{transform:'translateY(0)'}],{duration:520,easing:'ease-out'});
-    memo('（服を見たら 口を覆って喜んだ）');const a=el._a;if(a&&mv){try{a.pause()}catch(_){}sleep(1000/SPEED).then(()=>{if(el._a===a&&a.playState==='paused'&&!PAUSED)try{a.play()}catch(_){}})}};
+    memo(`（${mcThing(akOf(g))}を見たら 口を覆って喜んだ）`);const a=el._a;if(a&&mv){try{a.pause()}catch(_){}sleep(1000/SPEED).then(()=>{if(el._a===a&&a.playState==='paused'&&!PAUSED)try{a.play()}catch(_){}})}};
   let choice=null;
   if(e.staller){const t0=performance.now();let told=false;
     for(let kk=0;kk<Math.round(32/SPEED);kk++){const v=await Promise.race([pickP.then(x=>x),sleep(120).then(()=>null)]);if(v&&!told){told=true;bubble('──それでね 去年の秋のあの現場が最後で──',el)}}
@@ -699,7 +718,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
   G.cardRes=null;el._tap=null;el._mcTap=false;$('#cards').classList.remove('show');if(gNew)guideOff();decided();
   const cast=g.per.layer==='cast';let out,txt;
   if(e.hasMC)G.mcSeen=1;
-  if(choice===null&&seenMC){G.st.good++;out='good';txt='（服を見たら 口を覆って喜んだ）'}
+  if(choice===null&&seenMC){G.st.good++;out='good';txt=`（${mcThing(akOf(g))}を見たら 口を覆って喜んだ）`}
   else if(choice===null){G.st.pass++;txt='（目が合わないまま行っちゃった）';out='pass'}
   
   else{const v=e.kind==='cast'?{s:1,k:1,n:2,l:1}[choice]:e.kind==='new'?{s:2,k:0,n:1,l:1}[choice]:e.kind==='grp'?{s:1,k:0,n:2,l:0}[choice]:TBL[e.tone][choice];
@@ -717,7 +736,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
     if(g.per.feat&&choice==='k'){if(out==='bad')G.st.mismatch--;else if(out==='neutral')G.st.neutral--;if(out!=='good')G.st.good++;out='good';G.st.omai++;stars();txt='（「覚えてくれてる…！？」って振り返った）';if(!G.toldOmai){G.toldOmai=1;setTimeout(()=>inner('（顔を覚えててよかった）'),500)}}
     if(out==='good'&&!unlike){G.streak++;if(G.streak%3===0)addSus(-2,'good-streak')}else G.streak=0;
     if(g.per.tl&&choice==='k'&&!e.repeat){txt='（「え なんで知って…」と固まった）'}}
-  if(seenMC)hlPush('mc',fp(g),e.say);else if(g.per.feat&&choice==='k')hlPush('omai',fp(g),e.say);else if(e.ann&&choice==='k')hlPush('rep',fp(g),e.say);else if(out==='good')hlPush('good',fp(g),e.say);
+  if(seenMC)hlPush('mc',fp(g),e.say,akOf(g));else if(g.per.feat&&choice==='k')hlPush('omai',fp(g),e.say);else if(e.ann&&choice==='k')hlPush('rep',fp(g),e.say);else if(out==='good')hlPush('good',fp(g),e.say);
   {const b=bestOf(seenMC?Object.assign({},e,{hasMC:false}):e,g);const miss=out==='bad'||out==='pass'||(e.hasMC&&!seenMC)||(e.ann&&choice!=='k'&&choice!==null);
    if(miss&&!G.tut)G.rev.push({p:g.alt&&g.per.alt&&!g.per.mc?g.per.alt:g.per.p,seq:g.i+1,say:e.say,choice,best:b.best,why:b.why})}
   memo(txt);if(e.first&&!G.tutDone)inner('（今ので合ってた？ 顔を見るしかない）');
@@ -819,7 +838,7 @@ async function tutorial(id){const ok=()=>id===runId,st0=JSON.stringify(G.st),r=m
 async function runGame(total,o={}){const id=++runId;CLIP.tok++;SPEED=window.__speed||1;
   const seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0;
   let run0,ready;if(PRE&&PRE.total===total){run0=PRE.run;ready=PRE.ready;PRE=null}else{run0=buildRun(total,seed);Q.ppl.clear();Q.spr.clear();setLine(run0,-1);ready=Promise.all(run0.seq.map(x=>sprite(x.per)))}
-  G={id,seed,total,hl:[],guided:o.skipIntro&&G&&G.guided?{...G.guided}:{},rev:[],run:run0,i:0,sus:0,susMax:0,log:[],recent:[],streak:0,mcSeen:0,st:{good:0,neutral:0,mismatch:0,pass:0,pushed:0,omai:0,omaiTotal:0,mcHit:0,mcTotal:0,flowTap:0,flowMiss:0,flowTotal:0,repeatHit:0,repeatTotal:0,engTotal:0}};
+  G={id,seed,total,hl:[],guided:o.skipIntro&&G&&G.guided?{...G.guided}:{},rev:[],run:run0,i:0,sus:0,susMax:0,log:[],recent:[],streak:0,mcSeen:0,st:{good:0,neutral:0,mismatch:0,pass:0,pushed:0,omai:0,omaiTotal:0,mcHit:0,mcTotal:0,acHit:0,acTotal:0,flowTap:0,flowMiss:0,flowTotal:0,repeatHit:0,repeatTotal:0,engTotal:0}};
   window.__G=G;FLOW.length=0;awake(true);histPush();G.tut=!o.skipIntro&&(window.__tut!=null?!!window.__tut:!store.get('oshiten_tut'))?1:0;setBtn(G.tut?'s':null);store.set('oshiten_seen','1');
   setLine(run0,-1);queueOn($('#qcv'));
   show('main');stage().querySelectorAll('.fan').forEach(e=>e.remove());bubbleOff();inner('');memo('');$('#cards').classList.remove('show');$('#over').className='';$("#wave .hint").classList.toggle("show",!!o.skipIntro);clkStart(o.skipIntro?50:30);
@@ -845,14 +864,18 @@ async function runGame(total,o={}){const id=++runId;CLIP.tok++;SPEED=window.__sp
   if(!await story([{bg:'room',who:'マネージャー',t:line},{t:'（…バレてないよな）'},...REQUEST]))return;
   $('#sdlg .nx').hidden=true;const ans=await choose($('#schoices'),[{t:'引き受ける',v:'yes',pri:1},{t:'少し考えさせて',v:'later'}]);$('#sdlg .nx').hidden=false;if(id!==runId)return;
   result(ans)}
-const CARD={s:'笑顔',k:'個別',n:'ノリ',l:'聞く',mc:'服をタップ'};
-function bestOf(e,g){if(e.hasMC)return{best:['mc'],why:'推しの色の服を着ていた'};if(e.ann)return{best:['k'],why:'さっきも来てくれた人'};
+const CARD={s:'笑顔',k:'個別',n:'ノリ',l:'聞く',mc:'服をタップ',mch:'髪留めをタップ',mce:'イヤリングをタップ',mcb:'バッジをタップ'};
+// 推し色の小物：服の文の「服」を その人が付けている物の名前に入れ替える（ak: ''=服 / h=髪留め / e=イヤリング / b=バッジ）
+const ACN={h:'髪留め',e:'イヤリング',b:'バッジ'},akOf=g=>(g&&g.per&&g.per.ak)||'',mcThing=k=>ACN[k]||'服';
+const mcVoice=k=>k==='h'?'私の色の髪留めをしてくれてる！':k==='e'?'私の色のイヤリングをしてくれてる！':k==='b'?'私の色のバッジを付けてくれてる！':'私の色の服を着てくれてる！';
+const mcWhy=k=>k==='h'?'推しの色の髪留めをしていた':k==='e'?'推しの色のイヤリングをしていた':k==='b'?'推しの色のバッジを付けていた':'推しの色の服を着ていた';
+function bestOf(e,g){if(e.hasMC)return{best:['mc'+akOf(g)],why:mcWhy(akOf(g))};if(e.ann)return{best:['k'],why:'さっきも来てくれた人'};
   const K={cast:[{s:1,k:1,n:2,l:1},'いつも来てくれる人（おまいつ）'],new:[{s:2,k:0,n:1,l:1},'初めて来た人'],grp:[{s:1,k:0,n:2,l:0},'連れで来ていた子']};
   const W={軽:'軽いあいさつ',ネタ:'ふざけた一言',深:'重い話',静:'何も言えなかった人',推し:'気持ちを伝えてくれた',CD:'近況を教えてくれた',感謝:'気持ちを伝えてくれた',遠征:'近況を教えてくれた',記念:'近況を教えてくれた'};
   const t=e.kind?K[e.kind][0]:TBL[e.tone],why=e.kind?K[e.kind][1]:W[e.tone];const mx=Math.max(...Object.values(t));const best=Object.keys(t).filter(c=>t[c]===mx);return{best,why}}
 function score(){const s=G.st,flow=s.flowTotal?s.flowTap/s.flowTotal:1,eng=s.engTotal?(s.good+s.neutral*.45)/s.engTotal:1,mc=s.mcTotal?s.mcHit/s.mcTotal:1,rep=s.repeatTotal?s.repeatHit/s.repeatTotal:1;
   return Math.max(0,Math.min(100,Math.round(flow*38+eng*42+mc*8+rep*12-s.mismatch*2+s.omai*2-(G.busted?25:0))))}
-function result(ans){awake(false);show('result');const s=G.st,rows=[['見送った人数',G.run.N],['手を振って見送った人',s.flowTap],['話しかけてきて 笑顔で帰った人',s.good],['話しかけてきて ふつうに帰った人',s.neutral],['返し方が合わなかった人',s.mismatch],['返せなかった人',s.pass],['手を振れなかった人',s.flowMiss],['推しの色の服に気づけた人',`${s.mcHit} / ${s.mcTotal}`],['また来た人を覚えていた回数',`${s.repeatHit} / ${s.repeatTotal}`],['スタッフに押し出された人',s.pushed]];if(s.omai>0)rows.push(['顔を覚えていた いつもの人',`${s.omai}回`]);
+function result(ans){awake(false);show('result');const s=G.st,rows=[['見送った人数',G.run.N],['手を振って見送った人',s.flowTap],['話しかけてきて 笑顔で帰った人',s.good],['話しかけてきて ふつうに帰った人',s.neutral],['返し方が合わなかった人',s.mismatch],['返せなかった人',s.pass],['手を振れなかった人',s.flowMiss],['推しの色の服に気づけた人',`${s.mcHit-s.acHit} / ${s.mcTotal-s.acTotal}`],['推しの色の小物に気づけた人',`${s.acHit} / ${s.acTotal}`],['また来た人を覚えていた回数',`${s.repeatHit} / ${s.repeatTotal}`],['スタッフに押し出された人',s.pushed]];if(s.omai>0)rows.push(['顔を覚えていた いつもの人',`${s.omai}回`]);
   $('#rlist').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
   $('#rscore').innerHTML=`${score()}<small>点</small>`;
   {const R=G.rev,box=$('#rrev');box.innerHTML=R.length?'<h3>振り返り</h3>'+R.slice(0,30).map(x=>`<div class="rv"><div class="fc">${faceSvg(x.p)}</div><div class="bd"><b>${x.seq}人目 「${String(x.say).replace(/[<>&]/g,'')}」</b><span>${x.why}</span><span class="ch">選んだ：<i class="ng">${x.choice?CARD[x.choice]:'返せなかった'}</i>　合うのは：<i class="ok">${x.best.map(c=>CARD[c]).join(' か ')}</i></span></div></div>`).join('')+(R.length>30?`<p class="more">ほか ${R.length-30}人</p>`:''):'<h3>振り返り</h3><p class="more">返し方を外した人はいなかった</p>'}
@@ -862,8 +885,9 @@ function result(ans){awake(false);show('result');const s=G.st,rows=[['見送っ�
   mk('タイトルへ',()=>title(),ans==='yes'?'sub':'big');shareSetup()}
 // ---- 見どころ動画（その回の名場面から描き直す・縦 720x1280）と 共有
 const fp=g=>g.alt&&g.per.alt&&!g.per.mc?g.per.alt:g.per.p;
-function hlPush(k,p,say){if(G&&!G.tut&&G.hl&&p&&G.hl.length<60)G.hl.push({k,p,say:String(say||''),seq:G.i+1})}
+function hlPush(k,p,say,a){if(G&&!G.tut&&G.hl&&p&&G.hl.length<60)G.hl.push({k,p,say:String(say||''),seq:G.i+1,a:a||''})}
 const HLN={kids:'子どもが来てくれた',omai:'顔を覚えていた いつもの人',mc:'推しの色の服に気づけた',rep:'また来た人を覚えていた',good:'笑顔で帰ってくれた'};
+const hlName=x=>x.k==='mc'&&x.a?`推しの色の${ACN[x.a]}に気づけた`:HLN[x.k];
 // 子どもの場面は毎回かならず起きるので、ほかの名場面が3つに届かない時だけ入れる
 function pickHL(list){const ord=['omai','mc','rep','good'],out=[];for(const k of ord){const x=list.find(y=>y.k===k);if(x)out.push(x);if(out.length>=3)break}
   for(const x of list){if(out.length>=3)break;if(x.k!=='kids'&&!out.includes(x))out.push(x)}
@@ -924,7 +948,7 @@ function drawClip(c,P,faces,t){const W=720,H=1280,mc=getComputedStyle(document.d
       c.fillStyle='rgba(43,37,64,.18)';rrect(c,cx-310+8,by+10,620,bh,40);c.fill();c.fillStyle='#fff';rrect(c,cx-310,by,620,bh,40);c.fill();c.beginPath();c.moveTo(cx-30,by+bh-2);c.lineTo(cx+8,by+bh+40);c.lineTo(cx+34,by+bh-2);c.closePath();c.fill();
       let n=Math.floor((lt-.5)*24),i0=0;c.fillStyle=ink;sl.forEach((l,i)=>{const ch=[...l],m=Math.max(0,Math.min(ch.length,n-i0));i0+=ch.length;const full=c.measureText(l).width;c.textAlign='left';c.fillText(ch.slice(0,m).join(''),cx-full/2,by+62+i*66)});c.textAlign='center';c.restore()}}
     // 判子：上から叩きつけて 紙吹雪
-    if(st>0){const s=1+1.5*Math.pow(Math.max(0,1-st/.13),2)-.06*Math.sin(cl01((st-.13)/.25)*Math.PI);c.save();c.translate(W/2,1035);c.rotate(-.06);c.scale(s,s);c.globalAlpha=cl01(st/.08);c.font=`900 44px ${F2}`;const lb=HLN[x.k],lw=c.measureText(lb).width+86;
+    if(st>0){const s=1+1.5*Math.pow(Math.max(0,1-st/.13),2)-.06*Math.sin(cl01((st-.13)/.25)*Math.PI);c.save();c.translate(W/2,1035);c.rotate(-.06);c.scale(s,s);c.globalAlpha=cl01(st/.08);c.font=`900 44px ${F2}`;const lb=hlName(x);let lw=c.measureText(lb).width+86;if(lw>684){c.font=`900 ${Math.floor(44*598/(lw-86))}px ${F2}`;lw=c.measureText(lb).width+86}
       c.fillStyle=mcD;rrect(c,-lw/2+6,-50+9,lw,100,50);c.fill();c.fillStyle=mc;rrect(c,-lw/2,-50,lw,100,50);c.fill();c.strokeStyle='#fff';c.lineWidth=5;rrect(c,-lw/2+10,-40,lw-20,80,40);c.stroke();c.fillStyle='#fff';c.fillText(lb,0,3);c.restore();
       confetti(c,W/2,1035,st-.12,k*97+11,[mc,'#fff',mcL,'#F2C83A'],46)}
   }else{// ---- 結果: 点数が輪とともに上がる
@@ -945,7 +969,7 @@ async function makeClip(){const tok=++CLIP.tok,cv=$('#shcv'),st=$('#shst');CLIP.
   const types=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm'];
   const mt=window.MediaRecorder&&cv.captureStream?types.find(x=>MediaRecorder.isTypeSupported(x)):null;
   const P=clipPlan();const c=cv.getContext('2d');
-  try{await Promise.all([document.fonts.load('54px "Dela Gothic One"','推しに転生（一時的）したので、ヲタク知識でお見送り会300枚を乗り切る人目点0123456789'),document.fonts.load('900 40px "Zen Kaku Gothic New"',P.lead+P.hl.map(x=>x.say+HLN[x.k]).join('')+'見送った人数0123456789')])}catch(e){}
+  try{await Promise.all([document.fonts.load('54px "Dela Gothic One"','推しに転生（一時的）したので、ヲタク知識でお見送り会300枚を乗り切る人目点0123456789'),document.fonts.load('900 40px "Zen Kaku Gothic New"',P.lead+P.hl.map(x=>x.say+hlName(x)).join('')+'見送った人数0123456789')])}catch(e){}
   const faces=await Promise.all([...P.hl.map(x=>faceImg(x.p)),...P.crowd.map(faceImg)]);if(tok!==CLIP.tok)return;CLIP.P=P;CLIP.faces=faces;
   const loop=t0=>new Promise(res=>{const f=now=>{if(tok!==CLIP.tok)return res(false);if(document.hidden)return res(false);const t=(now-t0)/1000;drawClip(c,P,faces,Math.min(t,P.T));if(t<P.T)requestAnimationFrame(f);else res(true)};requestAnimationFrame(f)});
   if(!mt){st.textContent='この端末では動画をつくれません';st.hidden=false;for(;;){if(!await loop(performance.now()))return}}
