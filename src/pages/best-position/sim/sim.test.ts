@@ -103,12 +103,14 @@ test("入場: 前に行きたい気持ちが一番強い。前に空きがある
   for (const kind of ["mall", "livehouse"] as VenueKind[]) {
     const venue = buildVenue(kind);
     for (let seed = 1; seed <= 20; seed++) {
-      const order = simulateEntry(venue, genCrowd(seed, venue), NOBODY, -1).order;
+      const crowd = genCrowd(seed, venue);
+      const order = simulateEntry(venue, crowd, NOBODY, -1).order;
       const taken = new Set<number>();
-      // 同じ区分(女性限定エリアの中／外)で、空いている一番前の列
+      // その人が入ってよい場所(女性限定エリアは女性だけ)の中で、空いている一番前の列
       for (const o of order) {
         const s = venue.spots[o.spotId];
-        const frontFree = Math.min(...venue.spots.filter((f) => f.zone === "floor" && f.women === s.women && !taken.has(f.id)).map((f) => f.row));
+        const female = crowd.people[o.no - 1].female;
+        const frontFree = Math.min(...venue.spots.filter((f) => f.zone === "floor" && (!f.women || female) && !taken.has(f.id)).map((f) => f.row));
         assert.ok(s.row - frontFree < 2, `${kind} 種${seed} ${o.no}番: ${s.row}列目に立ったが ${frontFree}列目が空いていた`);
         taken.add(s.id);
       }
@@ -159,7 +161,20 @@ test("シナリオ3: 撮り方の代償と、後ろの人への影響", () => {
   const occs = crowdOccs(setup.placed, t);
   const cover = (zoom: number) => coverBy({ ...cam, yaw: a.yaw, pitch: a.pitch, zoom }, occs, -1, 1, -1, 1, 18, 32, 3);
   console.log(`手前の観客が画面に占める割合: 1倍 ${cover(1).toFixed(2)} / 3倍 ${cover(3).toFixed(2)} / 5倍 ${cover(5).toFixed(2)}`);
-  assert.ok(cover(1) > 0.3 && cover(3) < cover(1) * 0.6);
+  assert.ok(cover(1) > 0.3 && cover(3) < cover(1) && cover(5) < cover(3));
+  // 1つの並びだけで線を引かない。10通りの並びで、寄るほど減ることと、減り方の平均を見る
+  let r3 = 0, r5 = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    const su = makeSetup("mall", seed, 120, 170, 2, pick);
+    const c2 = camPos(su, DEFAULT_RAISE, 0);
+    const a2 = aimAt(c2, oshiPoints(su.venue, su.oshi, t).body[2]);
+    const o2 = crowdOccs(su.placed, t);
+    const cv = (zoom: number) => coverBy({ ...c2, yaw: a2.yaw, pitch: a2.pitch, zoom }, o2, -1, 1, -1, 1, 18, 32, 3);
+    assert.ok(cv(3) <= cv(1) && cv(5) <= cv(3), `種${seed}: ${cv(1)} ${cv(3)} ${cv(5)}`);
+    r3 += cv(3) / Math.max(0.01, cv(1)) / 10; r5 += cv(5) / Math.max(0.01, cv(1)) / 10;
+  }
+  console.log(`寄った時に残る手前の観客(等倍を1として、10通りの平均): 3倍 ${r3.toFixed(2)} / 5倍 ${r5.toFixed(2)}`);
+  assert.ok(r3 < 0.7 && r5 < 0.4, `残り 3倍 ${r3} 5倍 ${r5}`);
   // 最大まで寄ると画質が荒れる
   assert.equal(grainOf(1), 0);
   assert.equal(grainOf(5), 1);

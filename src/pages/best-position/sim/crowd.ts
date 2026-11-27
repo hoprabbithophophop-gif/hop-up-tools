@@ -12,7 +12,9 @@ const HEIGHT_STATS = {
   female: [[157.6, 5.6], [158.4, 5.7], [158.5, 5.5]],
 } as const;
 const FEMALE_RATIO = 0.5; // 【仮】
-const WOMEN_AREA_USE = 0.5; // 女性のうち女性限定エリアを使う割合【仮】
+const WOMEN_AREA_USE = 0.5; // 女性のうち女性限定エリアを好む割合【仮】
+/** 女性限定エリアを好む人が、そこを選びやすくなる分(列の数に直した大きさ)【仮】 */
+const WOMEN_AREA_PULL = 0.2;
 const FILM_RATIO = 0.7; // スマホで撮る人の割合【仮】
 /** 垂直の腕の人が出る割合【仮】(数回に1回、いても1人) */
 export const VERTICAL_ARM_CHANCE = 1 / 3;
@@ -127,16 +129,12 @@ export function simulateEntry(venue: Venue, crowd: Crowd, playerNo: number, play
     const p = crowd.people[no - 1];
     let best: Spot | null = null;
     let bestC = Infinity;
-    for (const pass of [0, 1]) {
-      for (const s of floor) {
-        if (taken[s.id]) continue;
-        // 女性限定エリアは使う人だけ。使う人はそこが空いている限りそこへ(1周目)。空きが無ければどこでも(2周目)
-        if (pass === 0 && s.women !== p.womenArea) continue;
-        if (pass === 1 && s.women && !p.female) continue;
-        const c = cost(p, s, venue);
-        if (c < bestC) { bestC = c; best = s; }
-      }
-      if (best) break;
+    for (const s of floor) {
+      if (taken[s.id]) continue;
+      // 女性限定エリアに入れるのは女性だけ。入れる人も「前に行きたい」が先で、エリアを使いたい人はそこを少しだけ好む
+      if (s.women && !p.female) continue;
+      const c = cost(p, s, venue) - (s.women && p.womenArea ? WOMEN_AREA_PULL : 0);
+      if (c < bestC) { bestC = c; best = s; }
     }
     if (!best) continue;
     taken[best.id] = 1;
