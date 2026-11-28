@@ -1087,6 +1087,8 @@ $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if
  $('#lnclr').onclick=()=>{store.set('oshiten_line','');store.set('oshiten_linev','');close()};
  d.addEventListener('click',e=>{if(e.target===d)close()});
  ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>[lb,d].forEach(x=>x.addEventListener(t,e=>e.stopPropagation())));put()}
+// 結果の画面の「このツールを応援する」が押された回数も数える（ページを開いた時に1度だけ仕掛ける。何度遊んでも二重に数えない）
+{const a=document.querySelector('#result .sup a[href*="ofuse.me"]');if(a)a.addEventListener('click',()=>cnt('ofuse'))}
 $('#again').onclick=()=>{title.force=true;title()};
 title();
 
