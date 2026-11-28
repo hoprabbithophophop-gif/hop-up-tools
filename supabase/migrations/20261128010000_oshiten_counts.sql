@@ -5,8 +5,9 @@
 create table public.oshiten_counts (
   day date not null,
   event text not null check (char_length(event) between 1 and 20),
-  -- 何人に1人の割合で数えたか（1000 なら千人に1人）。割合を変えた日の前後を分けて読めるように、数えと一緒に残す
-  rate integer not null check (rate between 1 and 100000),
+  -- 何人に1人の割合で数えたか（1000 なら千人に1人）。割合を変えた日の前後を分けて読めるように、数えと一緒に残す。
+  -- 決まった5つの値だけにする（外から割合を変えて送られても、行が増えないように。受付係の RATES と同じ並び）
+  rate integer not null check (rate in (1, 10, 100, 1000, 10000)),
   n bigint not null default 0,
   primary key (day, event, rate)
 );
@@ -23,3 +24,4 @@ language sql security definer set search_path = public, pg_temp as $$
 $$;
 
 revoke all on function public.oshiten_count_add(text, integer) from public, anon, authenticated;
+grant execute on function public.oshiten_count_add(text, integer) to service_role;

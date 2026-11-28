@@ -355,9 +355,9 @@ const $=s=>document.querySelector(s);
 let PAUSED=false,PLIST=[],WL=null;
 const sleep=ms=>new Promise(r=>{let left=ms,t=performance.now();const tick=()=>{if(PAUSED){t=performance.now();setTimeout(tick,150);return}const n=performance.now();left-=n-t;t=n;if(left<=0)r();else setTimeout(tick,Math.min(left,150))};setTimeout(tick,Math.min(ms,150))});
 function phr(el,t){el.textContent='';const a=String(t||'').split(' ');a.forEach((w,i)=>{const s=document.createElement('span');s.className='ph';s.textContent=w;el.appendChild(s);if(i<a.length-1)el.appendChild(document.createTextNode(' '))})}
-// 数える：結果ページが出た・共有や保存のボタンが押された回数を、受付係（/api/oshiten-count）に知らせる。知らせるのは CNT_RATE 人に1人だけ（開いた時にくじで決める。受付係の1日の枠を使い切らないため。人が減ったら数字を小さくする）。送るのは「何が」と「割合」だけ。返事は待たず、届かなくても遊びは止めない
+// 数える：結果ページが出た・共有や保存のボタンが押された回数を、受付係（/api/oshiten-count）に知らせる。知らせるのは CNT_RATE 人に1人だけ（開いた時にくじで決める。受付係の1日の枠を使い切らないため。人が減ったら数字を小さくする。使える数字は 1・10・100・1000・10000 だけで、受付係と棚も同じ並び）。送るのは「何が」と「割合」だけ。返事は待たず、届かなくても遊びは止めない
 const CNT_RATE=1000,CNT_ON=Math.random()<1/CNT_RATE;
-function cnt(e){if(!CNT_ON)return;try{const u='/api/oshiten-count',b=JSON.stringify({e,r:CNT_RATE});if(!(navigator.sendBeacon&&navigator.sendBeacon(u,new Blob([b],{type:'application/json'}))))fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:b,keepalive:true}).catch(()=>{})}catch(_){}}
+function cnt(e){if(!CNT_ON)return;try{const u='/api/oshiten-count',b=JSON.stringify({e,r:CNT_RATE});let ok=false;try{ok=!!(navigator.sendBeacon&&navigator.sendBeacon(u,new Blob([b],{type:'application/json'})))}catch(_){}if(!ok)fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:b,keepalive:true}).catch(()=>{})}catch(_){}}
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 async function awake(on){try{if(on){if(!WL&&navigator.wakeLock)WL=await navigator.wakeLock.request('screen')}else if(WL){await WL.release();WL=null}}catch(e){WL=null}}
 function setPause(p){if(p===PAUSED)return;if(p&&(!window.__G||$('#main').hidden))return;PAUSED=p;

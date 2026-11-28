@@ -6,7 +6,8 @@
  * 残すのは「日付・何が・割合・回数」だけ。接続元も端末の印も残さない。
  *
  * 本文: { e: 数える物の名前, r: 何人に1人の割合か }
- * 返事はいつも 204（中身なし）。画面は返事を待たないし、数えに失敗しても遊びは止めない。
+ * 返事は、数えた時も数えなかった時も 204（中身なし）。POST 以外は 405、壊れた本文は 400、大きすぎる本文は 413。
+ * 画面は返事を待たないし、数えに失敗しても遊びは止めない。
  *
  * 数えるのは本番の住所に届いた合図だけ。確認用URLの受付係も本番と同じ棚に書けてしまうので、
  * 受付係が自分の住所を見て、本番でなければ何もせずに返す（数が混ざらないように）。
@@ -23,7 +24,8 @@ interface Env {
 const PROD_HOST = "hop-up-tools.pages.dev";
 /** 数える物。絞る時はここから行を消す（画面が送ってきても数えなくなる） */
 const EVENTS = new Set(["result", "share", "save", "x", "threads"]);
-const MAX_RATE = 100000;
+/** 受け取る割合。決まった値だけにする（外から割合を変えて送られても、棚の行が増えないように。棚の check と同じ並び） */
+const RATES = new Set([1, 10, 100, 1000, 10000]);
 const MAX_BODY_BYTES = 200;
 
 const done = () => new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
@@ -41,7 +43,7 @@ export async function onRequest(context: {
   const body = read.value as { e?: unknown; r?: unknown } | null;
   const event = body && typeof body.e === "string" ? body.e : "";
   const rate = body && typeof body.r === "number" ? body.r : 0;
-  if (!EVENTS.has(event) || !Number.isInteger(rate) || rate < 1 || rate > MAX_RATE) return done();
+  if (!EVENTS.has(event) || !RATES.has(rate)) return done();
 
   if (new URL(request.url).hostname !== PROD_HOST) return done();
   if (!env.VITE_SUPABASE_URL || !env.SUPABASE_SECRET_KEY) return done();
