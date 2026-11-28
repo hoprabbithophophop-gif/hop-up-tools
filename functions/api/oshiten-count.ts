@@ -1,0 +1,64 @@
+/**
+ * Cloudflare Pages Function: POST /api/oshiten-count
+ *
+ * 推し転の「結果ページが出た」「共有や保存のボタンが押された」を、日ごとに数える受付係（Hop 決定 2026-11-28）。
+ * 画面は何人かに1人の割合でしか合図を送らない（割合は画面側の CNT_RATE。受付係の1日の枠を使い切らないため）。
+ * 残すのは「日付・何が・割合・回数」だけ。接続元も端末の印も残さない。
+ *
+ * 本文: { e: 数える物の名前, r: 何人に1人の割合か }
+ * 返事はいつも 204（中身なし）。画面は返事を待たないし、数えに失敗しても遊びは止めない。
+ *
+ * 数えるのは本番の住所に届いた合図だけ。確認用URLの受付係も本番と同じ棚に書けてしまうので、
+ * 受付係が自分の住所を見て、本番でなければ何もせずに返す（数が混ざらないように）。
+ */
+
+import { readJsonLimited } from "../_shared/bodyLimit";
+import { logBackground } from "../_shared/background";
+
+interface Env {
+  VITE_SUPABASE_URL?: string;
+  SUPABASE_SECRET_KEY?: string;
+}
+
+const PROD_HOST = "hop-up-tools.pages.dev";
+/** 数える物。絞る時はここから行を消す（画面が送ってきても数えなくなる） */
+const EVENTS = new Set(["result", "share", "save", "x", "threads"]);
+const MAX_RATE = 100000;
+const MAX_BODY_BYTES = 200;
+
+const done = () => new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+
+export async function onRequest(context: {
+  request: Request;
+  env: Env;
+  waitUntil(p: Promise<unknown>): void;
+}): Promise<Response> {
+  const { request, env } = context;
+  if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST", "Cache-Control": "no-store" } });
+
+  const read = await readJsonLimited(request, MAX_BODY_BYTES);
+  if (read.response) return read.response;
+  const body = read.value as { e?: unknown; r?: unknown } | null;
+  const event = body && typeof body.e === "string" ? body.e : "";
+  const rate = body && typeof body.r === "number" ? body.r : 0;
+  if (!EVENTS.has(event) || !Number.isInteger(rate) || rate < 1 || rate > MAX_RATE) return done();
+
+  if (new URL(request.url).hostname !== PROD_HOST) return done();
+  if (!env.VITE_SUPABASE_URL || !env.SUPABASE_SECRET_KEY) return done();
+
+  context.waitUntil(
+    logBackground(
+      "oshiten-count",
+      fetch(`${env.VITE_SUPABASE_URL}/rest/v1/rpc/oshiten_count_add`, {
+        method: "POST",
+        headers: {
+          apikey: env.SUPABASE_SECRET_KEY,
+          Authorization: `Bearer ${env.SUPABASE_SECRET_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ p_event: event, p_rate: rate }),
+      }),
+    ),
+  );
+  return done();
+}
