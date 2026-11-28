@@ -660,8 +660,8 @@ let bubTok=0;
 // 吹き出しは 話しかけてきた人の頭を起点に置く（縦に長い画面でも 返しの札から遠くならないように）。頭のてっぺんに少しだけ重ね、歩いている間も頭について行く。やめるボタンには重ねない
 const BUB_OVER=10;
 function bubPlace(b,el){const st=stage().getBoundingClientRect(),svg=el.querySelector('svg');if(!svg)return;
-  if(el._headY==null){try{el._headY=svg.getBBox().y}catch(e){return}}
-  const m=svg.getScreenCTM();if(!m)return;const r=svg.getBoundingClientRect(),hy=m.f+m.d*el._headY-st.top,hx=r.left+r.width/2-st.left;
+  if(el._headY==null){try{const bb=svg.getBBox();el._headY=bb.y;el._headX=bb.x+bb.width/2}catch(e){return}}
+  const m=svg.getScreenCTM();if(!m)return;const hx=m.a*el._headX+m.c*el._headY+m.e-st.left,hy=m.b*el._headX+m.d*el._headY+m.f-st.top;
   const w=b.offsetWidth,h=b.offsetHeight,q=$('#quit').getBoundingClientRect();
   let top=Math.max(8,hy+BUB_OVER-h),left=Math.min(Math.max(12,hx-w/2),st.width-12-w);
   if(top<q.bottom-st.top+4)left=Math.max(left,Math.min(q.right-st.left+8,st.width-12-w));
