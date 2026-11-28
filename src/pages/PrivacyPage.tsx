@@ -17,7 +17,7 @@ export default function PrivacyPage() {
     <div style={{ background: "#f8f9fa", minHeight: "100vh" }}><div style={s.wrap}>
       <Link to="/" style={s.back}>← ホームに戻る</Link>
       <div style={s.header}>プライバシーポリシー</div>
-      <div style={s.updated}>最終更新日: 2026年10月31日</div>
+      <div style={s.updated}>最終更新日: 2026年11月28日</div>
 
       <p style={s.p}>
         hop-up-tools（以下「本サービス」）は、hop_rabbit（以下「運営者」）が提供するHello! Project ファン向けWebツール集です。
@@ -91,6 +91,10 @@ export default function PrivacyPage() {
       </p>
       <p style={s.p}>
         クロスワードの問題を削除すると、答え・回の記録・ランキング・通報の記録・シェア画像もあわせて削除されます。お問い合わせフォームから送られた通報の内容は残ります。通報により非表示になった問題も、作成者が削除するまで保存されます（シェア画像は非表示になった時点で削除します）。ランキングの記録の削除を希望される場合は、お問い合わせフォームからご連絡ください。
+      </p>
+      <p style={s.p}>
+        推し転では、結果の画面が表示されたことと、動画の共有・動画の保存・Xへの投稿・Threadsへの投稿のボタンが押されたことを、一部の方についてだけサーバーに送り、日ごとの回数として保存します。
+        対象は、ページを開いた方のおよそ千人に1人です。保存するのは、日付・どの操作か・数える割合・回数だけです。どなたの操作かを見分ける情報は保存しません。
       </p>
       <p style={s.p}>
         投稿や記録は Supabase のデータベースに保存します。
