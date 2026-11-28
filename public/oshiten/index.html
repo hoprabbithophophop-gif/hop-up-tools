@@ -127,6 +127,8 @@ button:focus-visible{outline:3px solid #6B5BD6;outline-offset:2px}
 .fan .hi svg{width:100%;height:auto;display:block}
 @keyframes hiw{from{transform:rotate(-14deg)}to{transform:rotate(12deg)}}
 @media (prefers-reduced-motion:reduce){.fan .hi{animation:none}}
+/* 【試し版・確認用URLだけ】?calm の時：歩く人の足踏みの揺れと 振る手の揺れを止める（歩いて通る動きそのものは変えない） */
+html.calm .fan .stp,html.calm .fan .hi{animation:none!important}
 
 /* 始めやすさ */
 *{-webkit-tap-highlight-color:transparent;touch-action:manipulation}

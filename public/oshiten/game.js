@@ -476,6 +476,11 @@ return{play(cb){cancelAnimationFrame(raf);fit();t0=null;ended=false;onEnd=cb;if(
   skip(){cancelAnimationFrame(raf);render(END);if(!ended){ended=true;onEnd&&onEnd()}},stop(){cancelAnimationFrame(raf)},playing:()=>!ended,END}})();
 
 let G=null, runId=0, SPEED=1;
+// 【試し版・確認用URLだけ】住所の印で切り替える。印が無ければ slow=1・calm=false で、今までと同じ動き。端末には何も残さない。
+// ?slow（全体をゆっくり。?slow=0.8 のように 0.5〜1 で倍率を変えられる。印だけなら 0.7）／?calm（後ろの列を滑らせない・体の揺れを止める）
+const TRY=(()=>{try{const q=new URLSearchParams(location.search),v=parseFloat(q.get("slow"));return{slow:v>=.5&&v<=1?v:q.has("slow")?.7:1,calm:q.has("calm")}}catch(_){return{slow:1,calm:false}}})();
+if(TRY.calm)document.documentElement.classList.add("calm");
+if(TRY.slow<1||TRY.calm)addEventListener("DOMContentLoaded",()=>{const t=document.createElement("div");t.id="trytag";t.textContent="試し："+[TRY.slow<1?"ゆっくり×"+TRY.slow:"",TRY.calm?"動きへらす":""].filter(Boolean).join("＋");t.style.cssText="position:fixed;left:6px;bottom:6px;z-index:99;font:700 11px/1.4 sans-serif;color:#fff;background:rgba(43,37,64,.72);padding:2px 7px;border-radius:9px;pointer-events:none";document.body.appendChild(t)});
 const show=id=>document.querySelectorAll('.scr').forEach(e=>e.hidden=e.id!==id);
 const taps=new Map();
 const nextTap=host=>new Promise(r=>taps.set(host,r));
@@ -628,15 +633,24 @@ function slot(R,k,W){let row=R[R.length-1];for(const x of R){if(k<x.from+x.cap){
   const j=Math.min(k-row.from,row.cap-1),t=(j+.5)/row.cap,x=(row.r%2?t:1-t)*W*1.06-W*.03;return{x,row}}
 function setLine(run,i){const order=lineAt(run,i);Q.order=order;const keep=new Set(order);
   for(const [p,o] of Q.ppl){if(!keep.has(p))Q.ppl.delete(p)}
+  // 【試し版 calm】席は人ごとに持たせ、詰め直しの時だけ全員の席を振り直す。間は 抜けた人を消すだけで、新しく入る人は次の詰め直しまで描かない
+  if(TRY.calm&&i>=0&&Q.calmRun===run){order.forEach(p=>sprite(p));if(!Q.reseat){let front=false;const c0=calmCap();for(const o of Q.ppl.values())if(o.k<c0){front=true;break}if(!front)calmReseat()}return}
+  Q.calmRun=run;Q.reseat=0;Q.reseatDone=0;
   order.forEach((p,k)=>{let o=Q.ppl.get(p);if(!o){o={k,x:null,y:0,h:0,ph:(p.p.seed||k)*1.7%6.28,jx:((k*7919)%13-6)/100};Q.ppl.set(p,o)}o.k=k;sprite(p)})}
+// 【試し版 calm】一番手前の段に入る人数（画面の幅で変わる）
+function calmCap(){const cv=Q.cv,W=cv&&cv.clientWidth,H=cv&&cv.clientHeight;if(!W||!H)return 4;return rows(W,cv.dataset.full?H*.6:H)[0].cap}
+// 【試し版 calm】詰め直しを始める（絵をいったん薄くし、薄い間に席を振り直して、また濃くする。横には滑らせない）
+function calmReseat(){if(!TRY.calm||Q.reseat)return;Q.reseat=performance.now();Q.reseatDone=0}
+function calmSeat(){const keep=new Set(Q.order);for(const [p] of Q.ppl){if(!keep.has(p))Q.ppl.delete(p)}Q.order.forEach((p,k)=>{let o=Q.ppl.get(p);if(!o){o={k,x:null,y:0,h:0,ph:(p.p.seed||k)*1.7%6.28,jx:((k*7919)%13-6)/100};Q.ppl.set(p,o)}o.k=k;o.x=null});Q.fresh=true}
 function cheerY(now,r,ph,h){if(!Q.cheer||(ph*7.3)%1>.7)return 0;const e=(now-Q.cheer)/1000-r*.05-(ph*3.1)%1*.08;return e>0&&e<.42?Math.sin(e/.42*Math.PI)*h*.09:0}
 function drawQ(now){if(!Q.on)return;requestAnimationFrame(drawQ);const cv=Q.cv;if(!cv||!cv.offsetParent)return;
   const dpr=Math.min(2,window.devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;if(!W)return;
   if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
   const Hs=cv.dataset.full?H*.6:H,c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
-  const dt=Math.min(.1,(now-(Q.t0||now))/1000);Q.t0=now;const a=1-Math.exp(-dt*3.2),R=rows(W,Hs),t=now/1000;
+  const dt=Math.min(.1,(now-(Q.t0||now))/1000);Q.t0=now;const a=1-Math.exp(-dt*3.2*TRY.slow),R=rows(W,Hs),t=now/1000;
   // 床
   const fy=QR.hor*Hs+6;const g=c.createLinearGradient(0,fy,0,Hs);g.addColorStop(0,'#E3DCD3');g.addColorStop(1,'#F1EAE0');c.fillStyle=g;c.fillRect(0,fy,W,Hs-fy);
+  let fa=1;if(Q.reseat){const e=now-Q.reseat;if(e<200)fa=Math.max(0,1-e/200);else{if(!Q.reseatDone){calmSeat();Q.reseatDone=1}if(e<400)fa=Math.min(1,(e-200)/200);else{Q.reseat=0;Q.reseatDone=0}}}
   const byRow=R.map(()=>[]);
   for(const [p,o] of Q.ppl){const s=slot(R,o.k,W),tx=s.x+o.jx*s.row.w,ty=s.row.y,th=s.row.h;
     if(o.x===null){o.x=s.row.r%2?W*1.2:-W*.2;o.y=ty;o.h=th;if(Q.fresh){o.x=tx}}
@@ -645,7 +659,7 @@ function drawQ(now){if(!Q.on)return;requestAnimationFrame(drawQ);const cv=Q.cv;i
   Q.fresh=false;
   for(let r=R.length-1;r>=0;r--){const row=R[r],list=byRow[r];if(!list.length&&r>0&&!byRow.slice(0,r).some(x=>x.length))continue;
     list.sort((A,B)=>A[1].x-B[1].x);
-    for(const [p,o] of list){const im=Q.spr.get(p)&&Q.spr.get(p).img;if(!im)continue;const h=o.h,w=h*200/286,bob=Math.sin(t*1.1+o.ph)*h*.006-cheerY(now,r,o.ph,h),look=p.layer==='new'&&!p.passed&&!p.tl&&o.ph%1<.55;if(look){const a=Math.sin(t*2.4+o.ph*3)*.06;c.save();c.translate(o.x+Math.sin(t*2.4+o.ph*3)*h*.03,o.y+bob);c.rotate(a);c.drawImage(im,-w/2,-h,w,h);c.restore()}else c.drawImage(im,o.x-w/2,o.y-h+bob,w,h)}
+    for(const [p,o] of list){const im=Q.spr.get(p)&&Q.spr.get(p).img;if(!im)continue;const h=o.h,w=h*200/286,bob=(TRY.calm?0:Math.sin(t*1.1+o.ph)*h*.006)-cheerY(now,r,o.ph,h),look=!TRY.calm&&p.layer==='new'&&!p.passed&&!p.tl&&o.ph%1<.55;c.globalAlpha=fa;if(look){const a=Math.sin(t*2.4+o.ph*3)*.06;c.save();c.translate(o.x+Math.sin(t*2.4+o.ph*3)*h*.03,o.y+bob);c.rotate(a);c.drawImage(im,-w/2,-h,w,h);c.restore()}else c.drawImage(im,o.x-w/2,o.y-h+bob,w,h);c.globalAlpha=1}
     if(list.length){const by=row.y-row.h*.3,th=Math.max(1.6,row.h*.042);c.fillStyle='rgba(44,40,66,.92)';c.fillRect(0,by,W,th);
       const step=row.w*1.9;for(let x=(r%2?step*.3:step*.8);x<W;x+=step){c.fillStyle='#8E8AA0';c.fillRect(x-th*.7,by-th*1.4,th*1.4,row.h*.34);c.fillStyle='#C9C6D6';c.fillRect(x-th*.9,by-th*1.9,th*1.8,th*.9)}}
     c.globalCompositeOperation='source-atop';c.fillStyle='rgba(236,238,244,.075)';c.fillRect(0,0,W,row.y);c.globalCompositeOperation='source-over'}
@@ -661,7 +675,7 @@ function move(el,from,to,ms,ease){if(from==null)from=curX(el);if(el._a)el._a.can
 function spawn(g,cls){const el=document.createElement('div');el.className='fan vis '+(cls||'');const p=g.alt&&g.per.alt&&!g.per.mc?g.per.alt:g.per.p;for(const q in p.mvars)el.style.setProperty(q,p.mvars[q]);
   if(g.per.mc&&g.per.ak)el.classList.add('acc');  // 小物の人は光らせない（探す遊びにするため）。最初の「ここを押す」の輪は頭に出す
   if(g.per.mc&&!g.per.ak){el.classList.add('mcp');const late=G&&g.i>G.run.N*.8;el.style.setProperty('--pulse',isEng(g)?(G.mcSeen?(late?.45:.75):1.7):(late?.3:.5))}
-  el.innerHTML=`<div class="stp" style="--sp:${(.46+Math.random()*.16).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s"><svg viewBox="37 4 126 180" aria-hidden="true">${person(p)}</svg></div>`;if(g.per&&g.per.layer){const per=g.per;
+  el.innerHTML=`<div class="stp" style="--sp:${((.46+Math.random()*.16)/TRY.slow).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s"><svg viewBox="37 4 126 180" aria-hidden="true">${person(p)}</svg></div>`;if(g.per&&g.per.layer){const per=g.per;
     if(g.grp||g.tight||g.pm)el.classList.add('pal');
     else if(per.layer==='new'&&g.lap===1&&!per.tl)el.classList.add('shy');
     else if(g.lap>=2||per.layer==='cast')el.classList.add('easy')}
@@ -890,7 +904,7 @@ async function tutorial(id){const ok=()=>id===runId,st0=JSON.stringify(G.st),r=m
   guideOff();if(!ok())return;
   G.st=JSON.parse(st0);G.streak=0;G.tut=0;G.tutDone=1;setBtn(null);store.set('oshiten_tut','1');await sleep(900/SPEED)}
 // ---- 1回の流れ
-async function runGame(total,o={}){const id=++runId;CLIP.tok++;SPEED=window.__speed||1;
+async function runGame(total,o={}){const id=++runId;CLIP.tok++;SPEED=(window.__speed||1)*TRY.slow;
   const seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0;
   let run0,ready;if(PRE&&PRE.total===total){run0=PRE.run;ready=PRE.ready;PRE=null}else{run0=buildRun(total,seed);Q.ppl.clear();Q.spr.clear();setLine(run0,-1);ready=Promise.all(run0.seq.map(x=>sprite(x.per)))}
   G={id,seed,total,hl:[],guided:o.skipIntro&&G&&G.guided?{...G.guided}:{},rev:[],run:run0,i:0,sus:0,susMax:0,log:[],recent:[],streak:0,mcSeen:0,st:{good:0,neutral:0,mismatch:0,pass:0,pushed:0,omai:0,omaiTotal:0,mcHit:0,mcTotal:0,acHit:0,acTotal:0,flowTap:0,flowMiss:0,flowTotal:0,repeatHit:0,repeatTotal:0,engTotal:0}};
@@ -904,8 +918,8 @@ async function runGame(total,o={}){const id=++runId;CLIP.tok++;SPEED=window.__sp
   if(G.tut){await tutorial(id);if(id!==runId)return}
   const run=G.run;let lateSaid=false;const gap=gapMaker(seed),pend=new Set();const clear=()=>Promise.all([...pend]);
   for(let i=0;i<run.N;i++){if(id!==runId)return;const g=run.seq[i];
-    if(i===run.breakAt){await clear();if(id!==runId)return;G.i=i;await doBreak();if(id!==runId)return}
-    if(i===run.kidsAt){await clear();if(id!==runId)return;G.i=i;await doKids();if(id!==runId)return}
+    if(i===run.breakAt){await clear();if(id!==runId)return;G.i=i;calmReseat();await doBreak();if(id!==runId)return}
+    if(i===run.kidsAt){await clear();if(id!==runId)return;G.i=i;calmReseat();await doKids();if(id!==runId)return}
     $('#mgr').classList.toggle('peek',i%14<3);
     if(!lateSaid&&i>run.N*.8&&!isEng(g)){lateSaid=true;inner('（後半 知ってる顔ばっかりだ）')}
     if(isEng(g)){G.i=i;setLine(run,i);g.per.passed=1;const E=doEngage(g);pend.add(E.done);E.done.then(()=>pend.delete(E.done));await E.dp;if(id!==runId)return;await sleep((240+Math.random()*460)/SPEED)}
