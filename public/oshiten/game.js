@@ -359,6 +359,8 @@ function phr(el,t){el.textContent='';const a=String(t||'').split(' ');a.forEach(
 const CNT_RATE=1000,CNT_ON=Math.random()<1/CNT_RATE;
 function cnt(e){if(!CNT_ON)return;try{const u='/api/oshiten-count',b=JSON.stringify({e,r:CNT_RATE});let ok=false;try{ok=!!(navigator.sendBeacon&&navigator.sendBeacon(u,new Blob([b],{type:'application/json'})))}catch(_){}if(!ok)fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:b,keepalive:true}).catch(()=>{})}catch(_){}}
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+// 自分のひとこと：題名の画面で入れた一言（20字まで）と、合う返し方（s/k/n/l）。この端末の中にだけ残す。両方そろっている時だけ使う
+const myLine=()=>{const t=String(store.get('oshiten_line')||'').replace(/\s+/g,' ').trim().slice(0,20),v=store.get('oshiten_linev');return t&&['s','k','n','l'].includes(v)?{t,v}:null};
 async function awake(on){try{if(on){if(!WL&&navigator.wakeLock)WL=await navigator.wakeLock.request('screen')}else if(WL){await WL.release();WL=null}}catch(e){WL=null}}
 function setPause(p){if(p===PAUSED)return;if(p&&(!window.__G||$('#main').hidden))return;PAUSED=p;
   if(p){PLIST=document.getAnimations().filter(a=>a.playState==='running');PLIST.forEach(a=>{try{a.pause()}catch(e){}})}
@@ -593,6 +595,11 @@ function buildRun(total,seed){
     else if(e.ann&&r()<.5)e.inner=`（さっきの${desc(p)}の人だ ${g.lap}周目…！）`;
     else e.inner='';
     seenE.add(per)});
+  // 自分のひとことを話す人の枠を 1回の遊びに1つ決める（一言を入れていない時は ふつうの客のまま）。
+  // 外す人：最初の人・最後の人・いつもの5人・特別な人・推し色の人・止まる人・連れの子・手を振った分だけ増える人（顔を覚える遊びや教える場面に関わるため）。
+  // まず ふつうの客から選び、いなければ 初めての人・また来た人・常連からも選ぶ（短いほうは話しかけてくる人が少ないので）
+  {const rm=mul(seed+7373),ok=(g,wide)=>{const e=g.eng,q=g.per;if(!e||g.bonus||e.first||e.last||e.staller||e.hasMC||e.kind==='grp'||q.tl||q.feat||q===last)return false;return wide||(!e.kind&&!e.ann&&!e.repeat&&q.layer!=='cast')};
+   let c=seq.filter(g=>ok(g,0));if(!c.length)c=seq.filter(g=>ok(g,1));if(c.length)c[Math.floor(rm()*c.length)].eng.mineSlot=1}
   return{seq,N,breakAt,kidsAt,nReal,nE,L,feat}}
 window.__buildRun=buildRun;
 // ---- 列（背景）: いま実際に並んでいる人を、蛇腹の列として奥まで描く
@@ -710,6 +717,8 @@ function setExtra(){if(G)G.extra=Math.max(0,Math.floor(((G.cheerN||0)-3)/2))}
 const isEng=g=>!!g.eng&&!(g.bonus>((G&&G.extra)||0));
 function doEngage(g){let decided;const dp=new Promise(r=>decided=r);const done=engageBody(g,decided).then(decided,decided);return{dp,done}}
 async function engageBody(g,decided){const e=g.eng,el=spawn(g);
+  // 自分のひとこと：選んだ返し方が一番合い、ほかの返し方でも外れにはしない【仮】
+  if(e.mineSlot&&!e.mine&&!G.tut){const m=myLine();if(m){e.mine=1;e.tone='自分';e.say=m.t;e.kind=null;e.ann=0;e.silent=false;e.inner='';TBL['自分']=Object.assign({s:1,k:1,n:1,l:1},{[m.v]:2});e.windowMs=Math.max(e.windowMs,2000)}}
   // 話しかけられた時の声は、返し方を選ぶまで出したままにする（客が話し始めても引っ込めない）
   const g0=gTok;gStick=1;
   if(e.tg){G.guided[e.tg[0]]=0;guide(e.tg[0],e.tg[1],e.tg[2],1)}
@@ -762,7 +771,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
     if(g.per.feat&&choice==='k'){if(out==='bad')G.st.mismatch--;else if(out==='neutral')G.st.neutral--;if(out!=='good')G.st.good++;out='good';G.st.omai++;stars();txt='（「覚えてくれてる…！？」って振り返った）';if(!G.toldOmai){G.toldOmai=1;setTimeout(()=>inner('（顔を覚えててよかった）'),500)}}
     if(out==='good'&&!unlike){G.streak++;if(G.streak%3===0)addSus(-2,'good-streak')}else G.streak=0;
     if(g.per.tl&&choice==='k'&&!e.repeat){txt='（「え なんで知って…」と固まった）'}}
-  if(seenMC)hlPush('mc',fp(g),e.say,akOf(g));else if(g.per.feat&&choice==='k')hlPush('omai',fp(g),e.say);else if(e.ann&&choice==='k')hlPush('rep',fp(g),e.say);else if(out==='good')hlPush('good',fp(g),e.say);
+  if(seenMC)hlPush('mc',fp(g),e.say,akOf(g));else if(g.per.feat&&choice==='k')hlPush('omai',fp(g),e.say);else if(e.ann&&choice==='k')hlPush('rep',fp(g),e.say);else if(out==='good'&&!e.mine)hlPush('good',fp(g),e.say);
   {const b=bestOf(seenMC?Object.assign({},e,{hasMC:false}):e,g);const miss=out==='bad'||out==='pass'||(e.hasMC&&!seenMC)||(e.ann&&choice!=='k'&&choice!==null);
    if(miss&&!G.tut)G.rev.push({p:g.alt&&g.per.alt&&!g.per.mc?g.per.alt:g.per.p,seq:g.i+1,say:e.say,choice,best:b.best,why:b.why})}
   memo(txt);if(e.first&&!G.tutDone)inner('（今ので合ってた？ 顔を見るしかない）');
@@ -897,7 +906,7 @@ const mcVoice=k=>k==='h'?'私の色の髪留めをしてくれてる！':k==='e'
 const mcWhy=k=>k==='h'?'推しの色の髪留めをしていた':k==='e'?'推しの色のイヤリングをしていた':k==='b'?'推しの色のバッジを付けていた':'推しの色の服を着ていた';
 function bestOf(e,g){if(e.hasMC)return{best:['mc'+akOf(g)],why:mcWhy(akOf(g))};if(e.ann)return{best:['k'],why:'さっきも来てくれた人'};
   const K={cast:[{s:1,k:1,n:2,l:1},'いつも来てくれる人（おまいつ）'],new:[{s:2,k:0,n:1,l:1},'初めて来た人'],grp:[{s:1,k:0,n:2,l:0},'連れで来ていた子']};
-  const W={軽:'軽いあいさつ',ネタ:'ふざけた一言',深:'重い話',静:'何も言えなかった人',推し:'気持ちを伝えてくれた',CD:'近況を教えてくれた',感謝:'気持ちを伝えてくれた',遠征:'近況を教えてくれた',記念:'近況を教えてくれた'};
+  const W={軽:'軽いあいさつ',ネタ:'ふざけた一言',深:'重い話',静:'何も言えなかった人',推し:'気持ちを伝えてくれた',CD:'近況を教えてくれた',感謝:'気持ちを伝えてくれた',遠征:'近況を教えてくれた',記念:'近況を教えてくれた',自分:'あなたのひとこと'};
   const t=e.kind?K[e.kind][0]:TBL[e.tone],why=e.kind?K[e.kind][1]:W[e.tone];const mx=Math.max(...Object.values(t));const best=Object.keys(t).filter(c=>t[c]===mx);return{best,why}}
 function score(){const s=G.st,flow=s.flowTotal?s.flowTap/s.flowTotal:1,eng=s.engTotal?(s.good+s.neutral*.45)/s.engTotal:1,mc=s.mcTotal?s.mcHit/s.mcTotal:1,rep=s.repeatTotal?s.repeatHit/s.repeatTotal:1;
   return Math.max(0,Math.min(100,Math.round(flow*38+eng*42+mc*8+rep*12-s.mismatch*2+s.omai*2-(G.busted?25:0))))}
@@ -1053,6 +1062,18 @@ $('#short').onclick=()=>runGame(70);
  $('#mgr').innerHTML=`<svg viewBox="37 4 126 180" aria-hidden="true">${person(m)}</svg>`}
 $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if(TM.playing())TM.skip()});
 {const box=$('#mcpick');MCS.forEach(([n,c])=>{const b=document.createElement('button');b.type='button';b.dataset.c=c;b.style.background=c;b.setAttribute('aria-label',n);b.onclick=e=>{e.stopPropagation();if(MC!==c){setMC(c);prep()}};box.appendChild(b)});const sv=store.get('oshiten_mc');setMC(MCS.some(x=>x[1]===sv)?sv:MCS[Math.floor(Math.random()*MCS.length)][1])}
+// 自分のひとこと：色えらびの箱の下の行を押すと 小さな窓が開く。返し方のボタンは 遊びの中のボタンと同じ絵と名前を使う
+{const d=$('#lndlg'),i=$('#myline'),pk=$('#lnpick'),ok=$('#lnok'),lv=$('#lnv'),lb=$('#lnbtn');let cur=null;
+ const sync=()=>{pk.querySelectorAll('button').forEach(n=>{const on=n.dataset.v===cur;n.classList.toggle('on',on);n.setAttribute('aria-checked',on?'true':'false')});ok.disabled=!(i.value.trim()&&cur)};
+ document.querySelectorAll('#cards button').forEach(b=>{const n=document.createElement('button');n.type='button';n.dataset.v=b.dataset.v;n.setAttribute('role','radio');n.innerHTML=b.querySelector('.ci').outerHTML;n.appendChild(document.createTextNode(b.childNodes[1].textContent));n.onclick=()=>{cur=n.dataset.v;sync()};pk.appendChild(n)});
+ const put=()=>{const m=myLine();lv.textContent=m?m.t:'入れる';lv.classList.toggle('no',!m)};
+ const close=()=>{d.hidden=true;put();lb.focus()};
+ lb.onclick=()=>{const m=myLine();i.value=m?m.t:'';cur=m?m.v:null;sync();d.hidden=false;i.focus()};
+ i.oninput=sync;i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){if(ok.disabled)i.blur();else ok.click()}if(e.key==='Escape')close()};
+ ok.onclick=()=>{store.set('oshiten_line',i.value.replace(/\s+/g,' ').trim().slice(0,20));store.set('oshiten_linev',cur);close()};
+ $('#lnclr').onclick=()=>{store.set('oshiten_line','');store.set('oshiten_linev','');close()};
+ d.addEventListener('click',e=>{if(e.target===d)close()});
+ ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>[lb,d].forEach(x=>x.addEventListener(t,e=>e.stopPropagation())));put()}
 $('#again').onclick=()=>{title.force=true;title()};
 title();
 
