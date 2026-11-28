@@ -679,7 +679,7 @@ function bubPlace(b,el){const st=stage().getBoundingClientRect(),svg=el.querySel
   if(top<q.bottom-st.top+4)left=Math.max(left,Math.min(q.right-st.left+8,st.width-12-w));
   b.style.left=left.toFixed(1)+'px';b.style.top=top.toFixed(1)+'px'}
 function bubFollow(b,el,tok){const f=()=>{if(tok!==bubTok||!el.isConnected)return;bubPlace(b,el);requestAnimationFrame(f)};f()}
-async function bubble(t,el){const b=$('#bubble'),tok=++bubTok;phr(b,t);if(el)bubFollow(b,el,tok);b.classList.remove('pop');void b.offsetWidth;b.classList.add('show','pop');const talk=el&&!t.startsWith('（');if(talk)el.classList.add('on');await sleep(Math.min(1600,300+t.length*70)/SPEED);if(el)el.classList.remove('on')}
+async function bubble(t,el){const b=$('#bubble'),tok=++bubTok;b.classList.remove('lng');phr(b,t);if(el)bubFollow(b,el,tok);b.classList.remove('pop');void b.offsetWidth;b.classList.add('show','pop');const talk=el&&!t.startsWith('（');if(talk)el.classList.add('on');await sleep(Math.min(1600,300+t.length*70)/SPEED);if(el)el.classList.remove('on')}
 const bubbleOff=()=>{bubTok++;$('#bubble').classList.remove('show')};
 // むやみな連打：誰もいない所・振り終えた人・推し色でない人を続けて叩くと 挙動不審で少し怪しまれる
 const STRAY={t:[],cool:0};
@@ -738,7 +738,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
   gStick=0;const gNew=gTok!==g0;G.st.engTotal++;if(e.ann)G.st.repeatTotal++;if(e.hasMC){G.st.mcTotal++;if(akOf(g))G.st.acTotal++}if(g.per.feat)G.st.omaiTotal++;
   G.waveRes=null;memo('');inner('');
   let mv=null;if(e.staller||e.long)await move(el,112,62,e.approach,'ease-out');else{mv=move(el,112,-6,e.approach+e.windowMs).then(()=>null);el.classList.add('cling');await sleep(230/SPEED)}
-  bubble(e.long?e.say.slice(0,1):e.say,el);if(!gNew)$('#guide').classList.remove('show');inner(e.inner);
+  bubble(e.long?e.say.slice(0,1):e.say,el);if(e.long)$('#bubble').classList.add('lng');if(!gNew)$('#guide').classList.remove('show');inner(e.inner);
   $('#wave .hint').classList.remove('show');{const cd=$('#cards');cd.classList.add('show','arm');sleep(300).then(()=>cd.classList.remove('arm'))}FLOW.forEach(f=>f.ex=1);
   let res;const pickP=new Promise(r=>res=r);G.cardRes=v=>res(v);el.style.cursor='pointer';if(e.hasMC&&!G.mcRing2){G.mcRing2=1;el.classList.add('tapme')}el._mcTap=!!e.hasMC;let seenMC=false;
   // 推し色の服を押しても その人は流れていかない。喜ぶ間だけ足が止まり、そのあと返し方も選べる
@@ -748,12 +748,12 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
   let choice=null;
   // 自分のひとことが長い時：字は ほかの客の口の動きと同じ速さ（1字0.07秒）で出る。聞ける時間は 立ち止まる人と同じ（約3.8秒）で、過ぎると途中でスタッフさんに流される。
   // 流される前に返せば その返し方で数える。話し終えた後は少し待ち、返さなければ ほかの客と同じ「返せなかった」。
-  // 返す前に流された時は 話しかけてきた人の数から外す（外れにも 返せなかったにも数えない）。吹き出しには 今話している所の20字だけを出す
-  if(e.long){const T=e.say,bb=$('#bubble'),cap=Math.round(3840/70),show=k=>phr(bb,(k>LNSHORT?'…':'')+T.slice(Math.max(0,k-LNSHORT+1),k));let k=1,v=null;
+  // 返す前に流された時は 話しかけてきた人の数から外す（外れにも 返せなかったにも数えない）。吹き出しには 話した所までを省かずに全部出す（Hop 決定 2026-11-28）
+  if(e.long){const T=e.say,bb=$('#bubble'),cap=Math.round(3840/70),show=k=>phr(bb,T.slice(0,k));let k=1,v=null;
     while(v===null&&k<Math.min(T.length,cap)){v=await Promise.race([pickP,sleep(70/SPEED).then(()=>null)]);if(v===null){k++;show(k)}}
     if(v===null&&k>=T.length)v=await Promise.race([pickP,sleep(1200/SPEED).then(()=>null)]);
     if(v===null&&k<T.length){G.cardRes=null;el._tap=null;el._mcTap=false;$('#cards').classList.remove('show');if(gNew)guideOff();decided();
-      phr(bb,'…'+T.slice(Math.max(0,k-LNSHORT+3),k)+'──');G.st.engTotal--;
+      phr(bb,T.slice(0,k)+'──');G.st.engTotal--;
       await sleep(260/SPEED);el.style.transform='translateX(-50%) rotate(-7deg)';G.st.pushed++;memo('（後ろから押し出された）');if(!G.pushSeen){G.pushSeen=1;inner('（立ち止まる人は こうやって流されるんだ）')}
       await sleep(500/SPEED);bubbleOff();await move(el,null,-46,480,'ease-in');el.remove();return}
     choice=v}
