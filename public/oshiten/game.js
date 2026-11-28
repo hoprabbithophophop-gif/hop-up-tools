@@ -359,8 +359,10 @@ function phr(el,t){el.textContent='';const a=String(t||'').split(' ');a.forEach(
 const CNT_RATE=1000,CNT_ON=Math.random()<1/CNT_RATE;
 function cnt(e){if(!CNT_ON)return;try{const u='/api/oshiten-count',b=JSON.stringify({e,r:CNT_RATE});let ok=false;try{ok=!!(navigator.sendBeacon&&navigator.sendBeacon(u,new Blob([b],{type:'application/json'})))}catch(_){}if(!ok)fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:b,keepalive:true}).catch(()=>{})}catch(_){}}
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-// 自分のひとこと：題名の画面で入れた一言（20字まで）と、合う返し方（s/k/n/l）。この端末の中にだけ残す。両方そろっている時だけ使う
-const myLine=()=>{const t=String(store.get('oshiten_line')||'').replace(/\s+/g,' ').trim().slice(0,20),v=store.get('oshiten_linev');return t&&['s','k','n','l'].includes(v)?{t,v}:null};
+// 自分のひとこと：題名の画面で入れた一言（100字まで）と、合う返し方（s/k/n/l）。この端末の中にだけ残す。両方そろっている時だけ使う
+// 20字までは ほかの客と同じように一度に話す。それより長い時は 立ち止まって話し続け、聞ける時間を過ぎると途中で流される（LNMAX は貼り付けで何千字も入るのを防ぐための上限）
+const LNMAX=100,LNSHORT=20;
+const myLine=()=>{const t=String(store.get('oshiten_line')||'').replace(/\s+/g,' ').trim().slice(0,LNMAX),v=store.get('oshiten_linev');return t&&['s','k','n','l'].includes(v)?{t,v}:null};
 async function awake(on){try{if(on){if(!WL&&navigator.wakeLock)WL=await navigator.wakeLock.request('screen')}else if(WL){await WL.release();WL=null}}catch(e){WL=null}}
 function setPause(p){if(p===PAUSED)return;if(p&&(!window.__G||$('#main').hidden))return;PAUSED=p;
   if(p){PLIST=document.getAnimations().filter(a=>a.playState==='running');PLIST.forEach(a=>{try{a.pause()}catch(e){}})}
@@ -718,7 +720,7 @@ const isEng=g=>!!g.eng&&!(g.bonus>((G&&G.extra)||0));
 function doEngage(g){let decided;const dp=new Promise(r=>decided=r);const done=engageBody(g,decided).then(decided,decided);return{dp,done}}
 async function engageBody(g,decided){const e=g.eng,el=spawn(g);
   // 自分のひとこと：選んだ返し方が一番合い、ほかの返し方でも外れにはしない【仮】
-  if(e.mineSlot&&!e.mine&&!G.tut){const m=myLine();if(m){e.mine=1;e.tone='自分';e.say=m.t;e.kind=null;e.ann=0;e.silent=false;e.inner='';TBL['自分']=Object.assign({s:1,k:1,n:1,l:1},{[m.v]:2});e.windowMs=Math.max(e.windowMs,2000)}}
+  if(e.mineSlot&&!e.mine&&!G.tut){const m=myLine();if(m){e.mine=1;e.long=m.t.length>LNSHORT;e.tone='自分';e.say=m.t;e.kind=null;e.ann=0;e.silent=false;e.inner='';TBL['自分']=Object.assign({s:1,k:1,n:1,l:1},{[m.v]:2});e.windowMs=Math.max(e.windowMs,2000)}}
   // 話しかけられた時の声は、返し方を選ぶまで出したままにする（客が話し始めても引っ込めない）
   const g0=gTok;gStick=1;
   if(e.tg){G.guided[e.tg[0]]=0;guide(e.tg[0],e.tg[1],e.tg[2],1)}
@@ -735,8 +737,8 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
   else if(e.tone==='CD'||e.tone==='遠征'||e.tone==='記念')guide('info','教えてくれたことに 言葉で返してあげて','k');
   gStick=0;const gNew=gTok!==g0;G.st.engTotal++;if(e.ann)G.st.repeatTotal++;if(e.hasMC){G.st.mcTotal++;if(akOf(g))G.st.acTotal++}if(g.per.feat)G.st.omaiTotal++;
   G.waveRes=null;memo('');inner('');
-  let mv=null;if(e.staller)await move(el,112,62,e.approach,'ease-out');else{mv=move(el,112,-6,e.approach+e.windowMs).then(()=>null);el.classList.add('cling');await sleep(230/SPEED)}
-  bubble(e.say,el);if(!gNew)$('#guide').classList.remove('show');inner(e.inner);
+  let mv=null;if(e.staller||e.long)await move(el,112,62,e.approach,'ease-out');else{mv=move(el,112,-6,e.approach+e.windowMs).then(()=>null);el.classList.add('cling');await sleep(230/SPEED)}
+  bubble(e.long?e.say.slice(0,1):e.say,el);if(!gNew)$('#guide').classList.remove('show');inner(e.inner);
   $('#wave .hint').classList.remove('show');{const cd=$('#cards');cd.classList.add('show','arm');sleep(300).then(()=>cd.classList.remove('arm'))}FLOW.forEach(f=>f.ex=1);
   let res;const pickP=new Promise(r=>res=r);G.cardRes=v=>res(v);el.style.cursor='pointer';if(e.hasMC&&!G.mcRing2){G.mcRing2=1;el.classList.add('tapme')}el._mcTap=!!e.hasMC;let seenMC=false;
   // 推し色の服を押しても その人は流れていかない。喜ぶ間だけ足が止まり、そのあと返し方も選べる
@@ -744,12 +746,23 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
     const sv=el.querySelector('svg');if(sv)sv.animate([{transform:'translateY(0)'},{transform:'translateY(-14px)'},{transform:'translateY(0)'},{transform:'translateY(-8px)'},{transform:'translateY(0)'}],{duration:520,easing:'ease-out'});
     memo(`（${mcThing(akOf(g))}を見たら 口を覆って喜んだ）`);const a=el._a;if(a&&mv){try{a.pause()}catch(_){}sleep(1000/SPEED).then(()=>{if(el._a===a&&a.playState==='paused'&&!PAUSED)try{a.play()}catch(_){}})}};
   let choice=null;
+  // 自分のひとことが長い時：字は ほかの客の口の動きと同じ速さ（1字0.07秒）で出る。聞ける時間は 立ち止まる人と同じ（約3.8秒）で、過ぎると途中でスタッフさんに流される。
+  // 流される前に返せば その返し方で数える。話し終えた後は少し待ち、返さなければ ほかの客と同じ「返せなかった」。
+  // 返す前に流された時は 話しかけてきた人の数から外す（外れにも 返せなかったにも数えない）。吹き出しには 今話している所の20字だけを出す
+  if(e.long){const T=e.say,bb=$('#bubble'),cap=Math.round(3840/70),show=k=>phr(bb,(k>LNSHORT?'…':'')+T.slice(Math.max(0,k-LNSHORT+1),k));let k=1,v=null;
+    while(v===null&&k<Math.min(T.length,cap)){v=await Promise.race([pickP,sleep(70/SPEED).then(()=>null)]);if(v===null){k++;show(k)}}
+    if(v===null&&k>=T.length)v=await Promise.race([pickP,sleep(1200/SPEED).then(()=>null)]);
+    if(v===null&&k<T.length){G.cardRes=null;el._tap=null;el._mcTap=false;$('#cards').classList.remove('show');if(gNew)guideOff();decided();
+      phr(bb,'…'+T.slice(Math.max(0,k-LNSHORT+3),k)+'──');G.st.engTotal--;
+      await sleep(260/SPEED);el.style.transform='translateX(-50%) rotate(-7deg)';G.st.pushed++;memo('（後ろから押し出された）');if(!G.pushSeen){G.pushSeen=1;inner('（立ち止まる人は こうやって流されるんだ）')}
+      await sleep(500/SPEED);bubbleOff();await move(el,null,-46,480,'ease-in');el.remove();return}
+    choice=v}
   if(e.staller){const t0=performance.now();let told=false;
     for(let kk=0;kk<Math.round(32/SPEED);kk++){const v=await Promise.race([pickP.then(x=>x),sleep(120).then(()=>null)]);if(v&&!told){told=true;bubble('──それでね 去年の秋のあの現場が最後で──',el)}}
     G.cardRes=null;$('#cards').classList.remove('show');if(gNew)guideOff();decided();
     await sleep(260/SPEED);el.style.transform='translateX(-50%) rotate(-7deg)';G.st.pushed++;memo('（後ろから押し出された）');if(!G.pushSeen){G.pushSeen=1;inner('（立ち止まる人は こうやって流されるんだ）')}
     bubbleOff();await move(el,null,-46,480,'ease-in');el.remove();return}
-  choice=await Promise.race([pickP,mv]);el.classList.remove('cling');
+  if(!e.long)choice=await Promise.race([pickP,mv]);el.classList.remove('cling');
   G.cardRes=null;el._tap=null;el._mcTap=false;$('#cards').classList.remove('show');if(gNew)guideOff();decided();
   const cast=g.per.layer==='cast';let out,txt;
   if(e.hasMC)G.mcSeen=1;
@@ -1070,7 +1083,7 @@ $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if
  const close=()=>{d.hidden=true;put();lb.focus()};
  lb.onclick=()=>{const m=myLine();i.value=m?m.t:'';cur=m?m.v:null;sync();d.hidden=false;i.focus()};
  i.oninput=sync;i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){if(ok.disabled)i.blur();else ok.click()}if(e.key==='Escape')close()};
- ok.onclick=()=>{store.set('oshiten_line',i.value.replace(/\s+/g,' ').trim().slice(0,20));store.set('oshiten_linev',cur);close()};
+ ok.onclick=()=>{store.set('oshiten_line',i.value.replace(/\s+/g,' ').trim().slice(0,LNMAX));store.set('oshiten_linev',cur);close()};
  $('#lnclr').onclick=()=>{store.set('oshiten_line','');store.set('oshiten_linev','');close()};
  d.addEventListener('click',e=>{if(e.target===d)close()});
  ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>[lb,d].forEach(x=>x.addEventListener(t,e=>e.stopPropagation())));put()}
