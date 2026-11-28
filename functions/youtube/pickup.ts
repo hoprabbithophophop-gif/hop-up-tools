@@ -6,6 +6,7 @@
  */
 
 import { fetchOgpData, buildMetaTags } from '../_shared/ogp';
+import { withoutAds } from '../_shared/stripAds';
 
 interface Env {
   ASSETS: { fetch(req: Request): Promise<Response> };
@@ -21,8 +22,9 @@ export async function onRequest(context: {
   const url = new URL(request.url);
   const playlistId = url.searchParams.get('p');
 
-  const indexRes = await env.ASSETS.fetch(
-    new Request(new URL('/index.html', url.origin).toString())
+  // 広告の読み込みを外した写しを返す（理由は _shared/stripAds.ts）。下の3つの戻り道すべてがこの写しを使う
+  const indexRes = await withoutAds(
+    await env.ASSETS.fetch(new Request(new URL('/index.html', url.origin).toString()))
   );
 
   if (!playlistId || !env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) {
