@@ -364,7 +364,8 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 const LNMAX=100,LNSHORT=20;
 // 字を1つずつに分ける（絵文字や濁点つきの字を半分に割らない）。見えない字と 字の向きを変える印は、行を逆さまにしたり 空なのに入っている扱いになったりするので取り除く
 const chars=s=>{try{return [...new Intl.Segmenter('ja',{granularity:'grapheme'}).segment(s)].map(x=>x.segment)}catch(_){return Array.from(s)}};
-const lnClean=s=>chars(String(s||'').replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g,' ').replace(/\s+/g,' ').trim()).slice(0,LNMAX).join('');
+// 絵文字をつなぐ印（U+200D）は残す（消すと 家族や旗の絵文字がばらばらになる）。見えない字だけでできたかたまりは捨てる
+const lnClean=s=>chars(String(s||'').replace(/[\u0000-\u001F\u007F\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g,' ').replace(/\s+/g,' ').trim()).filter(c=>!/^[\u200D\uFE0E\uFE0F\u115F\u1160\u3164\uFFA0\u2800]+$/.test(c)).slice(0,LNMAX).join('').trim();
 const myLine=()=>{const t=lnClean(store.get('oshiten_line')),v=store.get('oshiten_linev');return t&&['s','k','n','l'].includes(v)?{t,v}:null};
 async function awake(on){try{if(on){if(!WL&&navigator.wakeLock)WL=await navigator.wakeLock.request('screen')}else if(WL){await WL.release();WL=null}}catch(e){WL=null}}
 function setPause(p){if(p===PAUSED)return;if(p&&(!window.__G||$('#main').hidden))return;PAUSED=p;
@@ -682,7 +683,7 @@ function bubPlace(b,el){const st=stage().getBoundingClientRect(),svg=el.querySel
   if(top<q.bottom-st.top+4)left=Math.max(left,Math.min(q.right-st.left+8,st.width-12-w));
   b.style.left=left.toFixed(1)+'px';b.style.top=top.toFixed(1)+'px'}
 function bubFollow(b,el,tok){const f=()=>{if(tok!==bubTok||!el.isConnected)return;bubPlace(b,el);requestAnimationFrame(f)};f()}
-async function bubble(t,el){const b=$('#bubble'),tok=++bubTok;b.classList.remove('lng');phr(b,t);if(el)bubFollow(b,el,tok);b.classList.remove('pop');void b.offsetWidth;b.classList.add('show','pop');const talk=el&&!t.startsWith('（');if(talk)el.classList.add('on');await sleep(Math.min(1600,300+t.length*70)/SPEED);if(el)el.classList.remove('on')}
+async function bubble(t,el){const b=$('#bubble'),tok=++bubTok;b.classList.remove('lng');phr(b,t);if(el)bubFollow(b,el,tok);b.classList.remove('pop');void b.offsetWidth;b.classList.add('show','pop');const talk=el&&!t.startsWith('（');if(talk)el.classList.add('on');await sleep(Math.min(1600,300+t.length*70)/SPEED);if(el&&!(tok===bubTok&&b.classList.contains('lng')))el.classList.remove('on')}
 const bubbleOff=()=>{bubTok++;$('#bubble').classList.remove('show')};
 // むやみな連打：誰もいない所・振り終えた人・推し色でない人を続けて叩くと 挙動不審で少し怪しまれる
 const STRAY={t:[],cool:0};
@@ -754,8 +755,8 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g);
   // 返す前に流された時は 話しかけてきた人の数から外す（外れにも 返せなかったにも数えない）。吹き出しには 話した所までを省かずに全部出す（Hop 決定 2026-11-28）
   // G0＝この人が話し始めた回。途中で「やめる」を押して次の回を始めた時は、前の回の続きが新しい回の数えや画面を書き換えないよう ここで終わる。
   // 話している間は口を動かし続ける。立ち止まる人の教えの一言（こうやって流されるんだ）は、自分のひとことの人には使わない（返してよい相手なので）
-  if(e.long){const T=chars(e.say),G0=G,bb=$('#bubble'),cap=Math.round(3840/70),show=k=>phr(bb,T.slice(0,k).join(''));let k=1,v=null;el.classList.add('on');
-    while(v===null&&k<Math.min(T.length,cap)){v=await Promise.race([pickP,sleep(70/SPEED).then(()=>null)]);if(G!==G0)return;if(v===null){k++;show(k);el.classList.add('on')}}
+  if(e.long){const T=chars(e.say),G0=G,bb=$('#bubble'),cap=Math.round(3840/70),show=k=>phr(bb,T.slice(0,k).join(''));let k=1,v=null;const talk=!e.say.startsWith('（');if(talk)el.classList.add('on');
+    while(v===null&&k<Math.min(T.length,cap)){v=await Promise.race([pickP,sleep(70/SPEED).then(()=>null)]);if(G!==G0)return;if(v===null){k++;show(k);if(talk)el.classList.add('on')}}
     el.classList.remove('on');
     if(v===null&&k>=T.length){v=await Promise.race([pickP,sleep(1200/SPEED).then(()=>null)]);if(G!==G0)return}
     if(v===null&&k<T.length){G.cardRes=null;el._tap=null;el._mcTap=false;$('#cards').classList.remove('show');if(gNew)guideOff();decided();
