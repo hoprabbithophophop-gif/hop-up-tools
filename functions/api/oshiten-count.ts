@@ -23,7 +23,8 @@ interface Env {
 
 const PROD_HOST = "hop-up-tools.pages.dev";
 /** 数える物。絞る時はここから行を消す（画面が送ってきても数えなくなる） */
-const EVENTS = new Set(["result", "share", "save", "x", "threads", "ofuse"]);
+// line＝「お見送り会で言うひとこと」を入れた状態で結果の画面まで来た回（入れていたかどうかだけ。ひとことの中身は受け取らない）
+const EVENTS = new Set(["result", "share", "save", "x", "threads", "ofuse", "line"]);
 /** 受け取る割合。決まった値だけにする（外から割合を変えて送られても、棚の行が増えないように。棚の check と同じ並び） */
 const RATES = new Set([1, 10, 100, 1000, 10000]);
 const MAX_BODY_BYTES = 200;
