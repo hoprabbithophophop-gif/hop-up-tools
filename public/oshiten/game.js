@@ -478,7 +478,7 @@ return{play(cb){cancelAnimationFrame(raf);fit();t0=null;ended=false;onEnd=cb;if(
 let G=null, runId=0, SPEED=1;
 // 【試し版】設定：題名の画面の「設定」の行で開く画面で選ぶ。n＝お見送りする人数（50〜500、50枚きざみ）。sp＝全体の速さ（0.5〜1）／mv＝動きの量（0〜1。揺れの大きさに掛かり、1より小さい時は 後ろの列を横に滑らせない）。端末に2つの数字を残す
 const TUNE={sp:1,mv:1,n:300},NS=[50,100,150,200,250,300,350,400,450,500];
-function tuneLoad(){const a=parseFloat(store.get('oshiten_sp')),b=parseFloat(store.get('oshiten_mv'));TUNE.sp=a>=.5&&a<=1?a:1;TUNE.mv=b>=0&&b<=1?b:1;{const c=parseInt(store.get('oshiten_n'),10);TUNE.n=NS.includes(c)?c:300}document.documentElement.style.setProperty('--mv',String(TUNE.mv))}
+function tuneLoad(){const a=parseFloat(store.get('oshiten_sp')),b=parseFloat(store.get('oshiten_mv'));TUNE.sp=a>=.5&&a<=1?a:1;TUNE.mv=b>=0&&b<=1?b:1;{const c=parseInt(store.get('oshiten_n'),10);TUNE.n=NS.includes(c)?c:300}{const sb=document.getElementById('start');if(sb)sb.textContent=TUNE.n===300?'はじめる':TUNE.n+'枚で はじめる'}document.documentElement.style.setProperty('--mv',String(TUNE.mv))}
 tuneLoad();
 const show=id=>document.querySelectorAll('.scr').forEach(e=>e.hidden=e.id!==id);
 const taps=new Map();
@@ -491,9 +491,10 @@ async function story(lines,o={}){show('story');if(!Q.on||Q.cv!==$('#sq'))$('#sq'
   return id===runId}
 // ---- タイトル
 function prep(){try{const s=(Date.now()^Math.floor(Math.random()*1e9))>>>0,r=buildRun(TUNE.n,s);Q.ppl.clear();Q.spr.clear();setLine(r,-1);PRE={total:TUNE.n,run:r,ready:Promise.all(r.seq.map(x=>sprite(x.per)))};$('#scat').innerHTML=r.feat.map((x,k)=>`<i style="--hh:${[16,11,20,13,18][k]}px;animation-duration:${[.58,.71,.52,.66,.61][k]}s;animation-delay:${[-.1,-.45,-.27,-.62,-.38][k]}s"><svg viewBox="37 ${(4+Math.max(0,172-x.p.h)*.95).toFixed(1)} 126 136" aria-hidden="true">${person(x.p)}</svg></i>`).join('');window.__placeScat&&window.__placeScat()}catch(e){PRE=null}}
-function title(){++runId;CLIP.tok++;clkStop();$("#hands").classList.remove("look");Q.cheerOK=false;$("#main").classList.remove("open");show('title');queueOff();$('#sq').hidden=true;prep();awake(false);PAUSED=false;$('#pause').classList.remove('show');$('#scat').classList.remove('show');$('#tbtn').classList.remove('show');$('#skip').hidden=false;
-  const done=()=>{$('#scat').classList.add('show');$('#tbtn').classList.add('show');$('#skip').hidden=true;store.set('oshiten_seen','1')};
-  TM.play(done);if(store.get('oshiten_seen')&&!title.force)TM.skip();title.force=false;$('#skip').onclick=e=>{e.stopPropagation();TM.skip()}}
+let stTok=0,stLate=0;function stShow(on){const b=$('#stbtn'),k=++stTok;if(!on){b.classList.remove('show');b.inert=true;return}const w=stLate?1200:600;stLate=0;setTimeout(()=>{if(k===stTok){b.inert=false;b.classList.add('show')}},w)}  // 「とばす」を押して出た時は 長めに待つ（同じ場所を続けて押した指で開かないように）
+function title(){++runId;CLIP.tok++;clkStop();$("#hands").classList.remove("look");Q.cheerOK=false;$("#main").classList.remove("open");show('title');queueOff();$('#sq').hidden=true;prep();awake(false);PAUSED=false;$('#pause').classList.remove('show');$('#scat').classList.remove('show');$('#tbtn').classList.remove('show');stShow(false);$('#skip').hidden=false;
+  const done=()=>{$('#scat').classList.add('show');$('#tbtn').classList.add('show');stShow(true);$('#skip').hidden=true;store.set('oshiten_seen','1')};
+  TM.play(done);if(store.get('oshiten_seen')&&!title.force)TM.skip();title.force=false;$('#skip').onclick=e=>{e.stopPropagation();stLate=1;TM.skip()}}
 // ---- 台本
 let PRE=null;
 const VOICE=['（拍手 鳴り止まない …え 目線が高い）','（手が細い 衣装の袖 …これ 推しのあの子の手だ）','（何て言えばいい 「中身ヲタクです」って？ 言えるわけない）','（何が起きてるのか分からないけど ここで騒いで中止にでもなったら 売上に影響が出てしまう！？）','（………やるしかない）'];
@@ -648,7 +649,7 @@ function drawQ(now){if(!Q.on)return;requestAnimationFrame(drawQ);const cv=Q.cv;i
   const dpr=Math.min(2,window.devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;if(!W)return;
   if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
   const Hs=cv.dataset.full?H*.6:H,c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
-  const dt=Math.min(.1,(now-(Q.t0||now))/1000);Q.t0=now;const a=1-Math.exp(-dt*3.2*TUNE.sp),R=rows(W,Hs),t=now/1000;
+  const dt=Math.min(.1,(now-(Q.t0||now))/1000);Q.t0=now;const a=1-Math.exp(-dt*3.2*TUNE.sp),R=rows(W,Hs),t=Q.hold||now/1000;
   // 床
   const fy=QR.hor*Hs+6;const g=c.createLinearGradient(0,fy,0,Hs);g.addColorStop(0,'#E3DCD3');g.addColorStop(1,'#F1EAE0');c.fillStyle=g;c.fillRect(0,fy,W,Hs-fy);
   let fa=1;if(Q.reseat){const e=now-Q.reseat;if(e<200)fa=Math.max(0,1-e/200);else{if(!Q.reseatDone){calmSeat();Q.reseatDone=1}if(e<400)fa=Math.min(1,(e-200)/200);else{Q.reseat=0;Q.reseatDone=0}}}
@@ -1103,43 +1104,54 @@ $('#start').onclick=()=>runGame(TUNE.n);  // 【試し版】人数は設定で�
  $('#mgr').innerHTML=`<svg viewBox="37 4 126 180" aria-hidden="true">${person(m)}</svg>`}
 $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if(TM.playing())TM.skip()});
 {const box=$('#mcpick');MCS.forEach(([n,c])=>{const b=document.createElement('button');b.type='button';b.dataset.c=c;b.style.background=c;b.setAttribute('aria-label',n);b.onclick=e=>{e.stopPropagation();if(MC!==c){setMC(c);prep()}};box.appendChild(b)});const sv=store.get('oshiten_mc');setMC(MCS.some(x=>x[1]===sv)?sv:MCS[Math.floor(Math.random()*MCS.length)][1])}
-// 自分のひとこと：設定の画面の「ひとことと人数」のタブの中で入れる。返し方のボタンは 遊びの中のボタンと同じ絵と名前を使う。
+// 自分のひとこと：設定の画面の「人数とひとこと」のタブの中で入れる。返し方のボタンは 遊びの中のボタンと同じ絵と名前を使う。
 // 一言と返し方の両方を入れるまでは決められない（Hop 決定 2026-11-28）。一言が空なら「ひとこと無し」で決められる
 const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
  const sync=()=>{pk.querySelectorAll('button').forEach(n=>{const s=n.dataset.v===cur;n.classList.toggle('on',s);n.setAttribute('aria-checked',s?'true':'false')});on()};
  document.querySelectorAll('#cards button').forEach(b=>{const n=document.createElement('button');n.type='button';n.dataset.v=b.dataset.v;n.setAttribute('role','radio');n.innerHTML=b.querySelector('.ci').outerHTML;n.appendChild(document.createTextNode(b.childNodes[1].textContent));n.onclick=()=>{cur=n.dataset.v;sync()};pk.appendChild(n)});
- i.oninput=sync;i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)i.blur()};
+ const first=()=>pk.querySelector('button.on')||pk.querySelector('button');
+ // 改行は入れさせず、Enter で 返し方へ移る（居場所を見失わせない）
+ i.oninput=()=>{if(/[\r\n]/.test(i.value))i.value=i.value.replace(/[\r\n]+/g,' ');sync()};i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();first().focus()}};
  $('#lnclr').onclick=()=>{i.value='';cur=null;sync();i.focus()};
- return{load(){const m=myLine();i.value=m?m.t:'';cur=m?m.v:null;sync()},has:()=>!!lnClean(i.value),ok:()=>!lnClean(i.value)||!!cur,save(){const t=lnClean(i.value),g=!!(t&&cur);store.set('oshiten_line',g?t:'');store.set('oshiten_linev',g?cur:'')},watch(f){on=f}}})();
+ return{load(){const m=myLine();i.value=m?m.t:'';cur=m?m.v:null;sync()},has:()=>!!i.value,ok:()=>!lnClean(i.value)||!!cur,state:()=>lnClean(i.value)+'|'+(cur||''),first,save(){const t=lnClean(i.value),g=!!(t&&cur);store.set('oshiten_line',g?t:'');store.set('oshiten_linev',g?cur:'')},watch(f){on=f}}})();
 // 結果の画面の「このツールを応援する」が押された回数も数える（ページを開いた時に1度だけ仕掛ける。何度遊んでも二重に数えない）
 {const a=document.querySelector('#result .sup a[href*="ofuse.me"]');if(a)a.addEventListener('click',()=>cnt('ofuse'))}
-// 【試し版】設定の画面：題名の画面の右上の「設定」を押すと開く。タブは2つ（剥がしと動き／ひとことと人数）。「決める」を押すまで 何も保存しない。
+// 【試し版】設定の画面：題名の画面の右上の「設定」を押すと開く。タブは2つ（剥がしと動き／人数とひとこと）。
+// 出口は一番下の「閉じる」（保存しない）と「決める」（保存する）。何も変えていない時だけ 外の暗い所を押しても閉じる（変えた後に 指が端に触れて黙って消えるのを防ぐ）。
 // 見本は、遊びの画面の舞台（人の大きさ・歩く道のり・後ろの列・やめるボタン・吹き出し）を そのままの寸法と部品で作り、窓の幅に合わせて丸ごと縮めて見せている。
-// 吹き出しの位置は 遊びの画面と同じ関数（bubPlace）で決めるので、頭への付き方・端での止まり方・やめるボタンのよけ方が本番と同じになる。窓が低い時は舞台の下の方が切れる
-{const d=$('#tndlg'),bx=d.querySelector('.bx'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tb=$('#stbtn'),nr=$('#tnnr'),no=$('#tnno'),pv=$('#tnpv'),st=$('#tnst'),cv=$('#tnq'),bub=$('#tnbub'),qt=st.querySelector('.qt'),ok=$('#tnok'),why=$('#tnwhy'),clr=$('#lnclr'),tabs=[...d.querySelectorAll('[role=tab]')],pans=[...d.querySelectorAll('[role=tabpanel]')];
- let pvTok=0,pvRun=null,curN=300,pvK=1,bubT=0;const walks=new Set();
- const tab=k=>{tabs.forEach((t,i)=>{const on=i===k;t.setAttribute('aria-selected',on?'true':'false');t.tabIndex=on?0:-1;pans[i].classList.toggle('off',!on);pans[i].setAttribute('aria-hidden',on?'false':'true')})};
- tabs.forEach((t,i)=>{t.onclick=()=>tab(i);t.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const j=(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length;tab(j);tabs[j].focus()}}});
- const syncN=()=>{curN=NS[+nr.value]||300;no.textContent=curN+'枚';nr.setAttribute('aria-valuetext',curN+'枚')};nr.oninput=syncN;
- // 一言だけ入れて 返し方を選んでいない間は決められない。理由を「決める」の上に出す（どちらのタブにいても見える）
- LN.watch(()=>{const g=LN.ok();ok.disabled=!g;why.hidden=g;clr.hidden=!LN.has()});
+// 吹き出しの位置は 遊びの画面と同じ関数（bubPlace）で決めるので、頭への付き方・端での止まり方・やめるボタンのよけ方が本番と同じになる。窓が低い時は舞台の下の方が切れる。
+// 見本は押すと止まり、もう一度押すと動く。スマホ本体が「動きを減らす」の時は 止めた状態で開く
+{const d=$('#tndlg'),bx=d.querySelector('.bx'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tb=$('#stbtn'),nr=$('#tnnr'),no=$('#tnno'),pv=$('#tnpv'),pp=pv.querySelector('.pp'),st=$('#tnst'),cv=$('#tnq'),bub=$('#tnbub'),qt=st.querySelector('.qt'),ok=$('#tnok'),hint=$('#tnhint'),why1=$('#tnwhy1'),why2=$('#tnwhy2'),why2w=$('#tnwhy2w'),clr=$('#lnclr'),tabs=[...d.querySelectorAll('[role=tab]')],pans=[...d.querySelectorAll('[role=tabpanel]')];
+ let pvTok=0,pvRun=null,curN=300,pvK=1,bubT=0,curTab=0,snap='',pvP=false;const walks=new Set();
+ const state=()=>[sp.value,mv.value,nr.value,LN.state()].join('/'),dirty=()=>state()!==snap;
+ // 一言だけ入れて 返し方を選んでいない間は決められない。理由と 直す場所を「決める」の上に出し、押すとそこへ連れて行く。タブにも印を付ける
+ const need=()=>{const g=LN.ok();ok.setAttribute('aria-disabled',g?'false':'true');tabs[1].classList.toggle('need',!g);clr.hidden=!LN.has();hint.hidden=!g;why1.hidden=g;why2w.classList.toggle('on',!g);const t=g?'':'ひとことに合う返し方を選ぶと 決められます';if(why2.textContent!==t)why2.textContent=t;why2.tabIndex=g?-1:0};
+ const tab=k=>{curTab=k;tabs.forEach((t,i)=>{const on=i===k;t.setAttribute('aria-selected',on?'true':'false');t.tabIndex=on?0:-1;pans[i].classList.toggle('off',!on);pans[i].setAttribute('aria-hidden',on?'false':'true')});need()};
+ tabs.forEach((t,i)=>{t.onclick=()=>tab(i);t.onkeydown=e=>{const n=tabs.length,j=e.key==='ArrowRight'?(i+1)%n:e.key==='ArrowLeft'?(i+n-1)%n:e.key==='Home'?0:e.key==='End'?n-1:-1;if(j>=0){e.preventDefault();tab(j);tabs[j].focus()}}});
+ const fix=()=>{tab(1);LN.first().focus()};why1.onclick=fix;why2.onclick=fix;
+ const syncN=()=>{curN=+nr.value;const t=curN+'枚'+(curN===300?'（ふつう）':'');no.textContent=t;nr.setAttribute('aria-valuetext',t)};nr.oninput=syncN;
+ LN.watch(need);
  // スライダーの今の値を 見本にすぐ映す（保存はまだしない）。歩いている途中の人の速さも変える
  const live=()=>{so.textContent=sp.value+'%';mo.textContent=mv.value+'%';sp.setAttribute('aria-valuetext',sp.value+'%');mv.setAttribute('aria-valuetext',mv.value+'%');
   TUNE.sp=sp.value/100;TUNE.mv=mv.value/100;document.documentElement.style.setProperty('--mv',String(TUNE.mv));
   for(const a of walks){try{a.playbackRate=TUNE.sp/a._sp0}catch(_){}}document.querySelectorAll('#tnst .stp').forEach(x=>x.style.setProperty('--sp',(x._sp0/TUNE.sp).toFixed(2)+'s'))};
  const cad=el=>{const q=el.querySelector('.stp');if(q){q._sp0=parseFloat(q.style.getPropertyValue('--sp'))*TUNE.sp;q.style.setProperty('--sp',(q._sp0/TUNE.sp).toFixed(2)+'s')}};  // 足踏みの速さを 今の剥がしに合わせる
  const bubOn=(el,t)=>{const k=++bubT;phr(bub,t);bub.classList.remove('pop');void bub.offsetWidth;bub.classList.add('show','pop');const f=()=>{if(k!==bubT||!el.isConnected)return;bubPlace(bub,el,{st,q:qt,k:pvK});requestAnimationFrame(f)};f()},bubOff=()=>{bubT++;bub.classList.remove('show')};
- // 見本の窓の大きさ：幅はタブの幅いっぱい。高さは 画面に収まる分だけ（足りない時は舞台の下が切れる）
- const pvSize=()=>{const app=$('#app'),W=app.clientWidth,H=app.clientHeight*.6;pv.style.height='0px';const k=pvK=pv.clientWidth/W,hh=p=>{const c=p.children;return c.length?c[c.length-1].getBoundingClientRect().bottom-p.getBoundingClientRect().top:0},h1=hh(pans[0]),h2=hh(pans[1]),room=d.clientHeight-parseFloat(getComputedStyle(d).paddingTop)-18-(bx.scrollHeight-Math.max(h1,h2))-h1;  // 2つのタブは同じ高さにそろえるので、もう片方のタブが高い分は見本に使える
-  st.style.width=W+'px';st.style.height=H+'px';st.style.transform='scale('+k+')';pv.style.height=Math.round(Math.max(120,Math.min(H*k,room,340)))+'px'};
+ // 見本を止める／動かす：歩いている人・足踏み・列の揺れを その場で止める
+ const pause=p=>{pvP=p;pv.setAttribute('aria-pressed',p?'true':'false');pv.setAttribute('aria-label',p?'見本を動かす':'見本を止める');pp.textContent=p?'動かす':'止める';st.classList.toggle('held',p);Q.hold=p?performance.now()/1000:0;for(const a of walks){try{p?a.pause():a.play()}catch(_){}}};
+ pv.onclick=()=>pause(!pvP);pv.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pause(!pvP)}};
+ const idle=async tok=>{while(pvP&&tok===pvTok)await sleep(150)};
+ // 見本の窓の大きさ：幅はタブの幅いっぱい。高さは 画面に収まる分だけ（足りない時は舞台の下が切れる）。2つのタブは同じ高さにそろえるので、もう片方のタブが高い分は見本に使える
+ const pvSize=()=>{const app=$('#app'),W=app.clientWidth,H=app.clientHeight*.6;pv.style.height='0px';const k=pvK=pv.clientWidth/W,hh=p=>{const c=p.children;return c.length?c[c.length-1].getBoundingClientRect().bottom-p.getBoundingClientRect().top:0},h1=hh(pans[0]),h2=hh(pans[1]),room=d.clientHeight-parseFloat(getComputedStyle(d).paddingTop)-18-(bx.scrollHeight-Math.max(h1,h2))-h1;
+  st.style.width=W+'px';st.style.height=H+'px';st.style.transform='scale('+k+')';pv.style.height=Math.round(Math.max(120,Math.min(H*k,room,280)))+'px'};
  const pvStart=()=>{const tok=++pvTok;pvSize();
   const run=(PRE&&PRE.run)||(pvRun=pvRun||buildRun(100,20261129));setLine(run,-1);queueOn(cv);
   (async()=>{let i=0;const gap=gapMaker(7);await sleep(250);
-   while(tok===pvTok){const g=run.seq[i];setLine(run,i);
+   while(tok===pvTok){await idle(tok);if(tok!==pvTok)break;const g=run.seq[i];setLine(run,i);
     if(isEng(g)){if(PAUSED||document.hidden){await sleep(400);continue}
      const e=g.eng,el=spawn(g);el.classList.remove('mcp','acc');el.classList.add('cling');st.insertBefore(el,st.querySelector('.tb'));cad(el);
      const a=el.animate([{left:'112%'},{left:'-6%'}],{duration:(e.approach+e.windowMs)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);
-     await sleep(230/TUNE.sp);if(tok!==pvTok)break;if(!String(e.say).startsWith('（'))el.classList.add('on');bubOn(el,e.say);  // 遊びの中と同じく 寄り始めて0.23秒後に話し出す
+     await sleep(230/TUNE.sp);await idle(tok);if(tok!==pvTok)break;if(!String(e.say).startsWith('（'))el.classList.add('on');bubOn(el,e.say);  // 遊びの中と同じく 寄り始めて0.23秒後に話し出す
      await a.finished.catch(()=>{});walks.delete(a);if(tok!==pvTok)break;
      bubOff();el.classList.remove('on');
      const b=el.animate([{left:'-6%'},{left:'-46%'}],{duration:480/TUNE.sp,easing:'ease-in',fill:'forwards'});b._sp0=TUNE.sp;walks.add(b);b.finished.then(()=>{walks.delete(b);el.remove()},()=>{walks.delete(b)});
@@ -1147,14 +1159,15 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
     if(!PAUSED&&!document.hidden&&walks.size<6){const el=spawn(g);el.classList.remove('mcp','acc');st.insertBefore(el,st.querySelector('.tb'));cad(el);
      const a=el.animate([{left:'112%'},{left:'-42%'}],{duration:(g.walk||1900)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);a.finished.then(()=>{walks.delete(a);el.remove()},()=>{walks.delete(a)})}
     await sleep((g.tight?330:gap(false))/TUNE.sp);if(++i>=run.N-1){i=0;setLine(run,-1)}}})()};
- const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();st.querySelectorAll('.fan').forEach(e=>e.remove());bubOff();queueOff()};
- const close=()=>{d.hidden=true;pvStop();tuneLoad();tb.focus()};
- const save=()=>{if(!LN.ok())return;const chg=curN!==TUNE.n;store.set('oshiten_sp',String(sp.value/100));store.set('oshiten_mv',String(mv.value/100));store.set('oshiten_n',String(curN));LN.save();close();if(chg)prep()};  // 人数を変えたら 題名の画面の下ごしらえを作り直す
- tb.onclick=()=>{sp.value=Math.round(TUNE.sp*10)*10;mv.value=Math.round(TUNE.mv*10)*10;nr.value=Math.max(0,NS.indexOf(TUNE.n));syncN();LN.load();tab(0);d.hidden=false;bx.scrollTop=0;live();pvStart();tabs[0].focus()};
- sp.oninput=live;mv.oninput=live;ok.onclick=save;
+ const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();st.querySelectorAll('.fan').forEach(e=>e.remove());bubOff();Q.hold=0;st.classList.remove('held');queueOff()};
+ // 開いている間は 後ろの題名の画面を 触れない・読まれない状態にする（キーボードで後ろへ出て、設定が開いたまま遊びが始まるのを防ぐ）
+ const close=()=>{d.hidden=true;$('#title').inert=false;pvStop();tuneLoad();tb.focus()};
+ const save=()=>{if(!LN.ok()){fix();return}const chg=curN!==TUNE.n;store.set('oshiten_sp',String(sp.value/100));store.set('oshiten_mv',String(mv.value/100));store.set('oshiten_n',String(curN));LN.save();close();if(chg)prep()};  // 人数を変えたら 題名の画面の下ごしらえを作り直す
+ tb.onclick=()=>{sp.value=Math.round(TUNE.sp*10)*10;mv.value=Math.round(TUNE.mv*10)*10;nr.value=TUNE.n;syncN();LN.load();tab(0);$('#title').inert=true;d.hidden=false;bx.scrollTop=0;live();snap=state();pause(matchMedia('(prefers-reduced-motion: reduce)').matches);pvStart();tabs[0].focus()};
+ sp.oninput=live;mv.oninput=live;ok.onclick=save;$('#tncan').onclick=close;
  $('#tnclr').onclick=()=>{sp.value=100;mv.value=100;live()};  // 剥がしと動きを ふつうに戻す（閉じない。保存は「決める」で）
  addEventListener('resize',()=>{if(!d.hidden)pvSize()});
- d.addEventListener('click',e=>{if(e.target===d)close()});d.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+ d.addEventListener('click',e=>{if(e.target===d&&!dirty())close()});d.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing&&e.keyCode!==229)close()});  // 変換中の Esc では閉じない
  ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>[tb,d].forEach(x=>x.addEventListener(t,e=>e.stopPropagation())))}
 $('#again').onclick=()=>{title.force=true;title()};
 title();
