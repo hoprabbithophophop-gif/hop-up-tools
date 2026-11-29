@@ -463,7 +463,7 @@ function render(t){
     set(e,p>0?1:0,last?`scale(${2.6-1.6*oB(p,2.2)}) rotate(${(1-oB(p))*-30}deg)`:`translateY(${(1-oB(p))*70}px)`)});
 }
 let t0=null, raf=0, onEnd=null, ended=false;
-function fit(){const app=$('#app'),w=app.clientWidth,h=app.clientHeight,bh=190;/* 【試し版】題名の画面の箱が 推しの色だけになって 46px 低くなった分、題名を大きく出せる */const s=Math.min((w-92)/390,(h-bh)/664);const box=$('#fitbox');const T=((h-bh)-664*s)/2-78*s;box.style.width=390*s+'px';box.style.height=780*s+'px';box.style.marginLeft=-195*s+'px';box.style.top=T+'px';$('#fit').style.transform=`scale(${s})`;
+function fit(){const app=$('#app'),w=app.clientWidth,h=app.clientHeight,bh=190;/* 【設定 2026-11-29】題名の画面の箱が 推しの色だけになって 46px 低くなった分、題名を大きく出せる */const s=Math.min((w-92)/390,(h-bh)/664);const box=$('#fitbox');const T=((h-bh)-664*s)/2-78*s;box.style.width=390*s+'px';box.style.height=780*s+'px';box.style.marginLeft=-195*s+'px';box.style.top=T+'px';$('#fit').style.transform=`scale(${s})`;
   const X=u=>w/2+(u-195)*s,Y=v=>T+v*s,bt=h-bh;
   // [中心x, 上端y, 幅] を画面の寸法で決めて、絵の座標に直す。文字の裏・色えらびの板の裏から顔を出す
   const P=[[Math.min(w-46,X(215)+62),Y(52),108],[Math.max(46,X(26)-54),Y(196),100],[Math.max(48,X(30)-58),Y(380),110],[Math.min(w-44,X(352)+52),Y(452),96],[Math.max(46,X(84)-56),Y(604),104]];
@@ -476,7 +476,7 @@ return{play(cb){cancelAnimationFrame(raf);fit();t0=null;ended=false;onEnd=cb;if(
   skip(){cancelAnimationFrame(raf);render(END);if(!ended){ended=true;onEnd&&onEnd()}},stop(){cancelAnimationFrame(raf)},playing:()=>!ended,END}})();
 
 let G=null, runId=0, SPEED=1;
-// 【試し版】設定：題名の画面の「設定」の行で開く画面で選ぶ。n＝お見送りする人数（50〜500、50枚きざみ）。sp＝全体の速さ（0.5〜1）／mv＝動きの量（0〜1。揺れの大きさに掛かり、1より小さい時は 後ろの列を横に滑らせない）。端末に2つの数字を残す
+// 【設定 2026-11-29】設定：題名の画面の「設定」の行で開く画面で選ぶ。n＝お見送りする人数（50〜500、50枚きざみ）。sp＝全体の速さ（0.5〜1）／mv＝動きの量（0〜1。揺れの大きさに掛かり、1より小さい時は 後ろの列を横に滑らせない）。端末に2つの数字を残す
 const TUNE={sp:1,mv:1,n:300},NS=[50,100,150,200,250,300,350,400,450,500];
 function tuneLoad(){const a=parseFloat(store.get('oshiten_sp')),b=parseFloat(store.get('oshiten_mv'));TUNE.sp=a>=.5&&a<=1?a:1;TUNE.mv=b>=0&&b<=1?b:1;{const c=parseInt(store.get('oshiten_n'),10);TUNE.n=NS.includes(c)?c:300}{const sb=document.getElementById('start');if(sb)sb.textContent=TUNE.n===300?'はじめる':TUNE.n+'枚で はじめる'}document.documentElement.style.setProperty('--mv',String(TUNE.mv))}
 tuneLoad();
@@ -548,7 +548,7 @@ function buildRun(total,seed){
   while(slots.size<nE&&g2++<5000){const i=Math.floor(r()*N);const w=i>N*.8?1:.38;if(i>3&&r()<w&&!(seq[i].pm&&!seq[i].grp))slots.add(i)}
   const bw=[N*.4,N*.6],kw=[N*.3,N*.8];let breakAt,kidsAt,g3=0;
   do{breakAt=Math.floor(U(bw[0],bw[1]));kidsAt=Math.floor(U(kw[0],kw[1]))}while((Math.abs(breakAt-kidsAt)<N*.08||slots.has(breakAt)||slots.has(kidsAt)||seq[breakAt].pm||seq[kidsAt].pm)&&g3++<500);
-  // 【試し版】300枚より多い回は 後半にもう1回 休憩を入れる（マネージャーの追及は無い。Hop 2026-11-29）
+  // 【設定 2026-11-29】300枚より多い回は 後半にもう1回 休憩を入れる（マネージャーの追及は無い。Hop 2026-11-29）
   let break2At=-1;if(N>300){let g5=0;do{break2At=Math.floor(U(N*.7,N*.86))}while((Math.abs(break2At-kidsAt)<N*.05||slots.has(break2At)||seq[break2At].pm)&&g5++<500)}
   // おまいつの5人は 必ず1回は話しかけてくる
   feat.forEach(x=>{const mine=seq.map((q,i)=>q.per===x?i:-1).filter(i=>i>4&&i<N-1&&i!==breakAt&&i!==kidsAt&&i!==break2At);if(mine.length&&!mine.some(i=>slots.has(i)))slots.add(mine[Math.floor(r()*mine.length)])});
@@ -635,13 +635,13 @@ function slot(R,k,W){let row=R[R.length-1];for(const x of R){if(k<x.from+x.cap){
   const j=Math.min(k-row.from,row.cap-1),t=(j+.5)/row.cap,x=(row.r%2?t:1-t)*W*1.06-W*.03;return{x,row}}
 function setLine(run,i){const order=lineAt(run,i);Q.order=order;const keep=new Set(order);
   for(const [p,o] of Q.ppl){if(!keep.has(p))Q.ppl.delete(p)}
-  // 【試し版 動き】席は人ごとに持たせ、詰め直しの時だけ全員の席を振り直す。間は 抜けた人を消すだけで、新しく入る人は次の詰め直しまで描かない
+  // 【動きを下げた時】席は人ごとに持たせ、詰め直しの時だけ全員の席を振り直す。間は 抜けた人を消すだけで、新しく入る人は次の詰め直しまで描かない
   if(TUNE.mv<1&&i>=0&&Q.calmRun===run){order.forEach(p=>sprite(p));if(!Q.reseat){let front=false;const c0=calmCap();for(const o of Q.ppl.values())if(o.k<c0){front=true;break}if(!front)calmReseat()}return}
   Q.calmRun=run;Q.reseat=0;Q.reseatDone=0;
   order.forEach((p,k)=>{let o=Q.ppl.get(p);if(!o){o={k,x:null,y:0,h:0,ph:(p.p.seed||k)*1.7%6.28,jx:((k*7919)%13-6)/100};Q.ppl.set(p,o)}o.k=k;sprite(p)})}
-// 【試し版 動き】一番手前の段に入る人数（画面の幅で変わる）
+// 【動きを下げた時】一番手前の段に入る人数（画面の幅で変わる）
 function calmCap(){const cv=Q.cv,W=cv&&cv.clientWidth,H=cv&&cv.clientHeight;if(!W||!H)return 4;return rows(W,cv.dataset.full?H*.6:H)[0].cap}
-// 【試し版 動き】詰め直しを始める（絵をいったん薄くし、薄い間に席を振り直して、また濃くする。横には滑らせない）
+// 【動きを下げた時】詰め直しを始める（絵をいったん薄くし、薄い間に席を振り直して、また濃くする。横には滑らせない）
 function calmReseat(){if(TUNE.mv>=1||Q.reseat)return;Q.reseat=performance.now();Q.reseatDone=0}
 function calmSeat(){const keep=new Set(Q.order);for(const [p] of Q.ppl){if(!keep.has(p))Q.ppl.delete(p)}Q.order.forEach((p,k)=>{let o=Q.ppl.get(p);if(!o){o={k,x:null,y:0,h:0,ph:(p.p.seed||k)*1.7%6.28,jx:((k*7919)%13-6)/100};Q.ppl.set(p,o)}o.k=k;o.x=null});Q.fresh=true}
 function cheerY(now,r,ph,h){if(!Q.cheer||(ph*7.3)%1>.7)return 0;const e=(now-Q.cheer)/1000-r*.05-(ph*3.1)%1*.08;return e>0&&e<.42?Math.sin(e/.42*Math.PI)*h*.09:0}
@@ -850,7 +850,7 @@ async function doBreak(){const o=$('#over');o.className='show';$('#ochoices').in
   await overSay('','（冷たい …生き返る） 列は止まったままこっちを見てる');
   hands('two');await overSay('','（列の前の方の人たちが いっせいに手を振り返してくれた）');
   await overSay('スタッフ','「再開しまーす！」');o.className=''}
-// 【試し版】2回目の休憩：マネージャーの追及は無く、水を飲んで列に手を振り返されるだけ。文は1回目の休憩にある物だけを使う
+// 【設定 2026-11-29】2回目の休憩：マネージャーの追及は無く、水を飲んで列に手を振り返されるだけ。文は1回目の休憩にある物だけを使う
 async function doBreak2(){const o=$('#over');o.className='show';$('#ochoices').innerHTML='';inner('');memo('');
   await overSay('スタッフ','「一度止めまーす！」');
   await overSay('','（冷たい …生き返る） 列は止まったままこっちを見てる');
@@ -953,7 +953,7 @@ function bestOf(e,g){if(e.hasMC)return{best:['mc'+akOf(g)],why:mcWhy(akOf(g))};i
   const t=e.kind?K[e.kind][0]:TBL[e.tone],why=e.kind?K[e.kind][1]:W[e.tone];const mx=Math.max(...Object.values(t));const best=Object.keys(t).filter(c=>t[c]===mx);return{best,why}}
 function score(){const s=G.st,flow=s.flowTotal?s.flowTap/s.flowTotal:1,eng=s.engTotal?(s.good+s.neutral*.45)/s.engTotal:1,mc=s.mcTotal?s.mcHit/s.mcTotal:1,rep=s.repeatTotal?s.repeatHit/s.repeatTotal:1;
   return Math.max(0,Math.min(100,Math.round(flow*38+eng*42+mc*8+rep*12-s.mismatch*2+s.omai*2-(G.busted?25:0))))}
-function result(ans){awake(false);show('result');cnt('result');if(myLine())cnt('line');/* ひとことを入れた状態で結果まで来た回も数える（入れていたかどうかだけ。中身は送らない。Hop の頼み 2026-11-29） */const s=G.st,rows=[['見送った人数',G.run.N],['手を振って見送った人',s.flowTap],['話しかけてきて 笑顔で帰った人',s.good],['話しかけてきて ふつうに帰った人',s.neutral],['返し方が合わなかった人',s.mismatch],['返せなかった人',s.pass],['手を振れなかった人',s.flowMiss],['推しの色の服に気づけた人',`${s.mcHit-s.acHit} / ${s.mcTotal-s.acTotal}`],['推しの色の小物に気づけた人',`${s.acHit} / ${s.acTotal}`],['また来た人を覚えていた回数',`${s.repeatHit} / ${s.repeatTotal}`],['スタッフに押し出された人',s.pushed]];if(s.omai>0)rows.push(['顔を覚えていた いつもの人',`${s.omai}回`]);
+function result(ans){awake(false);show('result');cnt('result');if(myLine())cnt('line');if(TUNE.sp<1)cnt('slow');if(TUNE.mv<1)cnt('calm');if(G.total!==300)cnt('num');/* 結果まで来た回のうち、設定をふつうから変えていた回も数える（line＝ひとこと入り／slow＝剥がしを下げた／calm＝動きを下げた／num＝人数が300以外）。変えていたかどうかだけで、ひとことの中身や数字は送らない（Hop 決定 2026-11-29） */const s=G.st,rows=[['見送った人数',G.run.N],['手を振って見送った人',s.flowTap],['話しかけてきて 笑顔で帰った人',s.good],['話しかけてきて ふつうに帰った人',s.neutral],['返し方が合わなかった人',s.mismatch],['返せなかった人',s.pass],['手を振れなかった人',s.flowMiss],['推しの色の服に気づけた人',`${s.mcHit-s.acHit} / ${s.mcTotal-s.acTotal}`],['推しの色の小物に気づけた人',`${s.acHit} / ${s.acTotal}`],['また来た人を覚えていた回数',`${s.repeatHit} / ${s.repeatTotal}`],['スタッフに押し出された人',s.pushed]];if(s.omai>0)rows.push(['顔を覚えていた いつもの人',`${s.omai}回`]);
   $('#rlist').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
   $('#rscore').innerHTML=`${score()}<small>点</small>`;
   {const R=G.rev,box=$('#rrev');box.innerHTML=R.length?'<h3>振り返り</h3>'+R.slice(0,30).map(x=>`<div class="rv"><div class="fc">${faceSvg(x.p)}</div><div class="bd"><b>${x.seq}人目 「${String(x.say).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]))}」</b><span>${x.why}</span><span class="ch">選んだ：<i class="ng">${x.choice?CARD[x.choice]:'返せなかった'}</i>　合うのは：<i class="ok">${x.best.map(c=>CARD[c]).join(' か ')}</i></span></div></div>`).join('')+(R.length>30?`<p class="more">ほか ${R.length-30}人</p>`:''):'<h3>振り返り</h3><p class="more">返し方を外した人はいなかった</p>'}
@@ -1099,7 +1099,7 @@ $('#quit').onclick=e=>{const b=e.currentTarget;if(b.dataset.arm){delete b.datase
 // 遊んでいる間に「戻る」をされても サイトを出ずに題名の画面へ戻る（履歴に目印を1つだけ置く。題名の画面でもう一度戻れば 前のページへ出られる）
 let HIST=false;function histPush(){if(HIST)return;try{history.pushState({oshiten:1},'');HIST=true}catch(e){}}
 addEventListener('popstate',()=>{HIST=false;if($('#title').hidden)title()});
-$('#start').onclick=()=>runGame(TUNE.n);  // 【試し版】人数は設定で選ぶ（「短いほうで遊ぶ」のボタンは設定の中へ移した）
+$('#start').onclick=()=>runGame(TUNE.n);  // 【設定 2026-11-29】人数は設定で選ぶ（「短いほうで遊ぶ」のボタンは設定の中へ移した）
 {const m=gen(777,'bony');Object.assign(m,{female:1,old:0,bags:0,stubble:0,glasses:1,grx:1.6,gsw:1.7,top:'blazer',cloth:'#33383F',collarIn:1,inn:'#F4F0EA',short:0,print:0,h:166,exp:'neutral',grin:0,cA:.4,cB:.4,browTail:-.9,browAr:.5,hairT:'gen',hl:'chin',fr:'center',hv:9.2,hs:3,flip:0});
  $('#mgr').innerHTML=`<svg viewBox="37 4 126 180" aria-hidden="true">${person(m)}</svg>`}
 $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if(TM.playing())TM.skip()});
@@ -1116,7 +1116,7 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
  return{load(){const m=myLine();i.value=m?m.t:'';cur=m?m.v:null;sync()},has:()=>!!i.value,ok:()=>!lnClean(i.value)||!!cur,state:()=>lnClean(i.value)+'|'+(cur||''),first,save(){const t=lnClean(i.value),g=!!(t&&cur);store.set('oshiten_line',g?t:'');store.set('oshiten_linev',g?cur:'')},watch(f){on=f}}})();
 // 結果の画面の「このツールを応援する」が押された回数も数える（ページを開いた時に1度だけ仕掛ける。何度遊んでも二重に数えない）
 {const a=document.querySelector('#result .sup a[href*="ofuse.me"]');if(a)a.addEventListener('click',()=>cnt('ofuse'))}
-// 【試し版】設定の画面：題名の画面の右上の「設定」を押すと開く。タブは2つ（剥がしと動き／人数とひとこと）。
+// 【設定 2026-11-29】設定の画面：題名の画面の右上の「設定」を押すと開く。タブは2つ（剥がしと動き／人数とひとこと）。
 // 出口は一番下の「閉じる」（保存しない）と「決める」（保存する）。何も変えていない時だけ 外の暗い所を押しても閉じる（変えた後に 指が端に触れて黙って消えるのを防ぐ）。
 // 見本は、遊びの画面の舞台（人の大きさ・歩く道のり・後ろの列・やめるボタン・吹き出し）を そのままの寸法と部品で作り、窓の幅に合わせて丸ごと縮めて見せている。
 // 吹き出しの位置は 遊びの画面と同じ関数（bubPlace）で決めるので、頭への付き方・端での止まり方が本番と同じになる。窓が低い時は舞台の下の方が切れる。
