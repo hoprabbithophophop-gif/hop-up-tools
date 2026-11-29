@@ -1109,15 +1109,29 @@ $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if
  ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>[lb,d].forEach(x=>x.addEventListener(t,e=>e.stopPropagation())));put()}
 // 結果の画面の「このツールを応援する」が押された回数も数える（ページを開いた時に1度だけ仕掛ける。何度遊んでも二重に数えない）
 {const a=document.querySelector('#result .sup a[href*="ofuse.me"]');if(a)a.addEventListener('click',()=>cnt('ofuse'))}
-// 【試し版】速さと動き：ひとことの行の下の行を押すと 小さな窓が開く。決めるまでは遊びに効かない
-{const d=$('#tndlg'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tv=$('#tnv'),tb=$('#tnbtn');
- const pct=x=>Math.round(x*100)+'%';
+// 【試し版】速さと動き：ひとことの行の下の行を押すと 小さな窓が開く。決めるまでは遊びに効かない。
+// 窓の中の見本は、遊びの画面（人の大きさ・歩く道のり・後ろの列）を そのままの寸法で作って 縮めて見せている。スライダーを動かすと その場で変わる
+{const d=$('#tndlg'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tv=$('#tnv'),tb=$('#tnbtn'),pv=$('#tnpv'),st=$('#tnst'),cv=$('#tnq');
+ const pct=x=>Math.round(x*100)+'%';let pvTok=0,pvRun=null;const walks=new Set();
  const put=()=>{const n=TUNE.sp>=1&&TUNE.mv>=1;tv.textContent=n?'ふつう':'速さ '+pct(TUNE.sp)+'・動き '+pct(TUNE.mv);tv.classList.toggle('no',n)};
- const sync=()=>{so.textContent=sp.value+'%';mo.textContent=mv.value+'%';sp.setAttribute('aria-valuetext',sp.value+'%');mv.setAttribute('aria-valuetext',mv.value+'%')};
- const close=()=>{d.hidden=true;put();tb.focus()};
- const save=(a,b)=>{store.set('oshiten_sp',String(a));store.set('oshiten_mv',String(b));tuneLoad();close()};
- tb.onclick=()=>{sp.value=Math.round(TUNE.sp*100);mv.value=Math.round(TUNE.mv*100);sync();d.hidden=false;sp.focus()};
- sp.oninput=sync;mv.oninput=sync;
+ // スライダーの今の値を 見本にすぐ映す（保存はまだしない）。歩いている途中の人の速さも変える
+ const live=()=>{so.textContent=sp.value+'%';mo.textContent=mv.value+'%';sp.setAttribute('aria-valuetext',sp.value+'%');mv.setAttribute('aria-valuetext',mv.value+'%');
+  TUNE.sp=sp.value/100;TUNE.mv=mv.value/100;document.documentElement.style.setProperty('--mv',String(TUNE.mv));
+  for(const a of walks){try{a.playbackRate=TUNE.sp/a._sp0}catch(_){}}document.querySelectorAll('#tnst .stp').forEach(x=>x.style.setProperty('--sp',(x._sp0/TUNE.sp).toFixed(2)+'s'))};
+ const pvStart=()=>{const tok=++pvTok,app=$('#app'),W=app.clientWidth,H=app.clientHeight*.6,PVH=innerHeight<620?170:200,k=PVH/H;
+  st.style.width=W+'px';st.style.height=H+'px';st.style.transform='scale('+k+')';pv.style.width=Math.round(W*k)+'px';pv.style.height=PVH+'px';
+  const run=(PRE&&PRE.run)||(pvRun=pvRun||buildRun(70,20261129));setLine(run,-1);queueOn(cv);
+  (async()=>{let i=0;const gap=gapMaker(7);await sleep(250);
+   while(tok===pvTok){const g=run.seq[i];setLine(run,i);
+    if(g.eng){if(++i>=run.N-1){i=0;setLine(run,-1)}continue}  // 見本では 話しかけてくる人の番を飛ばす（流れを途切れさせない）
+    if(!g.eng&&!PAUSED){const el=spawn(g);el.classList.remove('mcp','acc');st.insertBefore(el,st.lastElementChild);const q=el.querySelector('.stp');if(q){q._sp0=parseFloat(q.style.getPropertyValue('--sp'))*TUNE.sp;q.style.setProperty('--sp',(q._sp0/TUNE.sp).toFixed(2)+'s')}
+     const a=el.animate([{left:'112%'},{left:'-42%'}],{duration:(g.walk||1900)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);a.finished.then(()=>{walks.delete(a);el.remove()},()=>{walks.delete(a)})}
+    await sleep((g.tight?330:gap(false))/TUNE.sp);if(++i>=run.N-1){i=0;setLine(run,-1)}}})()};
+ const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();st.querySelectorAll('.fan').forEach(e=>e.remove());queueOff()};
+ const close=()=>{d.hidden=true;pvStop();tuneLoad();put();tb.focus()};
+ const save=(a,b)=>{store.set('oshiten_sp',String(a));store.set('oshiten_mv',String(b));close()};
+ tb.onclick=()=>{sp.value=Math.round(TUNE.sp*100);mv.value=Math.round(TUNE.mv*100);d.hidden=false;live();pvStart();sp.focus()};
+ sp.oninput=live;mv.oninput=live;
  $('#tnok').onclick=()=>save(sp.value/100,mv.value/100);
  $('#tnclr').onclick=()=>save(1,1);
  d.addEventListener('click',e=>{if(e.target===d)close()});d.addEventListener('keydown',e=>{if(e.key==='Escape')close()});

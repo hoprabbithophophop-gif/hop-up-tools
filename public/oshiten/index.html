@@ -353,6 +353,11 @@ svg#fx{position:absolute;inset:0;overflow:visible;pointer-events:none}
 @media (max-height:740px){#tndlg{padding-top:max(10px,env(safe-area-inset-top))}}
 #tndlg .bx{width:min(88%,320px);box-sizing:border-box;background:#fff;border-radius:18px;padding:14px;box-shadow:0 10px 30px rgba(40,30,60,.3);display:flex;flex-direction:column;gap:6px;color:#2B2540}
 #tndlg p{margin:0;font-size:11.5px;color:#6B6480;text-align:center}#tndlg p.h{font-size:13px;font-weight:800;color:#2B2540}
+/* 見本の窓：中身（#tnst）は遊びの画面と同じ寸法で作り、縮めて見せる */
+#tnpv{position:relative;align-self:center;flex:none;overflow:hidden;border-radius:12px;background:#E9E6E2;box-shadow:inset 0 0 0 1.5px rgba(40,30,60,.14);pointer-events:none}
+#tnst{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden}
+#tnq{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+#tnst .tb{position:absolute;left:0;right:0;bottom:0;height:12%;z-index:3;background:linear-gradient(#fff,#EDE6F0);border-top:4px solid var(--mc)}
 #tndlg .rw{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;font-size:14px;font-weight:800}#tndlg output{font-size:14px;font-weight:800;color:#20224A;font-variant-numeric:tabular-nums}
 #tndlg input[type=range]{width:100%;height:44px;margin:0;accent-color:#2B2540;touch-action:pan-y}
 #tndlg .en{display:flex;justify-content:space-between;font-size:11.5px;color:#6B6480;margin-top:-8px}
@@ -385,7 +390,7 @@ svg#fx{position:absolute;inset:0;overflow:visible;pointer-events:none}
   <div id="tbtn"><div id="mcrow"><span>推しの色をえらぶ</span><div id="mcpick"></div><button id="lnbtn" type="button"><span class="k">お見送り会で言うひとこと</span><span class="v" id="lnv"></span></button><button id="tnbtn" type="button"><span class="k">速さと動き</span><span class="v" id="tnv"></span></button></div><button id="start" class="big" type="button">はじめる</button><div id="tsub"><button id="short" class="sub" type="button">短いほうで遊ぶ（70枚）</button><button id="again" class="sub" type="button">タイトルをもう一度見る</button></div></div>
 </section>
 <div id="lndlg" hidden><div class="bx" role="dialog" aria-modal="true" aria-labelledby="lnlab"><label id="lnlab" for="myline">お見送り会で言うひとこと</label><input id="myline" type="text" maxlength="100" placeholder="例：いつもありがとう！" autocomplete="off" enterkeyhint="done"><p>100字まで</p><p class="h" id="lnvlab">合う返し方</p><div id="lnpick" role="radiogroup" aria-labelledby="lnvlab"></div><div class="bt"><button type="button" id="lnclr">消す</button><button type="button" id="lnok">決める</button></div></div></div>
-<div id="tndlg" hidden><div class="bx" role="dialog" aria-modal="true" aria-labelledby="tnlab"><p class="h" id="tnlab">速さと動き</p><p>酔いやすい時は 下げてみてください</p><div class="rw"><label for="tnsp">速さ</label><output id="tnspo" for="tnsp"></output></div><input id="tnsp" type="range" min="50" max="100" step="5" value="100"><div class="en"><span>ゆっくり</span><span>ふつう</span></div><div class="rw"><label for="tnmv">動き</label><output id="tnmvo" for="tnmv"></output></div><input id="tnmv" type="range" min="0" max="100" step="25" value="100"><div class="en"><span>少ない</span><span>ふつう</span></div><div class="bt"><button type="button" id="tnclr">もとに戻す</button><button type="button" id="tnok">決める</button></div></div></div>
+<div id="tndlg" hidden><div class="bx" role="dialog" aria-modal="true" aria-labelledby="tnlab"><p class="h" id="tnlab">速さと動き</p><p>酔いやすい時は 下げてみてください</p><div id="tnpv" aria-hidden="true"><div id="tnst"><canvas id="tnq"></canvas><div class="tb"></div></div></div><div class="rw"><label for="tnsp">速さ</label><output id="tnspo" for="tnsp"></output></div><input id="tnsp" type="range" min="50" max="100" step="5" value="100"><div class="en"><span>ゆっくり</span><span>ふつう</span></div><div class="rw"><label for="tnmv">動き</label><output id="tnmvo" for="tnmv"></output></div><input id="tnmv" type="range" min="0" max="100" step="25" value="100"><div class="en"><span>少ない</span><span>ふつう</span></div><div class="bt"><button type="button" id="tnclr">もとに戻す</button><button type="button" id="tnok">決める</button></div></div></div>
 <section id="story" class="scr story" hidden>
   <div class="bg mall" id="sbg"></div>
   <canvas id="sq" data-full="1" hidden></canvas>
