@@ -1121,7 +1121,7 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
 // 見本は、遊びの画面の舞台（人の大きさ・歩く道のり・後ろの列・やめるボタン・吹き出し）を そのままの寸法と部品で作り、窓の幅に合わせて丸ごと縮めて見せている。
 // 吹き出しの位置は 遊びの画面と同じ関数（bubPlace）で決めるので、頭への付き方・端での止まり方が本番と同じになる。窓が低い時は舞台の下の方が切れる。
 // 見本だけの違い（Hop 2026-11-29）: 「やめる」ボタンは出さない（何をやめるのか分からないため）。セリフは 顔が全部入って 吹き出しを頭のほぼ真上に置ける所まで来てから出す（本番は寄り始めて0.23秒後。顔は半分入った所で、吹き出しは右端に寄せられて頭の左にずれる）。
-// 話しかけてきた人には 見本の中では1.2秒後に返したことにして、返した後の去り方（吹き出しが消えて 0.85秒で出ていく）を見せる。返さないまま左端まで流れる形だと セリフが置き去りに見えるため
+// 話しかけてきた人には 見本の中では 返したことにして、返した後の去り方（吹き出しが消えて 0.85秒で出ていく）を見せる。返すのは セリフを頭の真上に置けなくなる左端の手前（最短でもセリフが出て1.2秒後）。返さないまま左端まで流れる形だと セリフが置き去りに見えるため
 // 見本は押すと止まり、もう一度押すと動く。スマホ本体が「動きを減らす」の時は 止めた状態で開く
 {const d=$('#tndlg'),bx=d.querySelector('.bx'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tb=$('#stbtn'),nr=$('#tnnr'),no=$('#tnno'),pv=$('#tnpv'),pp=pv.querySelector('.pp'),st=$('#tnst'),cv=$('#tnq'),bub=$('#tnbub'),ok=$('#tnok'),hint=$('#tnhint'),why1=$('#tnwhy1'),why2=$('#tnwhy2'),why2w=$('#tnwhy2w'),clr=$('#lnclr'),tabs=[...d.querySelectorAll('[role=tab]')],pans=[...d.querySelectorAll('[role=tabpanel]')];
  let pvTok=0,pvRun=null,curN=300,pvK=1,bubT=0,curTab=0,snap='',pvP=false;const walks=new Set();
@@ -1143,8 +1143,10 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
  const pause=p=>{pvP=p;pv.setAttribute('aria-pressed',p?'true':'false');pv.setAttribute('aria-label',p?'見本を動かす':'見本を止める');pp.textContent=p?'見本を動かす':'見本を止める';st.classList.toggle('held',p);Q.hold=p?performance.now()/1000:0;for(const a of walks){try{p?a.pause():a.play()}catch(_){}}};
  pv.onclick=()=>pause(!pvP);pv.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pause(!pvP)}};
  const idle=async tok=>{while(pvP&&tok===pvTok)await sleep(150)},frame=()=>new Promise(r=>requestAnimationFrame(r));
- // 吹き出し（幅 w）を 頭のほぼ真上に置ける所まで 人が入ってきたか（右端で寄せられて 頭から30pxより左へずれる間は まだ出さない）
- const headIn=(el,w)=>{const svg=el.querySelector('svg');if(!svg)return true;let bb;try{bb=svg.getBBox()}catch(_){return true}const m=svg.getScreenCTM();if(!m)return true;const r=st.getBoundingClientRect(),hx=(m.a*(bb.x+bb.width/2)+m.c*bb.y+m.e-r.left)/pvK;return hx<=st.offsetWidth-12-w/2+30};
+ // 吹き出し（幅 w）を 頭のほぼ真上に置ける所まで 人が入ってきたか（頭が吹き出しの真下に入るまでは まだ出さない）
+ const headIn=(el,w)=>{const svg=el.querySelector('svg');if(!svg)return true;let bb;try{bb=svg.getBBox()}catch(_){return true}const m=svg.getScreenCTM();if(!m)return true;const r=st.getBoundingClientRect(),hx=(m.a*(bb.x+bb.width/2)+m.c*bb.y+m.e-r.left)/pvK;return hx<=st.offsetWidth-42};  /* 吹き出しは窓の端から12px内側に寄せられる。頭が端から42pxより内側にいれば、どんな長さのセリフでも 頭は吹き出しの真下（端から30px以上内側）にある */
+ // 人が左へ進んで、頭が吹き出しの真下から左へ出る所まで来たか（ここでセリフを消す）
+ const headOut=(el,w)=>{const svg=el.querySelector('svg');if(!svg)return true;let bb;try{bb=svg.getBBox()}catch(_){return true}const m=svg.getScreenCTM();if(!m)return true;const r=st.getBoundingClientRect(),hx=(m.a*(bb.x+bb.width/2)+m.c*bb.y+m.e-r.left)/pvK;return hx<42};
  // 止めている間は数えない待ち方（返すまでの間合い）
  const played=async(ms,tok)=>{let t=0,p=performance.now();while(t<ms&&tok===pvTok){await frame();const n=performance.now();if(!pvP)t+=Math.min(100,n-p);p=n}};
  // 見本の窓の大きさ：幅はタブの幅いっぱい。高さは 画面に収まる分だけ（足りない時は舞台の下が切れる）。2つのタブは同じ高さにそろえるので、もう片方のタブが高い分は見本に使える
@@ -1152,18 +1154,22 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
   st.style.width=W+'px';st.style.height=H+'px';st.style.transform='scale('+k+')';pv.style.height=Math.round(Math.max(120,Math.min(H*k,room,280)))+'px'};
  const pvStart=()=>{const tok=++pvTok;pvSize();
   const run=(PRE&&PRE.run)||(pvRun=pvRun||buildRun(100,20261129));setLine(run,-1);queueOn(cv);
-  (async()=>{let i=0;const gap=gapMaker(7);await sleep(250);
-   while(tok===pvTok){await idle(tok);if(tok!==pvTok)break;const g=run.seq[i];setLine(run,i);
-    if(isEng(g)){if(PAUSED||document.hidden){await sleep(400);continue}
+  (async()=>{let i=0,since=9;const gap=gapMaker(7);await sleep(250);
+   while(tok===pvTok){await idle(tok);if(tok!==pvTok)break;
+    // 見本では 話しかけてくる人を 3人に1人の割合で出す（本番はおよそ5人に1人。セリフを読む参考になるように）。話さない人が2人続いたら 次に話しかけてくる人まで飛ばす
+    if(since>=2&&!isEng(run.seq[i])){let j=i+1;while(j<run.N-1&&!isEng(run.seq[j]))j++;if(j<run.N-1)i=j}
+    const g=run.seq[i];setLine(run,i);
+    if(isEng(g)){if(PAUSED||document.hidden){await sleep(400);continue}since=0;
      const e=g.eng,el=spawn(g);el.classList.remove('mcp','acc');el.classList.add('cling');st.insertBefore(el,st.querySelector('.tb'));cad(el);
      const a=el.animate([{left:'112%'},{left:'-6%'}],{duration:(e.approach+e.windowMs)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);
-     await sleep(230/TUNE.sp);await idle(tok);phr(bub,e.say);{const w=bub.offsetWidth;while(tok===pvTok&&el.isConnected&&!headIn(el,w))await frame()}if(tok!==pvTok)break;
+     await sleep(230/TUNE.sp);await idle(tok);phr(bub,e.say);const bw=bub.offsetWidth;while(tok===pvTok&&el.isConnected&&!headIn(el,bw))await frame();if(tok!==pvTok)break;
      if(!String(e.say).startsWith('（'))el.classList.add('on');bubOn(el,e.say);
-     await Promise.race([played(1200,tok),a.finished.catch(()=>{})]);if(tok!==pvTok)break;
+     // セリフは 頭が吹き出しの真下にいる間（窓の右端の内側42px から 左端の内側42px まで）出しておく。読む時間の参考になるように。左端まで来たら 返したことにして消す
+     await Promise.race([played(600,tok).then(async()=>{while(tok===pvTok&&el.isConnected&&!headOut(el,bw))await frame()}),a.finished.catch(()=>{})]);if(tok!==pvTok)break;
      bubOff();el.classList.remove('on','cling');const x=parseFloat(getComputedStyle(el).left)/st.offsetWidth*100;walks.delete(a);try{a.cancel()}catch(_){}el.style.left=x+'%';
      const b=el.animate([{left:x+'%'},{left:'-46%'}],{duration:(e.pace==='fast'?550:850)/TUNE.sp,easing:'ease-in',fill:'forwards'});b._sp0=TUNE.sp;walks.add(b);if(pvP)try{b.pause()}catch(_){}b.finished.then(()=>{walks.delete(b);el.remove()},()=>{walks.delete(b)});
      await sleep(350/TUNE.sp);if(++i>=run.N-1){i=0;setLine(run,-1)}continue}
-    if(!PAUSED&&!document.hidden&&walks.size<6){const el=spawn(g);el.classList.remove('mcp','acc');st.insertBefore(el,st.querySelector('.tb'));cad(el);
+    since++;if(!PAUSED&&!document.hidden&&walks.size<6){const el=spawn(g);el.classList.remove('mcp','acc');st.insertBefore(el,st.querySelector('.tb'));cad(el);
      const a=el.animate([{left:'112%'},{left:'-42%'}],{duration:(g.walk||1900)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);a.finished.then(()=>{walks.delete(a);el.remove()},()=>{walks.delete(a)})}
     await sleep((g.tight?330:gap(false))/TUNE.sp);if(++i>=run.N-1){i=0;setLine(run,-1)}}})()};
  const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();st.querySelectorAll('.fan').forEach(e=>e.remove());bubOff();Q.hold=0;st.classList.remove('held');queueOff()};
