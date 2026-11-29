@@ -463,7 +463,7 @@ function render(t){
     set(e,p>0?1:0,last?`scale(${2.6-1.6*oB(p,2.2)}) rotate(${(1-oB(p))*-30}deg)`:`translateY(${(1-oB(p))*70}px)`)});
 }
 let t0=null, raf=0, onEnd=null, ended=false;
-function fit(){const app=$('#app'),w=app.clientWidth,h=app.clientHeight,bh=236;const s=Math.min((w-92)/390,(h-bh)/664);const box=$('#fitbox');const T=((h-bh)-664*s)/2-78*s;box.style.width=390*s+'px';box.style.height=780*s+'px';box.style.marginLeft=-195*s+'px';box.style.top=T+'px';$('#fit').style.transform=`scale(${s})`;
+function fit(){const app=$('#app'),w=app.clientWidth,h=app.clientHeight,bh=190;/* 【試し版】題名の画面の箱が 推しの色だけになって 46px 低くなった分、題名を大きく出せる */const s=Math.min((w-92)/390,(h-bh)/664);const box=$('#fitbox');const T=((h-bh)-664*s)/2-78*s;box.style.width=390*s+'px';box.style.height=780*s+'px';box.style.marginLeft=-195*s+'px';box.style.top=T+'px';$('#fit').style.transform=`scale(${s})`;
   const X=u=>w/2+(u-195)*s,Y=v=>T+v*s,bt=h-bh;
   // [中心x, 上端y, 幅] を画面の寸法で決めて、絵の座標に直す。文字の裏・色えらびの板の裏から顔を出す
   const P=[[Math.min(w-46,X(215)+62),Y(52),108],[Math.max(46,X(26)-54),Y(196),100],[Math.max(48,X(30)-58),Y(380),110],[Math.min(w-44,X(352)+52),Y(452),96],[Math.max(46,X(84)-56),Y(604),104]];
@@ -476,8 +476,8 @@ return{play(cb){cancelAnimationFrame(raf);fit();t0=null;ended=false;onEnd=cb;if(
   skip(){cancelAnimationFrame(raf);render(END);if(!ended){ended=true;onEnd&&onEnd()}},stop(){cancelAnimationFrame(raf)},playing:()=>!ended,END}})();
 
 let G=null, runId=0, SPEED=1;
-// 【試し版】設定：題名の画面の「設定」の行で開く画面で選ぶ。n＝お見送りする人数（50〜500。スライダーの真ん中が300になるよう、300までは25枚きざみ・300からは20枚きざみ）。sp＝全体の速さ（0.5〜1）／mv＝動きの量（0〜1。揺れの大きさに掛かり、1より小さい時は 後ろの列を横に滑らせない）。端末に2つの数字を残す
-const TUNE={sp:1,mv:1,n:300},NS=[50,75,100,125,150,175,200,225,250,275,300,320,340,360,380,400,420,440,460,480,500];
+// 【試し版】設定：題名の画面の「設定」の行で開く画面で選ぶ。n＝お見送りする人数（50〜500、50枚きざみ）。sp＝全体の速さ（0.5〜1）／mv＝動きの量（0〜1。揺れの大きさに掛かり、1より小さい時は 後ろの列を横に滑らせない）。端末に2つの数字を残す
+const TUNE={sp:1,mv:1,n:300},NS=[50,100,150,200,250,300,350,400,450,500];
 function tuneLoad(){const a=parseFloat(store.get('oshiten_sp')),b=parseFloat(store.get('oshiten_mv'));TUNE.sp=a>=.5&&a<=1?a:1;TUNE.mv=b>=0&&b<=1?b:1;{const c=parseInt(store.get('oshiten_n'),10);TUNE.n=NS.includes(c)?c:300}document.documentElement.style.setProperty('--mv',String(TUNE.mv))}
 tuneLoad();
 const show=id=>document.querySelectorAll('.scr').forEach(e=>e.hidden=e.id!==id);
@@ -547,8 +547,10 @@ function buildRun(total,seed){
   while(slots.size<nE&&g2++<5000){const i=Math.floor(r()*N);const w=i>N*.8?1:.38;if(i>3&&r()<w&&!(seq[i].pm&&!seq[i].grp))slots.add(i)}
   const bw=[N*.4,N*.6],kw=[N*.3,N*.8];let breakAt,kidsAt,g3=0;
   do{breakAt=Math.floor(U(bw[0],bw[1]));kidsAt=Math.floor(U(kw[0],kw[1]))}while((Math.abs(breakAt-kidsAt)<N*.08||slots.has(breakAt)||slots.has(kidsAt)||seq[breakAt].pm||seq[kidsAt].pm)&&g3++<500);
+  // 【試し版】300枚より多い回は 後半にもう1回 休憩を入れる（マネージャーの追及は無い。Hop 2026-11-29）
+  let break2At=-1;if(N>300){let g5=0;do{break2At=Math.floor(U(N*.7,N*.86))}while((Math.abs(break2At-kidsAt)<N*.05||slots.has(break2At)||seq[break2At].pm)&&g5++<500)}
   // おまいつの5人は 必ず1回は話しかけてくる
-  feat.forEach(x=>{const mine=seq.map((q,i)=>q.per===x?i:-1).filter(i=>i>4&&i<N-1&&i!==breakAt&&i!==kidsAt);if(mine.length&&!mine.some(i=>slots.has(i)))slots.add(mine[Math.floor(r()*mine.length)])});
+  feat.forEach(x=>{const mine=seq.map((q,i)=>q.per===x?i:-1).filter(i=>i>4&&i<N-1&&i!==breakAt&&i!==kidsAt&&i!==break2At);if(mine.length&&!mine.some(i=>slots.has(i)))slots.add(mine[Math.floor(r()*mine.length)])});
   // 始まる前に手を振りまくった分だけ 前半に話しかけてくる人が増える。その候補（実際に話しかけるかは始まった時に決める）
   {const nB=Math.max(6,Math.round(20*k)),bonus=[];let g4=0;
    while(bonus.length<nB&&g4++<3000){const i=4+Math.floor(r()*Math.max(1,Math.floor(N*.35)-4)),q=seq[i]&&seq[i].per;if(q&&!slots.has(i)&&!bonus.includes(i)&&i!==breakAt&&i!==kidsAt&&q.layer!=='cast'&&!q.tl&&!q.pal&&q!==last)bonus.push(i)}
@@ -610,7 +612,7 @@ function buildRun(total,seed){
   // まず ふつうの客から選び、いなければ 初めての人・また来た人・常連からも選ぶ（短いほうは話しかけてくる人が少ないので）
   {const rm=mul(seed+7373),ok=(g,wide)=>{const e=g.eng,q=g.per;if(!e||g.bonus||e.first||e.last||e.staller||e.hasMC||e.kind==='grp'||q.tl||q.feat||q===last)return false;return wide||(!e.kind&&!e.ann&&!e.repeat&&q.layer!=='cast')};
    let c=seq.filter(g=>ok(g,0));if(!c.length)c=seq.filter(g=>ok(g,1));if(c.length)c[Math.floor(rm()*c.length)].eng.mineSlot=1}
-  return{seq,N,breakAt,kidsAt,nReal,nE,L,feat}}
+  return{seq,N,breakAt,kidsAt,break2At,nReal,nE,L,feat}}
 window.__buildRun=buildRun;
 // ---- 列（背景）: いま実際に並んでいる人を、蛇腹の列として奥まで描く
 const Q={spr:new Map(),ppl:new Map(),order:[],cv:null,on:false,t0:0};
@@ -847,6 +849,12 @@ async function doBreak(){const o=$('#over');o.className='show';$('#ochoices').in
   await overSay('','（冷たい …生き返る） 列は止まったままこっちを見てる');
   hands('two');await overSay('','（列の前の方の人たちが いっせいに手を振り返してくれた）');
   await overSay('スタッフ','「再開しまーす！」');o.className=''}
+// 【試し版】2回目の休憩：マネージャーの追及は無く、水を飲んで列に手を振り返されるだけ。文は1回目の休憩にある物だけを使う
+async function doBreak2(){const o=$('#over');o.className='show';$('#ochoices').innerHTML='';inner('');memo('');
+  await overSay('スタッフ','「一度止めまーす！」');
+  await overSay('','（冷たい …生き返る） 列は止まったままこっちを見てる');
+  hands('two');await overSay('','（列の前の方の人たちが いっせいに手を振り返してくれた）');
+  await overSay('スタッフ','「再開しまーす！」');o.className=''}
 // 子ども：未就学の男の子／未就学の女の子／小学校低学年 のどれか。大人を縮めるのでなく 顔の形と部品の大きさから描き分ける
 function child(r,base,mom){const v=r()<.34?'a':r()<.5?'b':'c',girl=v==='b'||(v==='c'&&r()<.5),pre=v!=='c';let kid;
   for(let k=0;k<400;k++){kid=gen(base+k,'round');if(!!kid.female===girl&&kid.age==='y'&&kid.hairT==='gen'&&!kid.buzz)break}
@@ -918,6 +926,7 @@ async function runGame(total,o={}){const id=++runId;CLIP.tok++;SPEED=(window.__s
   const run=G.run;let lateSaid=false;const gap=gapMaker(seed),pend=new Set();const clear=()=>Promise.all([...pend]);
   for(let i=0;i<run.N;i++){if(id!==runId)return;const g=run.seq[i];
     if(i===run.breakAt){await clear();if(id!==runId)return;G.i=i;calmReseat();await doBreak();if(id!==runId)return}
+    if(i===run.break2At){await clear();if(id!==runId)return;G.i=i;calmReseat();await doBreak2();if(id!==runId)return}
     if(i===run.kidsAt){await clear();if(id!==runId)return;G.i=i;calmReseat();await doKids();if(id!==runId)return}
     $('#mgr').classList.toggle('peek',i%14<3);
     if(!lateSaid&&i>run.N*.8&&!isEng(g)){lateSaid=true;inner('（後半 知ってる顔ばっかりだ）')}
@@ -1108,41 +1117,48 @@ $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if
  ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>[lb,d].forEach(x=>x.addEventListener(t,e=>e.stopPropagation())));put()}
 // 結果の画面の「このツールを応援する」が押された回数も数える（ページを開いた時に1度だけ仕掛ける。何度遊んでも二重に数えない）
 {const a=document.querySelector('#result .sup a[href*="ofuse.me"]');if(a)a.addEventListener('click',()=>cnt('ofuse'))}
-// 【試し版】設定の画面：題名の画面の「設定」の行を押すと開く。中身は 歩く見本・速さ・動き・お見送りする人数・ひとこと。「決める」を押すまで 速さ・動き・人数は保存しない（ひとことは ひとことの小窓の「決める」で保存する）
-// 窓の中の見本は、遊びの画面（人の大きさ・歩く道のり・後ろの列）を そのままの寸法で作って 縮めて見せている。スライダーを動かすと その場で変わる
-{const d=$('#tndlg'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tv=$('#stv'),tb=$('#stbtn'),nr=$('#tnnr'),no=$('#tnno'),pv=$('#tnpv'),st=$('#tnst'),cv=$('#tnq'),bub=$('#tnbub');
- const pct=x=>Math.round(x*100)+'%';let pvTok=0,pvRun=null,curN=300;const walks=new Set();
+// 【試し版】設定の画面：題名の画面の右上の「設定」を押すと開く。タブは2つ（剥がしと動き／人数とひとこと）。
+// 「決める」を押すまで 剥がし・動き・人数は保存しない（ひとことは ひとことの小窓の「決める」で保存する）。
+// 見本は、遊びの画面（人の大きさ・歩く道のり・後ろの列）を そのままの寸法で作って 縮めて見せている。セリフは遊びの画面と同じ決まりで 話している人の頭に付く
+{const d=$('#tndlg'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tb=$('#stbtn'),nr=$('#tnnr'),no=$('#tnno'),pv=$('#tnpv'),st=$('#tnst'),cv=$('#tnq'),bub=$('#tnbub'),tabs=[...d.querySelectorAll('[role=tab]')],pans=[...d.querySelectorAll('[role=tabpanel]')];
+ let pvTok=0,pvRun=null,curN=300,pvK=1,bubT=0;const walks=new Set();
+ const tab=k=>{tabs.forEach((t,i)=>{const on=i===k;t.setAttribute('aria-selected',on?'true':'false');t.tabIndex=on?0:-1;pans[i].classList.toggle('off',!on);pans[i].setAttribute('aria-hidden',on?'false':'true')})};
+ tabs.forEach((t,i)=>{t.onclick=()=>tab(i);t.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const j=(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length;tab(j);tabs[j].focus()}}});
  const syncN=()=>{curN=NS[+nr.value]||300;no.textContent=curN+'枚';nr.setAttribute('aria-valuetext',curN+'枚')};nr.oninput=syncN;
- const put=()=>{const a=[TUNE.n+'枚'];if(myLine())a.push('ひとこと入り');if(TUNE.sp<1)a.push('速さ '+pct(TUNE.sp));if(TUNE.mv<1)a.push('動き '+pct(TUNE.mv));tv.textContent=a.join('・')};
  // スライダーの今の値を 見本にすぐ映す（保存はまだしない）。歩いている途中の人の速さも変える
  const live=()=>{so.textContent=sp.value+'%';mo.textContent=mv.value+'%';sp.setAttribute('aria-valuetext',sp.value+'%');mv.setAttribute('aria-valuetext',mv.value+'%');
   TUNE.sp=sp.value/100;TUNE.mv=mv.value/100;document.documentElement.style.setProperty('--mv',String(TUNE.mv));
   for(const a of walks){try{a.playbackRate=TUNE.sp/a._sp0}catch(_){}}document.querySelectorAll('#tnst .stp').forEach(x=>x.style.setProperty('--sp',(x._sp0/TUNE.sp).toFixed(2)+'s'))};
- const cad=el=>{const q=el.querySelector('.stp');if(q){q._sp0=parseFloat(q.style.getPropertyValue('--sp'))*TUNE.sp;q.style.setProperty('--sp',(q._sp0/TUNE.sp).toFixed(2)+'s')}};  // 足踏みの速さを 今の速さに合わせる
- const pvStart=()=>{const tok=++pvTok,app=$('#app'),W=app.clientWidth,H=app.clientHeight*.6,PVH=innerHeight<620?170:200,k=PVH/H;
+ const cad=el=>{const q=el.querySelector('.stp');if(q){q._sp0=parseFloat(q.style.getPropertyValue('--sp'))*TUNE.sp;q.style.setProperty('--sp',(q._sp0/TUNE.sp).toFixed(2)+'s')}};  // 足踏みの速さを 今の剥がしに合わせる
+ // セリフを 話している人の頭に付ける（遊びの画面の bubPlace と同じ決まり：頭のてっぺんに少し重ね、横は頭の真ん中、窓の端からはみ出さない）
+ const bubAt=el=>{const svg=el.querySelector('svg');if(!svg)return;if(el._headY==null){try{const bb=svg.getBBox();el._headY=bb.y;el._headX=bb.x+bb.width/2}catch(e){return}}const m=svg.getScreenCTM();if(!m)return;
+  const P=pv.getBoundingClientRect(),hx=m.a*el._headX+m.c*el._headY+m.e-P.left,hy=m.b*el._headX+m.d*el._headY+m.f-P.top,w=bub.offsetWidth,h=bub.offsetHeight;
+  bub.style.left=Math.min(Math.max(4,hx-w/2),P.width-4-w).toFixed(1)+'px';bub.style.top=Math.max(3,hy+BUB_OVER*pvK-h).toFixed(1)+'px'};
+ const bubOn=(el,t)=>{const k=++bubT;phr(bub,t);bub.classList.add('show');const f=()=>{if(k!==bubT||!el.isConnected)return;bubAt(el);requestAnimationFrame(f)};f()},bubOff=()=>{bubT++;bub.classList.remove('show')};
+ const pvStart=()=>{const tok=++pvTok,app=$('#app'),W=app.clientWidth,H=app.clientHeight*.6,PVH=innerHeight<620?150:190,k=pvK=PVH/H;
   st.style.width=W+'px';st.style.height=H+'px';st.style.transform='scale('+k+')';pv.style.width=Math.round(W*k)+'px';pv.style.height=PVH+'px';
-  const run=(PRE&&PRE.run)||(pvRun=pvRun||buildRun(70,20261129));setLine(run,-1);queueOn(cv);
+  const run=(PRE&&PRE.run)||(pvRun=pvRun||buildRun(100,20261129));setLine(run,-1);queueOn(cv);
   (async()=>{let i=0;const gap=gapMaker(7);await sleep(250);
    while(tok===pvTok){const g=run.seq[i];setLine(run,i);
     if(isEng(g)){if(PAUSED||document.hidden){await sleep(400);continue}
      const e=g.eng,el=spawn(g);el.classList.remove('mcp','acc');el.classList.add('cling');st.insertBefore(el,st.lastElementChild);cad(el);
-     if(!String(e.say).startsWith('（'))el.classList.add('on');phr(bub,e.say);bub.classList.add('show');
+     if(!String(e.say).startsWith('（'))el.classList.add('on');bubOn(el,e.say);
      const a=el.animate([{left:'112%'},{left:'-6%'}],{duration:(e.approach+e.windowMs)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);await a.finished.catch(()=>{});walks.delete(a);if(tok!==pvTok)break;
-     bub.classList.remove('show');el.classList.remove('on');
+     bubOff();el.classList.remove('on');
      const b=el.animate([{left:'-6%'},{left:'-46%'}],{duration:480/TUNE.sp,easing:'ease-in',fill:'forwards'});b._sp0=TUNE.sp;walks.add(b);b.finished.then(()=>{walks.delete(b);el.remove()},()=>{walks.delete(b)});
      await sleep(350/TUNE.sp);if(++i>=run.N-1){i=0;setLine(run,-1)}continue}
     if(!PAUSED&&!document.hidden&&walks.size<6){const el=spawn(g);el.classList.remove('mcp','acc');st.insertBefore(el,st.lastElementChild);cad(el);
      const a=el.animate([{left:'112%'},{left:'-42%'}],{duration:(g.walk||1900)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);a.finished.then(()=>{walks.delete(a);el.remove()},()=>{walks.delete(a)})}
     await sleep((g.tight?330:gap(false))/TUNE.sp);if(++i>=run.N-1){i=0;setLine(run,-1)}}})()};
- const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();st.querySelectorAll('.fan').forEach(e=>e.remove());bub.classList.remove('show');queueOff()};
- const close=()=>{d.hidden=true;pvStop();tuneLoad();put();tb.focus()};
+ const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();st.querySelectorAll('.fan').forEach(e=>e.remove());bubOff();queueOff()};
+ const close=()=>{d.hidden=true;pvStop();tuneLoad();tb.focus()};
  const save=(a,b)=>{const chg=curN!==TUNE.n;store.set('oshiten_sp',String(a));store.set('oshiten_mv',String(b));store.set('oshiten_n',String(curN));close();if(chg)prep()};  // 人数を変えたら 題名の画面の下ごしらえを作り直す
- tb.onclick=()=>{sp.value=Math.round(TUNE.sp*100);mv.value=Math.round(TUNE.mv*100);nr.value=Math.max(0,NS.indexOf(TUNE.n));syncN();d.hidden=false;d.querySelector('.bx').scrollTop=0;live();pvStart();$('#tnok').focus()};
+ tb.onclick=()=>{sp.value=Math.round(TUNE.sp*10)*10;mv.value=Math.round(TUNE.mv*10)*10;nr.value=Math.max(0,NS.indexOf(TUNE.n));syncN();tab(0);d.hidden=false;d.querySelector('.bx').scrollTop=0;live();pvStart();tabs[0].focus()};
  sp.oninput=live;mv.oninput=live;
  $('#tnok').onclick=()=>save(sp.value/100,mv.value/100);
- $('#tnclr').onclick=()=>{sp.value=100;mv.value=100;live()};  // 速さと動きを ふつうに戻す（閉じない。保存は「決める」で）
+ $('#tnclr').onclick=()=>{sp.value=100;mv.value=100;live()};  // 剥がしと動きを ふつうに戻す（閉じない。保存は「決める」で）
  d.addEventListener('click',e=>{if(e.target===d)close()});d.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
- ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>[tb,d].forEach(x=>x.addEventListener(t,e=>e.stopPropagation())));put()}
+ ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>[tb,d].forEach(x=>x.addEventListener(t,e=>e.stopPropagation())))}
 $('#again').onclick=()=>{title.force=true;title()};
 title();
 
