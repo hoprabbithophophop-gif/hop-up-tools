@@ -1162,13 +1162,17 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
   if(pvP){const ge=run.seq.find(x=>isEng(x)&&!String(x.eng.say).startsWith('（')),gf=run.seq.find(x=>!x.eng);
    if(gf){const el=spawn(gf);el.classList.remove('mcp','acc');el.classList.add('seed');el.style.left='14%';st.insertBefore(el,st.querySelector('.tb'))}
    if(ge){const el=spawn(ge);el.classList.remove('mcp','acc');el.classList.add('cling','seed','on');el.style.left='58%';st.insertBefore(el,st.querySelector('.tb'));bubOn(el,ge.eng.say)}}
+  const engs=run.seq.filter(x=>isEng(x)&&!x.eng.staller&&!x.eng.first);let ek=0;
+  // 列を最初から並べ直す時は 滑らせずに その場に置く（全員が両端から流れ込む動きを見せない）
+  const again=()=>{setLine(run,-1);for(const o of Q.ppl.values())o.x=null;Q.fresh=true};
   (async()=>{let i=0,since=9;const gap=gapMaker(7);await sleep(250);
    while(tok===pvTok){await idle(tok);if(tok!==pvTok)break;
-    // 見本では 話しかけてくる人を 3人に1人の割合で出す（本番はおよそ5人に1人。セリフを読む参考になるように）。話さない人が2人続いたら 次に話しかけてくる人まで飛ばす
-    if(since>=2&&!isEng(run.seq[i])){let j=i+1;while(j<run.N-1&&!isEng(run.seq[j]))j++;if(j<run.N-1)i=j}
+    // 見本では 話しかけてくる人を 3人に1人の割合で出す（本番はおよそ5人に1人。セリフを読む参考になるように）。
+    // 列は必ず1人ずつ進める（まとめて飛ばすと 後ろの列が数人ぶん一度に詰まって 大きく滑る）。話さない人が2人続いたら、次に列から出てきた人に 話しかけてくる人のセリフと歩き方を借りて言わせる
     const g=run.seq[i];setLine(run,i);
-    if(isEng(g)){if(PAUSED||document.hidden){await sleep(400);continue}since=0;
-     const e=g.eng,el=spawn(g);el.classList.remove('mcp','acc');el.classList.add('cling');st.insertBefore(el,st.querySelector('.tb'));cad(el);
+    const te=isEng(g)?g.eng:since>=2&&engs.length?engs[ek++%engs.length].eng:null;
+    if(te){if(PAUSED||document.hidden){await sleep(400);continue}since=0;
+     const e=te,el=spawn(g);el.classList.remove('mcp','acc');el.classList.add('cling');st.insertBefore(el,st.querySelector('.tb'));cad(el);
      const a=el.animate([{left:'112%'},{left:'-6%'}],{duration:(e.approach+e.windowMs)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);
      await sleep(230/TUNE.sp);await idle(tok);phr(bub,e.say);const bw=bub.offsetWidth;while(tok===pvTok&&el.isConnected&&!headIn(el,bw))await frame();if(tok!==pvTok)break;
      if(!String(e.say).startsWith('（'))el.classList.add('on');bubOn(el,e.say);
@@ -1176,10 +1180,10 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
      await Promise.race([played(600,tok).then(async()=>{while(tok===pvTok&&el.isConnected&&!headOut(el,bw))await frame()}),a.finished.catch(()=>{})]);if(tok!==pvTok)break;
      bubOff();el.classList.remove('on','cling');const x=parseFloat(getComputedStyle(el).left)/st.offsetWidth*100;walks.delete(a);try{a.cancel()}catch(_){}el.style.left=x+'%';
      const b=el.animate([{left:x+'%'},{left:'-46%'}],{duration:(e.pace==='fast'?550:850)/TUNE.sp,easing:'ease-in',fill:'forwards'});b._sp0=TUNE.sp;walks.add(b);if(pvP)try{b.pause()}catch(_){}b.finished.then(()=>{walks.delete(b);el.remove()},()=>{walks.delete(b)});
-     await sleep(350/TUNE.sp);if(++i>=run.N-1){i=0;setLine(run,-1)}continue}
+     await sleep(350/TUNE.sp);if(++i>=run.N-1){i=0;again()}continue}
     since++;if(!PAUSED&&!document.hidden&&walks.size<6){const el=spawn(g);el.classList.remove('mcp','acc');st.insertBefore(el,st.querySelector('.tb'));cad(el);
      const a=el.animate([{left:'112%'},{left:'-42%'}],{duration:(g.walk||1900)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);a.finished.then(()=>{walks.delete(a);el.remove()},()=>{walks.delete(a)})}
-    await sleep((g.tight?330:gap(false))/TUNE.sp);if(++i>=run.N-1){i=0;setLine(run,-1)}}})()};
+    await sleep((g.tight?330:gap(false))/TUNE.sp);if(++i>=run.N-1){i=0;again()}}})()};
  const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();st.querySelectorAll('.fan').forEach(e=>e.remove());bubOff();Q.hold=0;st.classList.remove('held');queueOff()};
  // 開いている間は 後ろの題名の画面を 触れない・読まれない状態にする（キーボードで後ろへ出て、設定が開いたまま遊びが始まるのを防ぐ）
  const close=()=>{d.hidden=true;$('#title').inert=false;pvStop();tuneLoad();tb.focus()};
