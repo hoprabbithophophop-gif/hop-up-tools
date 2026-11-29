@@ -463,7 +463,7 @@ function render(t){
     set(e,p>0?1:0,last?`scale(${2.6-1.6*oB(p,2.2)}) rotate(${(1-oB(p))*-30}deg)`:`translateY(${(1-oB(p))*70}px)`)});
 }
 let t0=null, raf=0, onEnd=null, ended=false;
-function fit(){const app=$('#app'),w=app.clientWidth,h=app.clientHeight,bh=281;/* 【試し版】速さと動きの行（45px）を足した分、下の箱のために空ける高さを 236→281 にした */const s=Math.min((w-92)/390,(h-bh)/664);const box=$('#fitbox');const T=((h-bh)-664*s)/2-78*s;box.style.width=390*s+'px';box.style.height=780*s+'px';box.style.marginLeft=-195*s+'px';box.style.top=T+'px';$('#fit').style.transform=`scale(${s})`;
+function fit(){const app=$('#app'),w=app.clientWidth,h=app.clientHeight,bh=236;const s=Math.min((w-92)/390,(h-bh)/664);const box=$('#fitbox');const T=((h-bh)-664*s)/2-78*s;box.style.width=390*s+'px';box.style.height=780*s+'px';box.style.marginLeft=-195*s+'px';box.style.top=T+'px';$('#fit').style.transform=`scale(${s})`;
   const X=u=>w/2+(u-195)*s,Y=v=>T+v*s,bt=h-bh;
   // [中心x, 上端y, 幅] を画面の寸法で決めて、絵の座標に直す。文字の裏・色えらびの板の裏から顔を出す
   const P=[[Math.min(w-46,X(215)+62),Y(52),108],[Math.max(46,X(26)-54),Y(196),100],[Math.max(48,X(30)-58),Y(380),110],[Math.min(w-44,X(352)+52),Y(452),96],[Math.max(46,X(84)-56),Y(604),104]];
@@ -476,9 +476,9 @@ return{play(cb){cancelAnimationFrame(raf);fit();t0=null;ended=false;onEnd=cb;if(
   skip(){cancelAnimationFrame(raf);render(END);if(!ended){ended=true;onEnd&&onEnd()}},stop(){cancelAnimationFrame(raf)},playing:()=>!ended,END}})();
 
 let G=null, runId=0, SPEED=1;
-// 【試し版】速さと動き：題名の画面の小窓で選ぶ。sp＝全体の速さ（0.5〜1）／mv＝動きの量（0〜1。揺れの大きさに掛かり、1より小さい時は 後ろの列を横に滑らせない）。端末に2つの数字を残す
-const TUNE={sp:1,mv:1};
-function tuneLoad(){const a=parseFloat(store.get('oshiten_sp')),b=parseFloat(store.get('oshiten_mv'));TUNE.sp=a>=.5&&a<=1?a:1;TUNE.mv=b>=0&&b<=1?b:1;document.documentElement.style.setProperty('--mv',String(TUNE.mv))}
+// 【試し版】設定：題名の画面の「設定」の行で開く画面で選ぶ。n＝お見送りする人数（50〜500。スライダーの真ん中が300になるよう、300までは25枚きざみ・300からは20枚きざみ）。sp＝全体の速さ（0.5〜1）／mv＝動きの量（0〜1。揺れの大きさに掛かり、1より小さい時は 後ろの列を横に滑らせない）。端末に2つの数字を残す
+const TUNE={sp:1,mv:1,n:300},NS=[50,75,100,125,150,175,200,225,250,275,300,320,340,360,380,400,420,440,460,480,500];
+function tuneLoad(){const a=parseFloat(store.get('oshiten_sp')),b=parseFloat(store.get('oshiten_mv'));TUNE.sp=a>=.5&&a<=1?a:1;TUNE.mv=b>=0&&b<=1?b:1;{const c=parseInt(store.get('oshiten_n'),10);TUNE.n=NS.includes(c)?c:300}document.documentElement.style.setProperty('--mv',String(TUNE.mv))}
 tuneLoad();
 const show=id=>document.querySelectorAll('.scr').forEach(e=>e.hidden=e.id!==id);
 const taps=new Map();
@@ -490,7 +490,7 @@ async function story(lines,o={}){show('story');if(!Q.on||Q.cv!==$('#sq'))$('#sq'
   for(const L of lines){if(id!==runId)return false;if(L.bg)$('#sbg').className='bg '+L.bg;if(L.demo)$('#demo').classList.add('show');if(L.chip)$('#mcchip').classList.add('show');await say(host,dlg,L.who||'',L.t)}
   return id===runId}
 // ---- タイトル
-function prep(){try{const s=(Date.now()^Math.floor(Math.random()*1e9))>>>0,r=buildRun(300,s);Q.ppl.clear();Q.spr.clear();setLine(r,-1);PRE={total:300,run:r,ready:Promise.all(r.seq.map(x=>sprite(x.per)))};$('#scat').innerHTML=r.feat.map((x,k)=>`<i style="--hh:${[16,11,20,13,18][k]}px;animation-duration:${[.58,.71,.52,.66,.61][k]}s;animation-delay:${[-.1,-.45,-.27,-.62,-.38][k]}s"><svg viewBox="37 ${(4+Math.max(0,172-x.p.h)*.95).toFixed(1)} 126 136" aria-hidden="true">${person(x.p)}</svg></i>`).join('');window.__placeScat&&window.__placeScat()}catch(e){PRE=null}}
+function prep(){try{const s=(Date.now()^Math.floor(Math.random()*1e9))>>>0,r=buildRun(TUNE.n,s);Q.ppl.clear();Q.spr.clear();setLine(r,-1);PRE={total:TUNE.n,run:r,ready:Promise.all(r.seq.map(x=>sprite(x.per)))};$('#scat').innerHTML=r.feat.map((x,k)=>`<i style="--hh:${[16,11,20,13,18][k]}px;animation-duration:${[.58,.71,.52,.66,.61][k]}s;animation-delay:${[-.1,-.45,-.27,-.62,-.38][k]}s"><svg viewBox="37 ${(4+Math.max(0,172-x.p.h)*.95).toFixed(1)} 126 136" aria-hidden="true">${person(x.p)}</svg></i>`).join('');window.__placeScat&&window.__placeScat()}catch(e){PRE=null}}
 function title(){++runId;CLIP.tok++;clkStop();$("#hands").classList.remove("look");Q.cheerOK=false;$("#main").classList.remove("open");show('title');queueOff();$('#sq').hidden=true;prep();awake(false);PAUSED=false;$('#pause').classList.remove('show');$('#scat').classList.remove('show');$('#tbtn').classList.remove('show');$('#skip').hidden=false;
   const done=()=>{$('#scat').classList.add('show');$('#tbtn').classList.add('show');$('#skip').hidden=true;store.set('oshiten_seen','1')};
   TM.play(done);if(store.get('oshiten_seen')&&!title.force)TM.skip();title.force=false;$('#skip').onclick=e=>{e.stopPropagation();TM.skip()}}
@@ -666,7 +666,7 @@ function drawQ(now){if(!Q.on)return;requestAnimationFrame(drawQ);const cv=Q.cv;i
   if(cv.dataset.full){c.fillStyle='#F4EEE6';c.fillRect(0,Hs*.88,W,H);const tg=c.createLinearGradient(0,Hs*.88,0,Hs);tg.addColorStop(0,'#fff');tg.addColorStop(1,'#EDE6F0');c.fillStyle=tg;c.fillRect(0,Hs*.88,W,Hs*.12);c.fillStyle='#E84C7A';c.fillRect(0,Hs*.88,W,4)}}
 function queueOn(cv){Q.cv=cv;Q.fresh=true;for(const o of Q.ppl.values())o.x=null;if(!Q.on){Q.on=true;Q.t0=0;requestAnimationFrame(drawQ)}}
 function queueOff(){Q.on=false}
-window.__Q=Q;window.__setLine=setLine;
+window.__Q=Q;window.__setLine=setLine;window.__buildRun=(n,s)=>buildRun(n,s);
 // ---- 本編の部品
 const stage=()=>$('#stage');
 function curX(el){return parseFloat(getComputedStyle(el).left)/el.parentElement.clientWidth*100}
@@ -1089,8 +1089,7 @@ $('#quit').onclick=e=>{const b=e.currentTarget;if(b.dataset.arm){delete b.datase
 // 遊んでいる間に「戻る」をされても サイトを出ずに題名の画面へ戻る（履歴に目印を1つだけ置く。題名の画面でもう一度戻れば 前のページへ出られる）
 let HIST=false;function histPush(){if(HIST)return;try{history.pushState({oshiten:1},'');HIST=true}catch(e){}}
 addEventListener('popstate',()=>{HIST=false;if($('#title').hidden)title()});
-$('#start').onclick=()=>runGame(300);
-$('#short').onclick=()=>runGame(70);
+$('#start').onclick=()=>runGame(TUNE.n);  // 【試し版】人数は設定で選ぶ（「短いほうで遊ぶ」のボタンは設定の中へ移した）
 {const m=gen(777,'bony');Object.assign(m,{female:1,old:0,bags:0,stubble:0,glasses:1,grx:1.6,gsw:1.7,top:'blazer',cloth:'#33383F',collarIn:1,inn:'#F4F0EA',short:0,print:0,h:166,exp:'neutral',grin:0,cA:.4,cB:.4,browTail:-.9,browAr:.5,hairT:'gen',hl:'chin',fr:'center',hv:9.2,hs:3,flip:0});
  $('#mgr').innerHTML=`<svg viewBox="37 4 126 180" aria-hidden="true">${person(m)}</svg>`}
 $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if(TM.playing())TM.skip()});
@@ -1109,31 +1108,39 @@ $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if
  ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>[lb,d].forEach(x=>x.addEventListener(t,e=>e.stopPropagation())));put()}
 // 結果の画面の「このツールを応援する」が押された回数も数える（ページを開いた時に1度だけ仕掛ける。何度遊んでも二重に数えない）
 {const a=document.querySelector('#result .sup a[href*="ofuse.me"]');if(a)a.addEventListener('click',()=>cnt('ofuse'))}
-// 【試し版】速さと動き：ひとことの行の下の行を押すと 小さな窓が開く。決めるまでは遊びに効かない。
+// 【試し版】設定の画面：題名の画面の「設定」の行を押すと開く。中身は 歩く見本・速さ・動き・お見送りする人数・ひとこと。「決める」を押すまで 速さ・動き・人数は保存しない（ひとことは ひとことの小窓の「決める」で保存する）
 // 窓の中の見本は、遊びの画面（人の大きさ・歩く道のり・後ろの列）を そのままの寸法で作って 縮めて見せている。スライダーを動かすと その場で変わる
-{const d=$('#tndlg'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tv=$('#tnv'),tb=$('#tnbtn'),pv=$('#tnpv'),st=$('#tnst'),cv=$('#tnq');
- const pct=x=>Math.round(x*100)+'%';let pvTok=0,pvRun=null;const walks=new Set();
- const put=()=>{const n=TUNE.sp>=1&&TUNE.mv>=1;tv.textContent=n?'ふつう':'速さ '+pct(TUNE.sp)+'・動き '+pct(TUNE.mv);tv.classList.toggle('no',n)};
+{const d=$('#tndlg'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tv=$('#stv'),tb=$('#stbtn'),nr=$('#tnnr'),no=$('#tnno'),pv=$('#tnpv'),st=$('#tnst'),cv=$('#tnq'),bub=$('#tnbub');
+ const pct=x=>Math.round(x*100)+'%';let pvTok=0,pvRun=null,curN=300;const walks=new Set();
+ const syncN=()=>{curN=NS[+nr.value]||300;no.textContent=curN+'枚';nr.setAttribute('aria-valuetext',curN+'枚')};nr.oninput=syncN;
+ const put=()=>{const a=[TUNE.n+'枚'];if(myLine())a.push('ひとこと入り');if(TUNE.sp<1)a.push('速さ '+pct(TUNE.sp));if(TUNE.mv<1)a.push('動き '+pct(TUNE.mv));tv.textContent=a.join('・')};
  // スライダーの今の値を 見本にすぐ映す（保存はまだしない）。歩いている途中の人の速さも変える
  const live=()=>{so.textContent=sp.value+'%';mo.textContent=mv.value+'%';sp.setAttribute('aria-valuetext',sp.value+'%');mv.setAttribute('aria-valuetext',mv.value+'%');
   TUNE.sp=sp.value/100;TUNE.mv=mv.value/100;document.documentElement.style.setProperty('--mv',String(TUNE.mv));
   for(const a of walks){try{a.playbackRate=TUNE.sp/a._sp0}catch(_){}}document.querySelectorAll('#tnst .stp').forEach(x=>x.style.setProperty('--sp',(x._sp0/TUNE.sp).toFixed(2)+'s'))};
+ const cad=el=>{const q=el.querySelector('.stp');if(q){q._sp0=parseFloat(q.style.getPropertyValue('--sp'))*TUNE.sp;q.style.setProperty('--sp',(q._sp0/TUNE.sp).toFixed(2)+'s')}};  // 足踏みの速さを 今の速さに合わせる
  const pvStart=()=>{const tok=++pvTok,app=$('#app'),W=app.clientWidth,H=app.clientHeight*.6,PVH=innerHeight<620?170:200,k=PVH/H;
   st.style.width=W+'px';st.style.height=H+'px';st.style.transform='scale('+k+')';pv.style.width=Math.round(W*k)+'px';pv.style.height=PVH+'px';
   const run=(PRE&&PRE.run)||(pvRun=pvRun||buildRun(70,20261129));setLine(run,-1);queueOn(cv);
   (async()=>{let i=0;const gap=gapMaker(7);await sleep(250);
    while(tok===pvTok){const g=run.seq[i];setLine(run,i);
-    if(g.eng){if(++i>=run.N-1){i=0;setLine(run,-1)}continue}  // 見本では 話しかけてくる人の番を飛ばす（流れを途切れさせない）
-    if(!g.eng&&!PAUSED){const el=spawn(g);el.classList.remove('mcp','acc');st.insertBefore(el,st.lastElementChild);const q=el.querySelector('.stp');if(q){q._sp0=parseFloat(q.style.getPropertyValue('--sp'))*TUNE.sp;q.style.setProperty('--sp',(q._sp0/TUNE.sp).toFixed(2)+'s')}
+    if(isEng(g)){if(PAUSED||document.hidden){await sleep(400);continue}
+     const e=g.eng,el=spawn(g);el.classList.remove('mcp','acc');el.classList.add('cling');st.insertBefore(el,st.lastElementChild);cad(el);
+     if(!String(e.say).startsWith('（'))el.classList.add('on');phr(bub,e.say);bub.classList.add('show');
+     const a=el.animate([{left:'112%'},{left:'-6%'}],{duration:(e.approach+e.windowMs)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);await a.finished.catch(()=>{});walks.delete(a);if(tok!==pvTok)break;
+     bub.classList.remove('show');el.classList.remove('on');
+     const b=el.animate([{left:'-6%'},{left:'-46%'}],{duration:480/TUNE.sp,easing:'ease-in',fill:'forwards'});b._sp0=TUNE.sp;walks.add(b);b.finished.then(()=>{walks.delete(b);el.remove()},()=>{walks.delete(b)});
+     await sleep(350/TUNE.sp);if(++i>=run.N-1){i=0;setLine(run,-1)}continue}
+    if(!PAUSED&&!document.hidden&&walks.size<6){const el=spawn(g);el.classList.remove('mcp','acc');st.insertBefore(el,st.lastElementChild);cad(el);
      const a=el.animate([{left:'112%'},{left:'-42%'}],{duration:(g.walk||1900)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);a.finished.then(()=>{walks.delete(a);el.remove()},()=>{walks.delete(a)})}
     await sleep((g.tight?330:gap(false))/TUNE.sp);if(++i>=run.N-1){i=0;setLine(run,-1)}}})()};
- const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();st.querySelectorAll('.fan').forEach(e=>e.remove());queueOff()};
+ const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();st.querySelectorAll('.fan').forEach(e=>e.remove());bub.classList.remove('show');queueOff()};
  const close=()=>{d.hidden=true;pvStop();tuneLoad();put();tb.focus()};
- const save=(a,b)=>{store.set('oshiten_sp',String(a));store.set('oshiten_mv',String(b));close()};
- tb.onclick=()=>{sp.value=Math.round(TUNE.sp*100);mv.value=Math.round(TUNE.mv*100);d.hidden=false;live();pvStart();sp.focus()};
+ const save=(a,b)=>{const chg=curN!==TUNE.n;store.set('oshiten_sp',String(a));store.set('oshiten_mv',String(b));store.set('oshiten_n',String(curN));close();if(chg)prep()};  // 人数を変えたら 題名の画面の下ごしらえを作り直す
+ tb.onclick=()=>{sp.value=Math.round(TUNE.sp*100);mv.value=Math.round(TUNE.mv*100);nr.value=Math.max(0,NS.indexOf(TUNE.n));syncN();d.hidden=false;d.querySelector('.bx').scrollTop=0;live();pvStart();$('#tnok').focus()};
  sp.oninput=live;mv.oninput=live;
  $('#tnok').onclick=()=>save(sp.value/100,mv.value/100);
- $('#tnclr').onclick=()=>save(1,1);
+ $('#tnclr').onclick=()=>{sp.value=100;mv.value=100;live()};  // 速さと動きを ふつうに戻す（閉じない。保存は「決める」で）
  d.addEventListener('click',e=>{if(e.target===d)close()});d.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
  ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>[tb,d].forEach(x=>x.addEventListener(t,e=>e.stopPropagation())));put()}
 $('#again').onclick=()=>{title.force=true;title()};
