@@ -463,7 +463,7 @@ function render(t){
     set(e,p>0?1:0,last?`scale(${2.6-1.6*oB(p,2.2)}) rotate(${(1-oB(p))*-30}deg)`:`translateY(${(1-oB(p))*70}px)`)});
 }
 let t0=null, raf=0, onEnd=null, ended=false;
-function fit(){const app=$('#app'),w=app.clientWidth,h=app.clientHeight,bh=236;const s=Math.min((w-92)/390,(h-bh)/664);const box=$('#fitbox');const T=((h-bh)-664*s)/2-78*s;box.style.width=390*s+'px';box.style.height=780*s+'px';box.style.marginLeft=-195*s+'px';box.style.top=T+'px';$('#fit').style.transform=`scale(${s})`;
+function fit(){const app=$('#app'),w=app.clientWidth,h=app.clientHeight,bh=281;/* 【試し版】速さと動きの行（45px）を足した分、下の箱のために空ける高さを 236→281 にした */const s=Math.min((w-92)/390,(h-bh)/664);const box=$('#fitbox');const T=((h-bh)-664*s)/2-78*s;box.style.width=390*s+'px';box.style.height=780*s+'px';box.style.marginLeft=-195*s+'px';box.style.top=T+'px';$('#fit').style.transform=`scale(${s})`;
   const X=u=>w/2+(u-195)*s,Y=v=>T+v*s,bt=h-bh;
   // [中心x, 上端y, 幅] を画面の寸法で決めて、絵の座標に直す。文字の裏・色えらびの板の裏から顔を出す
   const P=[[Math.min(w-46,X(215)+62),Y(52),108],[Math.max(46,X(26)-54),Y(196),100],[Math.max(48,X(30)-58),Y(380),110],[Math.min(w-44,X(352)+52),Y(452),96],[Math.max(46,X(84)-56),Y(604),104]];
@@ -476,11 +476,10 @@ return{play(cb){cancelAnimationFrame(raf);fit();t0=null;ended=false;onEnd=cb;if(
   skip(){cancelAnimationFrame(raf);render(END);if(!ended){ended=true;onEnd&&onEnd()}},stop(){cancelAnimationFrame(raf)},playing:()=>!ended,END}})();
 
 let G=null, runId=0, SPEED=1;
-// 【試し版・確認用URLだけ】住所の印で切り替える。印が無ければ slow=1・calm=false で、今までと同じ動き。端末には何も残さない。
-// ?slow（全体をゆっくり。?slow=0.8 のように 0.5〜1 で倍率を変えられる。印だけなら 0.7）／?calm（後ろの列を滑らせない・体の揺れを止める）
-const TRY=(()=>{try{const q=new URLSearchParams(location.search),v=parseFloat(q.get("slow"));return{slow:v>=.5&&v<=1?v:q.has("slow")?.7:1,calm:q.has("calm")}}catch(_){return{slow:1,calm:false}}})();
-if(TRY.calm)document.documentElement.classList.add("calm");
-if(TRY.slow<1||TRY.calm)addEventListener("DOMContentLoaded",()=>{const t=document.createElement("div");t.id="trytag";t.textContent="試し："+[TRY.slow<1?"ゆっくり×"+TRY.slow:"",TRY.calm?"動きへらす":""].filter(Boolean).join("＋");t.style.cssText="position:fixed;left:6px;bottom:6px;z-index:99;font:700 11px/1.4 sans-serif;color:#fff;background:rgba(43,37,64,.72);padding:2px 7px;border-radius:9px;pointer-events:none";document.body.appendChild(t)});
+// 【試し版】速さと動き：題名の画面の小窓で選ぶ。sp＝全体の速さ（0.5〜1）／mv＝動きの量（0〜1。揺れの大きさに掛かり、1より小さい時は 後ろの列を横に滑らせない）。端末に2つの数字を残す
+const TUNE={sp:1,mv:1};
+function tuneLoad(){const a=parseFloat(store.get('oshiten_sp')),b=parseFloat(store.get('oshiten_mv'));TUNE.sp=a>=.5&&a<=1?a:1;TUNE.mv=b>=0&&b<=1?b:1;document.documentElement.style.setProperty('--mv',String(TUNE.mv))}
+tuneLoad();
 const show=id=>document.querySelectorAll('.scr').forEach(e=>e.hidden=e.id!==id);
 const taps=new Map();
 const nextTap=host=>new Promise(r=>taps.set(host,r));
@@ -633,21 +632,21 @@ function slot(R,k,W){let row=R[R.length-1];for(const x of R){if(k<x.from+x.cap){
   const j=Math.min(k-row.from,row.cap-1),t=(j+.5)/row.cap,x=(row.r%2?t:1-t)*W*1.06-W*.03;return{x,row}}
 function setLine(run,i){const order=lineAt(run,i);Q.order=order;const keep=new Set(order);
   for(const [p,o] of Q.ppl){if(!keep.has(p))Q.ppl.delete(p)}
-  // 【試し版 calm】席は人ごとに持たせ、詰め直しの時だけ全員の席を振り直す。間は 抜けた人を消すだけで、新しく入る人は次の詰め直しまで描かない
-  if(TRY.calm&&i>=0&&Q.calmRun===run){order.forEach(p=>sprite(p));if(!Q.reseat){let front=false;const c0=calmCap();for(const o of Q.ppl.values())if(o.k<c0){front=true;break}if(!front)calmReseat()}return}
+  // 【試し版 動き】席は人ごとに持たせ、詰め直しの時だけ全員の席を振り直す。間は 抜けた人を消すだけで、新しく入る人は次の詰め直しまで描かない
+  if(TUNE.mv<1&&i>=0&&Q.calmRun===run){order.forEach(p=>sprite(p));if(!Q.reseat){let front=false;const c0=calmCap();for(const o of Q.ppl.values())if(o.k<c0){front=true;break}if(!front)calmReseat()}return}
   Q.calmRun=run;Q.reseat=0;Q.reseatDone=0;
   order.forEach((p,k)=>{let o=Q.ppl.get(p);if(!o){o={k,x:null,y:0,h:0,ph:(p.p.seed||k)*1.7%6.28,jx:((k*7919)%13-6)/100};Q.ppl.set(p,o)}o.k=k;sprite(p)})}
-// 【試し版 calm】一番手前の段に入る人数（画面の幅で変わる）
+// 【試し版 動き】一番手前の段に入る人数（画面の幅で変わる）
 function calmCap(){const cv=Q.cv,W=cv&&cv.clientWidth,H=cv&&cv.clientHeight;if(!W||!H)return 4;return rows(W,cv.dataset.full?H*.6:H)[0].cap}
-// 【試し版 calm】詰め直しを始める（絵をいったん薄くし、薄い間に席を振り直して、また濃くする。横には滑らせない）
-function calmReseat(){if(!TRY.calm||Q.reseat)return;Q.reseat=performance.now();Q.reseatDone=0}
+// 【試し版 動き】詰め直しを始める（絵をいったん薄くし、薄い間に席を振り直して、また濃くする。横には滑らせない）
+function calmReseat(){if(TUNE.mv>=1||Q.reseat)return;Q.reseat=performance.now();Q.reseatDone=0}
 function calmSeat(){const keep=new Set(Q.order);for(const [p] of Q.ppl){if(!keep.has(p))Q.ppl.delete(p)}Q.order.forEach((p,k)=>{let o=Q.ppl.get(p);if(!o){o={k,x:null,y:0,h:0,ph:(p.p.seed||k)*1.7%6.28,jx:((k*7919)%13-6)/100};Q.ppl.set(p,o)}o.k=k;o.x=null});Q.fresh=true}
 function cheerY(now,r,ph,h){if(!Q.cheer||(ph*7.3)%1>.7)return 0;const e=(now-Q.cheer)/1000-r*.05-(ph*3.1)%1*.08;return e>0&&e<.42?Math.sin(e/.42*Math.PI)*h*.09:0}
 function drawQ(now){if(!Q.on)return;requestAnimationFrame(drawQ);const cv=Q.cv;if(!cv||!cv.offsetParent)return;
   const dpr=Math.min(2,window.devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;if(!W)return;
   if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
   const Hs=cv.dataset.full?H*.6:H,c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
-  const dt=Math.min(.1,(now-(Q.t0||now))/1000);Q.t0=now;const a=1-Math.exp(-dt*3.2*TRY.slow),R=rows(W,Hs),t=now/1000;
+  const dt=Math.min(.1,(now-(Q.t0||now))/1000);Q.t0=now;const a=1-Math.exp(-dt*3.2*TUNE.sp),R=rows(W,Hs),t=now/1000;
   // 床
   const fy=QR.hor*Hs+6;const g=c.createLinearGradient(0,fy,0,Hs);g.addColorStop(0,'#E3DCD3');g.addColorStop(1,'#F1EAE0');c.fillStyle=g;c.fillRect(0,fy,W,Hs-fy);
   let fa=1;if(Q.reseat){const e=now-Q.reseat;if(e<200)fa=Math.max(0,1-e/200);else{if(!Q.reseatDone){calmSeat();Q.reseatDone=1}if(e<400)fa=Math.min(1,(e-200)/200);else{Q.reseat=0;Q.reseatDone=0}}}
@@ -659,7 +658,7 @@ function drawQ(now){if(!Q.on)return;requestAnimationFrame(drawQ);const cv=Q.cv;i
   Q.fresh=false;
   for(let r=R.length-1;r>=0;r--){const row=R[r],list=byRow[r];if(!list.length&&r>0&&!byRow.slice(0,r).some(x=>x.length))continue;
     list.sort((A,B)=>A[1].x-B[1].x);
-    for(const [p,o] of list){const im=Q.spr.get(p)&&Q.spr.get(p).img;if(!im)continue;const h=o.h,w=h*200/286,bob=(TRY.calm?0:Math.sin(t*1.1+o.ph)*h*.006)-cheerY(now,r,o.ph,h),look=!TRY.calm&&p.layer==='new'&&!p.passed&&!p.tl&&o.ph%1<.55;c.globalAlpha=fa;if(look){const a=Math.sin(t*2.4+o.ph*3)*.06;c.save();c.translate(o.x+Math.sin(t*2.4+o.ph*3)*h*.03,o.y+bob);c.rotate(a);c.drawImage(im,-w/2,-h,w,h);c.restore()}else c.drawImage(im,o.x-w/2,o.y-h+bob,w,h);c.globalAlpha=1}
+    for(const [p,o] of list){const im=Q.spr.get(p)&&Q.spr.get(p).img;if(!im)continue;const h=o.h,w=h*200/286,bob=Math.sin(t*1.1+o.ph)*h*.006*TUNE.mv-cheerY(now,r,o.ph,h),look=TUNE.mv>0&&p.layer==='new'&&!p.passed&&!p.tl&&o.ph%1<.55;c.globalAlpha=fa;if(look){const a=Math.sin(t*2.4+o.ph*3)*.06*TUNE.mv;c.save();c.translate(o.x+Math.sin(t*2.4+o.ph*3)*h*.03*TUNE.mv,o.y+bob);c.rotate(a);c.drawImage(im,-w/2,-h,w,h);c.restore()}else c.drawImage(im,o.x-w/2,o.y-h+bob,w,h);c.globalAlpha=1}
     if(list.length){const by=row.y-row.h*.3,th=Math.max(1.6,row.h*.042);c.fillStyle='rgba(44,40,66,.92)';c.fillRect(0,by,W,th);
       const step=row.w*1.9;for(let x=(r%2?step*.3:step*.8);x<W;x+=step){c.fillStyle='#8E8AA0';c.fillRect(x-th*.7,by-th*1.4,th*1.4,row.h*.34);c.fillStyle='#C9C6D6';c.fillRect(x-th*.9,by-th*1.9,th*1.8,th*.9)}}
     c.globalCompositeOperation='source-atop';c.fillStyle='rgba(236,238,244,.075)';c.fillRect(0,0,W,row.y);c.globalCompositeOperation='source-over'}
@@ -675,7 +674,7 @@ function move(el,from,to,ms,ease){if(from==null)from=curX(el);if(el._a)el._a.can
 function spawn(g,cls){const el=document.createElement('div');el.className='fan vis '+(cls||'');const p=g.alt&&g.per.alt&&!g.per.mc?g.per.alt:g.per.p;for(const q in p.mvars)el.style.setProperty(q,p.mvars[q]);
   if(g.per.mc&&g.per.ak)el.classList.add('acc');  // 小物の人は光らせない（探す遊びにするため）。最初の「ここを押す」の輪は頭に出す
   if(g.per.mc&&!g.per.ak){el.classList.add('mcp');const late=G&&g.i>G.run.N*.8;el.style.setProperty('--pulse',isEng(g)?(G.mcSeen?(late?.45:.75):1.7):(late?.3:.5))}
-  el.innerHTML=`<div class="stp" style="--sp:${((.46+Math.random()*.16)/TRY.slow).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s"><svg viewBox="37 4 126 180" aria-hidden="true">${person(p)}</svg></div>`;if(g.per&&g.per.layer){const per=g.per;
+  el.innerHTML=`<div class="stp" style="--sp:${((.46+Math.random()*.16)/TUNE.sp).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s"><svg viewBox="37 4 126 180" aria-hidden="true">${person(p)}</svg></div>`;if(g.per&&g.per.layer){const per=g.per;
     if(g.grp||g.tight||g.pm)el.classList.add('pal');
     else if(per.layer==='new'&&g.lap===1&&!per.tl)el.classList.add('shy');
     else if(g.lap>=2||per.layer==='cast')el.classList.add('easy')}
@@ -904,7 +903,7 @@ async function tutorial(id){const ok=()=>id===runId,st0=JSON.stringify(G.st),r=m
   guideOff();if(!ok())return;
   G.st=JSON.parse(st0);G.streak=0;G.tut=0;G.tutDone=1;setBtn(null);store.set('oshiten_tut','1');await sleep(900/SPEED)}
 // ---- 1回の流れ
-async function runGame(total,o={}){const id=++runId;CLIP.tok++;SPEED=(window.__speed||1)*TRY.slow;
+async function runGame(total,o={}){const id=++runId;CLIP.tok++;SPEED=(window.__speed||1)*TUNE.sp;
   const seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0;
   let run0,ready;if(PRE&&PRE.total===total){run0=PRE.run;ready=PRE.ready;PRE=null}else{run0=buildRun(total,seed);Q.ppl.clear();Q.spr.clear();setLine(run0,-1);ready=Promise.all(run0.seq.map(x=>sprite(x.per)))}
   G={id,seed,total,hl:[],guided:o.skipIntro&&G&&G.guided?{...G.guided}:{},rev:[],run:run0,i:0,sus:0,susMax:0,log:[],recent:[],streak:0,mcSeen:0,st:{good:0,neutral:0,mismatch:0,pass:0,pushed:0,omai:0,omaiTotal:0,mcHit:0,mcTotal:0,acHit:0,acTotal:0,flowTap:0,flowMiss:0,flowTotal:0,repeatHit:0,repeatTotal:0,engTotal:0}};
@@ -1110,6 +1109,19 @@ $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if
  ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>[lb,d].forEach(x=>x.addEventListener(t,e=>e.stopPropagation())));put()}
 // 結果の画面の「このツールを応援する」が押された回数も数える（ページを開いた時に1度だけ仕掛ける。何度遊んでも二重に数えない）
 {const a=document.querySelector('#result .sup a[href*="ofuse.me"]');if(a)a.addEventListener('click',()=>cnt('ofuse'))}
+// 【試し版】速さと動き：ひとことの行の下の行を押すと 小さな窓が開く。決めるまでは遊びに効かない
+{const d=$('#tndlg'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tv=$('#tnv'),tb=$('#tnbtn');
+ const pct=x=>Math.round(x*100)+'%';
+ const put=()=>{const n=TUNE.sp>=1&&TUNE.mv>=1;tv.textContent=n?'ふつう':'速さ '+pct(TUNE.sp)+'・動き '+pct(TUNE.mv);tv.classList.toggle('no',n)};
+ const sync=()=>{so.textContent=sp.value+'%';mo.textContent=mv.value+'%';sp.setAttribute('aria-valuetext',sp.value+'%');mv.setAttribute('aria-valuetext',mv.value+'%')};
+ const close=()=>{d.hidden=true;put();tb.focus()};
+ const save=(a,b)=>{store.set('oshiten_sp',String(a));store.set('oshiten_mv',String(b));tuneLoad();close()};
+ tb.onclick=()=>{sp.value=Math.round(TUNE.sp*100);mv.value=Math.round(TUNE.mv*100);sync();d.hidden=false;sp.focus()};
+ sp.oninput=sync;mv.oninput=sync;
+ $('#tnok').onclick=()=>save(sp.value/100,mv.value/100);
+ $('#tnclr').onclick=()=>save(1,1);
+ d.addEventListener('click',e=>{if(e.target===d)close()});d.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+ ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>[tb,d].forEach(x=>x.addEventListener(t,e=>e.stopPropagation())));put()}
 $('#again').onclick=()=>{title.force=true;title()};
 title();
 
