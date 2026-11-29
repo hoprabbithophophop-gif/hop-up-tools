@@ -675,7 +675,7 @@ function curX(el){return parseFloat(getComputedStyle(el).left)/el.parentElement.
 function move(el,from,to,ms,ease){if(from==null)from=curX(el);if(el._a)el._a.cancel();el.style.left=from+'%';const a=el.animate([{left:from+'%'},{left:to+'%'}],{duration:Math.max(1,ms/SPEED),easing:ease||'linear',fill:'forwards'});el._a=a;return a.finished.then(()=>{el.style.left=to+'%'},()=>{})}
 function spawn(g,cls){const el=document.createElement('div');el.className='fan vis '+(cls||'');const p=g.alt&&g.per.alt&&!g.per.mc?g.per.alt:g.per.p;for(const q in p.mvars)el.style.setProperty(q,p.mvars[q]);
   if(g.per.mc&&g.per.ak)el.classList.add('acc');  // 小物の人は光らせない（探す遊びにするため）。最初の「ここを押す」の輪は頭に出す
-  if(g.per.mc&&!g.per.ak){el.classList.add('mcp');const late=G&&g.i>G.run.N*.8;el.style.setProperty('--pulse',isEng(g)?(G.mcSeen?(late?.45:.75):1.7):(late?.3:.5))}
+  if(g.per.mc&&!g.per.ak){el.classList.add('mcp');const late=G&&g.i>G.run.N*.8;el.style.setProperty('--pulse',isEng(g)?(G&&G.mcSeen?(late?.45:.75):1.7):(late?.3:.5))}
   el.innerHTML=`<div class="stp" style="--sp:${((.46+Math.random()*.16)/TUNE.sp).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s"><svg viewBox="37 4 126 180" aria-hidden="true">${person(p)}</svg></div>`;if(g.per&&g.per.layer){const per=g.per;
     if(g.grp||g.tight||g.pm)el.classList.add('pal');
     else if(per.layer==='new'&&g.lap===1&&!per.tl)el.classList.add('shy');
@@ -690,12 +690,12 @@ const inner=lineOf('#inner',4200),memo=lineOf('#memo',3200);
 let bubTok=0;
 // 吹き出しは 話しかけてきた人の頭を起点に置く（縦に長い画面でも 返しの札から遠くならないように）。頭のてっぺんに少しだけ重ね、歩いている間も頭について行く。やめるボタンには重ねない
 const BUB_OVER=10;
-function bubPlace(b,el){const st=stage().getBoundingClientRect(),svg=el.querySelector('svg');if(!svg)return;
+function bubPlace(b,el,S){const k=S?S.k:1,st=(S?S.st:stage()).getBoundingClientRect(),svg=el.querySelector('svg');if(!svg)return;
   if(el._headY==null){try{const bb=svg.getBBox();el._headY=bb.y;el._headX=bb.x+bb.width/2}catch(e){return}}
-  const m=svg.getScreenCTM();if(!m)return;const hx=m.a*el._headX+m.c*el._headY+m.e-st.left,hy=m.b*el._headX+m.d*el._headY+m.f-st.top;
-  const w=b.offsetWidth,h=b.offsetHeight,q=$('#quit').getBoundingClientRect();
-  let top=Math.max(8,hy+BUB_OVER-h),left=Math.min(Math.max(12,hx-w/2),st.width-12-w);
-  if(top<q.bottom-st.top+4)left=Math.max(left,Math.min(q.right-st.left+8,st.width-12-w));
+  const m=svg.getScreenCTM();if(!m)return;const hx=(m.a*el._headX+m.c*el._headY+m.e-st.left)/k,hy=(m.b*el._headX+m.d*el._headY+m.f-st.top)/k;
+  const w=b.offsetWidth,h=b.offsetHeight,q=(S?S.q:$('#quit')).getBoundingClientRect(),W=st.width/k;
+  let top=Math.max(8,hy+BUB_OVER-h),left=Math.min(Math.max(12,hx-w/2),W-12-w);
+  if(top<(q.bottom-st.top)/k+4)left=Math.max(left,Math.min((q.right-st.left)/k+8,W-12-w));
   b.style.left=left.toFixed(1)+'px';b.style.top=top.toFixed(1)+'px'}
 function bubFollow(b,el,tok){const f=()=>{if(tok!==bubTok||!el.isConnected)return;bubPlace(b,el);requestAnimationFrame(f)};f()}
 async function bubble(t,el){const b=$('#bubble'),tok=++bubTok;b.classList.remove('lng');phr(b,t);if(el)bubFollow(b,el,tok);b.classList.remove('pop');void b.offsetWidth;b.classList.add('show','pop');const talk=el&&!t.startsWith('（');if(talk)el.classList.add('on');await sleep(Math.min(1600,300+t.length*70)/SPEED);if(el&&!(tok===bubTok&&b.classList.contains('lng')))el.classList.remove('on')}
@@ -1103,60 +1103,57 @@ $('#start').onclick=()=>runGame(TUNE.n);  // 【試し版】人数は設定で�
  $('#mgr').innerHTML=`<svg viewBox="37 4 126 180" aria-hidden="true">${person(m)}</svg>`}
 $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if(TM.playing())TM.skip()});
 {const box=$('#mcpick');MCS.forEach(([n,c])=>{const b=document.createElement('button');b.type='button';b.dataset.c=c;b.style.background=c;b.setAttribute('aria-label',n);b.onclick=e=>{e.stopPropagation();if(MC!==c){setMC(c);prep()}};box.appendChild(b)});const sv=store.get('oshiten_mc');setMC(MCS.some(x=>x[1]===sv)?sv:MCS[Math.floor(Math.random()*MCS.length)][1])}
-// 自分のひとこと：色えらびの箱の下の行を押すと 小さな窓が開く。返し方のボタンは 遊びの中のボタンと同じ絵と名前を使う
-{const d=$('#lndlg'),i=$('#myline'),pk=$('#lnpick'),ok=$('#lnok'),lv=$('#lnv'),lb=$('#lnbtn');let cur=null;
- const sync=()=>{pk.querySelectorAll('button').forEach(n=>{const on=n.dataset.v===cur;n.classList.toggle('on',on);n.setAttribute('aria-checked',on?'true':'false')});ok.disabled=!(lnClean(i.value)&&cur)};
+// 自分のひとこと：設定の画面の「ひとことと人数」のタブの中で入れる。返し方のボタンは 遊びの中のボタンと同じ絵と名前を使う。
+// 一言と返し方の両方を入れるまでは決められない（Hop 決定 2026-11-28）。一言が空なら「ひとこと無し」で決められる
+const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
+ const sync=()=>{pk.querySelectorAll('button').forEach(n=>{const s=n.dataset.v===cur;n.classList.toggle('on',s);n.setAttribute('aria-checked',s?'true':'false')});on()};
  document.querySelectorAll('#cards button').forEach(b=>{const n=document.createElement('button');n.type='button';n.dataset.v=b.dataset.v;n.setAttribute('role','radio');n.innerHTML=b.querySelector('.ci').outerHTML;n.appendChild(document.createTextNode(b.childNodes[1].textContent));n.onclick=()=>{cur=n.dataset.v;sync()};pk.appendChild(n)});
- const put=()=>{const m=myLine();lv.textContent=m?m.t:'入れる';lv.classList.toggle('no',!m)};
- const close=()=>{d.hidden=true;put();lb.focus()};
- lb.onclick=()=>{const m=myLine();i.value=m?m.t:'';cur=m?m.v:null;sync();d.hidden=false;i.focus()};
- i.oninput=sync;i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){if(ok.disabled)i.blur();else ok.click()}if(e.key==='Escape')close()};
- ok.onclick=()=>{store.set('oshiten_line',lnClean(i.value));store.set('oshiten_linev',cur);close()};
- $('#lnclr').onclick=()=>{store.set('oshiten_line','');store.set('oshiten_linev','');close()};
- d.addEventListener('click',e=>{if(e.target===d)close()});
- ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>[lb,d].forEach(x=>x.addEventListener(t,e=>e.stopPropagation())));put()}
+ i.oninput=sync;i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)i.blur()};
+ $('#lnclr').onclick=()=>{i.value='';cur=null;sync();i.focus()};
+ return{load(){const m=myLine();i.value=m?m.t:'';cur=m?m.v:null;sync()},has:()=>!!lnClean(i.value),ok:()=>!lnClean(i.value)||!!cur,save(){const t=lnClean(i.value),g=!!(t&&cur);store.set('oshiten_line',g?t:'');store.set('oshiten_linev',g?cur:'')},watch(f){on=f}}})();
 // 結果の画面の「このツールを応援する」が押された回数も数える（ページを開いた時に1度だけ仕掛ける。何度遊んでも二重に数えない）
 {const a=document.querySelector('#result .sup a[href*="ofuse.me"]');if(a)a.addEventListener('click',()=>cnt('ofuse'))}
-// 【試し版】設定の画面：題名の画面の右上の「設定」を押すと開く。タブは2つ（剥がしと動き／人数とひとこと）。
-// 「決める」を押すまで 剥がし・動き・人数は保存しない（ひとことは ひとことの小窓の「決める」で保存する）。
-// 見本は、遊びの画面（人の大きさ・歩く道のり・後ろの列）を そのままの寸法で作って 縮めて見せている。セリフは遊びの画面と同じ決まりで 話している人の頭に付く
-{const d=$('#tndlg'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tb=$('#stbtn'),nr=$('#tnnr'),no=$('#tnno'),pv=$('#tnpv'),st=$('#tnst'),cv=$('#tnq'),bub=$('#tnbub'),tabs=[...d.querySelectorAll('[role=tab]')],pans=[...d.querySelectorAll('[role=tabpanel]')];
+// 【試し版】設定の画面：題名の画面の右上の「設定」を押すと開く。タブは2つ（剥がしと動き／ひとことと人数）。「決める」を押すまで 何も保存しない。
+// 見本は、遊びの画面の舞台（人の大きさ・歩く道のり・後ろの列・やめるボタン・吹き出し）を そのままの寸法と部品で作り、窓の幅に合わせて丸ごと縮めて見せている。
+// 吹き出しの位置は 遊びの画面と同じ関数（bubPlace）で決めるので、頭への付き方・端での止まり方・やめるボタンのよけ方が本番と同じになる。窓が低い時は舞台の下の方が切れる
+{const d=$('#tndlg'),bx=d.querySelector('.bx'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tb=$('#stbtn'),nr=$('#tnnr'),no=$('#tnno'),pv=$('#tnpv'),st=$('#tnst'),cv=$('#tnq'),bub=$('#tnbub'),qt=st.querySelector('.qt'),ok=$('#tnok'),why=$('#tnwhy'),clr=$('#lnclr'),tabs=[...d.querySelectorAll('[role=tab]')],pans=[...d.querySelectorAll('[role=tabpanel]')];
  let pvTok=0,pvRun=null,curN=300,pvK=1,bubT=0;const walks=new Set();
  const tab=k=>{tabs.forEach((t,i)=>{const on=i===k;t.setAttribute('aria-selected',on?'true':'false');t.tabIndex=on?0:-1;pans[i].classList.toggle('off',!on);pans[i].setAttribute('aria-hidden',on?'false':'true')})};
  tabs.forEach((t,i)=>{t.onclick=()=>tab(i);t.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const j=(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length;tab(j);tabs[j].focus()}}});
  const syncN=()=>{curN=NS[+nr.value]||300;no.textContent=curN+'枚';nr.setAttribute('aria-valuetext',curN+'枚')};nr.oninput=syncN;
+ // 一言だけ入れて 返し方を選んでいない間は決められない。理由を「決める」の上に出す（どちらのタブにいても見える）
+ LN.watch(()=>{const g=LN.ok();ok.disabled=!g;why.hidden=g;clr.hidden=!LN.has()});
  // スライダーの今の値を 見本にすぐ映す（保存はまだしない）。歩いている途中の人の速さも変える
  const live=()=>{so.textContent=sp.value+'%';mo.textContent=mv.value+'%';sp.setAttribute('aria-valuetext',sp.value+'%');mv.setAttribute('aria-valuetext',mv.value+'%');
   TUNE.sp=sp.value/100;TUNE.mv=mv.value/100;document.documentElement.style.setProperty('--mv',String(TUNE.mv));
   for(const a of walks){try{a.playbackRate=TUNE.sp/a._sp0}catch(_){}}document.querySelectorAll('#tnst .stp').forEach(x=>x.style.setProperty('--sp',(x._sp0/TUNE.sp).toFixed(2)+'s'))};
  const cad=el=>{const q=el.querySelector('.stp');if(q){q._sp0=parseFloat(q.style.getPropertyValue('--sp'))*TUNE.sp;q.style.setProperty('--sp',(q._sp0/TUNE.sp).toFixed(2)+'s')}};  // 足踏みの速さを 今の剥がしに合わせる
- // セリフを 話している人の頭に付ける（遊びの画面の bubPlace と同じ決まり：頭のてっぺんに少し重ね、横は頭の真ん中、窓の端からはみ出さない）
- const bubAt=el=>{const svg=el.querySelector('svg');if(!svg)return;if(el._headY==null){try{const bb=svg.getBBox();el._headY=bb.y;el._headX=bb.x+bb.width/2}catch(e){return}}const m=svg.getScreenCTM();if(!m)return;
-  const P=pv.getBoundingClientRect(),hx=m.a*el._headX+m.c*el._headY+m.e-P.left,hy=m.b*el._headX+m.d*el._headY+m.f-P.top,w=bub.offsetWidth,h=bub.offsetHeight;
-  bub.style.left=Math.min(Math.max(4,hx-w/2),P.width-4-w).toFixed(1)+'px';bub.style.top=Math.max(3,hy+BUB_OVER*pvK-h).toFixed(1)+'px'};
- const bubOn=(el,t)=>{const k=++bubT;phr(bub,t);bub.classList.add('show');const f=()=>{if(k!==bubT||!el.isConnected)return;bubAt(el);requestAnimationFrame(f)};f()},bubOff=()=>{bubT++;bub.classList.remove('show')};
- const pvStart=()=>{const tok=++pvTok,app=$('#app'),W=app.clientWidth,H=app.clientHeight*.6,PVH=innerHeight<620?150:190,k=pvK=PVH/H;
-  st.style.width=W+'px';st.style.height=H+'px';st.style.transform='scale('+k+')';pv.style.width=Math.round(W*k)+'px';pv.style.height=PVH+'px';
+ const bubOn=(el,t)=>{const k=++bubT;phr(bub,t);bub.classList.remove('pop');void bub.offsetWidth;bub.classList.add('show','pop');const f=()=>{if(k!==bubT||!el.isConnected)return;bubPlace(bub,el,{st,q:qt,k:pvK});requestAnimationFrame(f)};f()},bubOff=()=>{bubT++;bub.classList.remove('show')};
+ // 見本の窓の大きさ：幅はタブの幅いっぱい。高さは 画面に収まる分だけ（足りない時は舞台の下が切れる）
+ const pvSize=()=>{const app=$('#app'),W=app.clientWidth,H=app.clientHeight*.6;pv.style.height='0px';const k=pvK=pv.clientWidth/W,hh=p=>{const c=p.children;return c.length?c[c.length-1].getBoundingClientRect().bottom-p.getBoundingClientRect().top:0},h1=hh(pans[0]),h2=hh(pans[1]),room=d.clientHeight-parseFloat(getComputedStyle(d).paddingTop)-18-(bx.scrollHeight-Math.max(h1,h2))-h1;  // 2つのタブは同じ高さにそろえるので、もう片方のタブが高い分は見本に使える
+  st.style.width=W+'px';st.style.height=H+'px';st.style.transform='scale('+k+')';pv.style.height=Math.round(Math.max(120,Math.min(H*k,room,340)))+'px'};
+ const pvStart=()=>{const tok=++pvTok;pvSize();
   const run=(PRE&&PRE.run)||(pvRun=pvRun||buildRun(100,20261129));setLine(run,-1);queueOn(cv);
   (async()=>{let i=0;const gap=gapMaker(7);await sleep(250);
    while(tok===pvTok){const g=run.seq[i];setLine(run,i);
     if(isEng(g)){if(PAUSED||document.hidden){await sleep(400);continue}
-     const e=g.eng,el=spawn(g);el.classList.remove('mcp','acc');el.classList.add('cling');st.insertBefore(el,st.lastElementChild);cad(el);
-     if(!String(e.say).startsWith('（'))el.classList.add('on');bubOn(el,e.say);
-     const a=el.animate([{left:'112%'},{left:'-6%'}],{duration:(e.approach+e.windowMs)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);await a.finished.catch(()=>{});walks.delete(a);if(tok!==pvTok)break;
+     const e=g.eng,el=spawn(g);el.classList.remove('mcp','acc');el.classList.add('cling');st.insertBefore(el,st.querySelector('.tb'));cad(el);
+     const a=el.animate([{left:'112%'},{left:'-6%'}],{duration:(e.approach+e.windowMs)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);
+     await sleep(230/TUNE.sp);if(tok!==pvTok)break;if(!String(e.say).startsWith('（'))el.classList.add('on');bubOn(el,e.say);  // 遊びの中と同じく 寄り始めて0.23秒後に話し出す
+     await a.finished.catch(()=>{});walks.delete(a);if(tok!==pvTok)break;
      bubOff();el.classList.remove('on');
      const b=el.animate([{left:'-6%'},{left:'-46%'}],{duration:480/TUNE.sp,easing:'ease-in',fill:'forwards'});b._sp0=TUNE.sp;walks.add(b);b.finished.then(()=>{walks.delete(b);el.remove()},()=>{walks.delete(b)});
      await sleep(350/TUNE.sp);if(++i>=run.N-1){i=0;setLine(run,-1)}continue}
-    if(!PAUSED&&!document.hidden&&walks.size<6){const el=spawn(g);el.classList.remove('mcp','acc');st.insertBefore(el,st.lastElementChild);cad(el);
+    if(!PAUSED&&!document.hidden&&walks.size<6){const el=spawn(g);el.classList.remove('mcp','acc');st.insertBefore(el,st.querySelector('.tb'));cad(el);
      const a=el.animate([{left:'112%'},{left:'-42%'}],{duration:(g.walk||1900)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);a.finished.then(()=>{walks.delete(a);el.remove()},()=>{walks.delete(a)})}
     await sleep((g.tight?330:gap(false))/TUNE.sp);if(++i>=run.N-1){i=0;setLine(run,-1)}}})()};
  const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();st.querySelectorAll('.fan').forEach(e=>e.remove());bubOff();queueOff()};
  const close=()=>{d.hidden=true;pvStop();tuneLoad();tb.focus()};
- const save=(a,b)=>{const chg=curN!==TUNE.n;store.set('oshiten_sp',String(a));store.set('oshiten_mv',String(b));store.set('oshiten_n',String(curN));close();if(chg)prep()};  // 人数を変えたら 題名の画面の下ごしらえを作り直す
- tb.onclick=()=>{sp.value=Math.round(TUNE.sp*10)*10;mv.value=Math.round(TUNE.mv*10)*10;nr.value=Math.max(0,NS.indexOf(TUNE.n));syncN();tab(0);d.hidden=false;d.querySelector('.bx').scrollTop=0;live();pvStart();tabs[0].focus()};
- sp.oninput=live;mv.oninput=live;
- $('#tnok').onclick=()=>save(sp.value/100,mv.value/100);
+ const save=()=>{if(!LN.ok())return;const chg=curN!==TUNE.n;store.set('oshiten_sp',String(sp.value/100));store.set('oshiten_mv',String(mv.value/100));store.set('oshiten_n',String(curN));LN.save();close();if(chg)prep()};  // 人数を変えたら 題名の画面の下ごしらえを作り直す
+ tb.onclick=()=>{sp.value=Math.round(TUNE.sp*10)*10;mv.value=Math.round(TUNE.mv*10)*10;nr.value=Math.max(0,NS.indexOf(TUNE.n));syncN();LN.load();tab(0);d.hidden=false;bx.scrollTop=0;live();pvStart();tabs[0].focus()};
+ sp.oninput=live;mv.oninput=live;ok.onclick=save;
  $('#tnclr').onclick=()=>{sp.value=100;mv.value=100;live()};  // 剥がしと動きを ふつうに戻す（閉じない。保存は「決める」で）
+ addEventListener('resize',()=>{if(!d.hidden)pvSize()});
  d.addEventListener('click',e=>{if(e.target===d)close()});d.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
  ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>[tb,d].forEach(x=>x.addEventListener(t,e=>e.stopPropagation())))}
 $('#again').onclick=()=>{title.force=true;title()};
