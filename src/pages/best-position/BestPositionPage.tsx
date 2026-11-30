@@ -17,9 +17,10 @@ import type { RunRecord } from "./ShootView";
 import ReplayView from "./ReplayView";
 import BestView from "./BestView";
 import { requestTilt } from "./orientation";
+import { DEVICES, UNKNOWN_DEVICE, deviceById, stopsText } from "./sim/devices";
 import type { TiltPermission } from "./orientation";
 
-interface Cond { seed: number; no: number; venue: VenueKind; women: boolean; oshi: number; hCm: number }
+interface Cond { seed: number; no: number; venue: VenueKind; women: boolean; oshi: number; hCm: number; device: string }
 interface Attempt { n: number; spot: string; hCm: number; score: number; satisfaction: number }
 type Phase = "setup" | "entry" | "shoot" | "scoring" | "result";
 
@@ -38,7 +39,7 @@ const subBtn = { minHeight: 48, padding: "0 1rem", fontSize: 14, fontWeight: 700
 export default function BestPositionPage() {
   const [cond, setCond] = useState<Cond>(() => ({
     seed: newSeed(), no: 1 + Math.floor(Math.random() * 300), venue: "mall", women: false,
-    oshi: Math.floor(Math.random() * MEMBERS), hCm: 150,
+    oshi: Math.floor(Math.random() * MEMBERS), hCm: 150, device: UNKNOWN_DEVICE.id,
   }));
   const [phase, setPhase] = useState<Phase>("setup");
   // 同じ並びでやり直す時は、列に並ぶ所をとばして入口から始める
@@ -76,8 +77,8 @@ export default function BestPositionPage() {
 
   const setup: RunSetup | null = useMemo(() => {
     if (!full || spotId < 0) return null;
-    return { venue, placed: full.placed, spot: venue.spots[spotId], h: cond.hCm / 100, oshi: cond.oshi };
-  }, [full, spotId, venue, cond.hCm, cond.oshi]);
+    return { venue, placed: full.placed, spot: venue.spots[spotId], h: cond.hCm / 100, oshi: cond.oshi, lens: deviceById(cond.device).lens };
+  }, [full, spotId, venue, cond.hCm, cond.oshi, cond.device]);
 
   // 傾きの許可は、指で押した処理の中で求める(iPhone の決まり)。入場から使うので「入場する」で求める
   const askTilt = async () => { const p = await requestTilt(); setTilt(p); };
@@ -162,6 +163,21 @@ export default function BestPositionPage() {
             <div style={fieldGap}>
               <p className={label}>身長</p>
               {hStepper}
+            </div>
+            <div style={fieldGap}>
+              <label className={label} htmlFor="bp-device">使っているスマホ</label>
+              <select id="bp-device" value={cond.device} onChange={(e) => setCond((c) => ({ ...c, device: e.target.value }))}
+                style={{ display: "block", width: "100%", height: 48, marginTop: 6, padding: "0 0.8rem", fontSize: 16, background: "#fff" }}>
+                <option value={UNKNOWN_DEVICE.id}>{UNKNOWN_DEVICE.name}</option>
+                <optgroup label="iPhone">
+                  {DEVICES.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </optgroup>
+              </select>
+              <p className="text-sm" style={{ marginTop: 6 }}>
+                {cond.device === UNKNOWN_DEVICE.id
+                  ? "寄った時の画質は、ふつうのスマホの目安で見ます(1倍のカメラで、2倍より先は寄るほど荒れる)。"
+                  : `きれいに撮れる倍率: ${stopsText(deviceById(cond.device).lens)}。${Math.max(...deviceById(cond.device).lens.stops)}倍より先は、寄るほど荒れます(${deviceById(cond.device).lens.max}倍まで寄れる)。`}
+              </p>
             </div>
             <div style={fieldGap}>
               <p className={label}>整理番号(1〜{venue.tickets})</p>

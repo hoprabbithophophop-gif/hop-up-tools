@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { SONG_LEN } from "./sim/model";
 import { ASPECT, TAN_V, aimAt, oshiPoints } from "./sim/view";
 import {
-  DEFAULT_RAISE, HIGH_ZONE, KNEE_ZONE, TICK, ZOOM_MAX, ZOOM_MIN,
+  DEFAULT_LENS, DEFAULT_RAISE, HIGH_ZONE, KNEE_ZONE, TICK, ZOOM_MIN,
   behindSkipSpot, camPos, finished, newRun, someoneBehind, stepRun,
 } from "./sim/run";
 import type { Frame, Input, RunSetup, RunState } from "./sim/run";
@@ -223,7 +223,12 @@ export default function ShootView({ setup, tilt, onDone, onCancel }: Props) {
   const onUp = (e: React.PointerEvent) => { if (drag.current?.id === e.pointerId) drag.current = null; };
 
   const changeRaise = (v: number) => { ctl.current.raise = v; setRaise(v); };
-  const changeZoom = (v: number) => { const z = ZOOM_MIN + (ZOOM_MAX - ZOOM_MIN) * v; ctl.current.zoom = z; setZoom(z); };
+  // 寄るつまみは倍率の比で並べる(寄れる最大が大きい機種でも、1〜2倍のあたりを細かく動かせる)
+  const lens = setup.lens ?? DEFAULT_LENS;
+  const zMax = lens.max, lz = Math.log(zMax / ZOOM_MIN);
+  const toV = (z: number) => Math.log(z / ZOOM_MIN) / lz;
+  const changeZoom = (v: number) => { const z = ZOOM_MIN * Math.exp(lz * v); ctl.current.zoom = z; setZoom(z); };
+  const zoomMarks = lens.stops.filter((s) => s > ZOOM_MIN).map((s) => ({ v: toV(s), label: `${s}倍◎` }));
   const move = (d: number) => { const s = Math.max(-1, Math.min(1, ctl.current.step + d)); ctl.current.step = s; setStep(s); };
   const statusText = noDraw ? "この端末では会場の絵を出せません。曲はそのまま進み、点数まで出ます。" : note || (lead > 0 ? (touchMode ? "指でなぞって見回す" : "スマホを傾けて見回す") : "");
   const btn = "text-white font-bold";
@@ -251,7 +256,7 @@ export default function ShootView({ setup, tilt, onDone, onCancel }: Props) {
         <div className="absolute left-0 right-0 flex justify-center pointer-events-none" style={{ top: 56, padding: "0 56px" }} role="status">
           {statusText && <span className="text-white font-bold" style={{ fontSize: 14, background: "rgba(0,0,0,0.6)", padding: "4px 8px" }}>{statusText}</span>}
         </div>
-        <VSlider side="left" label="寄る" value={(zoom - ZOOM_MIN) / (ZOOM_MAX - ZOOM_MIN)} onChange={changeZoom} valueText={`${zoom.toFixed(1)}倍`} />
+        <VSlider side="left" label="寄る" value={toV(zoom)} onChange={changeZoom} valueText={`${zoom.toFixed(1)}倍`} marks={zoomMarks} />
         <VSlider side="right" label="腕" value={raise} onChange={changeRaise} lowZone={KNEE_ZONE} highZone={1 - HIGH_ZONE} lowLabel="膝を曲げる" highLabel="上げすぎ"
           valueText={raise < KNEE_ZONE ? "膝" : raise > HIGH_ZONE ? "上げすぎ" : "ふつう"} />
         <div className="absolute left-0 right-0 flex items-center justify-center" style={{ bottom: 12, gap: 8 }}>

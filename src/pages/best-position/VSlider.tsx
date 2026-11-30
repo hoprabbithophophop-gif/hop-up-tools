@@ -12,9 +12,11 @@ interface Props {
   lowLabel?: string;
   highLabel?: string;
   side: "left" | "right";
+  /** つまみの横に出す印(0〜1 の位置と言葉) */
+  marks?: { v: number; label: string }[];
 }
 
-export default function VSlider({ value, onChange, label, valueText, lowZone = 0, highZone = 0, lowLabel, highLabel, side }: Props) {
+export default function VSlider({ value, onChange, label, valueText, lowZone = 0, highZone = 0, lowLabel, highLabel, side, marks = [] }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const active = useRef(-1);
   const set = (clientY: number) => {
@@ -55,6 +57,11 @@ export default function VSlider({ value, onChange, label, valueText, lowZone = 0
         {lowZone > 0 && <div className="absolute" style={{ left: 24, width: 8, bottom: 0, height: `${lowZone * 100}%`, background: "rgba(255,255,255,0.85)" }} />}
         {highLabel && <div className="absolute text-white" style={{ [side === "left" ? "left" : "right"]: 40, top: 0, fontSize: 10, whiteSpace: "nowrap", background: "rgba(0,0,0,0.6)", padding: "1px 3px" }}>{highLabel}</div>}
         {lowLabel && <div className="absolute text-white" style={{ [side === "left" ? "left" : "right"]: 40, bottom: 0, fontSize: 10, whiteSpace: "nowrap", background: "rgba(0,0,0,0.6)", padding: "1px 3px" }}>{lowLabel}</div>}
+        {marks.map((m) => (
+          <div key={m.label} className="absolute pointer-events-none" style={{ [side === "left" ? "left" : "right"]: 0, bottom: `calc(${m.v * 100}% - 1px)`, height: 2, width: 56, background: "rgba(255,255,255,0.9)" }}>
+            <span className="absolute text-white" style={{ [side === "left" ? "left" : "right"]: 58, top: -8, fontSize: 10, whiteSpace: "nowrap", background: "rgba(0,0,0,0.6)", padding: "1px 3px" }}>{m.label}</span>
+          </div>
+        ))}
         <div className="absolute" style={{ left: 8, width: 40, height: 16, bottom: `calc(${value * 100}% - 8px)`, background: "#fff", boxShadow: "0 0 0 1px #000" }} />
       </div>
     </div>

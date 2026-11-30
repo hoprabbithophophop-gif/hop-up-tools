@@ -312,3 +312,17 @@ test("保存する動画の見どころ: 触った瞬間の前後を拾い、少
   assert.ok(many.length <= CLIP_MAX && clipsLen(many) <= 20, JSON.stringify(many));
   for (let i = 1; i < many.length; i++) assert.ok(many[i].from >= many[i - 1].to, "重ならない");
 });
+
+test("機種のカメラ: わからない時は今までと同じ。光学の倍率ちょうどは荒れず、寄れる最大では荒れる", async () => {
+  const { DEVICES, UNKNOWN_DEVICE, deviceById } = await import("./devices.ts");
+  for (const z of [1, 2, 3, 4, 5]) {
+    assert.equal(grainOf(z, UNKNOWN_DEVICE.lens), grainOf(z));
+    assert.equal(zoomQuality(z, UNKNOWN_DEVICE.lens), zoomQuality(z));
+  }
+  const pm = deviceById("16promax").lens;
+  assert.equal(grainOf(5, pm), 0);
+  assert.equal(zoomQuality(5, pm), 1);
+  assert.equal(grainOf(25, pm), 1);
+  // どの機種でも、いちばん寄った所は荒れる(シナリオ3「最大まで寄ると画質が荒れる」)
+  for (const d of DEVICES) assert.ok(grainOf(d.lens.max, d.lens) > 0.9, d.name);
+});

@@ -27,6 +27,8 @@ export interface RunSetup {
   /** 自分の身長(m) */
   h: number;
   oshi: number;
+  /** 使っているスマホのカメラ(なければ機種がわからない時の目安) */
+  lens?: Lens;
 }
 
 /** カメラ(スマホ)の高さ。床から */
@@ -114,9 +116,22 @@ export interface Frame {
   gain: number;
 }
 
-export function zoomQuality(zoom: number): number { return zoom <= 3 ? 1 : 1 - (0.3 * (zoom - 3)) / 2; }
+/** スマホのカメラ。stops = 画質が落ちない倍率(1倍を含む)、max = 寄れる最大の倍率 */
+export interface Lens { stops: number[]; max: number }
+/** 機種がわからない時(今までと同じ。1倍のカメラで5倍まで) */
+export const DEFAULT_LENS: Lens = { stops: [1], max: ZOOM_MAX };
+/** その倍率が、画質が落ちない倍率から何倍デジタルで寄っているか */
+export function digitalOf(zoom: number, lens: Lens = DEFAULT_LENS): number {
+  let s = 1;
+  for (const x of lens.stops) if (x <= zoom + 1e-6 && x > s) s = x;
+  return zoom / s;
+}
+export function zoomQuality(zoom: number, lens: Lens = DEFAULT_LENS): number {
+  const d = digitalOf(zoom, lens);
+  return d <= 3 ? 1 : Math.max(0.7, 1 - (0.3 * (d - 3)) / 2);
+}
 export function sizeQuality(size: number): number { return Math.min(1, Math.max(0.4, size / 0.1)); }
-export function grainOf(zoom: number): number { return Math.min(1, Math.max(0, (zoom - 2) / 3)); }
+export function grainOf(zoom: number, lens: Lens = DEFAULT_LENS): number { return Math.min(1, Math.max(0, (digitalOf(zoom, lens) - 2) / 3)); }
 
 function wobble(t: number, k: number): number {
   return (Math.sin(t * 23.1 + k) + Math.sin(t * 37.7 + k * 2.3) + Math.sin(t * 11.3 + k * 4.1)) / 3;
@@ -137,7 +152,8 @@ export function stepRun(setup: RunSetup, st: RunState, input: Input, behind: boo
   const shake = Math.max(st.angry, kneeAmp);
 
   const c = camPos(setup, input.raise, input.step);
-  const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, input.zoom));
+  const lens = setup.lens ?? DEFAULT_LENS;
+  const zoom = Math.min(lens.max, Math.max(ZOOM_MIN, input.zoom));
   const pose: CamPose = {
     ...c,
     yaw: input.yaw + shake * SHAKE_RAD * wobble(t, 0.7),
@@ -150,7 +166,7 @@ export function stepRun(setup: RunSetup, st: RunState, input: Input, behind: boo
   const ev = evalView(setup.venue, pose, pts, occs, dolls);
   const near = focusCover(pose, occs) >= 0.5 ? 1 : 0;
   st.focusNear += (near - st.focusNear) * Math.min(1, dt * 4);
-  const quality = (1 - 0.5 * shake) * (st.focusNear > 0.5 ? 0.4 : 1) * zoomQuality(zoom) * sizeQuality(ev.size);
+  const quality = (1 - 0.5 * shake) * (st.focusNear > 0.5 ? 0.4 : 1) * zoomQuality(zoom, lens) * sizeQuality(ev.size);
   const gain = (0.5 * ev.face + 0.5 * ev.body) * quality;
   st.sum += gain * dt;
 
@@ -167,7 +183,7 @@ export function stepRun(setup: RunSetup, st: RunState, input: Input, behind: boo
 
   st.t += dt;
   st.time += dt;
-  return { pose, shake, angry: st.angry > 0.05, knee, focusNear: st.focusNear, grain: grainOf(zoom), ev, gain };
+  return { pose, shake, angry: st.angry > 0.05, knee, focusNear: st.focusNear, grain: grainOf(zoom, lens), ev, gain };
 }
 
 export function finished(st: RunState): boolean { return st.t >= SONG_LEN - 1e-6; }
