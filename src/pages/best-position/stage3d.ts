@@ -101,6 +101,19 @@ export class StageView {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), lam(mall ? 0xc9ccd1 : 0x26282d));
     floor.rotation.x = -Math.PI / 2;
     w.add(floor);
+    // 女性限定エリア(床の色を少し変える。場所は【仮】)
+    {
+      const fs = venue.spots.filter((s) => s.zone === "floor" && s.women);
+      if (fs.length) {
+        const hp = venue.pitch / 2;
+        const x0 = Math.min(...fs.map((s) => s.x)) - hp, x1 = Math.max(...fs.map((s) => s.x)) + hp;
+        const z0 = Math.min(...fs.map((s) => s.z)) - hp, z1 = Math.max(...fs.map((s) => s.z)) + hp;
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), lam(mall ? 0xe6bfd0 : 0x45343f));
+        m.rotation.x = -Math.PI / 2;
+        m.position.set((x0 + x1) / 2, 0.004, (z0 + z1) / 2);
+        w.add(m);
+      }
+    }
     // ステージと機材
     for (const b of venue.boxes) {
       const c = b.kind === "stage" ? (mall ? 0x3b3f47 : 0x1b1c20) : b.kind === "speaker" ? 0x111214 : 0xf2f2ee;

@@ -1,7 +1,7 @@
 // 入場の画面。自分の目線で列に並び、前の番号の人が入っていくのを見て待つ。自分の番が来たら入口から入り、
 // 床を押して歩いて立ち位置を探す。「ここに立つ」を押すと、そのまま撮影が始まる。
 import { useEffect, useRef, useState } from "react";
-import type { Spot, Venue } from "./sim/model";
+import type { Placed, Spot, Venue } from "./sim/model";
 import type { EntryResult } from "./sim/crowd";
 import { ASPECT, TAN_V, aimAt, rayDir } from "./sim/view";
 import { ENTER_GAP, QUEUE_SHOW, WALK_SPEED, along, entrantPath, nearestStandable, pathLen, phoneDown, queuePos, walkPath } from "./sim/walk";
@@ -19,6 +19,8 @@ interface Props {
   selectable: Set<number>;
   h: number;
   oshi: number;
+  /** 女性限定エリアを選んだか */
+  women: boolean;
   tilt: TiltPermission;
   /** 列に並ぶ所をとばして、入口から始める(同じ並びでやり直す時) */
   skipQueue: boolean;
@@ -34,9 +36,9 @@ const FIRST_DELAY = 0.6;
 /** 歩いている時の見下ろし具合(指でなぞる時の最初の向き) */
 const BASE_PITCH = -0.18;
 
-interface Mover { i: number; no: number; start: number; path: P2[]; len: number; x: number; z: number; done: boolean }
+interface Mover { i: number; no: number; person: Placed; start: number; path: P2[]; len: number; x: number; z: number; done: boolean }
 
-export default function EntryView({ venue, no, pre, selectable, h, oshi, tilt, skipQueue, onDecide, onCancel }: Props) {
+export default function EntryView({ venue, no, pre, selectable, h, oshi, women, tilt, skipQueue, onDecide, onCancel }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [stage, setStage] = useState<"queue" | "walk">(skipQueue || pre.order.length === 0 ? "walk" : "queue");
@@ -69,7 +71,7 @@ export default function EntryView({ venue, no, pre, selectable, h, oshi, tilt, s
       const p = byNo.get(order[i].no)!;
       const path = entrantPath(venue, venue.spots[order[i].spotId]);
       path[path.length - 1] = { x: p.x, z: p.z };
-      movers.push({ i, no: order[i].no, start: FIRST_DELAY + (i - startIdx) * ENTER_GAP, path, len: pathLen(path), x: 0, z: 0, done: false });
+      movers.push({ i, no: order[i].no, person: phoneDown(p), start: FIRST_DELAY + (i - startIdx) * ENTER_GAP, path, len: pathLen(path), x: 0, z: 0, done: false });
     }
     const myStart = FIRST_DELAY + (preCount - startIdx) * ENTER_GAP;
     const still = (all: boolean) => pre.placed.filter((p) => all || p.no === 0 || order.findIndex((o) => o.no === p.no) < startIdx).map(phoneDown);
@@ -172,8 +174,10 @@ export default function EntryView({ venue, no, pre, selectable, h, oshi, tilt, s
       const s = nearestStandable(venue, selectable, fx, fz, [me.zone], Infinity);
       if (!s) { setMessage("このあたりには、もう立てる場所がない"); return; }
       const far = Math.hypot(s.x - fx, s.z - fz) > 0.9;
+      // 押した所の近くが空いているのに立てない時は、選んだエリアの外
+      const freeNear = venue.spots.some((x) => x.zone === me.zone && !taken.has(x.id) && !selectable.has(x.id) && Math.hypot(x.x - fx, x.z - fz) < 0.4);
       if (s.id === stood && !me.path) { setMessage(""); setStanding(s); return; }
-      setMessage(far ? "押した所は人がいるので、近くの空きへ歩く" : "");
+      setMessage(!far ? "" : freeNear ? (women ? "そこは女性限定エリアの外なので、エリアの中の近くの空きへ歩く" : "そこには立てないので、近くの空きへ歩く") : "押した所は人がいるので、近くの空きへ歩く");
       stood = -1;
       setStanding(null);
       setWalking(true);
@@ -194,7 +198,7 @@ export default function EntryView({ venue, no, pre, selectable, h, oshi, tilt, s
       t += dt * speed;
       // 前の人たち
       if (!allIn) {
-        const list: { key: number; person: (typeof pre.placed)[number]; x: number; y0: number; z: number }[] = [];
+        const list: { key: number; person: Placed; x: number; y0: number; z: number }[] = [];
         let n = startIdx, done = 0;
         for (const m of movers) {
           if (t >= m.start) {
@@ -207,7 +211,7 @@ export default function EntryView({ venue, no, pre, selectable, h, oshi, tilt, s
             const q = queuePos(venue, (m.start - t) / ENTER_GAP);
             m.x = venue.gateX + (m.i % 2 ? 0.06 : -0.05); m.z = q.z;
           }
-          list.push({ key: m.no, person: phoneDown(byNo.get(m.no)!), x: m.x, y0: 0, z: m.z });
+          list.push({ key: m.no, person: m.person, x: m.x, y0: 0, z: m.z });
         }
         if (n !== shownEntered) { shownEntered = n; setEntered(n); }
         if (done === movers.length) arriveAll();
@@ -308,7 +312,7 @@ export default function EntryView({ venue, no, pre, selectable, h, oshi, tilt, s
   const sub = { height: 56, fontSize: 15, fontWeight: 700, background: "rgba(0,0,0,0.6)", color: "#fff", border: "1px solid rgba(255,255,255,0.6)", borderRadius: 14, touchAction: "manipulation" as const };
   const small = { height: 44, padding: "0 12px", fontSize: 14, fontWeight: 700, background: "rgba(0,0,0,0.6)", color: "#fff", borderRadius: 999, touchAction: "manipulation" as const };
   const lastNo = entered > 0 ? pre.order[Math.min(entered, pre.order.length) - 1]?.no ?? 0 : 0;
-  const hint = noDraw ? "この端末では会場の絵を出せません" : message || (stage === "queue" ? "前の人が入るのを見ながら、番を待つ" : walking ? "歩いている" : standing ? "" : "床を押すと、そこまで歩く");
+  const hint = noDraw ? "この端末では会場の絵を出せません" : message || (stage === "queue" ? "前の人が入るのを見ながら、番を待つ" : walking ? "歩いている" : standing ? "" : women ? "床を押すと、そこまで歩く(女性限定エリアは左前の床の色が違う所)" : "床を押すと、そこまで歩く");
 
   return (
     <div className="fixed inset-0 flex items-center justify-center" style={{ background: "#000", zIndex: 50, touchAction: "none", overscrollBehavior: "none" }}>
@@ -319,21 +323,24 @@ export default function EntryView({ venue, no, pre, selectable, h, oshi, tilt, s
           style={{ width: "100%", height: "100%", display: "block", touchAction: "none" }}
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancelPtr}
         />
-        <div className="absolute flex text-white font-bold pointer-events-none" style={{ left: 8, top: 8, right: 60, gap: 6, flexWrap: "wrap" }}>
-          <span style={pill}>{stage === "queue" ? `あなたは ${no}番` : `あなたの番(${no}番)`}</span>
-          {stage === "queue" && <span style={pill} role="status">いま {lastNo}番まで入場</span>}
+        {/* 上の札とボタンは縦に積む(背の低い画面で札が折り返しても重ならないように) */}
+        <div className="absolute flex flex-col" style={{ left: 8, top: 8, right: 8, gap: 8 }}>
+          <div className="flex text-white font-bold pointer-events-none" style={{ gap: 6, flexWrap: "wrap", paddingRight: 52, minHeight: 32 }}>
+            <span style={pill}>{stage === "queue" ? `あなたは ${no}番` : `あなたの番(${no}番)`}</span>
+            {stage === "queue" && <span style={pill} role="status">いま {lastNo}番まで入場</span>}
+          </div>
+          <div className="flex justify-center pointer-events-none">
+            <span className="text-white" style={{ ...pill, fontSize: 13 }}>{touchMode ? "見回す: 指でなぞる" : "見回す: スマホを傾ける／指でなぞる"}</span>
+          </div>
+          {stage === "walk" && (sideSpot || upperSpot || backSpot) && (
+            <div className="flex justify-center" style={{ gap: 6, flexWrap: "wrap" }}>
+              {backSpot && <button type="button" style={small} onClick={() => api.current.jump(backSpot)}>優先エリアに戻る</button>}
+              {zone !== "side" && sideSpot && <button type="button" style={small} onClick={() => api.current.jump(sideSpot)}>ステージ横へ</button>}
+              {zone !== "upper" && upperSpot && <button type="button" style={small} onClick={() => api.current.jump(upperSpot)}>上の階へ</button>}
+            </div>
+          )}
         </div>
         <button type="button" className="absolute text-white" style={{ right: 4, top: 4, width: 48, height: 48, fontSize: 18, background: "rgba(0,0,0,0.4)" }} aria-label="入場をやめて条件を変える" onClick={onCancel}>✕</button>
-        <div className="absolute left-0 right-0 flex justify-center pointer-events-none" style={{ top: 60 }}>
-          <span className="text-white" style={{ ...pill, fontSize: 13 }}>{touchMode ? "見回す: 指でなぞる" : "見回す: スマホを傾ける／指でなぞる"}</span>
-        </div>
-        {stage === "walk" && (sideSpot || upperSpot || backSpot) && (
-          <div className="absolute left-0 right-0 flex justify-center" style={{ top: 100, gap: 6 }}>
-            {backSpot && <button type="button" style={small} onClick={() => api.current.jump(backSpot)}>優先エリアに戻る</button>}
-            {zone !== "side" && sideSpot && <button type="button" style={small} onClick={() => api.current.jump(sideSpot)}>ステージ横へ</button>}
-            {zone !== "upper" && upperSpot && <button type="button" style={small} onClick={() => api.current.jump(upperSpot)}>上の階へ</button>}
-          </div>
-        )}
         <div className="absolute left-0 right-0" style={{ bottom: 16, padding: "0 16px" }}>
           {hint && (
             <div className="flex justify-center pointer-events-none" style={{ marginBottom: 10 }} role="status">

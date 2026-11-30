@@ -3,20 +3,20 @@
 import { chromium } from "@playwright/test";
 const venue = process.argv[2] || "mall", no = Number(process.argv[3] || 200), slow = Number(process.argv[4] || 1);
 const browser = await chromium.launch({ args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] });
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+const ctx = await browser.newContext({ viewport: { width: Number(process.env.BP_VW || 390), height: Number(process.env.BP_VH || 844) }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
 const page = await ctx.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => { if (m.type() === "error" && !/cloudflareinsights|ERR_FAILED/.test(m.text())) errors.push(m.text()); });
 await page.goto("http://localhost:5199/best-position", { waitUntil: "networkidle" });
 await page.waitForFunction(() => window.__bp?.page);
-await page.evaluate((c) => window.__bp.page.setCond(c), { seed: 123456, no, venue, women: false, oshi: 4, hCm: 150 });
+await page.evaluate((c) => window.__bp.page.setCond(c), { seed: 123456, no, venue, women: !!process.env.BP_WOMEN, oshi: 4, hCm: 150 });
 if (slow > 1) { const cdp = await ctx.newCDPSession(page); await cdp.send("Emulation.setCPUThrottlingRate", { rate: slow }); }
 await page.getByRole("button", { name: "入場する" }).click();
 await page.waitForFunction(() => window.__bp?.entry);
 // コマの間隔を測る
 await page.evaluate(() => { window.__gaps = []; let l = performance.now(); const f = (n) => { window.__gaps.push(n - l); l = n; if (window.__gaps.length < 100000) requestAnimationFrame(f); }; requestAnimationFrame(f); });
-const tag = `${venue}-${no}`;
+const tag = `${venue}-${no}${process.env.BP_WOMEN ? "-women" : ""}${process.env.BP_VW ? "-" + process.env.BP_VW + "x" + process.env.BP_VH : ""}`;
 await page.waitForTimeout(2500);
 await page.screenshot({ path: `scripts/best-position/out/entry-${tag}-1queue.png` });
 const st1 = await page.evaluate(() => window.__bp.entry.state());
@@ -27,7 +27,7 @@ await page.waitForTimeout(600);
 await page.screenshot({ path: `scripts/best-position/out/entry-${tag}-2gate.png` });
 // 画面の下から3分の1ほどの床を指で押す
 const box = await page.locator("canvas").boundingBox();
-await page.touchscreen.tap(box.x + box.width * 0.6, box.y + box.height * 0.62);
+await page.touchscreen.tap(box.x + box.width * Number(process.env.BP_TX || 0.6), box.y + box.height * Number(process.env.BP_TY || 0.62));
 await page.waitForTimeout(300);
 const st2 = await page.evaluate(() => window.__bp.entry.state());
 await page.waitForTimeout(250);

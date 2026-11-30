@@ -129,7 +129,7 @@ export default function BestPositionPage() {
     return <ShootView setup={setup} tilt={tilt} onDone={onDone} onCancel={retry} />;
   }
   if (phase === "entry") {
-    return <EntryView key={entryKey} venue={venue} no={no} pre={pre} selectable={selectable} h={cond.hCm / 100} oshi={cond.oshi} tilt={tilt} skipQueue={skipQueue} onDecide={decide} onCancel={() => setPhase("setup")} />;
+    return <EntryView key={entryKey} venue={venue} no={no} pre={pre} selectable={selectable} h={cond.hCm / 100} oshi={cond.oshi} women={cond.women} tilt={tilt} skipQueue={skipQueue} onDecide={decide} onCancel={() => setPhase("setup")} />;
   }
 
   const last = attempts[attempts.length - 1];

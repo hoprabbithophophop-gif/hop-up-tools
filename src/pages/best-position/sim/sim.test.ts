@@ -256,7 +256,7 @@ test("シナリオ4: ステージ横は機材と人形の重なり、上の階�
   assert.ok(canStand(upper.spot, false) && canStand(upper.spot, true));
 });
 
-test("入場: 自分の番に立てる場所へ、入口から人をすり抜けずに歩いて行ける", async () => {
+test("入場: 自分の番に立てる場所へ(一般・女性限定エリアとも)、入口から人をすり抜けずに歩いて行ける", async () => {
   const { walkPath } = await import("./walk.ts");
   const { standable } = await import("./analyze.ts");
   let checked = 0, straight = 0;
@@ -268,7 +268,7 @@ test("入場: 自分の番に立てる場所へ、入口から人をすり抜け
         const pre = simulateEntry(venue, crowd, no, -1);
         const taken = new Set(pre.placed.map((p) => p.spotId));
         const people = pre.placed.filter((p) => venue.spots[p.spotId].zone === "floor");
-        for (const s of standable(venue, pre.freeAtTurn, false).filter((x) => x.zone === "floor")) {
+        for (const s of [false, true].flatMap((w) => standable(venue, pre.freeAtTurn, w)).filter((x) => x.zone === "floor")) {
           const path = walkPath(venue, taken, { x: venue.gateX, z: venue.gateZ }, s);
           checked++;
           const end = path[path.length - 1];
