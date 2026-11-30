@@ -2,10 +2,15 @@
 //   src/pages/best-position/bodyMesh.ts      … 絵に使う形(頂点・三角・色分け・骨への付き具合・髪)
 //   src/pages/best-position/sim/bodyShape.ts … 見え方の計算に使う寸法(関節・腕の太さ・胴の輪切り・頭・髪)
 // どちらも「身長を1」とした大きさで持つ(y=0 が床、x=その人の右が＋、z=背中側が＋)。
-// 実行: node scripts/best-position/assets/gen_body.mjs <bodies.json>
+// 実行: node scripts/best-position/assets/gen_body.mjs <bodies.json> [glbbodies.json]
+//   bodies.json   … export_bodies.py の書き出し(LowPoly Posed Humans の男女と髪型)
+//   glbbodies.json … export_glb_bodies.py の書き出し(Ultimate Modular Men / Women の普段着の人。髪は体に付いている)
 import fs from "node:fs";
 
 const src = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const extra = process.argv[3] ? JSON.parse(fs.readFileSync(process.argv[3], "utf8")) : [];
+/** 線形の色(素材の値)を、ページで使う色の値に直す */
+const toSrgb = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
 const r4 = (x) => Math.round(x * 10000) / 10000;
 /** 髪を頭のてっぺんからどれだけ上に出すか・後ろへずらすか(素材の単位) */
 const HAIR_UP = 0.03, HAIR_BACK = 0.02;
@@ -44,7 +49,8 @@ function build(body, hairs, sexName) {
     joints["S" + s] = J(m["shoulder" + s]); joints["E" + s] = J(m["elbow" + s]); joints["W" + s] = J(m["wrist" + s]); joints["H" + s] = J(m["hand" + s]);
   }
   // ひじ: 「ひじから先」に付いている頂点のうち、いちばん上の輪の重心(素材は二の腕と前腕の付き方がそこで切り替わる)
-  for (const s of ["L", "R"]) {
+  // 両腕を横に伸ばした形の素材(tpose)は、書き出しの時に割り出したひじをそのまま使う
+  for (const s of m.tpose ? [] : ["L", "R"]) {
     const bi = s === "L" ? 2 : 4;
     const lo = [];
     for (let i = 0; i < n; i++) if (body.w[i][bi] > 0.5) lo.push(P(i));
@@ -94,11 +100,46 @@ function build(body, hairs, sexName) {
     const box = { c: [0, r4((h.min[1] + h.max[1]) / 2 / H + dy), r4((h.min[2] + h.max[2]) / 2 / H + dz)], r: [r4(Math.max(-h.min[0], h.max[0]) / H), r4((h.max[1] - h.min[1]) / 2 / H), r4((h.max[2] - h.min[2]) / 2 / H)] };
     return { pos: hp, tris: h.tris.flat(), box };
   });
+  // 色分け。cat: 0=肌 1=上の服 2=下の服 3=靴 4=髪 / keep=true なら素材の色のまま(小物・ネクタイ・中のシャツなど)
+  let mats, triMat;
+  if (!body.matInfo) {
+    mats = [{ cat: 0 }, { cat: 1 }, { cat: 2 }, { cat: 3 }, { cat: 4 }];
+    triMat = body.tris.map((t) => body.mats[t[3]][0] === "S" ? (body.mats[t[3]] === "Skin" ? 0 : body.mats[t[3]] === "Shirt" ? 1 : 3) : body.mats[t[3]] === "Pants" ? 2 : 4);
+  } else {
+    const CAT = { skin: 0, top: 1, bottom: 2, shoes: 3, hair: 4, fixed: 5 };
+    const area = new Array(body.matInfo.length).fill(0), lowY = new Array(body.matInfo.length).fill(9);
+    for (const t of body.tris) {
+      const a = P(t[0]), b = P(t[1]), c = P(t[2]);
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      area[t[3]] += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
+      lowY[t[3]] = Math.min(lowY[t[3]], a[1], b[1], c[1]);
+    }
+    mats = body.matInfo.map((mi, k) => {
+      let cat = CAT[mi.cat] ?? 1;
+      // 頭だけにある色分け(髪の色の名前でない髪)は髪。耳飾りなどの小物は素材の色のまま
+      if (cat === 1 && lowY[k] > HEAD_FROM - 0.02) cat = /earring|gold/i.test(mi.name) ? 5 : 4;
+      return { cat, name: mi.name, color: mi.color.map((c) => r4(toSrgb(c))), area: area[k] };
+    });
+    // 上の服・下の服・靴は、いちばん広い色分けだけを1人ずつの色にし、ほかは素材の色のまま
+    for (const c of [1, 2, 3]) {
+      const own = mats.filter((x) => x.cat === c);
+      const main = own.reduce((a, x) => (!a || x.area > a.area ? x : a), null);
+      for (const x of own) if (x !== main) x.keep = true;
+    }
+    // ワンピースやスーツ: 下の服と上の服が同じ色分けの名前(末尾の番号を除く)なら、上の服の色に合わせる
+    const topMain = mats.find((x) => x.cat === 1 && !x.keep);
+    const base = (n) => n.replace(/\.\d+$/, "");
+    for (const x of mats) if (x.cat === 2 && topMain && base(x.name) === base(topMain.name)) { x.cat = 1; x.keep = false; }
+    for (const x of mats) { if (x.cat === 5) x.keep = true; if (x.keep) x.cat = Math.min(x.cat, 4); delete x.area; delete x.name; }
+    triMat = body.tris.map((t) => t[3]);
+    // 頭の色分け(髪)の分を、計算用の髪の箱として頭の箱をそのまま使う
+    hairOut.push({ pos: [], tris: [], box: null });
+  }
   const mesh = {
     pos: pos.map(r4),
     w: body.w.flat(),
     tris: body.tris.map((t) => t.slice(0, 3)).flat(),
-    triMat: body.tris.map((t) => body.mats[t[3]][0] === "S" ? (body.mats[t[3]] === "Skin" ? 0 : body.mats[t[3]] === "Shirt" ? 1 : 3) : body.mats[t[3]] === "Pants" ? 2 : 4),
+    mats, triMat,
     hair: hairOut.map((h) => ({ pos: h.pos, tris: h.tris })),
   };
   const shape = {
@@ -106,20 +147,29 @@ function build(body, hairs, sexName) {
     rUp: r4(rUp), rLo: r4(rLo), rHand: r4(rHand),
     bands: bands.map((b) => [b.y0, b.y1, r4(b.a), r4((b.z0 + b.z1) / 2), r4((b.z1 - b.z0) / 2)]),
     head: { c: [r4((head.x0 + head.x1) / 2), r4((head.y0 + head.y1) / 2), r4((head.z0 + head.z1) / 2)], r: [r4((head.x1 - head.x0) / 2), r4((head.y1 - head.y0) / 2), r4((head.z1 - head.z0) / 2)] },
-    hair: hairOut.map((h) => h.box),
+    hair: [],
   };
+  const headBox = shape.head;
+  shape.hair = hairOut.map((h) => h.box || headBox);
   console.log(sexName, "頂点", n, "三角", body.tris.length, "腕の太さ", shape.rUp, shape.rLo, shape.rHand, "頭", JSON.stringify(shape.head), "頂上", topY);
   console.log("  輪切り", JSON.stringify(shape.bands));
   return { mesh, shape };
 }
 
 const F = build(src.female, src.hairF, "female"), M = build(src.male, src.hairM, "male");
-const head = "// 自動で作ったファイル。手で直さない。作り方は scripts/best-position/assets/gen_body.mjs\n// 元の素材: LowPoly Posed Humans (Quaternius, CC0) https://opengameart.org/content/lowpoly-posed-humans\n";
+const EX = extra.map((b) => ({ name: b.name, sex: b.sex, ...build(b, [], b.name) }));
+const meshes = { female: F.mesh, male: M.mesh }, shapes = { female: F.shape, male: M.shape }, models = [{ id: "female", sex: "female", ownHair: false }, { id: "male", sex: "male", ownHair: false }];
+for (const e of EX) { meshes[e.name] = e.mesh; shapes[e.name] = e.shape; models.push({ id: e.name, sex: e.sex, ownHair: true }); }
+const head = "// 自動で作ったファイル。手で直さない。作り方は scripts/best-position/assets/gen_body.mjs\n// 元の素材: LowPoly Posed Humans (Quaternius, CC0) https://opengameart.org/content/lowpoly-posed-humans\n" +
+  (EX.length ? "// 元の素材: Ultimate Modular Men Pack / Ultimate Modular Women Pack (Quaternius, CC0) https://poly.pizza/bundle/Ultimate-Modular-Men-Pack-ZiH8muWqwQ https://poly.pizza/bundle/Ultimate-Modular-Women-Pack-aCBDXDdTNN\n" : "");
 fs.writeFileSync("src/pages/best-position/bodyMesh.ts", head +
-  "export interface BodyMesh { pos: number[]; w: number[]; tris: number[]; triMat: number[]; hair: { pos: number[]; tris: number[] }[] }\n" +
-  "export const BODY_MESH: { female: BodyMesh; male: BodyMesh } = JSON.parse('" + JSON.stringify({ female: F.mesh, male: M.mesh }) + "');\n");
+  "export interface BodyMat { cat: number; color?: number[]; keep?: boolean }\n" +
+  "export interface BodyMesh { pos: number[]; w: number[]; tris: number[]; mats: BodyMat[]; triMat: number[]; hair: { pos: number[]; tris: number[] }[] }\n" +
+  "export const BODY_MESH: Record<string, BodyMesh> = JSON.parse('" + JSON.stringify(meshes) + "');\n");
 fs.writeFileSync("src/pages/best-position/sim/bodyShape.ts", head +
   "export interface Ell { c: number[]; r: number[] }\n" +
   "export interface BodyShape { joints: Record<string, number[]>; rUp: number; rLo: number; rHand: number; bands: number[][]; head: Ell; hair: Ell[] }\n" +
-  "export const BODY_SHAPE: { female: BodyShape; male: BodyShape } = " + JSON.stringify({ female: F.shape, male: M.shape }, null, 1) + ";\n");
+  "export const BODY_SHAPE: Record<string, BodyShape> = " + JSON.stringify(shapes, null, 1) + ";\n" +
+  "/** 体の種類。ownHair=true は髪が体に付いている素材(髪型は選ばない) */\n" +
+  "export const BODY_MODELS: { id: string; sex: \"female\" | \"male\"; ownHair: boolean }[] = " + JSON.stringify(models) + ";\n");
 console.log("bodyMesh.ts", fs.statSync("src/pages/best-position/bodyMesh.ts").size, "bytes");

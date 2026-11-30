@@ -5,10 +5,10 @@ import * as THREE from "three";
 import { BODY_MESH } from "./bodyMesh";
 import type { BodyMesh } from "./bodyMesh";
 import { BODY_SHAPE, bodyOfPerson } from "./sim/body";
-import type { Body, Sex } from "./sim/body";
+import type { Body, ModelId } from "./sim/body";
 import type { Placed } from "./sim/model";
 
-// 色分けの番号(bodyMesh.ts の triMat): 0=肌 1=上の服 2=下の服 3=靴 4=髪
+// 色分けの種類(bodyMesh.ts の mats[].cat): 0=肌 1=上の服 2=下の服 3=靴 4=髪。keep の色分けは素材の色のまま
 const SKINS = [0xd9b596, 0xcfa684, 0xe0c0a2, 0xc49a76];
 const SHIRTS = [0x22252b, 0x3a3f4a, 0x1d2a44, 0x5b5f66, 0xe4e4e0, 0x8a7f6d, 0x2d3b2f, 0x6b2f3a, 0xbfc5cc, 0xf2f1ec, 0x4b6584, 0xa9b7c6, 0xc9b79c, 0x30343b];
 const PANTS = [0x1b1d22, 0x23304a, 0x2f3a55, 0x3b3f47, 0x6b6558, 0x15161a, 0x4a4f5a, 0xb7ab95];
@@ -18,6 +18,8 @@ const HAIRS = [0x16130f, 0x241a12, 0x1c1c1c, 0x3a2a1c, 0x16130f, 0x4a3524];
 const ME_COLORS = [0xd9b596, 0x2b2e36, 0x1f2126, 0x15161a, 0x1c1c1c];
 
 interface Tmpl {
+  /** 色分けごとの種類と、素材の色(keep の時だけ使う) */
+  cats: number[]; keepColor: (number[] | null)[];
   /** 色分けの境目で頂点を分けた後の、元の頂点番号と色分け */
   src: Uint16Array; mat: Uint8Array;
   pos: Float32Array; w: Float32Array;
@@ -26,18 +28,18 @@ interface Tmpl {
   nVert: number;
 }
 
-function prep(sex: Sex): Tmpl {
-  const m: BodyMesh = BODY_MESH[sex];
-  const head = BODY_SHAPE[sex].head;
+function prep(model: ModelId): Tmpl {
+  const m: BodyMesh = BODY_MESH[model];
+  const head = BODY_SHAPE[model].head;
   const triMat = m.triMat.slice();
-  if (sex === "male") {
+  if (model === "male") {
     // 素材の男性の髪は前と上だけなので、頭の後ろ・横・上の肌を髪の色にして、短い髪に見せる
     for (let t = 0; t < triMat.length; t++) {
-      if (triMat[t] !== 0) continue;
+      if (m.mats[triMat[t]].cat !== 0) continue;
       let cy = 0, cz = 0;
       for (let k = 0; k < 3; k++) { cy += m.pos[m.tris[t * 3 + k] * 3 + 1] / 3; cz += m.pos[m.tris[t * 3 + k] * 3 + 2] / 3; }
       const up = (cy - head.c[1]) / head.r[1], back = (cz - head.c[2]) / head.r[2];
-      if (up > 0.72 || (up > -0.35 && back > 0.1) || (up > -0.75 && back > 0.55)) triMat[t] = 4;
+      if (up > 0.72 || (up > -0.35 && back > 0.1) || (up > -0.75 && back > 0.55)) triMat[t] = m.mats.findIndex((x) => x.cat === 4 && !x.keep);
     }
   }
   const key = new Map<number, number>();
@@ -45,22 +47,24 @@ function prep(sex: Sex): Tmpl {
   const index = new Uint32Array(m.tris.length);
   for (let t = 0; t < triMat.length; t++) {
     for (let k = 0; k < 3; k++) {
-      const v = m.tris[t * 3 + k], id = v * 8 + triMat[t];
+      const v = m.tris[t * 3 + k], id = v * 16 + triMat[t];
       let n = key.get(id);
       if (n === undefined) { n = src.length; key.set(id, n); src.push(v); mat.push(triMat[t]); }
       index[t * 3 + k] = n;
     }
   }
   return {
+    cats: m.mats.map((x) => x.cat), keepColor: m.mats.map((x) => (x.keep && x.color ? x.color : null)),
     src: Uint16Array.from(src), mat: Uint8Array.from(mat), pos: Float32Array.from(m.pos), w: Float32Array.from(m.w), index,
     hair: m.hair.map((h) => ({ pos: Float32Array.from(h.pos), index: Uint32Array.from(h.tris) })),
     nVert: src.length,
   };
 }
-let tmpls: { female: Tmpl; male: Tmpl } | null = null;
-function tmplOf(sex: Sex): Tmpl {
-  if (!tmpls) tmpls = { female: prep("female"), male: prep("male") };
-  return tmpls[sex];
+const tmpls = new Map<ModelId, Tmpl>();
+function tmplOf(model: ModelId): Tmpl {
+  let t = tmpls.get(model);
+  if (!t) { t = prep(model); tmpls.set(model, t); }
+  return t;
 }
 
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
@@ -70,7 +74,7 @@ const m4 = new THREE.Matrix4();
 
 /** 体1人ぶんの頂点を out に書く(会場の座標)。書いた頂点の数を返す */
 function skin(body: Body, x: number, y0: number, z: number, out: Float32Array, at: number): number {
-  const t = tmplOf(body.sex), rest = BODY_SHAPE[body.sex].joints, u = body.uj;
+  const t = tmplOf(body.model), rest = BODY_SHAPE[body.model].joints, u = body.uj;
   const h = body.h, wx = h * body.wk;
   const R = [rest.SL, rest.EL, rest.HL, rest.SR, rest.ER, rest.HR];
   for (let s = 0; s < 2; s++) {
@@ -105,7 +109,7 @@ function skin(body: Body, x: number, y0: number, z: number, out: Float32Array, a
     out[k] = x + ox * wx; out[k + 1] = y0 + oy * h; out[k + 2] = z + oz * h;
   }
   // 髪(頭の中心から hairK 倍にふくらませる)
-  const hr = t.hair[body.hair], hc = BODY_SHAPE[body.sex].head.c, hk = body.hairK;
+  const hr = t.hair[body.hair], hc = BODY_SHAPE[body.model].head.c, hk = body.hairK;
   const n = hr.pos.length / 3;
   for (let i = 0; i < n; i++) {
     const k = (at + t.nVert + i) * 3;
@@ -116,10 +120,10 @@ function skin(body: Body, x: number, y0: number, z: number, out: Float32Array, a
   return t.nVert + n;
 }
 
-function vertCount(body: Body): number { const t = tmplOf(body.sex); return t.nVert + t.hair[body.hair].pos.length / 3; }
-function indexCount(body: Body): number { const t = tmplOf(body.sex); return t.index.length + t.hair[body.hair].index.length; }
+function vertCount(body: Body): number { const t = tmplOf(body.model); return t.nVert + t.hair[body.hair].pos.length / 3; }
+function indexCount(body: Body): number { const t = tmplOf(body.model); return t.index.length + t.hair[body.hair].index.length; }
 function writeIndex(body: Body, out: Uint32Array, at: number, base: number): number {
-  const t = tmplOf(body.sex), hr = t.hair[body.hair];
+  const t = tmplOf(body.model), hr = t.hair[body.hair];
   for (let i = 0; i < t.index.length; i++) out[at + i] = base + t.index[i];
   for (let i = 0; i < hr.index.length; i++) out[at + t.index.length + i] = base + t.nVert + hr.index[i];
   return t.index.length + hr.index.length;
@@ -127,11 +131,13 @@ function writeIndex(body: Body, out: Uint32Array, at: number, base: number): num
 const col = new THREE.Color();
 /** 色を書く。palette は [肌, 上の服, 下の服, 靴, 髪] */
 function writeColors(body: Body, palette: number[], out: Uint8Array, probe: Uint8Array | null, at: number) {
-  const t = tmplOf(body.sex);
+  const t = tmplOf(body.model);
   const total = vertCount(body);
   for (let i = 0; i < total; i++) {
-    const mat = i < t.nVert ? t.mat[i] : 4;
-    col.setHex(palette[mat]);
+    const mi = i < t.nVert ? t.mat[i] : -1;
+    const kc = mi >= 0 ? t.keepColor[mi] : null;
+    if (kc) col.setRGB(kc[0], kc[1], kc[2]);
+    else col.setHex(palette[mi >= 0 ? t.cats[mi] : 4]);
     const k = (at + i) * 3;
     out[k] = Math.round(col.r * 255); out[k + 1] = Math.round(col.g * 255); out[k + 2] = Math.round(col.b * 255);
     if (probe) {
@@ -200,11 +206,11 @@ export function hideInCrowd(c: Crowd, spotId: number) {
 /** 自分の体(1人ぶん。構えが変わるたびに形を作り直す) */
 export class OneBody {
   readonly mesh: THREE.Mesh;
-  private sex: Sex;
+  private model: ModelId;
   private pos: Float32Array;
-  constructor(sex: Sex) {
-    this.sex = sex;
-    const t = tmplOf(sex);
+  constructor(model: ModelId) {
+    this.model = model;
+    const t = tmplOf(model);
     const hairMax = Math.max(...t.hair.map((h) => h.pos.length / 3));
     this.pos = new Float32Array((t.nVert + hairMax) * 3);
     const g = new THREE.BufferGeometry();
@@ -216,7 +222,7 @@ export class OneBody {
   }
   private drawn = "";
   update(body: Body | null, x: number, y0: number, z: number) {
-    if (!body || body.sex !== this.sex) { this.mesh.visible = false; return; }
+    if (!body || body.model !== this.model) { this.mesh.visible = false; return; }
     this.mesh.visible = true;
     const g = this.mesh.geometry;
     const key = `${body.hair}`;
