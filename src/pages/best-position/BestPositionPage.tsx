@@ -7,7 +7,7 @@ import type { VenueKind } from "./sim/model";
 import { genCrowd, simulateEntry } from "./sim/crowd";
 import { findBest, heatMap, standable } from "./sim/analyze";
 import type { BestResult } from "./sim/analyze";
-import { selfSatisfaction } from "./sim/run";
+import { BEHIND_H, selfSatisfaction } from "./sim/run";
 import type { RunSetup } from "./sim/run";
 import { MEMBER_COLORS, MEMBER_COLOR_NAMES } from "./stage3d";
 import TopMap, { heatColor, spotLabel } from "./TopMap";
@@ -15,6 +15,7 @@ import ShootView from "./ShootView";
 import EntryView from "./EntryView";
 import type { RunRecord } from "./ShootView";
 import ReplayView from "./ReplayView";
+import BestView from "./BestView";
 import { requestTilt } from "./orientation";
 import type { TiltPermission } from "./orientation";
 
@@ -133,6 +134,10 @@ export default function BestPositionPage() {
   }
 
   const last = attempts[attempts.length - 1];
+  // 自己満足度(膝を曲げて真後ろの人に譲った時間)は、真後ろの人(150cm)より背が高い時だけ出す。
+  // 同じかそれより低い人に「膝を曲げろ」と促す形にしない(Hop の言葉 2026-12-01「150cmに膝曲げろみたいな自己満足度を並べて出すのは酷」)
+  const showSat = (hCm: number) => hCm > Math.round(BEHIND_H * 100);
+  const satCol = attempts.some((a) => showSat(a.hCm));
   const hStepper = (
     <div className="flex items-center" style={{ gap: 8, marginTop: 6 }}>
       <button type="button" style={{ ...subBtn, width: 48 }} aria-label="身長を1cm下げる" onClick={() => setCond((c) => ({ ...c, hCm: Math.max(H_MIN, c.hCm - 1) }))}>−</button>
@@ -219,31 +224,31 @@ export default function BestPositionPage() {
 
         {phase === "result" && setup && rec && last && (
           <section aria-label="答え合わせ">
-            <div className="grid grid-cols-2" style={{ gap: 2, marginTop: "1.6rem" }}>
+            <div className={showSat(last.hCm) ? "grid grid-cols-2" : "grid grid-cols-1"} style={{ gap: 2, marginTop: "1.6rem" }}>
               <div style={{ background: "#fff", padding: "1rem" }}>
                 <p className={label}>点数</p>
                 <p className="font-black" style={{ fontSize: "3.5rem", lineHeight: 1, letterSpacing: "-0.04em", marginTop: 4 }}>{last.score}<span style={{ fontSize: "1rem", letterSpacing: 0 }}> 点</span></p>
                 <p className="text-xs text-secondary" style={{ marginTop: 8 }}>この番号・この身長で取れたはずの最良を100とした割合</p>
               </div>
-              <div style={{ background: "#fff", padding: "1rem" }}>
+              {showSat(last.hCm) && <div style={{ background: "#fff", padding: "1rem" }}>
                 <p className={label}>自己満足度</p>
                 <p className="font-black" style={{ fontSize: "3.5rem", lineHeight: 1, letterSpacing: "-0.04em", marginTop: 4 }}>{last.satisfaction}</p>
                 <p className="text-xs text-secondary" style={{ marginTop: 8 }}>膝を曲げた時間のぶん上がる。点数には入らない</p>
-              </div>
+              </div>}
             </div>
 
             <h2 className="font-bold" style={{ marginTop: "2.4rem", fontSize: 16 }}>同じ並びでの記録</h2>
             <table className="text-sm" style={{ width: "100%", marginTop: 8, borderCollapse: "collapse", background: "#fff" }}>
               <thead>
                 <tr className="text-xs text-secondary" style={{ textAlign: "left" }}>
-                  <th style={{ padding: "0.6rem" }}>回</th><th style={{ padding: "0.6rem" }}>立ち位置</th><th style={{ padding: "0.6rem" }}>身長</th><th style={{ padding: "0.6rem", textAlign: "right" }}>点数</th><th style={{ padding: "0.6rem", textAlign: "right" }}>自己満足度</th>
+                  <th style={{ padding: "0.6rem" }}>回</th><th style={{ padding: "0.6rem" }}>立ち位置</th><th style={{ padding: "0.6rem" }}>身長</th><th style={{ padding: "0.6rem", textAlign: "right" }}>点数</th>{satCol && <th style={{ padding: "0.6rem", textAlign: "right" }}>自己満足度</th>}
                 </tr>
               </thead>
               <tbody>
                 {attempts.map((a) => (
                   <tr key={a.n} style={{ background: a.n % 2 ? "#f3f4f5" : "#fff" }}>
                     <td style={{ padding: "0.6rem" }}>{a.n}</td><td style={{ padding: "0.6rem" }}>{a.spot}</td><td style={{ padding: "0.6rem" }}>{a.hCm}cm</td>
-                    <td className="font-bold" style={{ padding: "0.6rem", textAlign: "right" }}>{a.score}</td><td style={{ padding: "0.6rem", textAlign: "right" }}>{a.satisfaction}</td>
+                    <td className="font-bold" style={{ padding: "0.6rem", textAlign: "right" }}>{a.score}</td>{satCol && <td style={{ padding: "0.6rem", textAlign: "right" }}>{showSat(a.hCm) ? a.satisfaction : "—"}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -263,6 +268,15 @@ export default function BestPositionPage() {
               <span>よく見える</span>
             </div>
             <p className="text-xs text-secondary" style={{ marginTop: 4 }}>太い枠 = 立った場所 / 点線の枠 = この番号で取れた最良の場所 / 白い点 = 人がいた場所</p>
+
+            {best && best.spotId >= 0 && (
+              <>
+                <h2 className="font-bold" style={{ marginTop: "2.4rem", fontSize: 16 }}>{cond.hCm}cmでいちばん見やすかった場所から見ると</h2>
+                <div style={{ marginTop: 8 }}>
+                  <BestView venue={venue} crowd={crowd} no={no} mine={setup.spot} minePlaced={setup.placed} best={best} h={cond.hCm / 100} oshi={cond.oshi} />
+                </div>
+              </>
+            )}
 
             <h2 className="font-bold" style={{ marginTop: "2.4rem", fontSize: 16 }}>見返す</h2>
             <div style={{ marginTop: 8 }}>

@@ -57,6 +57,7 @@ const link = page.getByRole("link", { name: "動画を保存する" });
 await link.waitFor({ timeout: 130000 });
 const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 20000 }), link.click()]);
 const file = await dl.path();
+await dl.saveAs("scripts/best-position/out/saved-video." + (dl.suggestedFilename().split(".").pop()));
 out.download = { name: dl.suggestedFilename(), bytes: fs.statSync(file).size };
 console.log(JSON.stringify(out, null, 1));
 await browser.close();

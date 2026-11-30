@@ -12,8 +12,8 @@ import { tiltToYawPitch, wrapAngle } from "./orientation";
 import type { TiltPermission } from "./orientation";
 import VSlider from "./VSlider";
 
-/** 見返し用の記録。1刻みごとに x,y,z,yaw,pitch,zoom,ピント,荒れ,腕,半歩 */
-export const REC = 10;
+/** 見返し用の記録。1刻みごとに x,y,z,yaw,pitch,zoom,ピント,荒れ,腕,半歩,点数に入った量 */
+export const REC = 11;
 export interface RunRecord { state: RunState; frames: Float32Array; ticks: number }
 
 /** 確認用の自動操作(開発時だけ)。遊ぶ人の画面には関係しない */
@@ -136,7 +136,7 @@ export default function ShootView({ setup, tilt, onDone, onCancel }: Props) {
           frame = stepRun(setup, st, inp, behind, behindSkip);
           const o = ticks * REC, p = frame.pose;
           frames[o] = p.x; frames[o + 1] = p.y; frames[o + 2] = p.z; frames[o + 3] = p.yaw; frames[o + 4] = p.pitch; frames[o + 5] = p.zoom;
-          frames[o + 6] = frame.focusNear; frames[o + 7] = frame.grain; frames[o + 8] = inp.raise; frames[o + 9] = inp.step;
+          frames[o + 6] = frame.focusNear; frames[o + 7] = frame.grain; frames[o + 8] = inp.raise; frames[o + 9] = inp.step; frames[o + 10] = frame.gain;
           ticks++;
         } catch (e) {
           // 計算でつまずいても曲は止めない(その刻みは点数なしで進める)

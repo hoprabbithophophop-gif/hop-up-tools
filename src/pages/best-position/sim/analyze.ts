@@ -101,3 +101,28 @@ export async function heatMap(venue: Venue, placed: Placed[], h: number, oshi: n
   }
   return out;
 }
+
+/**
+ * 答え合わせの止め絵に使う時刻と向き。その場所・構え方で、推しがいちばんよく見えていた時刻を選ぶ(3倍で推しに向けた形)。
+ */
+export function bestMoment(venue: Venue, placed: Placed[], spot: Spot, h: number, oshi: number, raise: number, step: number, samples = 30): { t: number; pose: CamPose; v: number } {
+  const cam = { x: spot.x + step * HALF_STEP, y: spot.floorY + camHeight(h, raise), z: spot.z };
+  let best = { t: SONG_LEN / 2, pose: { ...cam, yaw: 0, pitch: 0, zoom: 3 } as CamPose, v: -1 };
+  for (let i = 0; i < samples; i++) {
+    const t = ((i + 0.5) / samples) * SONG_LEN;
+    const pts = oshiPoints(venue, oshi, t);
+    const a = aimAt(cam, pts.body[2]);
+    const pose: CamPose = { ...cam, yaw: a.yaw, pitch: a.pitch, zoom: 3 };
+    const ev = evalView(venue, pose, pts, crowdOccs(placed, t), dollOccs(venue, t, oshi));
+    const v = (0.5 * ev.face + 0.5 * ev.body) * sizeQuality(ev.size);
+    if (v > best.v) best = { t, pose, v };
+  }
+  return best;
+}
+
+/** 同じ時刻に、別の場所から推しへ向けた向き(見比べ用) */
+export function poseAt(venue: Venue, spot: Spot, h: number, oshi: number, raise: number, step: number, t: number): CamPose {
+  const cam = { x: spot.x + step * HALF_STEP, y: spot.floorY + camHeight(h, raise), z: spot.z };
+  const a = aimAt(cam, oshiPoints(venue, oshi, t).body[2]);
+  return { ...cam, yaw: a.yaw, pitch: a.pitch, zoom: 3 };
+}

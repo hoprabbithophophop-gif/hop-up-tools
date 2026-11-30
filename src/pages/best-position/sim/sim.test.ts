@@ -288,3 +288,27 @@ test("入場: 自分の番に立てる場所へ(一般・女性限定エリア�
   }
   assert.ok(checked > 1000, `確かめた数 ${checked}`);
 });
+
+test("保存する動画の見どころ: 触った瞬間の前後を拾い、少ない時はよく見えていた所で3つにそろえる", async () => {
+  const { pickClips, clipsLen, CLIP_MAX } = await import("./clips.ts");
+  const R = 11, ticks = Math.round(SONG_LEN / TICK);
+  const at = { zoom: 5, raise: 8, step: 9, gain: 10 };
+  const mk = (ops: number[]) => {
+    const f = new Float32Array(ticks * R);
+    for (let i = 0; i < ticks; i++) { f[i * R + 5] = 1; f[i * R + 8] = 0.6; f[i * R + 10] = i > 1500 && i < 1650 ? 1 : 0.1; }
+    for (const t of ops) for (let i = Math.round(t / TICK); i < ticks; i++) f[i * R + 5] += 0.5;
+    return f;
+  };
+  // 何も触らない回: よく見えていた所(50〜55秒)を含む3つ
+  const none = pickClips(mk([]), ticks, R, TICK, SONG_LEN, at);
+  assert.equal(none.length, 3);
+  assert.ok(none.some((c) => c.from >= 49 && c.to <= 56), JSON.stringify(none));
+  // 2回触った回: その2つ+よく見えていた所
+  const two = pickClips(mk([10, 70]), ticks, R, TICK, SONG_LEN, at);
+  assert.equal(two.length, 3);
+  assert.ok(two.some((c) => c.from <= 10 && c.to >= 12) && two.some((c) => c.from <= 70 && c.to >= 72));
+  // 何度も触った回: 4つまで。長さは20秒以内
+  const many = pickClips(mk([5, 15, 25, 35, 45, 55, 65, 75, 85]), ticks, R, TICK, SONG_LEN, at);
+  assert.ok(many.length <= CLIP_MAX && clipsLen(many) <= 20, JSON.stringify(many));
+  for (let i = 1; i < many.length; i++) assert.ok(many[i].from >= many[i - 1].to, "重ならない");
+});
