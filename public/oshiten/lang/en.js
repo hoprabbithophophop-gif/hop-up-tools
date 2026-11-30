@@ -334,8 +334,8 @@ window.__DICT = {
     ['^（(.+)を見たのに気づいて その場で小さく跳ねた）$', function (m, t) { return '(They noticed I looked at their ' + t(m[1]) + ' and hopped a little on the spot)'; }],
     ['^（(.+)を見たら 口を覆って喜んだ）$', function (m, t) { return '(I looked at their ' + t(m[1]) + ' and they covered their mouth, delighted)'; }],
     ['^推しの色の(.+)に気づけた$', function (m, t) { return 'Noticed the member-color ' + t(m[1]); }],
-    // 振り返り：何人目か と セリフ。セリフは日本語を残し、訳があれば後ろに添える
-    ['^(\\d+)人目 「(.*)」$', function (m, t) { var v = t(m[2]); return 'Person ' + m[1] + ' 「' + m[2] + '」' + (v !== m[2] ? ' ' + v : ''); }],
+    // 振り返り：何人目か と セリフ。セリフは訳だけ（訳が無い文＝遊ぶ人が入れたひとことは、そのまま）
+    ['^(\\d+)人目 「(.*)」$', function (m, t) { var v = t(m[2]); return 'Person ' + m[1] + ' 「' + v + '」'; }],
     ['^(.+) か (.+)$', function (m, t) { return t(m[1]) + ' or ' + t(m[2]); }]
   ]
 };
