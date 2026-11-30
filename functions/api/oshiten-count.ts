@@ -6,6 +6,7 @@
  * 残すのは「日付・何が・割合・回数」だけ。接続元も端末の印も残さない。
  *
  * 本文: { e: 数える物の名前, r: 何人に1人の割合か }
+ * 訳がおかしい所の知らせも、同じ棚に「t＋言葉＋_＋行の印」の名前で数える（下の isTrFlag）。
  * 返事は、数えた時も数えなかった時も 204（中身なし）。POST 以外は 405、壊れた本文は 400、大きすぎる本文は 413。
  * 画面は返事を待たないし、数えに失敗しても遊びは止めない。
  *
@@ -15,6 +16,7 @@
 
 import { readJsonLimited } from "../_shared/bodyLimit";
 import { logBackground } from "../_shared/background";
+import { OSHITEN_TR_IDS, OSHITEN_TR_LANGS } from "../_shared/oshitenTrIds";
 
 interface Env {
   VITE_SUPABASE_URL?: string;
@@ -29,6 +31,16 @@ const EVENTS = new Set(["result", "share", "save", "x", "threads", "ofuse", "lin
 /** 受け取る割合。決まった値だけにする（外から割合を変えて送られても、棚の行が増えないように。棚の check と同じ並び） */
 const RATES = new Set([1, 10, 100, 1000, 10000]);
 const MAX_BODY_BYTES = 200;
+
+/**
+ * 訳がおかしい所を知らせる（訳の言葉の時だけ画面に出る）。名前は「t＋言葉＋_＋行の印」（例 tko_1x2y3z）。くじ無しなので割合は1だけ。
+ * 数えるのは、決まった言葉と、訳の表にある行の印だけ（scripts/oshiten-tr-ids.mjs が作る一覧）。外から好きな名前を送られても、棚の行は増えない。
+ * 残るのは「どの言葉のどの行が何回押されたか」だけで、文や名前や接続元は受け取らない。
+ */
+const isTrFlag = (event: string, rate: number): boolean => {
+  const m = /^t([a-z]{2,5})_([0-9a-z]{1,7})$/.exec(event);
+  return rate === 1 && !!m && OSHITEN_TR_LANGS.has(m[1]) && OSHITEN_TR_IDS.has(m[2]);
+};
 
 const done = () => new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 
@@ -45,7 +57,7 @@ export async function onRequest(context: {
   const body = read.value as { e?: unknown; r?: unknown } | null;
   const event = body && typeof body.e === "string" ? body.e : "";
   const rate = body && typeof body.r === "number" ? body.r : 0;
-  if (!EVENTS.has(event) || !RATES.has(rate)) return done();
+  if (!(EVENTS.has(event) && RATES.has(rate)) && !isTrFlag(event, rate)) return done();
 
   if (new URL(request.url).hostname !== PROD_HOST) return done();
   if (!env.VITE_SUPABASE_URL || !env.SUPABASE_SECRET_KEY) return done();

@@ -1,6 +1,19 @@
 
 
 (()=>{
+// ---- 言葉（訳）：日本語の文を見出しにした対応表（lang/<言葉>.js）を引いて、画面に出す時に訳す。表に無い文は日本語のまま出す。
+//      文の中身を見て動きを決めている所（「（」で始まるか、文の長さ、気持ちの種類）は 日本語のまま判断するので、訳は出口でだけ掛ける
+const LANG=window.__LANG||'ja',DICT=(LANG!=='ja'&&window.__DICT)||null,DRE=DICT&&DICT.__re?DICT.__re.map(x=>[new RegExp(x[0]),x[1]]):[];
+// TRSEEN＝この回に画面へ出た訳（見出し → 日本語と訳）。結果の画面の「訳がおかしい所を知らせる」に並べる。見出しは 表の日本語の文、数字の入る文は型そのもの
+const TRSEEN=new Map(),TRUI=new Set(['訳がおかしい所を知らせる','おかしいと思った行を押すと 知らせます。書いた文や名前は送りません','知らせました']),trSeen=(id,ja,v)=>{if(!TRUI.has(id)&&!TRSEEN.has(id)&&TRSEEN.size<400)TRSEEN.set(id,{ja,v})};
+const tr=s=>{if(!DICT||s==null)return s;const k=String(s);if(k!=='__re'&&Object.prototype.hasOwnProperty.call(DICT,k)){trSeen(k,k,DICT[k]);return DICT[k]}for(const [re,to] of DRE){const m=k.match(re);if(m){const v=typeof to==='function'?to(m,tr):k.replace(re,to);trSeen(re.source,k,v);return v}}return s};
+// 画面に置かれた字と読み上げ用の名前を見張って、表にある文なら訳に替える（入力欄に打った字は触らない）
+function trInit(){if(!DICT)return;{const box=document.getElementById('tbtn');if(box&&DICT.__title){const p=document.createElement('p');p.id='ttr';const a=document.createElement('b');a.textContent=DICT.__title;p.appendChild(a);if(DICT.__note){const n=document.createElement('small');n.textContent=DICT.__note;p.appendChild(n)}box.insertBefore(p,box.firstChild)}}const AT=['aria-label','placeholder','aria-valuetext'];
+  const txt=n=>{const v=n.nodeValue;if(!v||n.__tr===v)return;const k=v.trim();if(!k)return;const t=tr(k);if(t!==k){const nv=v.replace(k,()=>t);n.__tr=nv;n.nodeValue=nv}};
+  const el=e=>{if(!e.getAttribute)return;for(const a of AT){const v=e.getAttribute(a);if(v){const k=v.trim(),t=tr(k);if(t!==k)e.setAttribute(a,t)}}};
+  const walk=r=>{if(r.nodeType===3){txt(r);return}if(r.nodeType!==1)return;const g=r.tagName;if(g==='SCRIPT'||g==='STYLE')return;el(r);if(g==='TEXTAREA')return;for(const c of r.childNodes)walk(c)};
+  walk(document.body);
+  new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')txt(m.target);else if(m.type==='attributes')el(m.target);else m.addedNodes.forEach(walk)}}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:AT})}
 // ==== 画面の場所の呼び名（2026-11-22 に決めた。報告・質問・注釈ではこの呼び名を使う）====
 // 観覧エリア      … 画面の上。客が並んで待ち、歩いてくる場所（部品名 #stage。「舞台」と呼ばない）
 // 舞台            … アイドルの体（遊ぶ人）が立っている位置。画面の手前側で、両手（#hands）が見える側
@@ -354,10 +367,20 @@ function gen(i,fam){
 const $=s=>document.querySelector(s);
 let PAUSED=false,PLIST=[],WL=null;
 const sleep=ms=>new Promise(r=>{let left=ms,t=performance.now();const tick=()=>{if(PAUSED){t=performance.now();setTimeout(tick,150);return}const n=performance.now();left-=n-t;t=n;if(left<=0)r();else setTimeout(tick,Math.min(left,150))};setTimeout(tick,Math.min(ms,150))});
-function phr(el,t){el.textContent='';const a=String(t||'').split(' ');a.forEach((w,i)=>{const s=document.createElement('span');s.className='ph';s.textContent=w;el.appendChild(s);if(i<a.length-1)el.appendChild(document.createTextNode(' '))})}
+function phr(el,t){el.textContent='';const o=String(t||''),v=String(tr(o)||''),two=!!DICT&&v!==o&&(el.id==='bubble'||el.id==='tnbub')&&!o.startsWith('（');const a=(two?o:v).split(' ');a.forEach((w,i)=>{const s=document.createElement('span');s.className='ph';s.textContent=w;if(two&&s.firstChild)s.firstChild.__tr=w;el.appendChild(s);if(i<a.length-1)el.appendChild(document.createTextNode(' '))});if(two){const x=document.createElement('span');x.className='trl';x.textContent=v;el.appendChild(x)}}
 // 数える：結果ページが出た・共有や保存のボタンと「このツールを応援する」が押された回数を、受付係（/api/oshiten-count）に知らせる。知らせるのは CNT_RATE 人に1人だけ（開いた時にくじで決める。受付係の1日の枠を使い切らないため。人が減ったら数字を小さくする。使える数字は 1・10・100・1000・10000 だけで、受付係と棚も同じ並び）。数字を変える時は、同じ日にプライバシーポリシーの「およそ千回に1回」と最終更新日も直す。送るのは「何が」と「割合」だけ。返事は待たず、届かなくても遊びは止めない
 const CNT_RATE=1000,CNT_ON=Math.random()<1/CNT_RATE;
 function cnt(e){if(!CNT_ON)return;try{const u='/api/oshiten-count',b=JSON.stringify({e,r:CNT_RATE});let ok=false;try{ok=!!(navigator.sendBeacon&&navigator.sendBeacon(u,new Blob([b],{type:'application/json'})))}catch(_){}if(!ok)fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:b,keepalive:true}).catch(()=>{})}catch(_){}}
+// 訳がおかしい所を知らせる（訳の言葉の時だけ）。押した行の「言葉と行の印」だけを、くじ無し（割合1）で受付係へ送る。文や名前は送らない。押したことは端末に残さない。1回の読み込みで送れるのは30行まで
+// 行の印は 見出しの日本語から作る短い印（FNV-1a）。表の並びを変えても同じ行は同じ印になる。受付係は 表にある印だけを数える（scripts/oshiten-tr-ids.mjs で作る一覧）
+const trId=s=>{let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(36)};let TRSENT=0;
+function trFlag(id){if(TRSENT>=30)return false;TRSENT++;try{const u='/api/oshiten-count',b=JSON.stringify({e:'t'+LANG+'_'+trId(id),r:1});let ok=false;try{ok=!!(navigator.sendBeacon&&navigator.sendBeacon(u,new Blob([b],{type:'application/json'})))}catch(_){}if(!ok)fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:b,keepalive:true}).catch(()=>{})}catch(_){}return true}
+function trFlagBox(){const old=document.getElementById('rtrf');if(old)old.remove();if(!DICT)return;if(DICT.__title)trSeen('__title','推しに転生（一時的）したので、ヲタク知識でお見送り会300枚を乗り切る',DICT.__title);if(DICT.__note)trSeen('__note','（訳についての断り書き）',DICT.__note);
+  const keep=(e,t)=>{e.textContent=t;if(e.firstChild)e.firstChild.__tr=t;return e};/* keep＝画面の字を見張る仕組みに「訳し済み」と思わせて、並べた日本語をそのまま残す */
+  const d=document.createElement('details');d.id='rtrf';const sm=document.createElement('summary');keep(sm,tr('訳がおかしい所を知らせる'));d.appendChild(sm);const p=document.createElement('p');keep(p,tr('おかしいと思った行を押すと 知らせます。書いた文や名前は送りません'));d.appendChild(p);
+  for(const [id,x] of TRSEEN){const b=document.createElement('button');b.type='button';b.className='trf';const j=keep(document.createElement('small'),x.ja),v=keep(document.createElement('span'),x.v);b.appendChild(v);b.appendChild(j);
+    b.onclick=()=>{if(b.disabled)return;if(trFlag(id)){b.disabled=true;b.classList.add('sent');const m=keep(document.createElement('em'),tr('知らせました'));b.appendChild(m)}};d.appendChild(b)}
+  $('#rrev').after(d)}
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 // 自分のひとこと：題名の画面で入れた一言（100字まで）と、合う返し方（s/k/n/l）。この端末の中にだけ残す。両方そろっている時だけ使う
 // 20字までは ほかの客と同じように一度に話す。それより長い時は 立ち止まって話し続け、聞ける時間を過ぎると途中で流される（LNMAX は貼り付けで何千字も入るのを防ぐための上限）
@@ -463,7 +486,7 @@ function render(t){
     set(e,p>0?1:0,last?`scale(${2.6-1.6*oB(p,2.2)}) rotate(${(1-oB(p))*-30}deg)`:`translateY(${(1-oB(p))*70}px)`)});
 }
 let t0=null, raf=0, onEnd=null, ended=false;
-function fit(){const app=$('#app'),w=app.clientWidth,h=app.clientHeight,bh=190;/* 【設定 2026-11-29】題名の画面の箱が 推しの色だけになって 46px 低くなった分、題名を大きく出せる */const s=Math.min((w-92)/390,(h-bh)/664);const box=$('#fitbox');const T=((h-bh)-664*s)/2-78*s;box.style.width=390*s+'px';box.style.height=780*s+'px';box.style.marginLeft=-195*s+'px';box.style.top=T+'px';$('#fit').style.transform=`scale(${s})`;
+function fit(){const app=$('#app'),w=app.clientWidth,h=app.clientHeight,ttr=document.getElementById('ttr'),bh=190+(ttr?ttr.offsetHeight+8:0);/* ほかの言葉の時は 題名の下の訳の分だけ 題名の絵を小さくして 重ならないようにする *//* 【設定 2026-11-29】題名の画面の箱が 推しの色だけになって 46px 低くなった分、題名を大きく出せる */const s=Math.min((w-92)/390,(h-bh)/664);const box=$('#fitbox');const T=((h-bh)-664*s)/2-78*s;box.style.width=390*s+'px';box.style.height=780*s+'px';box.style.marginLeft=-195*s+'px';box.style.top=T+'px';$('#fit').style.transform=`scale(${s})`;
   const X=u=>w/2+(u-195)*s,Y=v=>T+v*s,bt=h-bh;
   // [中心x, 上端y, 幅] を画面の寸法で決めて、絵の座標に直す。文字の裏・色えらびの板の裏から顔を出す
   const P=[[Math.min(w-46,X(215)+62),Y(52),108],[Math.max(46,X(26)-54),Y(196),100],[Math.max(48,X(30)-58),Y(380),110],[Math.min(w-44,X(352)+52),Y(452),96],[Math.max(46,X(84)-56),Y(604),104]];
@@ -961,6 +984,7 @@ function result(ans){awake(false);show('result');cnt('result');if(myLine())cnt('
   $('#rlist').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
   $('#rscore').innerHTML=`${score()}<small>点</small>`;
   {const R=G.rev,box=$('#rrev');box.innerHTML=R.length?'<h3>振り返り</h3>'+R.slice(0,30).map(x=>`<div class="rv"><div class="fc">${faceSvg(x.p)}</div><div class="bd"><b>${x.seq}人目 「${String(x.say).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]))}」</b><span>${x.why}</span><span class="ch">選んだ：<i class="ng">${x.choice?CARD[x.choice]:'返せなかった'}</i>　合うのは：<i class="ok">${x.best.map(c=>CARD[c]).join(' か ')}</i></span></div></div>`).join('')+(R.length>30?`<p class="more">ほか ${R.length-30}人</p>`:''):'<h3>振り返り</h3><p class="more">返し方を外した人はいなかった</p>'}
+  trFlagBox();
   $('#rlead').textContent=G.busted?'今日は 最後まで隠し通せなかった':'バレずに 最後までやりきった';
   const row=$('#rrow');row.innerHTML='';const mk=(t,f,c)=>{const b=document.createElement('button');b.type='button';b.className=c;b.textContent=t;b.onclick=f;row.appendChild(b)};
   if(ans==='yes')mk('次のお見送り会へ',()=>runGame(G.total,{skipIntro:true}),'big');
@@ -1197,6 +1221,7 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
  d.addEventListener('click',e=>{if(e.target===d&&!dirty())close()});d.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing&&e.keyCode!==229){if(dirty())can.focus();else close()}});  // 変換中の Esc では閉じない。変えた後の Esc は 黙って捨てずに「決めずに閉じる」へ移る
  ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>[tb,d].forEach(x=>x.addEventListener(t,e=>e.stopPropagation())))}
 $('#again').onclick=()=>{title.force=true;title()};
+trInit();
 title();
 
 })();
