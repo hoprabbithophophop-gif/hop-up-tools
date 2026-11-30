@@ -39,6 +39,9 @@ export interface Venue {
   boxes: Box[];
   /** 整理番号の数 */
   tickets: number;
+  /** 入口(優先エリアの後ろのまん中)。番号順の列はここから後ろ(＋z)へ伸びる【仮】 */
+  gateX: number;
+  gateZ: number;
 }
 
 // ---- 乱数(種つき) ----
@@ -64,6 +67,8 @@ export function hash01(a: number, b: number): number {
 // 寸法はどれも【仮】(実測ではない)。docs/decisions.md に置き方を書いてある。
 export const WOMEN_COLS = 6;
 export const WOMEN_ROWS = 10;
+/** 入口の前後の位置。どちらの会場も、いちばん後ろの列より後ろで、ライブハウス型の後ろの壁(9.6)より手前 */
+export const GATE_Z = 9.3;
 
 export function buildVenue(kind: VenueKind): Venue {
   const mall = kind === "mall";
@@ -118,7 +123,7 @@ export function buildVenue(kind: VenueKind): Venue {
   }
   return {
     kind, stageHalfW, stageDepth, stageH, cols, rows, pitch, firstRowZ,
-    areaHalfW: (cols * pitch) / 2, upperY, spots, boxes, tickets: 300,
+    areaHalfW: (cols * pitch) / 2, upperY, spots, boxes, tickets: 300, gateX: 0, gateZ: GATE_Z,
   };
 }
 

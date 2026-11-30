@@ -2,6 +2,7 @@
 // 合否の線(数字を見る前に決めた): どの場面でも、ずれた画素が画面全体の 5% 以下、片寄り(計算−絵)が ±2.5% 以内。
 // 実行: node scripts/best-position/mismatch.mjs
 import { chromium } from "@playwright/test";
+import { standQuick } from "./enter.mjs";
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const errors = [], rows = [];
 const cases = [];
@@ -16,14 +17,11 @@ for (const c of cases) {
   await page.waitForFunction(() => window.__bp?.page);
   await page.evaluate((cond) => window.__bp.page.setCond(cond), c.cond);
   await page.getByRole("button", { name: "入場する" }).click();
-  await page.getByRole("button", { name: "とばす" }).click().catch(() => {});
   await page.waitForTimeout(300);
   const btn = page.getByRole("button", { name: c.quick });
   if (!(await btn.count())) { await page.close(); continue; }
   await btn.click();
-  await page.getByRole("button", { name: "ここに立つ" }).click();
   await page.evaluate((r) => { window.__bpAuto = { aim: true, speed: 60, zoom: 1, raise: r }; }, c.raise);
-  await page.getByRole("button", { name: "撮影をはじめる" }).click();
   await page.waitForFunction(() => window.__bp.page.phase === "result", null, { timeout: 120000 });
   await page.waitForFunction(() => window.__bp.replay);
   for (const t of [5, 40, 75]) for (const [which, zoom] of [["mine", 1], ["mine", 3], ["mine", 5], ["behind", 0]]) {

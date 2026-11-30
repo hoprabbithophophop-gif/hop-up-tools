@@ -2,6 +2,7 @@
 // 体の作りを替える前と後で同じ条件の写しを取るために使う。
 // 実行: node scripts/best-position/shotpair.mjs <名前(before/after など)>
 import { chromium } from "@playwright/test";
+import { standQuick } from "./enter.mjs";
 const label = process.argv[2] || "shot";
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const errors = [];
@@ -16,12 +17,9 @@ for (const c of cases) {
   await page.waitForFunction(() => window.__bp?.page);
   await page.evaluate((cond) => window.__bp.page.setCond(cond), c.cond);
   await page.getByRole("button", { name: "入場する" }).click();
-  await page.getByRole("button", { name: "とばす" }).click().catch(() => {});
   await page.waitForTimeout(300);
-  await page.getByRole("button", { name: c.quick }).click();
-  await page.getByRole("button", { name: "ここに立つ" }).click();
+  await standQuick(page, c.quick);
   await page.evaluate((a) => { window.__bpAuto = a; }, c.auto);
-  await page.getByRole("button", { name: "撮影をはじめる" }).click();
   await page.waitForFunction(() => window.__bp.page.phase === "result", null, { timeout: 120000 });
   await page.waitForFunction(() => window.__bp.replay);
   for (const t of c.times) {

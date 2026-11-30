@@ -4,7 +4,7 @@ import { HEAD_R, MEMBERS, MEMBER_HEIGHT, SHOULDER_DROP, TORSO_B, memberPos } fro
 import { PHONE_H, PHONE_W, bodyOfPerson } from "./sim/body";
 import { OneBody, buildCrowd, hideInCrowd } from "./crowdMesh";
 import type { Crowd } from "./crowdMesh";
-import type { Placed, Venue } from "./sim/model";
+import type { Person, Placed, Venue } from "./sim/model";
 import { ASPECT, TAN_V } from "./sim/view";
 import type { CamPose, Occ } from "./sim/view";
 
@@ -48,6 +48,8 @@ export class StageView {
   private screens: THREE.InstancedMesh | null = null;
   private dolls: { root: THREE.Group; armL: THREE.Mesh; armR: THREE.Mesh }[] = [];
   private me: { root: THREE.Group; bodies: OneBody[]; screen: THREE.Mesh } | null = null;
+  private movers = new Map<number, OneBody>();
+  private marker: THREE.Group | null = null;
   private world = new THREE.Group();
   private dummy = new THREE.Object3D();
   private zero = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -132,7 +134,12 @@ export class StageView {
     } else {
       box(-7.2, -6.9, 0, 5, -5, 10, 0x17181c);
       box(6.9, 7.2, 0, 5, -5, 10, 0x17181c);
-      box(-7.2, 7.2, 0, 5, 9.6, 9.9, 0x17181c);
+      // 後ろの壁。まん中に入口の扉の穴を空ける
+      box(-7.2, venue.gateX - 0.6, 0, 5, 9.6, 9.9, 0x17181c);
+      box(venue.gateX + 0.6, 7.2, 0, 5, 9.6, 9.9, 0x17181c);
+      box(venue.gateX - 0.6, venue.gateX + 0.6, 2.2, 5, 9.6, 9.9, 0x17181c);
+      box(venue.gateX - 0.66, venue.gateX - 0.6, 0, 2.2, 9.55, 9.95, 0x5a5d63);
+      box(venue.gateX + 0.6, venue.gateX + 0.66, 0, 2.2, 9.55, 9.95, 0x5a5d63);
       box(-7.2, 7.2, 4.8, 5, -5, 10, 0x0e0f12);
       // ステージの上の照明
       for (let i = 0; i < 6; i++) {
@@ -144,6 +151,38 @@ export class StageView {
       spot.position.set(0, venue.stageH + 3, -0.5);
       w.add(spot);
     }
+    if (mall) {
+      // 優先エリアを囲む縄。後ろの辺のまん中が入口の切れ目で、そこから後ろへ列の縄が伸びる【仮】
+      const postGeo = new THREE.CylinderGeometry(0.04, 0.06, 0.95, 10), postMat = lam(0x8d9299), ropeMat = lam(0xb03a48);
+      const post = (x: number, z: number) => { const m = new THREE.Mesh(postGeo, postMat); m.position.set(x, 0.475, z); w.add(m); };
+      const rope = (x0: number, z0: number, x1: number, z1: number) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(x1 - x0, z1 - z0), 0.04, 0.04), ropeMat);
+        m.position.set((x0 + x1) / 2, 0.86, (z0 + z1) / 2);
+        m.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+        w.add(m);
+      };
+      const xw = venue.areaHalfW + 0.3, zb = venue.gateZ, gx = venue.gateX;
+      for (const [a, b] of [[-xw, gx - 0.6], [gx + 0.6, xw]]) {
+        for (let k = 0; k <= 4; k++) post(a + ((b - a) * k) / 4, zb);
+        rope(a, zb, b, zb);
+      }
+      for (const sx of [-1, 1]) {
+        for (let k = 0; k <= 6; k++) post(sx * xw, 0.6 + ((zb - 0.6) * k) / 6);
+        rope(sx * xw, 0.6, sx * xw, zb);
+        for (let k = 0; k <= 4; k++) post(gx + sx * 0.6, zb + k * 1.4);
+        rope(gx + sx * 0.6, zb, gx + sx * 0.6, zb + 5.6);
+      }
+    }
+    // 床の押した所の印(入場で歩く時だけ出す)
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    const marker = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.21, 32), ringMat);
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.06, 20), ringMat.clone());
+    for (const m of [ring, dot]) { m.rotation.x = -Math.PI / 2; marker.add(m); }
+    dot.position.y = 0.001;
+    marker.visible = false;
+    w.add(marker);
+    this.marker = marker;
     // 人形
     this.dolls = [];
     for (let m = 0; m < MEMBERS; m++) {
@@ -178,14 +217,7 @@ export class StageView {
       w.add(root);
       this.dolls.push({ root, armL, armR });
     }
-    // 観客(配布されている人型の素材。全員ぶんを1つの形にまとめて描く)
-    this.crowd = buildCrowd(placed);
-    w.add(this.crowd.mesh);
-    // スマホ(後ろの人から見える面が光る画面)
-    this.screens = new THREE.InstancedMesh(new THREE.BoxGeometry(PHONE_W, PHONE_H, 0.012), phoneMats(), placed.length);
-    this.screens.frustumCulled = false;
-    for (let i = 0; i < placed.length; i++) this.placePhone(i, true);
-    w.add(this.screens);
+    this.setCrowd(placed);
     // 自分の体(真後ろの人の画面にだけ出す)
     const meRoot = new THREE.Group();
     const meBodies = [new OneBody("female"), new OneBody("male")];
@@ -194,6 +226,54 @@ export class StageView {
     meRoot.visible = false;
     w.add(meRoot);
     this.me = { root: meRoot, bodies: meBodies, screen: meScreen };
+  }
+
+  /** 立ち止まっている観客を組み直す(入場で人が場所に着いた時) */
+  setCrowd(placed: Placed[]) {
+    const w = this.world;
+    for (const o of [this.crowd?.mesh, this.screens]) {
+      if (!o) continue;
+      w.remove(o);
+      o.geometry.dispose();
+      for (const x of Array.isArray(o.material) ? o.material : [o.material]) x.dispose();
+    }
+    this.placed = placed;
+    this.hiddenSpot = -1;
+    // 観客(配布されている人型の素材。全員ぶんを1つの形にまとめて描く)
+    this.crowd = buildCrowd(placed);
+    w.add(this.crowd.mesh);
+    // スマホ(後ろの人から見える面が光る画面)
+    this.screens = new THREE.InstancedMesh(new THREE.BoxGeometry(PHONE_W, PHONE_H, 0.012), phoneMats(), Math.max(1, placed.length));
+    this.screens.frustumCulled = false;
+    this.screens.count = placed.length;
+    for (let i = 0; i < placed.length; i++) this.placePhone(i, true);
+    w.add(this.screens);
+  }
+
+  /** 歩いている人・並んでいる人(1人ずつ動かす)。key が同じなら同じ人 */
+  setMovers(list: { key: number; person: Person; x: number; y0: number; z: number }[]) {
+    const seen = new Set<number>();
+    for (const m of list) {
+      seen.add(m.key);
+      const body = bodyOfPerson(m.person);
+      let ob = this.movers.get(m.key);
+      if (!ob) { ob = new OneBody(body.model, true); this.movers.set(m.key, ob); this.world.add(ob.mesh); }
+      ob.update(body, m.x, m.y0, m.z);
+    }
+    for (const [k, ob] of this.movers) {
+      if (seen.has(k)) continue;
+      this.world.remove(ob.mesh);
+      ob.mesh.geometry.dispose();
+      (ob.mesh.material as THREE.Material).dispose();
+      this.movers.delete(k);
+    }
+  }
+
+  /** 床の押した所の印。null で消す */
+  setMarker(p: { x: number; y: number; z: number } | null) {
+    if (!this.marker) return;
+    this.marker.visible = !!p;
+    if (p) this.marker.position.set(p.x, p.y + 0.012, p.z);
   }
 
   private placePhone(i: number, show: boolean) {
@@ -443,6 +523,10 @@ export class StageView {
       }
     });
     this.world.clear();
+    this.movers.clear();
+    this.marker = null;
+    this.crowd = null;
+    this.screens = null;
     this.hiddenSpot = -1;
   }
 

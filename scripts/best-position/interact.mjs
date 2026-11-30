@@ -1,6 +1,7 @@
 // 手元の確認用。操作まわり(傾き・許可を断った時・指でなぞる・つまみ・半歩・連打・複数の指)を自動で確かめる。
 // 実行: node scripts/best-position/interact.mjs
 import { chromium } from "@playwright/test";
+import { standQuick } from "./enter.mjs";
 
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); console.log(`${ok ? "OK " : "NG "} ${name} ${detail}`); };
@@ -20,11 +21,8 @@ async function open(browser, mode) {
   await page.waitForFunction(() => window.__bp?.page);
   await page.evaluate(() => window.__bp.page.setCond({ seed: 5, no: 80, venue: "mall", women: false, oshi: 1, hCm: 150 }));
   await page.getByRole("button", { name: "入場する" }).click();
-  await page.getByRole("button", { name: "とばす" }).click().catch(() => {});
   await page.waitForTimeout(200);
-  await page.getByRole("button", { name: "正面の後ろ" }).click();
-  await page.getByRole("button", { name: "ここに立つ" }).click();
-  await page.getByRole("button", { name: "撮影をはじめる" }).click();
+  await standQuick(page, "正面の後ろ");
   await page.waitForFunction(() => window.__bp?.shoot?.frame(), null, { timeout: 15000 });
   return { ctx, page, errors };
 }
@@ -137,11 +135,9 @@ const browser = await chromium.launch({ args: process.env.BP_SOFT ? ["--use-angl
   // やり直し: 立ち位置だけ変えて2回目。並びは同じで、2回の点数が並ぶ
   const order1 = await page.evaluate(() => JSON.stringify(window.__bp.page.order.slice(0, 79)));
   await page.getByRole("button", { name: "同じ並びでやり直す" }).first().click();
-  await page.getByRole("button", { name: "いちばん前の空き" }).click();
+  await standQuick(page, "いちばん前の空き");
   const order2 = await page.evaluate(() => JSON.stringify(window.__bp.page.order.slice(0, 79)));
-  await page.getByRole("button", { name: "ここに立つ" }).click();
   await page.evaluate(() => { window.__bpAuto = { aim: true, speed: 40 }; });
-  await page.getByRole("button", { name: "撮影をはじめる" }).click();
   await page.waitForFunction(() => window.__bp.page.phase === "result" && window.__bp.page.attempts.length === 2, null, { timeout: 60000 });
   const rows = await page.locator("tbody tr").allInnerTexts();
   check("やり直し: 観客の並び(自分より前の番号)は同じ", order1 === order2);

@@ -1,5 +1,6 @@
 // 手元の確認用。絵と計算のずれを絵にする(白=両方、赤=計算だけ、青=絵だけ)。
 import { chromium } from "@playwright/test";
+import { standQuick } from "./enter.mjs";
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
 await page.goto("http://localhost:5199/best-position", { waitUntil: "networkidle" });
@@ -7,12 +8,9 @@ await page.waitForFunction(() => window.__bp?.page);
 const cond = JSON.parse(process.env.BP_COND || "null") || { seed: 42, no: 200, venue: "mall", women: false, oshi: 0, hCm: 170 };
 await page.evaluate(([c, w]) => { window.__bp.page.setCond(c); window.__which = w; }, [cond, process.env.BP_WHICH || "behind"]);
 await page.getByRole("button", { name: "入場する" }).click();
-await page.getByRole("button", { name: "とばす" }).click().catch(() => {});
 await page.waitForTimeout(300);
-await page.getByRole("button", { name: process.argv[2] || "正面の後ろ" }).click();
-await page.getByRole("button", { name: "ここに立つ" }).click();
+await standQuick(page, process.argv[2] || "正面の後ろ");
 await page.evaluate((r) => { window.__bpAuto = { aim: true, speed: 60, zoom: 1, raise: r }; }, +(process.env.BP_RAISE || 0.8));
-await page.getByRole("button", { name: "撮影をはじめる" }).click();
 await page.waitForFunction(() => window.__bp.page.phase === "result", null, { timeout: 120000 });
 await page.waitForFunction(() => window.__bp.replay);
 await page.evaluate(() => {

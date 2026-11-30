@@ -255,3 +255,36 @@ test("シナリオ4: ステージ横は機材と人形の重なり、上の階�
   assert.ok(size < floorSize * 0.5);
   assert.ok(canStand(upper.spot, false) && canStand(upper.spot, true));
 });
+
+test("入場: 自分の番に立てる場所へ、入口から人をすり抜けずに歩いて行ける", async () => {
+  const { walkPath } = await import("./walk.ts");
+  const { standable } = await import("./analyze.ts");
+  let checked = 0, straight = 0;
+  for (const kind of ["mall", "livehouse"] as VenueKind[]) {
+    const venue = buildVenue(kind);
+    for (const seed of [1, 42, 123456, 777]) {
+      const crowd = genCrowd(seed, venue);
+      for (const no of [2, 60, 150, 200, 290]) {
+        const pre = simulateEntry(venue, crowd, no, -1);
+        const taken = new Set(pre.placed.map((p) => p.spotId));
+        const people = pre.placed.filter((p) => venue.spots[p.spotId].zone === "floor");
+        for (const s of standable(venue, pre.freeAtTurn, false).filter((x) => x.zone === "floor")) {
+          const path = walkPath(venue, taken, { x: venue.gateX, z: venue.gateZ }, s);
+          checked++;
+          const end = path[path.length - 1];
+          assert.ok(Math.hypot(end.x - s.x, end.z - s.z) < 1e-9, "道の終わりが選んだ場所");
+          if (path.length === 2) straight++;
+          // 道のどの点も、立っている人の真上を通らない(人の中心から 0.2m 以内に入らない)
+          for (let i = 1; i < path.length; i++) {
+            const a = path[i - 1], b = path[i];
+            for (let k = 0; k <= 20; k++) {
+              const x = a.x + ((b.x - a.x) * k) / 20, z = a.z + ((b.z - a.z) * k) / 20;
+              for (const p of people) assert.ok(Math.hypot(venue.spots[p.spotId].x - x, venue.spots[p.spotId].z - z) > 0.2, `人の上を通る ${kind} ${seed} ${no}`);
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.ok(checked > 1000, `確かめた数 ${checked}`);
+});

@@ -208,8 +208,11 @@ export class OneBody {
   readonly mesh: THREE.Mesh;
   private model: ModelId;
   private pos: Float32Array;
-  constructor(model: ModelId) {
+  /** true なら観客と同じく1人ずつの色、false なら自分の体の色 */
+  private crowdColors: boolean;
+  constructor(model: ModelId, crowdColors = false) {
     this.model = model;
+    this.crowdColors = crowdColors;
     const t = tmplOf(model);
     const hairMax = Math.max(...t.hair.map((h) => h.pos.length / 3));
     this.pos = new Float32Array((t.nVert + hairMax) * 3);
@@ -225,14 +228,14 @@ export class OneBody {
     if (!body || body.model !== this.model) { this.mesh.visible = false; return; }
     this.mesh.visible = true;
     const g = this.mesh.geometry;
-    const key = `${body.hair}`;
+    const key = `${body.hair}|${body.tone}`;
     if (key !== this.drawn) {
       this.drawn = key;
       const idx = new Uint32Array(indexCount(body));
       writeIndex(body, idx, 0, 0);
       g.setIndex(new THREE.BufferAttribute(idx, 1));
       const ca = g.getAttribute("color") as THREE.BufferAttribute;
-      writeColors(body, ME_COLORS, ca.array as Uint8Array, null, 0);
+      writeColors(body, this.crowdColors ? paletteOf(body) : ME_COLORS, ca.array as Uint8Array, null, 0);
       ca.needsUpdate = true;
     }
     skin(body, x, y0, z, this.pos, 0);

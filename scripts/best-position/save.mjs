@@ -1,5 +1,6 @@
 // 手元の確認用。見返しの「動画にして保存」が最後まで進み、空でない動画ができるかを見る(等速なので90秒かかる)。
 import { chromium } from "@playwright/test";
+import { standQuick } from "./enter.mjs";
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
 const errors = [];
@@ -8,12 +9,9 @@ await page.goto("http://localhost:5199/best-position", { waitUntil: "networkidle
 await page.waitForFunction(() => window.__bp?.page);
 await page.evaluate(() => window.__bp.page.setCond({ seed: 3, no: 120, hCm: 170, oshi: 2 }));
 await page.getByRole("button", { name: "入場する" }).click();
-await page.getByRole("button", { name: "とばす" }).click().catch(() => {});
 await page.waitForTimeout(200);
-await page.getByRole("button", { name: "いちばん前の空き" }).click();
-await page.getByRole("button", { name: "ここに立つ" }).click();
+await standQuick(page, "いちばん前の空き");
 await page.evaluate(() => { window.__bpAuto = { aim: true, speed: 40, zoom: 2 }; });
-await page.getByRole("button", { name: "撮影をはじめる" }).click();
 await page.waitForFunction(() => window.__bp.page.phase === "result", null, { timeout: 60000 });
 await page.getByRole("button", { name: /動画にして保存/ }).click();
 await page.waitForTimeout(3000);

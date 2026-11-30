@@ -190,7 +190,7 @@ export function project(pose: CamPose, p: P3): { xn: number; yn: number; depth: 
   const tv = TAN_V / pose.zoom;
   return { xn: rx / (depth * tv * ASPECT), yn: uy / (depth * tv), depth };
 }
-function rayDir(pose: CamPose, xn: number, yn: number): P3 {
+export function rayDir(pose: CamPose, xn: number, yn: number): P3 {
   const sy = Math.sin(pose.yaw), cy = Math.cos(pose.yaw), sp = Math.sin(pose.pitch), cp = Math.cos(pose.pitch);
   const tv = TAN_V / pose.zoom, a = xn * tv * ASPECT, b = yn * tv;
   return { x: sy * cp + cy * a - sy * sp * b, y: sp + cp * b, z: -cy * cp + sy * a + cy * sp * b };

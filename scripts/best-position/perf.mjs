@@ -3,6 +3,7 @@
 // 実機そのものではない(実機は別に確かめる)。
 // 実行: node scripts/best-position/perf.mjs <名前> [soft]   (soft を付けると、GPU を使わない描き方で測る)
 import { chromium } from "@playwright/test";
+import { standQuick } from "./enter.mjs";
 const label = process.argv[2] || "perf", soft = process.argv[3] === "soft";
 const browser = await chromium.launch({ args: soft ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
@@ -15,10 +16,8 @@ await page.waitForFunction(() => window.__bp?.page);
 const gpu = await page.evaluate(() => { const g = document.createElement("canvas").getContext("webgl2"); const e = g.getExtension("WEBGL_debug_renderer_info"); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : "?"; });
 await page.evaluate(() => window.__bp.page.setCond({ seed: 123456, no: 200, venue: "mall", women: false, oshi: 4, hCm: 150 }));
 await page.getByRole("button", { name: "入場する" }).click();
-await page.getByRole("button", { name: "とばす" }).click().catch(() => {});
 await page.waitForTimeout(300);
-await page.getByRole("button", { name: "正面の後ろ" }).click();
-await page.getByRole("button", { name: "ここに立つ" }).click();
+await standQuick(page, "正面の後ろ");
 await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
 const meter = () => {
   window.__gaps = { n: 0, max: 0, over100: 0, over250: 0, sum: 0, last: performance.now() };
@@ -29,7 +28,6 @@ const read = () => { cancelAnimationFrame(window.__gapRaf); const g = window.__g
 // 前半は推しを追う。後半は手前の頭へ向けてピントを取られた状態(奥をぼかす描き方=2回描く)にする
 await page.evaluate(() => { window.__bpAuto = { aim: true, zoom: 1 }; });
 const t0 = Date.now();
-await page.getByRole("button", { name: "撮影をはじめる" }).click();
 await page.waitForTimeout(4000);
 await page.evaluate(meter);
 await page.waitForTimeout(40000);

@@ -5,6 +5,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "@playwright/test";
+import { standByUi } from "./enter.mjs";
 
 const lines = fs.readFileSync("public/_headers", "utf8").split(/\r?\n/);
 const headers = {};
@@ -32,11 +33,8 @@ await page.goto("http://localhost:5197/best-position", { waitUntil: "domcontentl
 await page.getByRole("button", { name: "入場する" }).waitFor({ timeout: 20000 });
 out.hookInProd = await page.evaluate(() => typeof window.__bp);
 const play = async (quick, label) => {
-  await page.getByRole("button", { name: "とばす" }).click({ timeout: 1500 }).catch(() => {});
-  await page.getByRole("button", { name: quick }).click();
-  await page.getByRole("button", { name: "ここに立つ" }).click();
+  await standByUi(page, quick);
   const t0 = Date.now();
-  await page.getByRole("button", { name: "撮影をはじめる" }).click();
   await page.waitForTimeout(8000);
   // 指でなぞる・腕を少し上げる・半歩
   const box = await page.locator("canvas").boundingBox();

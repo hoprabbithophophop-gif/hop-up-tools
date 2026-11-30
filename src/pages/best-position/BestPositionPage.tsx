@@ -3,7 +3,7 @@
 // 全部この端末の中で動かす。入力した身長などは端末の外へ出さない。
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MEMBERS, SONG_LEN, buildVenue } from "./sim/model";
-import type { Spot, VenueKind } from "./sim/model";
+import type { VenueKind } from "./sim/model";
 import { genCrowd, simulateEntry } from "./sim/crowd";
 import { findBest, heatMap, standable } from "./sim/analyze";
 import type { BestResult } from "./sim/analyze";
@@ -12,6 +12,7 @@ import type { RunSetup } from "./sim/run";
 import { MEMBER_COLORS, MEMBER_COLOR_NAMES } from "./stage3d";
 import TopMap, { heatColor, spotLabel } from "./TopMap";
 import ShootView from "./ShootView";
+import EntryView from "./EntryView";
 import type { RunRecord } from "./ShootView";
 import ReplayView from "./ReplayView";
 import { requestTilt } from "./orientation";
@@ -39,9 +40,10 @@ export default function BestPositionPage() {
     oshi: Math.floor(Math.random() * MEMBERS), hCm: 150,
   }));
   const [phase, setPhase] = useState<Phase>("setup");
+  // 同じ並びでやり直す時は、列に並ぶ所をとばして入口から始める
+  const [skipQueue, setSkipQueue] = useState(false);
+  const [entryKey, setEntryKey] = useState(0);
   const [spotId, setSpotId] = useState(-1);
-  const [confirmed, setConfirmed] = useState(false);
-  const [shown, setShown] = useState(0);
   const [tilt, setTilt] = useState<TiltPermission>("unsupported");
   const [rec, setRec] = useState<RunRecord | null>(null);
   const [best, setBest] = useState<BestResult | null>(null);
@@ -63,7 +65,6 @@ export default function BestPositionPage() {
   // 自分が立った後、最後の人までの入場
   const full = useMemo(() => (spotId >= 0 ? simulateEntry(venue, crowd, no, spotId) : null), [venue, crowd, no, spotId]);
   const selectable = useMemo(() => new Set(standable(venue, pre.freeAtTurn, cond.women).map((x) => x.id)), [pre, venue, cond.women]);
-  const extraIds = useMemo(() => crowd.extras.map((e) => e.spotId), [crowd]);
 
   // 条件が変わったら、同じ並びでの記録は別物になるので空にする
   const condKey = `${cond.seed}|${cond.venue}|${no}|${cond.women}|${cond.oshi}`;
@@ -72,58 +73,16 @@ export default function BestPositionPage() {
     if (lastKey.current !== condKey) { lastKey.current = condKey; setAttempts([]); }
   }, [condKey]);
 
-  // 入場の様子を番号順に出す
-  const preCount = pre.order.length;
-  const allCount = full ? full.order.length : preCount;
-  const targetCount = confirmed ? allCount : preCount;
-  const shownRef = useRef(0);
-  shownRef.current = shown;
-  useEffect(() => {
-    if (phase !== "entry") return;
-    let raf = 0, last = performance.now();
-    const tick = (now: number) => {
-      const dt = Math.min(0.1, (now - last) / 1000);
-      last = now;
-      const cur = shownRef.current;
-      if (cur >= targetCount) { if (cur > targetCount) setShown(targetCount); return; }
-      const next = Math.min(targetCount, cur + Math.max(1, Math.round(dt * 90)));
-      shownRef.current = next;
-      setShown(next);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [phase, targetCount]);
-
-  const occupied = useMemo(() => {
-    const set = new Set<number>(extraIds);
-    const order = full && confirmed ? full.order : pre.order;
-    for (let i = 0; i < Math.min(shown, order.length); i++) if (order[i].spotId !== spotId) set.add(order[i].spotId);
-    return set;
-  }, [extraIds, full, confirmed, pre, shown, spotId]);
-
-  // 入場の図で、人の点をその人の推しの衣装の色にする(推しの立ち位置側に寄っていく様子が見える)
-  const tint = useMemo(() => {
-    const m = new Map<number, string>();
-    const order = full && confirmed ? full.order : pre.order;
-    for (const o of order) if (o.no !== no) m.set(o.spotId, MEMBER_COLORS[crowd.people[o.no - 1].oshi]);
-    for (const e of crowd.extras) m.set(e.spotId, MEMBER_COLORS[e.person.oshi]);
-    return m;
-  }, [full, confirmed, pre, crowd, no]);
-
   const setup: RunSetup | null = useMemo(() => {
     if (!full || spotId < 0) return null;
     return { venue, placed: full.placed, spot: venue.spots[spotId], h: cond.hCm / 100, oshi: cond.oshi };
   }, [full, spotId, venue, cond.hCm, cond.oshi]);
 
-  const enter = () => { setSpotId(-1); setConfirmed(false); setShown(0); setRec(null); setPhase("entry"); };
-  const retry = () => { setConfirmed(false); setShown(preCount); setRec(null); setPhase("entry"); };
-  const start = async () => {
-    // 傾きの許可は、指で押したこの処理の中で求める(iPhone の決まり)
-    const p = await requestTilt();
-    setTilt(p);
-    setPhase("shoot");
-  };
+  // 傾きの許可は、指で押した処理の中で求める(iPhone の決まり)。入場から使うので「入場する」で求める
+  const askTilt = async () => { const p = await requestTilt(); setTilt(p); };
+  const enter = async () => { setSpotId(-1); setRec(null); setSkipQueue(false); setEntryKey((k) => k + 1); await askTilt(); setPhase("entry"); };
+  const retry = () => { setSpotId(-1); setRec(null); setSkipQueue(true); setEntryKey((k) => k + 1); setPhase("entry"); };
+  const decide = (id: number) => { setSpotId(id); setPhase("shoot"); };
 
   const onDone = (r: RunRecord) => {
     setRec(r);
@@ -156,43 +115,21 @@ export default function BestPositionPage() {
     window.__bp = {
       ...(window.__bp || {}),
       page: {
-        cond, phase, spotId, shown, attempts, best, rec: rec && { sum: rec.state.sum, kneeTotal: rec.state.kneeTotal, behindSum: rec.state.behindSum, behindBlockedByMe: rec.state.behindBlockedByMe, ticks: rec.ticks },
+        cond, phase, spotId, attempts, best, rec: rec && { sum: rec.state.sum, kneeTotal: rec.state.kneeTotal, behindSum: rec.state.behindSum, behindBlockedByMe: rec.state.behindBlockedByMe, ticks: rec.ticks },
         heat: heat && Array.from(heat),
         setCond: (c: Partial<Cond>) => setCond((x) => ({ ...x, ...c })),
-        setShown, setSpotId,
         selectable: Array.from(selectable),
-        order: (full && confirmed ? full.order : pre.order),
+        order: full ? full.order : pre.order,
         spots: venue.spots,
       },
     };
   });
 
-  const quick = (kind: "back" | "front" | "side" | "upper") => {
-    const list = Array.from(selectable).map((id) => venue.spots[id]);
-    const fl = list.filter((s) => s.zone === "floor");
-    let s: Spot | undefined;
-    if (kind === "back") s = fl.sort((a, b) => (b.row - a.row) * 2 + Math.abs(a.x) - Math.abs(b.x))[0];
-    else if (kind === "front") s = fl.sort((a, b) => (a.row - b.row) * 2 + Math.abs(a.x) - Math.abs(b.x))[0];
-    else s = list.filter((x) => x.zone === kind).sort((a, b) => Math.abs(a.x) + Math.abs(a.z + 0.5) - Math.abs(b.x) - Math.abs(b.z + 0.5))[0];
-    if (s) { setSpotId(s.id); setConfirmed(false); }
-  };
-  const nudge = (dx: number, dz: number) => {
-    const cur = venue.spots[spotId];
-    if (!cur) return;
-    let bestS: Spot | null = null, bd = Infinity;
-    for (const id of selectable) {
-      const s = venue.spots[id];
-      const along = (s.x - cur.x) * dx + (s.z - cur.z) * dz;
-      if (along < 0.2) continue;
-      const across = Math.abs((s.x - cur.x) * dz) + Math.abs((s.z - cur.z) * dx);
-      const d = along + across * 2 + (s.zone !== cur.zone ? 3 : 0);
-      if (d < bd) { bd = d; bestS = s; }
-    }
-    if (bestS) { setSpotId(bestS.id); setConfirmed(false); }
-  };
-
   if (phase === "shoot" && setup) {
     return <ShootView setup={setup} tilt={tilt} onDone={onDone} onCancel={retry} />;
+  }
+  if (phase === "entry") {
+    return <EntryView key={entryKey} venue={venue} no={no} pre={pre} selectable={selectable} h={cond.hCm / 100} oshi={cond.oshi} tilt={tilt} skipQueue={skipQueue} onDecide={decide} onCancel={() => setPhase("setup")} />;
   }
 
   const last = attempts[attempts.length - 1];
@@ -270,54 +207,6 @@ export default function BestPositionPage() {
             <div style={{ marginTop: "2.4rem" }}>
               <button type="button" style={mainBtn} onClick={enter}>入場する</button>
             </div>
-          </section>
-        )}
-
-        {phase === "entry" && (
-          <section aria-label="入場">
-            <p className="font-bold" style={{ marginTop: "1.6rem", fontSize: 16 }} role="status">
-              {shown < preCount ? `入場中 ${pre.order[Math.max(0, shown - 1)]?.no ?? 1}番まで` : !confirmed ? `${no}番、あなたの番。空いている場所から立ち位置を選ぶ` : shown < allCount ? "後ろの番号が入場中" : "入場が終わりました"}
-            </p>
-            <div style={{ marginTop: 8 }}>
-              <TopMap venue={venue} occupied={occupied} selectable={shown >= preCount && !confirmed ? selectable : undefined} selected={spotId >= 0 ? spotId : undefined}
-                onPick={shown >= preCount && !confirmed ? (id) => setSpotId(id) : undefined} tint={tint} memberColors={MEMBER_COLORS} oshi={cond.oshi} label="上から見た会場図" />
-            </div>
-            <p className="text-xs text-secondary" style={{ marginTop: 4 }}>ステージの上の印 = 人形の立ち位置(白い枠が推し) / 色のついた四角 = 人がいる場所(色はその人の推し) / 白い枠 = 選べる空き / 黒 = 自分</p>
-            {shown < preCount && <button type="button" style={{ ...subBtn, marginTop: 12 }} onClick={() => setShown(preCount)}>とばす</button>}
-            {shown >= preCount && !confirmed && (
-              <>
-                <div className="flex flex-wrap" style={{ gap: 4, marginTop: 12 }}>
-                  <button type="button" style={subBtn} onClick={() => quick("front")}>いちばん前の空き</button>
-                  <button type="button" style={subBtn} onClick={() => quick("back")}>正面の後ろ</button>
-                  {venue.kind === "mall" && <button type="button" style={subBtn} onClick={() => quick("side")}>ステージ横</button>}
-                  {venue.kind === "mall" && <button type="button" style={subBtn} onClick={() => quick("upper")}>上の階</button>}
-                </div>
-                {spotId >= 0 && (
-                  <div className="flex items-center flex-wrap" style={{ gap: 4, marginTop: 8 }}>
-                    <span className="text-sm" style={{ marginRight: 8 }}>{spotLabel(venue, venue.spots[spotId])}</span>
-                    <button type="button" style={{ ...subBtn, width: 48 }} aria-label="左の空きへ" onClick={() => nudge(-1, 0)}>←</button>
-                    <button type="button" style={{ ...subBtn, width: 48 }} aria-label="前の空きへ" onClick={() => nudge(0, -1)}>↑</button>
-                    <button type="button" style={{ ...subBtn, width: 48 }} aria-label="後ろの空きへ" onClick={() => nudge(0, 1)}>↓</button>
-                    <button type="button" style={{ ...subBtn, width: 48 }} aria-label="右の空きへ" onClick={() => nudge(1, 0)}>→</button>
-                  </div>
-                )}
-                <div style={fieldGap}>
-                  <p className={label}>身長</p>
-                  {hStepper}
-                </div>
-                <div style={{ marginTop: "1.6rem" }}>
-                  <button type="button" style={{ ...mainBtn, opacity: spotId >= 0 ? 1 : 0.4 }} disabled={spotId < 0} onClick={() => setConfirmed(true)}>ここに立つ</button>
-                </div>
-              </>
-            )}
-            {confirmed && (
-              <div style={{ marginTop: "1.6rem" }}>
-                <p className="text-sm">{spotLabel(venue, venue.spots[spotId])} / {cond.hCm}cm / {MEMBER_COLOR_NAMES[cond.oshi]}の衣装の人形を撮る / 1曲 {SONG_LEN}秒</p>
-                <button type="button" style={{ ...mainBtn, marginTop: 12 }} onClick={start}>撮影をはじめる</button>
-                <button type="button" style={{ ...subBtn, marginTop: 8 }} onClick={() => { setConfirmed(false); setShown(preCount); }}>立ち位置を選び直す</button>
-              </div>
-            )}
-            <button type="button" style={{ ...subBtn, marginTop: 24 }} onClick={() => setPhase("setup")}>条件を変える</button>
           </section>
         )}
 
