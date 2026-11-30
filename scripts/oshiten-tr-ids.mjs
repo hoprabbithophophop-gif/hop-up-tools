@@ -14,7 +14,7 @@ const langs = [], ids = new Set(), keys = new Set();
 for (const f of fs.readdirSync(langDir).filter((x) => x.endsWith(".js")).sort()) {
   const sb = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(langDir, f), "utf8"), sb);
   const d = sb.window.__DICT; langs.push(f.replace(/\.js$/, ""));
-  for (const k of Object.keys(d)) if (k !== "__re") { keys.add(k); ids.add(trId(k)); }
+  for (const k of Object.keys(d)) if (k !== "__re" && k !== "__tm") { keys.add(k); ids.add(trId(k)); }
   for (const [re] of d.__re || []) { keys.add(re); ids.add(trId(re)); }
 }
 // 違う見出しが同じ印になったら、どちらの行か分からなくなるので止める

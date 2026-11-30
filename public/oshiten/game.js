@@ -8,7 +8,7 @@ const LANG=window.__LANG||'ja',DICT=(LANG!=='ja'&&window.__DICT)||null,DRE=DICT&
 const TRSEEN=new Map(),TRUI=new Set(['訳がおかしい所を知らせる','おかしいと思った行を押すと 知らせます。書いた文や名前は送りません','知らせました']),trSeen=(id,ja,v)=>{if(!TRUI.has(id)&&!TRSEEN.has(id)&&TRSEEN.size<400)TRSEEN.set(id,{ja,v})};
 const tr=s=>{if(!DICT||s==null)return s;const k=String(s);if(k!=='__re'&&Object.prototype.hasOwnProperty.call(DICT,k)){trSeen(k,k,DICT[k]);return DICT[k]}for(const [re,to] of DRE){const m=k.match(re);if(m){const v=typeof to==='function'?to(m,tr):k.replace(re,to);trSeen(re.source,k,v);return v}}return s};
 // 画面に置かれた字と読み上げ用の名前を見張って、表にある文なら訳に替える（入力欄に打った字は触らない）
-function trInit(){if(!DICT)return;{const box=document.getElementById('tbtn');if(box&&DICT.__title){const p=document.createElement('p');p.id='ttr';const a=document.createElement('b');a.textContent=DICT.__title;p.appendChild(a);if(DICT.__note){const n=document.createElement('small');n.textContent=DICT.__note;p.appendChild(n)}box.insertBefore(p,box.firstChild)}}const AT=['aria-label','placeholder','aria-valuetext'];
+function trInit(){if(!DICT)return;{const box=document.getElementById('tbtn');if(box&&DICT.__title){const p=document.createElement('p');p.id='ttr';if(!DICT.__tm){const a=document.createElement('b');a.textContent=DICT.__title;p.appendChild(a)}if(DICT.__note){const n=document.createElement('small');n.textContent=DICT.__note;p.appendChild(n)}box.insertBefore(p,box.firstChild)}}const AT=['aria-label','placeholder','aria-valuetext'];
   const txt=n=>{const v=n.nodeValue;if(!v||n.__tr===v)return;const k=v.trim();if(!k)return;const t=tr(k);if(t!==k){const nv=v.replace(k,()=>t);n.__tr=nv;n.nodeValue=nv}};
   const el=e=>{if(!e.getAttribute)return;for(const a of AT){const v=e.getAttribute(a);if(v){const k=v.trim(),t=tr(k);if(t!==k)e.setAttribute(a,t)}}};
   const walk=r=>{if(r.nodeType===3){txt(r);return}if(r.nodeType!==1)return;const g=r.tagName;if(g==='SCRIPT'||g==='STYLE')return;el(r);if(g==='TEXTAREA')return;for(const c of r.childNodes)walk(c)};
@@ -416,9 +416,21 @@ const oB=(p,s=1.9)=>{p=p-1;return p*p*((s+1)*p+s)+1};
 const sm=p=>p*p*(3-2*p);
 const oE=p=>p===0||p===1?p:Math.pow(2,-9*p)*Math.sin((p*10-.75)*(2*Math.PI)/3)+1;
 const END=15;
-function fill(id,txt){const el=$(id);[...txt].forEach(c=>{const s=document.createElement('span');s.textContent=c;el.appendChild(s)});return [...el.children]}
-const L1=fill('#l1','推しに'), L2=fill('#l2','転生'), L4=fill('#l4','したので、'),
-      L5=fill('#l5','ヲタク知識で'), L6=fill('#l6','お見送り会'), L8=fill('#l8','を乗り切る');
+const SEG=window.Intl&&Intl.Segmenter?new Intl.Segmenter(LANG,{granularity:'grapheme'}):null;/* 1字ずつ切る。タイ語の上下の記号は字から離さない */
+const chars=t=>SEG?[...SEG.segment(t)].map(x=>x.segment):(t.match(/[\s\S][\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]*/g)||[]);
+function fill(id,txt){const el=$(id);chars(txt).forEach(c=>{const s=document.createElement('span');s.textContent=c===' '?'\u00A0':c;/* 1字ずつの箱だと 空白が消えるので 消えない空白にする */el.appendChild(s)});return [...el.children]}
+const TT=DICT&&DICT.__tm;/* 題名を訳の言葉で動かす時の 段ごとの字（8段。順番と動きは日本語と同じ） */
+if(TT){const st=$('#tstage');st.classList.add('tmx');st.style.setProperty('--tmf',TT.font);st.style.setProperty('--tmw',TT.w||900);const pl=$('#pill'),mi=$('#mai');pl.__tr=1;mi.__tr=1;pl.textContent=TT.l[2];mi.textContent=TT.l[6]}
+const L1=fill('#l1',TT?TT.l[0]:'推しに'), L2=fill('#l2',TT?TT.l[1]:'転生'), L4=fill('#l4',TT?TT.l[3]:'したので、'),
+      L5=fill('#l5',TT?TT.l[4]:'ヲタク知識で'), L6=fill('#l6',TT?TT.l[5]:'お見送り会'), L8=fill('#l8',TT?TT.l[7]:'を乗り切る');
+/* 訳の段が絵の幅(390)からはみ出す時は、その段だけ字を小さくする */
+const LNS=['#l1','#l2','#l4','#l5','#l6','#l8'].map(id=>{const e=$(id);return [e,parseFloat(getComputedStyle(e).fontSize)]});
+/* 1・2段目は 右上の設定のボタンと顔を出す人に かからない所（右端290）まで。ほかは右端370まで */
+const DG=$('#digits'),MI=$('#mai'),DG0=parseFloat(getComputedStyle(DG).fontSize),MI0=parseFloat(getComputedStyle(MI).fontSize);
+function fitLn(){if(!TT)return;LNS.forEach(([e,f0])=>{e.style.fontSize=f0+'px';const cs=getComputedStyle(e),side=e.id==='l8'?parseFloat(cs.right):parseFloat(cs.left),mx=(e.id==='l1'||e.id==='l2'?290:370)-side,w=[...e.children].reduce((t,c)=>t+c.offsetWidth,0);/* 動きの途中の位置は数えず 字そのものの幅で測る */if(w>mx)e.style.fontSize=Math.floor(f0*mx/w)+'px'});
+  /* 7段目: 300 と単位を合わせた幅が収まらない時は 先に単位の字を小さくし（元の0.6倍まで）、それでも入らない時だけ 300 も同じ割合で小さくする（300 の幅は 日本語の画面で測った 字の大きさの1.92倍） */
+  DG.style.fontSize=DG0+'px';MI.style.fontSize=MI0+'px';const mx7=370-22,room=mx7-DG0*1.92-6,mw=MI.offsetWidth;let mf=MI0;if(mw>room)mf=Math.max(Math.floor(MI0*.6),Math.floor(MI0*room/mw));MI.style.fontSize=mf+'px';const w7=DG0*1.92+6+mw*mf/MI0;if(w7>mx7){const k=mx7/w7;DG.style.fontSize=Math.floor(DG0*k)+'px';MI.style.fontSize=Math.floor(mf*k)+'px'}}
+if(TT&&document.fonts){fitLn();document.fonts.load(`${TT.w||900} 60px ${TT.font}`,TT.l.join('')).then(fitLn,()=>{});document.fonts.ready.then(fitLn)}
 const rnd=(i,k)=>{const x=Math.sin(i*127.1+k*311.7)*43758.5453;return x-Math.floor(x)};
 const cols=['var(--magenta)','var(--lavender)','var(--cyan)','var(--lemon)'];
 const stripes=$('#stripes');
@@ -489,7 +501,7 @@ let t0=null, raf=0, onEnd=null, ended=false;
 function fit(){const app=$('#app'),w=app.clientWidth,h=app.clientHeight,ttr=document.getElementById('ttr'),bh=190+(ttr?ttr.offsetHeight+8:0);/* ほかの言葉の時は 題名の下の訳の分だけ 題名の絵を小さくして 重ならないようにする *//* 【設定 2026-11-29】題名の画面の箱が 推しの色だけになって 46px 低くなった分、題名を大きく出せる */const s=Math.min((w-92)/390,(h-bh)/664);const box=$('#fitbox');const T=((h-bh)-664*s)/2-78*s;box.style.width=390*s+'px';box.style.height=780*s+'px';box.style.marginLeft=-195*s+'px';box.style.top=T+'px';$('#fit').style.transform=`scale(${s})`;
   const X=u=>w/2+(u-195)*s,Y=v=>T+v*s,bt=h-bh;
   // [中心x, 上端y, 幅] を画面の寸法で決めて、絵の座標に直す。文字の裏・色えらびの板の裏から顔を出す
-  const P=[[Math.min(w-46,X(215)+62),Y(52),108],[Math.max(46,X(26)-54),Y(196),100],[Math.max(48,X(30)-58),Y(380),110],[Math.min(w-44,X(352)+52),Y(452),96],[Math.max(46,X(84)-56),Y(604),104]];
+  const P=[TT?[Math.min(w-46,X(290)+58),Y(112),100]:[Math.min(w-46,X(215)+62),Y(52),108],/* 訳の題名は1段目が長いので 右上の人は 2段目の右へ */[Math.max(46,X(26)-54),Y(196),100],[Math.max(48,X(30)-58),Y(380),110],[Math.min(w-44,X(352)+52),Y(452),96],[Math.max(46,X(84)-56),Y(604),104]];
   [...document.querySelectorAll('#scat i')].forEach((el,k)=>{const p=P[k];if(!p)return;const ww=p[2]/s;el.style.width=ww+'px';el.style.height=ww*136/126+'px';el.style.left=((p[0]-w/2)/s+195-ww/2)+'px';el.style.top=((p[1]-T)/s)+'px'})}
 window.__placeScat=()=>fit();
 addEventListener('resize',fit);
@@ -1036,11 +1048,13 @@ function drawClip(c,P,faces,t){const W=720,H=1280,mc=getComputedStyle(document.d
     c.save();c.globalAlpha=.16;c.fillStyle='#fff';const off=(t*140)%120;for(let x=-H;x<W+H;x+=120){c.beginPath();c.moveTo(x+off,0);c.lineTo(x+off+50,0);c.lineTo(x+off+50-H*.6,H);c.lineTo(x+off-H*.6,H);c.closePath();c.fill()}c.restore();
     c.fillStyle=cream;c.beginPath();c.moveTo(0,1010);c.quadraticCurveTo(W/2,960,W,1010);c.lineTo(W,H);c.lineTo(0,H);c.fill();
     cf.forEach((f,i)=>{if(!f)return;const sp=190,x=((i*sp-t*150)%(cf.length*sp)+cf.length*sp)%(cf.length*sp)-90,hop=Math.max(0,Math.sin(t*9+i*1.7))*16;c.drawImage(f,x-110,1290-314-hop,220,314)});
-    const L=[['推しに転生',112,F1],['（一時的）',58,F1],['したので、ヲタク知識で',48,F1],['お見送り会300枚を',62,F1],['乗り切る',118,F1]],Y=[230,350,440,540,680];
-    L.forEach(([s,fs,ff],i)=>{const ti=t-.1-i*.17,p=spr(ti*1.15);if(ti<=0)return;c.save();c.translate(W/2+(i%2?1:-1)*(1-cl01(ti*3.2))*260,Y[i]);c.rotate((i%2?.05:-.05)*(1-cl01(ti*3)));c.scale(p,p);c.font=`${fs}px ${ff}`;stk(c,s,0,0,{fill:i===0||i===4?'#fff':cream,line:ink,lw:fs*.16,sh:mcD,sx:fs*.05,sy:fs*.07});c.restore()});
+    /* 訳の言葉で題名を動かす時は その言葉の5行（__tm.v）を同じ大きさ・同じ動きで出す。幅660を超える行だけ字を小さくする */
+    const TM=DICT&&DICT.__tm,TW=TM?(TM.w||900)+' ':'';
+    const L=TM?TM.v.map((s,i)=>[s,[112,58,48,62,118][i],TM.font]):[['推しに転生',112,F1],['（一時的）',58,F1],['したので、ヲタク知識で',48,F1],['お見送り会300枚を',62,F1],['乗り切る',118,F1]],Y=[230,350,440,540,680];
+    L.forEach(([s,fs,ff],i)=>{const ti=t-.1-i*.17,p=spr(ti*1.15);if(ti<=0)return;c.save();c.translate(W/2+(i%2?1:-1)*(1-cl01(ti*3.2))*260,Y[i]);c.rotate((i%2?.05:-.05)*(1-cl01(ti*3)));c.scale(p,p);let f2=fs;c.font=`${TW}${f2}px ${ff}`;if(TM){const mw=c.measureText(s).width;if(mw>660){f2=Math.floor(fs*660/mw);c.font=`${TW}${f2}px ${ff}`}}stk(c,s,0,0,{fill:i===0||i===4?'#fff':cream,line:ink,lw:f2*.16,sh:mcD,sx:f2*.05,sy:f2*.07});c.restore()});
     const hu=spr(t-1.25,6,10),wv=Math.sin(t*13)*.22;if(t>1.25){drawHand(c,105,H+30-hu*250,2.4,-.2+wv,mc,0);drawHand(c,W-105,H+30-hu*250,2.4,.2-wv,mc,1)}
     // 訳の言葉の時は 題名の下に訳を添える（題名の絵は日本語のまま）。下から上がる両手より手前に描く
-    if(DICT&&DICT.__title){const a=cl01((t-1)/.4);if(a>0){c.save();c.globalAlpha=a;c.font=`900 34px ${FT}`;wrapT(c,DICT.__title,620).slice(0,3).forEach((l,i)=>stk(c,l,W/2,790+i*48,{fill:'#fff',line:ink,lw:7}));c.restore()}}
+    if(DICT&&DICT.__title&&!DICT.__tm){const a=cl01((t-1)/.4);if(a>0){c.save();c.globalAlpha=a;c.font=`900 34px ${FT}`;wrapT(c,DICT.__title,620).slice(0,3).forEach((l,i)=>stk(c,l,W/2,790+i*48,{fill:'#fff',line:ink,lw:7}));c.restore()}}
   }else if(t<tEnd){// ---- 名場面: 何人目か・その人の一言・判子
     const k=Math.floor((t-P.T0)/P.SC),x=P.hl[k],lt=t-P.T0-k*P.SC,fc=faces[k];
     c.fillStyle=cream;c.fillRect(-20,-20,W+40,H+40);
@@ -1069,7 +1083,7 @@ function drawClip(c,P,faces,t){const W=720,H=1280,mc=getComputedStyle(document.d
       c.scale(pl,pl);c.font=`200px ${F1}`;stk(c,String(cnt),0,-6,{fill:'#fff',line:ink,lw:16,sh:mcD,sx:7,sy:10});if(DICT){c.font=`900 50px ${FT}`;stk(c,String(tr('点')),0,118,{fill:'#fff',line:ink,lw:10})}else{c.font=`54px ${F1}`;stk(c,'点',0,118,{fill:'#fff',line:ink,lw:10})}c.restore();
     if(done)confetti(c,W/2,650,lt-1.9,501,['#fff',mcL,'#F2C83A',ink],60);
     {const p=spr(lt-2.1,7,13);if(lt>2.1){c.save();c.translate(W/2,960);c.scale(p,p);c.font=`900 44px ${DICT?FT:F2}`;stk(c,`${tr('見送った人数')} ${P.N}`,0,0,{fill:'#fff',line:ink,lw:9});c.restore()}}
-    {const a=cl01((lt-2.6)/.4);if(a>0){c.globalAlpha=a;c.font=`34px ${F1}`;stk(c,'推しに転生（一時的）したので、',W/2,130+(1-a)*20,{fill:'#fff',line:ink,lw:7});stk(c,'ヲタク知識でお見送り会300枚を乗り切る',W/2,182+(1-a)*20,{fill:'#fff',line:ink,lw:7});c.globalAlpha=1}}
+    {const a=cl01((lt-2.6)/.4);if(a>0){c.globalAlpha=a;if(DICT&&DICT.__title){/* 訳の言葉の時は 締めの題名を訳だけにする（2行に収まるまで字を小さくする） */let fs=34,tl;for(;;){c.font=`900 ${fs}px ${FT}`;tl=wrapT(c,DICT.__title,660);if(tl.length<=2||fs<=24)break;fs-=2}tl.slice(0,3).forEach((l,i)=>stk(c,l,W/2,130+i*(fs+18)+(1-a)*20,{fill:'#fff',line:ink,lw:7}))}else{c.font=`34px ${F1}`;stk(c,'推しに転生（一時的）したので、',W/2,130+(1-a)*20,{fill:'#fff',line:ink,lw:7});stk(c,'ヲタク知識でお見送り会300枚を乗り切る',W/2,182+(1-a)*20,{fill:'#fff',line:ink,lw:7})}c.globalAlpha=1}}
   }
   // 場面の切り替えの幕
   const bounds=[P.T0];for(let k=1;k<=nh;k++)bounds.push(P.T0+P.SC*k);bounds.forEach((b,i)=>{const u=(t-(b-.28))/.28;wipe(c,u,i%2?mc:ink,i%2?ink:mc)});
@@ -1079,7 +1093,7 @@ async function makeClip(){const tok=++CLIP.tok,cv=$('#shcv'),st=$('#shst');CLIP.
   const types=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm'];
   const mt=window.MediaRecorder&&cv.captureStream?types.find(x=>MediaRecorder.isTypeSupported(x)):null;
   const P=clipPlan();const c=cv.getContext('2d');
-  try{await Promise.all([document.fonts.load('54px "Dela Gothic One"','推しに転生（一時的）したので、ヲタク知識でお見送り会300枚を乗り切る人目点0123456789'),document.fonts.load('900 40px "Zen Kaku Gothic New"',P.lead+P.hl.map(x=>x.say+hlName(x)).join('')+'見送った人数0123456789'),...(DICT&&window.__FAM?[document.fonts.load(`900 40px ${window.__FAM}`,[DICT.__title,tr(P.lead),tr('点'),tr('見送った人数'),...P.hl.map(x=>String(tr(x.say||''))+String(tr(hlName(x))))].join('')),document.fonts.load(`700 34px ${window.__FAM}`,P.hl.map(x=>String(tr(x.say||''))).join(''))]:[])])}catch(e){}
+  try{await Promise.all([...(DICT&&DICT.__tm?[document.fonts.load(`${DICT.__tm.w||900} 60px ${DICT.__tm.font}`,DICT.__tm.v.join(''))]:[]),document.fonts.load('54px "Dela Gothic One"','推しに転生（一時的）したので、ヲタク知識でお見送り会300枚を乗り切る人目点0123456789'),document.fonts.load('900 40px "Zen Kaku Gothic New"',P.lead+P.hl.map(x=>x.say+hlName(x)).join('')+'見送った人数0123456789'),...(DICT&&window.__FAM?[document.fonts.load(`900 40px ${window.__FAM}`,[DICT.__title,tr(P.lead),tr('点'),tr('見送った人数'),...P.hl.map(x=>String(tr(x.say||''))+String(tr(hlName(x))))].join('')),document.fonts.load(`700 34px ${window.__FAM}`,P.hl.map(x=>String(tr(x.say||''))).join(''))]:[])])}catch(e){}
   const faces=await Promise.all([...P.hl.map(x=>faceImg(x.p)),...P.crowd.map(faceImg)]);if(tok!==CLIP.tok)return;CLIP.P=P;CLIP.faces=faces;
   const loop=t0=>new Promise(res=>{const f=now=>{if(tok!==CLIP.tok)return res(false);if(document.hidden)return res(false);const t=(now-t0)/1000;drawClip(c,P,faces,Math.min(t,P.T));if(t<P.T)requestAnimationFrame(f);else res(true)};requestAnimationFrame(f)});
   if(!mt){st.textContent='この端末では動画をつくれません';st.hidden=false;for(;;){if(!await loop(performance.now()))return}}

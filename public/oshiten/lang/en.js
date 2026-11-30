@@ -82,6 +82,9 @@ window.__DICT = {
   '列のみんなに 手を振ってあげて！': 'Wave to everyone in line!',
   // ---- 題名の下に添える訳と、訳についての断り書き（日本語の題名の絵はそのまま残す）
   '__title': 'Temporarily reborn as my oshi, I\'ll survive a 300-person send-off event on otaku knowledge',
+  // 題名の画面で 題名そのものを英語で動かす時の8段と、動画の幕開けの5行。12月1日 Muse に切り方を見てもらった（大文字は OSHI だけ）
+  '__tm': { font: '"Dela Gothic One",sans-serif', w: 400, l: ['Reborn as my', 'OSHI', '(for now)', 'so with my', 'otaku smarts', 'at the send-off', 'fans', "I'll survive!"],
+    v: ['Reborn as my OSHI', '(for now)', 'so with my otaku smarts', 'at the send-off, 300 fans', "I'll survive!"] },
   '__note': 'Auto-translated, so there may be mistakes. Thank you for understanding. If something looks off, you can report it on the results screen.',
   // ---- 話し手の名前
   'スタッフ': 'Staff',

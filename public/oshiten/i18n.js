@@ -7,7 +7,7 @@
   // ページの言葉の札（読み上げや字の形の選び方に使われる）
   var TAG = { th: 'th', ko: 'ko', tw: 'zh-TW', en: 'en' };
   // その言葉の字が入った書体（英語は日本語の書体に字があるので足さない）
-  var FONT = { th: 'Noto+Sans+Thai:wght@500;700;900', ko: 'Noto+Sans+KR:wght@500;700;900', tw: 'Noto+Sans+TC:wght@500;700;900' };
+  var FONT = { th: 'Noto+Sans+Thai:wght@500;700;900&family=Kanit:wght@900', ko: 'Noto+Sans+KR:wght@500;700;900&family=Black+Han+Sans', tw: 'Noto+Sans+TC:wght@500;700;900' };
   var FAM = { th: '"Noto Sans Thai"', ko: '"Noto Sans KR"', tw: '"Noto Sans TC"' };
   // 台湾は 漢字の形を台湾の形にしたいので、その書体を日本語の書体より先に使う
   var FIRST = { tw: true };
