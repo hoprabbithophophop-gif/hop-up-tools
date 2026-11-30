@@ -312,7 +312,9 @@ export default function EntryView({ venue, no, pre, selectable, h, oshi, women, 
   const sub = { height: 56, fontSize: 15, fontWeight: 700, background: "rgba(0,0,0,0.6)", color: "#fff", border: "1px solid rgba(255,255,255,0.6)", borderRadius: 14, touchAction: "manipulation" as const };
   const small = { height: 44, padding: "0 12px", fontSize: 14, fontWeight: 700, background: "rgba(0,0,0,0.6)", color: "#fff", borderRadius: 999, touchAction: "manipulation" as const };
   const lastNo = entered > 0 ? pre.order[Math.min(entered, pre.order.length) - 1]?.no ?? 0 : 0;
-  const hint = noDraw ? "この端末では会場の絵を出せません" : message || (stage === "queue" ? "前の人が入るのを見ながら、番を待つ" : walking ? "歩いている" : standing ? "" : women ? "床を押すと、そこまで歩く(女性限定エリアは左前の床の色が違う所)" : "床を押すと、そこまで歩く");
+  // 女性限定エリアを選んでも、エリアが満員なら一般の空きに立つので、エリアの案内は出さない
+  const womenOpen = women && Array.from(selectable).some((id) => venue.spots[id].women);
+  const hint = noDraw ? "この端末では会場の絵を出せません" : message || (stage === "queue" ? "前の人が入るのを見ながら、番を待つ" : walking ? "歩いている" : standing ? "" : womenOpen ? "床を押すと、そこまで歩く(女性限定エリアは左前の床の色が違う所)" : "床を押すと、そこまで歩く");
 
   return (
     <div className="fixed inset-0 flex items-center justify-center" style={{ background: "#000", zIndex: 50, touchAction: "none", overscrollBehavior: "none" }}>
