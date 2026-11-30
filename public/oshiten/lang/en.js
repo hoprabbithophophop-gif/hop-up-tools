@@ -321,6 +321,8 @@ window.__DICT = {
   '訳がおかしい所を知らせる': 'Report a bad translation',
   'おかしいと思った行を押すと 知らせます。書いた文や名前は送りません': 'Tap a line that looks wrong to report it. Your text and name are not sent',
   '知らせました': 'Reported',
+  // 名場面の動画の「○人目」。[番号の上に置く言葉, 番号の右に置く言葉]（1st・2nd・3rd・4th…）
+  '__nth': function (n) { var t = n % 100, u = n % 10; return ['', (t > 10 && t < 14) ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th']; },
   // ---- 数字や ほかの言葉が入る文（左は正規表現。右は置き換えの文、または組み立てる関数。関数は m＝当たった部分の並び、t＝訳す関数 を受け取る）
   __re: [
     ['^(\\d+)枚で はじめる$', 'Start with $1 people'],

@@ -1020,13 +1020,14 @@ function wipe(c,u,a,b){if(u<=0||u>=2)return;const W=720,H=1280,k=320,S=W+k+20;le
   const band=(p,q,col)=>{c.fillStyle=col;c.beginPath();c.moveTo(p+k,0);c.lineTo(q+k,0);c.lineTo(q,H);c.lineTo(p,H);c.closePath();c.fill()};
   band(x0,x1,a);if(u<1)band(x1-26,x1,b);else band(x0,x0+26,b)}
 // 吹き出しの文: 1行に収まるなら字を少し小さくしてでも1行、無理なら行の長さをそろえて折る
+function sayFs(c,sl,F2){if(sl.length===1){for(let fs=50;fs>=40;fs-=2){c.font=`900 ${fs}px ${F2}`;if(c.measureText(sl[0]).width<=560)return fs}}return 46}
 function sayLines(c,t,F2){for(let fs=50;fs>=40;fs-=2){c.font=`900 ${fs}px ${F2}`;if(c.measureText(t).width<=560)return[t]}
   c.font=`900 46px ${F2}`;const ch=[...t],n=Math.ceil(c.measureText(t).width/540),per=Math.ceil(ch.length/n),out=[];for(let i=0;i<ch.length;i+=per)out.push(ch.slice(i,i+per).join(''));return out}
 function clipPlan(){const hl=pickHL(G.hl||[]);const T0=2.7,SC=3.3,TE=4.4;
   const seq=G.run.seq,used=new Set(hl.map(x=>x.p)),crowd=[];for(let k=0;k<seq.length&&crowd.length<8;k+=Math.max(1,Math.floor(seq.length/9))){const p=seq[k].per.p;if(!used.has(p)&&!seq[k].per.mc){used.add(p);crowd.push(p)}}
   return{hl,crowd,T0,SC,TE,T:T0+SC*hl.length+TE,score:score(),lead:G.busted?'今日は 最後まで隠し通せなかった':'バレずに 最後までやりきった',N:G.run.N}}
 function drawClip(c,P,faces,t){const W=720,H=1280,mc=getComputedStyle(document.documentElement).getPropertyValue('--mc').trim()||'#E84C7A';
-  const ink='#2B2540',cream='#F6F0E8',mcL=mixc(mc,'#ffffff',.72),mcD=mixc(mc,'#2B2540',.45),F1='"Dela Gothic One","Zen Kaku Gothic New",sans-serif',F2='"Zen Kaku Gothic New","Hiragino Sans",sans-serif';
+  const ink='#2B2540',cream='#F6F0E8',mcL=mixc(mc,'#ffffff',.72),mcD=mixc(mc,'#2B2540',.45),F1='"Dela Gothic One","Zen Kaku Gothic New",sans-serif',F2='"Zen Kaku Gothic New","Hiragino Sans",sans-serif',FT=(window.__FAM?window.__FAM+',':'')+F2;/* FT＝訳を描く書体（訳の言葉の時だけ使う） */
   const nh=P.hl.length,cf=faces.slice(nh),tEnd=P.T0+P.SC*nh;c.save();c.textAlign='center';c.textBaseline='middle';
   // 揺れ（判子を押した瞬間）
   const sc=t>=P.T0&&t<tEnd?(t-P.T0)%P.SC:-1;if(sc>1.62&&sc<1.95){const d=(1.95-sc)/.33*12;c.translate((hsh(t*60)-.5)*d,(hsh(t*60+3)-.5)*d)}
@@ -1038,33 +1039,36 @@ function drawClip(c,P,faces,t){const W=720,H=1280,mc=getComputedStyle(document.d
     const L=[['推しに転生',112,F1],['（一時的）',58,F1],['したので、ヲタク知識で',48,F1],['お見送り会300枚を',62,F1],['乗り切る',118,F1]],Y=[230,350,440,540,680];
     L.forEach(([s,fs,ff],i)=>{const ti=t-.1-i*.17,p=spr(ti*1.15);if(ti<=0)return;c.save();c.translate(W/2+(i%2?1:-1)*(1-cl01(ti*3.2))*260,Y[i]);c.rotate((i%2?.05:-.05)*(1-cl01(ti*3)));c.scale(p,p);c.font=`${fs}px ${ff}`;stk(c,s,0,0,{fill:i===0||i===4?'#fff':cream,line:ink,lw:fs*.16,sh:mcD,sx:fs*.05,sy:fs*.07});c.restore()});
     const hu=spr(t-1.25,6,10),wv=Math.sin(t*13)*.22;if(t>1.25){drawHand(c,105,H+30-hu*250,2.4,-.2+wv,mc,0);drawHand(c,W-105,H+30-hu*250,2.4,.2-wv,mc,1)}
+    // 訳の言葉の時は 題名の下に訳を添える（題名の絵は日本語のまま）。下から上がる両手より手前に描く
+    if(DICT&&DICT.__title){const a=cl01((t-1)/.4);if(a>0){c.save();c.globalAlpha=a;c.font=`900 34px ${FT}`;wrapT(c,DICT.__title,620).slice(0,3).forEach((l,i)=>stk(c,l,W/2,790+i*48,{fill:'#fff',line:ink,lw:7}));c.restore()}}
   }else if(t<tEnd){// ---- 名場面: 何人目か・その人の一言・判子
     const k=Math.floor((t-P.T0)/P.SC),x=P.hl[k],lt=t-P.T0-k*P.SC,fc=faces[k];
     c.fillStyle=cream;c.fillRect(-20,-20,W+40,H+40);
     const st=lt-1.5;rays(c,W/2,760,1100,18,lt*.18,mcL,.55+(st>0?.45*Math.exp(-st*3):0));
     // 背景の大きな番号（奥でゆっくり流れる）
-    {const ep=eo(lt/.55);c.save();c.globalAlpha=.95;c.font=`250px ${F1}`;const ns=String(x.seq),nw=c.measureText(ns).width;c.translate(W/2-40+(1-ep)*320-lt*10,175);c.lineJoin='round';c.lineWidth=7;c.strokeStyle=mc;c.strokeText(ns,0,0);c.font=`64px ${F1}`;stk(c,'人目',nw/2+70,48,{fill:ink});c.restore()}
+    {const ep=eo(lt/.55);c.save();c.globalAlpha=.95;c.font=`250px ${F1}`;const ns=String(x.seq),nw=c.measureText(ns).width;c.translate(W/2-40+(1-ep)*320-lt*10,175);c.lineJoin='round';c.lineWidth=7;c.strokeStyle=mc;c.strokeText(ns,0,0);if(DICT&&DICT.__nth){const q=DICT.__nth(x.seq);c.font=`900 56px ${FT}`;if(q[0]){c.save();c.font=`900 48px ${FT}`;c.textAlign='left';stk(c,q[0],-nw/2+10,-120,{fill:ink});c.restore()}if(q[1]){c.textAlign='left';stk(c,q[1],nw/2+20,48,{fill:ink})}c.textAlign='center'}else{c.font=`64px ${F1}`;stk(c,'人目',nw/2+70,48,{fill:ink})}c.restore()}
     // 本人：右から弾んで入り、手を振られて跳ねる
     if(fc){const ent=spr(lt*1.05,6,11),hop=lt>.95&&lt<1.35?Math.sin((lt-.95)/.4*Math.PI)*60:0,sq=1+.07*Math.sin(lt*20)*Math.exp(-lt*5)+(lt>1.35&&lt<1.6?.05*Math.sin((lt-1.35)/.25*Math.PI):0);
       const fw=500,fh=714,bx=W/2+(1-ent)*W*.9,by=H-90-hop+Math.max(0,160-(x.p.h||165))/180*fh*-.9;c.save();c.translate(bx,by);c.scale(1/sq,sq);c.drawImage(fc,-fw/2,-fh,fw,fh);c.restore()}
     // 推しの両手
     {const hu=spr(lt-.55,6,10),wv=Math.sin(lt*14)*.24,dn=lt>2.7?eo((lt-2.7)/.3):0;if(lt>.55){drawHand(c,95,H+40-hu*300+dn*300,2.3,.18+wv,mc,0);drawHand(c,W-95,H+40-hu*300+dn*300,2.3,-.18-wv,mc,1)}}
     // ひとことの吹き出し（文字は一文字ずつ）
-    {const bp=spr(lt-.4,8,15);if(lt>.4){const sl=sayLines(c,x.say||'',F2),bh=sl.length*66+60,by=290,cx=W/2;c.save();c.translate(cx,by+bh+30);c.scale(bp,bp);c.translate(-cx,-(by+bh+30));
+    {const bp=spr(lt-.4,8,15);if(lt>.4){const o0=x.say||'',v0=DICT?String(tr(o0)):o0,only=v0!==o0&&o0.startsWith('（'),sl=only?[]:sayLines(c,o0,F2);c.font=`700 ${only?44:34}px ${FT}`;const tl=v0!==o0?wrapT(c,v0,560).slice(0,4):[],th=only?62:46,bh=sl.length*66+tl.length*th+(sl.length&&tl.length?16:0)+60,by=290,cx=W/2;c.save();c.translate(cx,by+bh+30);c.scale(bp,bp);c.translate(-cx,-(by+bh+30));
       c.fillStyle='rgba(43,37,64,.18)';rrect(c,cx-310+8,by+10,620,bh,40);c.fill();c.fillStyle='#fff';rrect(c,cx-310,by,620,bh,40);c.fill();c.beginPath();c.moveTo(cx-30,by+bh-2);c.lineTo(cx+8,by+bh+40);c.lineTo(cx+34,by+bh-2);c.closePath();c.fill();
-      let n=Math.floor((lt-.5)*24),i0=0;c.fillStyle=ink;sl.forEach((l,i)=>{const ch=[...l],m=Math.max(0,Math.min(ch.length,n-i0));i0+=ch.length;const full=c.measureText(l).width;c.textAlign='left';c.fillText(ch.slice(0,m).join(''),cx-full/2,by+62+i*66)});c.textAlign='center';c.restore()}}
+      let n=Math.floor((lt-.5)*24),i0=0;c.fillStyle=ink;if(sl.length)c.font=`900 ${sayFs(c,sl,F2)}px ${F2}`;sl.forEach((l,i)=>{const ch=[...l],m=Math.max(0,Math.min(ch.length,n-i0));i0+=ch.length;const full=c.measureText(l).width;c.textAlign='left';c.fillText(ch.slice(0,m).join(''),cx-full/2,by+62+i*66)});
+      /* 訳: 日本語が出きってから 続けて出す。日本語より少し小さく 薄い色 */if(tl.length){c.font=`700 ${only?44:34}px ${FT}`;c.fillStyle=only?ink:'#5F5873';const y0=by+(sl.length?62+sl.length*66-12:62);tl.forEach((l,i)=>{const ch=[...l],m=Math.max(0,Math.min(ch.length,n-i0));i0+=ch.length;const full=c.measureText(l).width;c.textAlign='left';c.fillText(ch.slice(0,m).join(''),cx-full/2,y0+i*th)})}c.textAlign='center';c.restore()}}
     // 判子：上から叩きつけて 紙吹雪
-    if(st>0){const s=1+1.5*Math.pow(Math.max(0,1-st/.13),2)-.06*Math.sin(cl01((st-.13)/.25)*Math.PI);c.save();c.translate(W/2,1035);c.rotate(-.06);c.scale(s,s);c.globalAlpha=cl01(st/.08);c.font=`900 44px ${F2}`;const lb=hlName(x);let lw=c.measureText(lb).width+86;if(lw>684){c.font=`900 ${Math.floor(44*598/(lw-86))}px ${F2}`;lw=c.measureText(lb).width+86}
+    if(st>0){const s=1+1.5*Math.pow(Math.max(0,1-st/.13),2)-.06*Math.sin(cl01((st-.13)/.25)*Math.PI);c.save();c.translate(W/2,1035);c.rotate(-.06);c.scale(s,s);c.globalAlpha=cl01(st/.08);const SF=DICT?FT:F2;c.font=`900 44px ${SF}`;const lb=String(tr(hlName(x)));let lw=c.measureText(lb).width+86;if(lw>684){c.font=`900 ${Math.floor(44*598/(lw-86))}px ${SF}`;lw=c.measureText(lb).width+86}
       c.fillStyle=mcD;rrect(c,-lw/2+6,-50+9,lw,100,50);c.fill();c.fillStyle=mc;rrect(c,-lw/2,-50,lw,100,50);c.fill();c.strokeStyle='#fff';c.lineWidth=5;rrect(c,-lw/2+10,-40,lw-20,80,40);c.stroke();c.fillStyle='#fff';c.fillText(lb,0,3);c.restore();
       confetti(c,W/2,1035,st-.12,k*97+11,[mc,'#fff',mcL,'#F2C83A'],46)}
   }else{// ---- 結果: 点数が輪とともに上がる
     const lt=t-tEnd;c.fillStyle=mc;c.fillRect(-20,-20,W+40,H+40);rays(c,W/2,640,1300,22,lt*.12,'#fff',.12);
-    {const p=spr(lt-.15,7,13);c.save();c.translate(W/2,300);c.scale(p,p);c.font=`900 50px ${F2}`;stk(c,P.lead,0,0,{fill:'#fff',line:ink,lw:10,sh:mcD});c.restore()}
+    {const p=spr(lt-.15,7,13);c.save();c.translate(W/2,300);c.scale(p,p);{const ld=String(tr(P.lead)),LF=DICT?FT:F2;let fs=50;c.font=`900 ${fs}px ${LF}`;while(fs>30&&c.measureText(ld).width>660){fs-=2;c.font=`900 ${fs}px ${LF}`}stk(c,ld,0,0,{fill:'#fff',line:ink,lw:10,sh:mcD})}c.restore()}
     const up=eo((lt-.4)/1.5),cnt=Math.round(P.score*up),done=lt>1.9,pl=done?1+.12*Math.exp(-(lt-1.9)*5)*Math.cos((lt-1.9)*18):1;
     c.save();c.translate(W/2,650);c.lineCap='round';c.lineWidth=30;c.strokeStyle='rgba(255,255,255,.3)';c.beginPath();c.arc(0,0,205,0,7);c.stroke();c.strokeStyle='#fff';c.beginPath();c.arc(0,0,205,-Math.PI/2,-Math.PI/2+Math.PI*2*P.score/100*up);c.stroke();
-      c.scale(pl,pl);c.font=`200px ${F1}`;stk(c,String(cnt),0,-6,{fill:'#fff',line:ink,lw:16,sh:mcD,sx:7,sy:10});c.font=`54px ${F1}`;stk(c,'点',0,118,{fill:'#fff',line:ink,lw:10});c.restore();
+      c.scale(pl,pl);c.font=`200px ${F1}`;stk(c,String(cnt),0,-6,{fill:'#fff',line:ink,lw:16,sh:mcD,sx:7,sy:10});if(DICT){c.font=`900 50px ${FT}`;stk(c,String(tr('点')),0,118,{fill:'#fff',line:ink,lw:10})}else{c.font=`54px ${F1}`;stk(c,'点',0,118,{fill:'#fff',line:ink,lw:10})}c.restore();
     if(done)confetti(c,W/2,650,lt-1.9,501,['#fff',mcL,'#F2C83A',ink],60);
-    {const p=spr(lt-2.1,7,13);if(lt>2.1){c.save();c.translate(W/2,960);c.scale(p,p);c.font=`900 44px ${F2}`;stk(c,`見送った人数 ${P.N}`,0,0,{fill:'#fff',line:ink,lw:9});c.restore()}}
+    {const p=spr(lt-2.1,7,13);if(lt>2.1){c.save();c.translate(W/2,960);c.scale(p,p);c.font=`900 44px ${DICT?FT:F2}`;stk(c,`${tr('見送った人数')} ${P.N}`,0,0,{fill:'#fff',line:ink,lw:9});c.restore()}}
     {const a=cl01((lt-2.6)/.4);if(a>0){c.globalAlpha=a;c.font=`34px ${F1}`;stk(c,'推しに転生（一時的）したので、',W/2,130+(1-a)*20,{fill:'#fff',line:ink,lw:7});stk(c,'ヲタク知識でお見送り会300枚を乗り切る',W/2,182+(1-a)*20,{fill:'#fff',line:ink,lw:7});c.globalAlpha=1}}
   }
   // 場面の切り替えの幕
@@ -1075,7 +1079,7 @@ async function makeClip(){const tok=++CLIP.tok,cv=$('#shcv'),st=$('#shst');CLIP.
   const types=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm'];
   const mt=window.MediaRecorder&&cv.captureStream?types.find(x=>MediaRecorder.isTypeSupported(x)):null;
   const P=clipPlan();const c=cv.getContext('2d');
-  try{await Promise.all([document.fonts.load('54px "Dela Gothic One"','推しに転生（一時的）したので、ヲタク知識でお見送り会300枚を乗り切る人目点0123456789'),document.fonts.load('900 40px "Zen Kaku Gothic New"',P.lead+P.hl.map(x=>x.say+hlName(x)).join('')+'見送った人数0123456789')])}catch(e){}
+  try{await Promise.all([document.fonts.load('54px "Dela Gothic One"','推しに転生（一時的）したので、ヲタク知識でお見送り会300枚を乗り切る人目点0123456789'),document.fonts.load('900 40px "Zen Kaku Gothic New"',P.lead+P.hl.map(x=>x.say+hlName(x)).join('')+'見送った人数0123456789'),...(DICT&&window.__FAM?[document.fonts.load(`900 40px ${window.__FAM}`,[DICT.__title,tr(P.lead),tr('点'),tr('見送った人数'),...P.hl.map(x=>String(tr(x.say||''))+String(tr(hlName(x))))].join('')),document.fonts.load(`700 34px ${window.__FAM}`,P.hl.map(x=>String(tr(x.say||''))).join(''))]:[])])}catch(e){}
   const faces=await Promise.all([...P.hl.map(x=>faceImg(x.p)),...P.crowd.map(faceImg)]);if(tok!==CLIP.tok)return;CLIP.P=P;CLIP.faces=faces;
   const loop=t0=>new Promise(res=>{const f=now=>{if(tok!==CLIP.tok)return res(false);if(document.hidden)return res(false);const t=(now-t0)/1000;drawClip(c,P,faces,Math.min(t,P.T));if(t<P.T)requestAnimationFrame(f);else res(true)};requestAnimationFrame(f)});
   if(!mt){st.textContent='この端末では動画をつくれません';st.hidden=false;for(;;){if(!await loop(performance.now()))return}}

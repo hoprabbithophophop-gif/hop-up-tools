@@ -27,6 +27,8 @@
   try { saved = localStorage.getItem(KEY); } catch (e) { }
   if (q && ALL.indexOf(q) >= 0) l = q; else if (saved && ALL.indexOf(saved) >= 0) l = saved; else l = auto();
   window.__LANG = l;
+  // 名場面の動画（キャンバス）で訳を描く時の書体。英語は日本語の書体のまま
+  window.__FAM = ({ th: '"Noto Sans Thai"', ko: '"Noto Sans KR"', tw: '"Noto Sans TC"' })[l] || '';
   // 題名の画面の切り替え（#langsel）。選んだら端末に残し、住所の ?lang を外して開き直す（訳の表は最初に読み込むため）
   document.addEventListener('DOMContentLoaded', function () {
     var sel = document.getElementById('langsel'); if (!sel) return; sel.value = l;
