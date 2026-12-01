@@ -33,9 +33,9 @@ export interface RunSetup {
 
 /** カメラ(スマホ)の高さ。床から */
 export function camHeight(h: number, raise: number): number {
-  const low = h - 0.28, mid = h + 0.12, top = h * 1.17 + 0.04;
+  // ふつうの構え(DEFAULT_RAISE)は顔の前(目の少し下)。上げると頭の上へ、下げると胸の前へ
+  const low = h - 0.32, mid = h - 0.06, top = h * 1.17 + 0.04;
   if (raise < KNEE_ZONE) return low - KNEE_DROP;
-  // ふつうの構え(DEFAULT_RAISE)で、スマホが頭のすぐ上に来る
   if (raise <= DEFAULT_RAISE) return low + ((mid - low) * (raise - KNEE_ZONE)) / (DEFAULT_RAISE - KNEE_ZONE);
   return mid + ((top - mid) * (raise - DEFAULT_RAISE)) / (1 - DEFAULT_RAISE);
 }

@@ -155,8 +155,10 @@ test("シナリオ3: 撮り方の代償と、後ろの人への影響", () => {
   };
   const setup = makeSetup("mall", 3, 120, 170, 2, pick);
   assert.ok(someoneBehind(setup), "後ろに人がいる場所で確かめる");
-  // 寄ると前の頭が画面から外れる(手前3mの観客が画面に占める割合が減る)
-  const cam = camPos(setup, DEFAULT_RAISE, 0), t = 10;
+  // 寄ると前の頭が画面から外れる(手前3mの観客が画面に占める割合が減る)。
+  // ふつうの構えは顔の前(2026-12-01 Hop)なので、頭の間から覗く形になる。頭越しに構えた時(腕を高め)で見る
+  const UP = 0.85;
+  const cam = camPos(setup, UP, 0), t = 10;
   const a = aimAt(cam, oshiPoints(setup.venue, setup.oshi, t).body[2]);
   const occs = crowdOccs(setup.placed, t);
   const cover = (zoom: number) => coverBy({ ...cam, yaw: a.yaw, pitch: a.pitch, zoom }, occs, -1, 1, -1, 1, 18, 32, 3);
@@ -166,7 +168,7 @@ test("シナリオ3: 撮り方の代償と、後ろの人への影響", () => {
   let r3 = 0, r5 = 0;
   for (let seed = 1; seed <= 10; seed++) {
     const su = makeSetup("mall", seed, 120, 170, 2, pick);
-    const c2 = camPos(su, DEFAULT_RAISE, 0);
+    const c2 = camPos(su, UP, 0);
     const a2 = aimAt(c2, oshiPoints(su.venue, su.oshi, t).body[2]);
     const o2 = crowdOccs(su.placed, t);
     const cv = (zoom: number) => coverBy({ ...c2, yaw: a2.yaw, pitch: a2.pitch, zoom }, o2, -1, 1, -1, 1, 18, 32, 3);
@@ -226,7 +228,8 @@ test("シナリオ4: ステージ横は機材と人形の重なり、上の階�
   let boxHit = 0, dollHit = 0;
   for (const oshi of [0, 2, 5]) {
     const side = makeSetup("mall", 2, 150, 150, oshi, (v, c) => simulateEntry(v, c, 150, -1).freeAtTurn.map((i) => v.spots[i]).filter((s) => s.zone === "side" && s.x < 0)[0]);
-    const r = play(side, {});
+    // 顔の前の構えでは前の人の頭でほぼ隠れるので、頭越しに構えた時(腕を高め・上げすぎの手前)で見る
+    const r = play(side, { raise: 0.85 });
     boxHit += r.byBox; dollHit += r.byDoll;
     console.log(`ステージ横(推し${oshi}): 機材に隠れた点 ${r.byBox} / ほかの人形に隠れた点 ${r.byDoll} / 観客の頭 ${r.byHead}`);
   }

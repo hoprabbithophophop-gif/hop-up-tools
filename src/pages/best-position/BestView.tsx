@@ -27,11 +27,34 @@ export default function BestView({ venue, crowd, no, mine, minePlaced, best, h, 
         const canvas = document.createElement("canvas");
         const view = new StageView(canvas);
         view.resize(W, H);
+        // 描いた直後に、絵の土台から色を読み出して、ふつうの絵(2D)へ写してから画像にする。
+        // (iPhone の Safari では、WebGL の絵をそのまま画像にすると空になることがあるため)
+        const gl = view.renderer.getContext();
+        const pw = canvas.width, ph = canvas.height;
+        const px = new Uint8Array(pw * ph * 4);
+        const flat = document.createElement("canvas");
+        flat.width = pw; flat.height = ph;
+        const g = flat.getContext("2d");
+        if (!g) throw new Error("2d");
         const shot = (placed: Placed[], pose: typeof m.pose) => {
           view.setScene(venue, placed, oshi);
           view.clearAll();
           view.render(m.t, pose, { focusNear: 0, grain: 0 }, { x: 0, y: 0, w: W, h: H });
-          return canvas.toDataURL("image/png");
+          if (gl.isContextLost()) throw new Error("lost");
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.readPixels(0, 0, pw, ph, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          // 読み出した色は下から上の順なので、上下を入れ替えて置く。全部同じ色なら描けていない
+          const img = g.createImageData(pw, ph);
+          let diff = 0;
+          for (let y = 0; y < ph; y++) {
+            const src = (ph - 1 - y) * pw * 4;
+            img.data.set(px.subarray(src, src + pw * 4), y * pw * 4);
+          }
+          for (let i = 4; i < px.length; i += 4 * 97) if (px[i] !== px[0] || px[i + 1] !== px[1] || px[i + 2] !== px[2]) { diff++; if (diff > 20) break; }
+          for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
+          if (diff <= 20) throw new Error("blank");
+          g.putImageData(img, 0, 0);
+          return flat.toDataURL("image/jpeg", 0.85);
         };
         const b = shot(bestPlaced, m.pose);
         const a = same ? b : shot(minePlaced, poseAt(venue, mine, h, oshi, DEFAULT_RAISE, 0, m.t));
