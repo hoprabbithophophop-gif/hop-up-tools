@@ -17,7 +17,7 @@ export default function PrivacyPage() {
     <div style={{ background: "#f8f9fa", minHeight: "100vh" }}><div style={s.wrap}>
       <Link to="/" style={s.back}>← ホームに戻る</Link>
       <div style={s.header}>プライバシーポリシー</div>
-      <div style={s.updated}>最終更新日: 2026年12月1日</div>
+      <div style={s.updated}>最終更新日: 2026年12月2日</div>
 
       <p style={s.p}>
         hop-up-tools（以下「本サービス」）は、hop_rabbit（以下「運営者」）が提供するHello! Project ファン向けWebツール集です。
@@ -93,9 +93,9 @@ export default function PrivacyPage() {
         クロスワードの問題を削除すると、答え・回の記録・ランキング・通報の記録・シェア画像もあわせて削除されます。お問い合わせフォームから送られた通報の内容は残ります。通報により非表示になった問題も、作成者が削除するまで保存されます（シェア画像は非表示になった時点で削除します）。ランキングの記録の削除を希望される場合は、お問い合わせフォームからご連絡ください。
       </p>
       <p style={s.p}>
-        推し転では、結果の画面が表示されたことと、その時の設定をふつうから変えていたかどうか（お見送り会で言うひとことを入れていたか、剥がし・動きを「ふつう」より下げていたか、お見送りする人数を300枚以外にしていたか）、動画の共有・動画の保存・Xへの投稿・Threadsへの投稿のボタンと「このツールを応援する」のリンクが押されたことを、一部の場合についてだけサーバーに送り、日ごとの回数として保存します。
+        推し転では、ページを開いたこと、お見送り会が始まったこと、練習を終えたこと、お見送りする列の半分まで進んだこと、結果の画面が表示されたことと、その時の設定をふつうから変えていたかどうか（お見送り会で言うひとことを入れていたか、剥がし・動きを「ふつう」より下げていたか、お見送りする人数を300枚以外にしていたか）、動画の共有・動画の保存・Xへの投稿・Threadsへの投稿のボタンと「このツールを応援する」のリンクが押されたことを、一部の場合についてだけサーバーに送り、日ごとの回数として保存します。
         入力したひとことの中身や、設定で選んだ数字そのものは送りません。
-        ページを開くたびに、およそ千回に1回の割合で対象になります。保存するのは、日付・どの操作か・数える割合・回数だけです。どなたの操作かを見分ける情報は、本サービスでは保存しません。
+        ページを開くたびに、およそ十回に1回の割合で対象になります。保存するのは、日付・どの操作か・数える割合・回数だけです。どなたの操作かを見分ける情報は、本サービスでは保存しません。
         数えた回数は、遊ばれ方を知り、推し転を良くするためだけに使います。
       </p>
       <p style={s.p}>
@@ -170,10 +170,12 @@ export default function PrivacyPage() {
       <p style={s.p}>
         本サービスでは、Google LLC が提供する広告配信サービス「Google AdSense」を導入しています。
         広告が表示されていない場合も、Google との通信やCookieの使用が行われる場合があります。
-        Google AdSenseは、ユーザーの興味・関心に基づく広告を表示するためにCookieを使用する場合があります。
+        Google を含む第三者配信事業者は、Cookie を使用して、ユーザーが本サービスや他のウェブサイトに過去にアクセスした際の情報に基づいて広告を配信します。
+        Google が広告 Cookie を使用することにより、Google およびそのパートナーは、本サービスや他のサイトへのアクセス情報に基づいて、ユーザーに適切な広告を表示できます。
       </p>
       <ul style={s.ul}>
         <li>Googleによる広告Cookieの使用を無効にするには、<a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer" style={s.link}>広告設定ページ</a>をご利用ください。</li>
+        <li>また、<a href="https://www.aboutads.info/" target="_blank" rel="noopener noreferrer" style={s.link}>www.aboutads.info</a> にアクセスすれば、第三者配信事業者の Cookie 使用によるパーソナライズド広告配信を無効にできます。</li>
         <li>広告Cookieの詳細は<a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer" style={s.link}>Googleのポリシーと規約</a>をご確認ください。</li>
       </ul>
 

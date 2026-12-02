@@ -368,9 +368,11 @@ const $=s=>document.querySelector(s);
 let PAUSED=false,PLIST=[],WL=null;
 const sleep=ms=>new Promise(r=>{let left=ms,t=performance.now();const tick=()=>{if(PAUSED){t=performance.now();setTimeout(tick,150);return}const n=performance.now();left-=n-t;t=n;if(left<=0)r();else setTimeout(tick,Math.min(left,150))};setTimeout(tick,Math.min(ms,150))});
 function phr(el,t){el.textContent='';const o=String(t||''),v=String(tr(o)||''),two=false;/* 【2026-12-01 Hop「訳だけにして」】ヲタクのセリフも、ほかの言葉では訳だけを出す（前は日本語＋下に訳の2段）。2段の作りは残してある */const a=(two?o:v).split(' ');a.forEach((w,i)=>{const s=document.createElement('span');s.className='ph';s.textContent=w;if(two&&s.firstChild)s.firstChild.__tr=w;el.appendChild(s);if(i<a.length-1)el.appendChild(document.createTextNode(' '))});if(two){const x=document.createElement('span');x.className='trl';x.textContent=v;el.appendChild(x)}}
-// 数える：結果ページが出た・共有や保存のボタンと「このツールを応援する」が押された回数を、受付係（/api/oshiten-count）に知らせる。知らせるのは CNT_RATE 人に1人だけ（開いた時にくじで決める。受付係の1日の枠を使い切らないため。人が減ったら数字を小さくする。使える数字は 1・10・100・1000・10000 だけで、受付係と棚も同じ並び）。数字を変える時は、同じ日にプライバシーポリシーの「およそ千回に1回」と最終更新日も直す。送るのは「何が」と「割合」だけ。返事は待たず、届かなくても遊びは止めない
-const CNT_RATE=1000,CNT_ON=Math.random()<1/CNT_RATE;
+// 数える：結果ページが出た・共有や保存のボタンと「このツールを応援する」が押された回数を、受付係（/api/oshiten-count）に知らせる。知らせるのは CNT_RATE 人に1人だけ（開いた時にくじで決める。受付係の1日の枠を使い切らないため。人が減ったら数字を小さくする。使える数字は 1・10・100・1000・10000 だけで、受付係と棚も同じ並び）。数字を変える時は、同じ日にプライバシーポリシーの「およそ十回に1回」と最終更新日も直す。送るのは「何が」と「割合」だけ。返事は待たず、届かなくても遊びは止めない
+const CNT_RATE=10,CNT_ON=Math.random()<1/CNT_RATE;
 function cnt(e){if(!CNT_ON)return;try{const u='/api/oshiten-count',b=JSON.stringify({e,r:CNT_RATE});let ok=false;try{ok=!!(navigator.sendBeacon&&navigator.sendBeacon(u,new Blob([b],{type:'application/json'})))}catch(_){}if(!ok)fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:b,keepalive:true}).catch(()=>{})}catch(_){}}
+// どこでやめたかを見るため、途中の節目も数える（Hop 2026-12-02）：open＝ページを開いた／start＝お見送り会が始まった（次のお見送り会へ も含む）／tut＝練習を終えた／half＝列の半分まで来た。result との差が、その間でやめた回
+cnt('open');
 // 訳がおかしい所を知らせる（訳の言葉の時だけ）。押した行の「言葉と行の印」だけを、くじ無し（割合1）で受付係へ送る。文や名前は送らない。押したことは端末に残さない。1回の読み込みで送れるのは30行まで
 // 行の印は 見出しの日本語から作る短い印（FNV-1a）。表の並びを変えても同じ行は同じ印になる。受付係は 表にある印だけを数える（scripts/oshiten-tr-ids.mjs で作る一覧）
 const trId=s=>{let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(36)};let TRSENT=0;
@@ -955,16 +957,16 @@ async function runGame(total,o={}){const id=++runId;CLIP.tok++;SPEED=(window.__s
   const seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0;
   let run0,ready;if(PRE&&PRE.total===total){run0=PRE.run;ready=PRE.ready;PRE=null}else{run0=buildRun(total,seed);Q.ppl.clear();Q.spr.clear();setLine(run0,-1);ready=Promise.all(run0.seq.map(x=>sprite(x.per)))}
   G={id,seed,total,hl:[],guided:o.skipIntro&&G&&G.guided?{...G.guided}:{},rev:[],run:run0,i:0,sus:0,susMax:0,log:[],recent:[],streak:0,mcSeen:0,st:{good:0,neutral:0,mismatch:0,pass:0,pushed:0,omai:0,omaiTotal:0,mcHit:0,mcTotal:0,acHit:0,acTotal:0,flowTap:0,flowMiss:0,flowTotal:0,repeatHit:0,repeatTotal:0,engTotal:0}};
-  window.__G=G;FLOW.length=0;awake(true);histPush();G.tut=!o.skipIntro&&(window.__tut!=null?!!window.__tut:!store.get('oshiten_tut'))?1:0;setBtn(G.tut?'s':null);store.set('oshiten_seen','1');
+  window.__G=G;cnt('start');FLOW.length=0;awake(true);histPush();G.tut=!o.skipIntro&&(window.__tut!=null?!!window.__tut:!store.get('oshiten_tut'))?1:0;setBtn(G.tut?'s':null);store.set('oshiten_seen','1');
   setLine(run0,-1);queueOn($('#qcv'));
   show('main');stage().querySelectorAll('.fan').forEach(e=>e.remove());bubbleOff();inner('');memo('');$('#cards').classList.remove('show');$('#over').className='';$("#wave .hint").classList.toggle("show",!!o.skipIntro);clkStart(o.skipIntro?50:30);
   // 開いたらすぐ列。事情は最初の数人のあいだ、心の声として流す【仮：どの行を残すか】
     if(!o.skipIntro){await doOpen(id);if(id!==runId)return;$('#wave .hint').classList.add('show');await Promise.race([ready,sleep(2500)]);await sleep(1200/SPEED)}
   else{Q.cheerOK=true;await clkAt(60);Q.cheerOK=false;setExtra();if(id!==runId)return;goSignal();await Promise.race([ready,sleep(2500)]);await sleep(1200/SPEED)}
   if(id!==runId)return;
-  if(G.tut){await tutorial(id);if(id!==runId)return}
+  if(G.tut){await tutorial(id);if(id!==runId)return;cnt('tut')}
   const run=G.run;let lateSaid=false;const gap=gapMaker(seed),pend=new Set();const clear=()=>Promise.all([...pend]);
-  for(let i=0;i<run.N;i++){if(id!==runId)return;const g=run.seq[i];
+  for(let i=0;i<run.N;i++){if(id!==runId)return;const g=run.seq[i];if(i===(run.N>>1))cnt('half');
     if(i===run.breakAt){await clear();if(id!==runId)return;G.i=i;calmReseat();await doBreak();if(id!==runId)return}
     if(i===run.break2At){await clear();if(id!==runId)return;G.i=i;calmReseat();await doBreak2();if(id!==runId)return}
     if(i===run.kidsAt){await clear();if(id!==runId)return;G.i=i;calmReseat();await doKids();if(id!==runId)return}

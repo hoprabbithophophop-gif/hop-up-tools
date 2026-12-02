@@ -27,7 +27,8 @@ const PROD_HOST = "hop-up-tools.pages.dev";
 /** 数える物。絞る時はここから行を消す（画面が送ってきても数えなくなる） */
 // line・slow・calm・num＝結果の画面まで来た回のうち、設定をふつうから変えていた回（ひとこと入り／剥がしを下げた／動きを下げた／人数が300以外）。
 // 変えていたかどうかだけを数える。ひとことの中身や設定の数字は受け取らない
-const EVENTS = new Set(["result", "share", "save", "x", "threads", "ofuse", "line", "slow", "calm", "num"]);
+// open・start・tut・half＝どこでやめたかを見る節目（開いた／始まった／練習を終えた／列の半分。Hop 2026-12-02）
+const EVENTS = new Set(["open", "start", "tut", "half", "result", "share", "save", "x", "threads", "ofuse", "line", "slow", "calm", "num"]);
 /** 受け取る割合。決まった値だけにする（外から割合を変えて送られても、棚の行が増えないように。棚の check と同じ並び） */
 const RATES = new Set([1, 10, 100, 1000, 10000]);
 const MAX_BODY_BYTES = 200;
