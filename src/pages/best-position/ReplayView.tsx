@@ -157,6 +157,7 @@ export default function ReplayView({ setup, rec }: Props) {
         ...(window.__bp || {}),
         replay: {
           seek: (x: number) => { tRef.current = x; setT(x); },
+          stepAt: (x: number) => rec.frames[Math.min(rec.ticks - 1, Math.max(0, Math.floor(x / TICK))) * REC + 9],
           probeBehind: (x: number) => {
             const i = Math.min(rec.ticks - 1, Math.max(0, Math.floor(x / TICK))), o = i * REC;
             drawn = -1;

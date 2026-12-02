@@ -90,11 +90,14 @@ const browser = await chromium.launch({ args: process.env.BP_SOFT ? ["--use-angl
   const right = page.getByRole("button", { name: "半歩 →" }), left = page.getByRole("button", { name: "← 半歩" });
   const x0 = (await pose(page)).x;
   for (let i = 0; i < 8; i++) await right.click({ force: true, delay: 0 }).catch(() => {});
-  await page.waitForTimeout(120);
+  // 半歩は0.6秒かけて横へずれる。途中では半歩より手前にいて、着いたら半歩ぶんで止まる
+  const xm = (await pose(page)).x;
+  check("半歩 →: 押した直後は、まだ途中(一瞬で飛ばない)", xm - x0 > -0.01 && xm - x0 < 0.24, `${(xm - x0).toFixed(2)}m`);
+  await page.waitForTimeout(1500);
   const x1 = (await pose(page)).x;
   check("半歩 →: 連打しても半歩ぶん(0.25m)で止まる", Math.abs(x1 - x0 - 0.25) < 0.01, `${(x1 - x0).toFixed(2)}m`);
   for (let i = 0; i < 8; i++) await left.click({ force: true, delay: 0 }).catch(() => {});
-  await page.waitForTimeout(120);
+  await page.waitForTimeout(2500);
   const x2 = (await pose(page)).x;
   check("← 半歩: 連打すると反対側の半歩で止まる", Math.abs(x2 - x0 + 0.25) < 0.01, `${(x2 - x0).toFixed(2)}m`);
 

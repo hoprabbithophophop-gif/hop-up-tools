@@ -14,6 +14,8 @@ import VSlider from "./VSlider";
 
 /** 見返し用の記録。1刻みごとに x,y,z,yaw,pitch,zoom,ピント,荒れ,腕,半歩,点数に入った量 */
 export const REC = 11;
+/** 半歩ずれるのにかかる秒【仮】 */
+const STEP_SEC = 0.6;
 export interface RunRecord { state: RunState; frames: Float32Array; ticks: number }
 
 /** 確認用の自動操作(開発時だけ)。遊ぶ人の画面には関係しない */
@@ -105,11 +107,14 @@ export default function ShootView({ setup, tilt, onDone, onCancel }: Props) {
     let acc = 0, leadLeft = LEAD_IN, sent = false, raf = 0, drawErrors = 0;
     let frame: Frame | null = null;
     let shownRemain = -1, shownLead = -1, shownNote = "", lostShown = false;
+    // 半歩は押した瞬間に飛ばず、STEP_SEC 秒かけて横へずれる(真後ろの人の画面でも、自分の体がすっと動いて見える)
+    let stepNow = 0;
+    const stepTarget = () => (import.meta.env.DEV ? window.__bpAuto?.step : undefined) ?? ctl.current.step;
 
     const readInput = (t: number): Input => {
       const k = ctl.current;
       const auto = import.meta.env.DEV ? window.__bpAuto : undefined;
-      const r = auto?.raise ?? k.raise, zm = auto?.zoom ?? k.zoom, sp = auto?.step ?? k.step;
+      const r = auto?.raise ?? k.raise, zm = auto?.zoom ?? k.zoom, sp = stepNow;
       if (auto?.aim) {
         const a = aimAt(camPos(setup, r, sp), oshiPoints(setup.venue, setup.oshi, t).body[2]);
         return { yaw: a.yaw + (auto.yawOff ?? 0), pitch: a.pitch + (auto.pitchOff ?? 0), zoom: zm, raise: r, step: sp };
@@ -129,6 +134,7 @@ export default function ShootView({ setup, tilt, onDone, onCancel }: Props) {
       let n = 0;
       while (acc >= TICK && n < 600) {
         acc -= TICK; n++;
+        { const d = stepTarget() - stepNow, m = TICK / STEP_SEC; stepNow += Math.max(-m, Math.min(m, d)); }
         if (leadLeft > 0) { leadLeft -= TICK; continue; }
         if (finished(st) || ticks >= total) break;
         try {
