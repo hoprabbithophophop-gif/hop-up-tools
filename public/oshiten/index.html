@@ -57,12 +57,17 @@ button:focus-visible{outline:3px solid #6B5BD6;outline-offset:2px}
 /* 動きを減らす人には、指先が触れたままの止まった絵で見せる（輪は出さない） */
 @media (prefers-reduced-motion:reduce){.fan .fing svg{animation:none;filter:drop-shadow(1px 2px 1px rgba(40,30,60,.38))}.fan .fing .rp{display:none}}
 .fan .fing.still svg{animation:none;filter:drop-shadow(1px 2px 1px rgba(40,30,60,.38))}.fan .fing.still .rp{display:none}
-/* 【待機列 2026-12-02】待機列の人の肩に付ける指の印。ほぼ横向きにして右から肩を指す（手が推しの声の吹き出しにかからないように）。大きさと置き場所は JS が人ごとに決める。動きは来た人の指と同じ */
-.qfing{position:absolute;left:0;top:0;pointer-events:none;z-index:8;transform:rotate(-70deg);transform-origin:35% 95%;transition:opacity .25s;animation:qfin .3s ease-out}.qfing.gone{opacity:0}.qfing.mir{transform:scaleX(-1) rotate(-70deg)}@keyframes qfin{from{opacity:0}}
-.qfing svg{display:block;width:100%;animation:fingp 1.3s infinite;filter:drop-shadow(5px 9px 4px rgba(40,30,60,.22))}
+/* 【待機列 2026-12-02】待機列の人の肩に付ける指の印。指先を下に向けて肩の右上から押す（手前の段の肩は推しの声の吹き出しのすぐ上にあり、下や横から指すと手が吹き出しにかかるため）。
+   右半分の人には左右反対の指で左上から押す。外側（.qfing）は置き場所と影（影はいつも右下に落とす）、.rot は傾き、中の指（svg）が指の向きに沿って近づく・押す・離れる。推しの声の吹き出し（手前の順番10）より手前に描く */
+.qfing{position:absolute;left:0;top:0;pointer-events:none;z-index:11;transition:opacity .25s;animation:qfin .3s ease-out,qsh 1.3s infinite}.qfing.gone{opacity:0}@keyframes qfin{from{opacity:0}}
+.qfing .rot{display:block;position:relative;transform:rotate(-150deg);transform-origin:35% 95%}.qfing.mir .rot{transform:scaleX(-1) rotate(-150deg)}
+.qfing svg{display:block;width:100%;animation:qpr 1.3s infinite}
 .qfing .rp{position:absolute;left:40%;top:3%;width:56%;aspect-ratio:1;margin:-28% 0 0 -28%;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px rgba(43,37,64,.35),inset 0 0 0 1.5px rgba(43,37,64,.35);opacity:0;animation:fingr 1.3s infinite;pointer-events:none}
-@media (prefers-reduced-motion:reduce){.qfing svg{animation:none;filter:drop-shadow(1px 2px 1px rgba(40,30,60,.38))}.qfing .rp{display:none}}
-.qfing.still svg{animation:none;filter:drop-shadow(1px 2px 1px rgba(40,30,60,.38))}.qfing.still .rp{display:none}
+/* 動きは来た人の指（fingp）と同じ間合い。影だけを外側に分けて、向きに関係なく右下へ落とす */
+@keyframes qpr{0%,30%{transform:translateY(30%);animation-timing-function:cubic-bezier(.55,0,.85,.45)}46%{transform:translateY(0);animation-timing-function:ease-out}52%{transform:translateY(-4%) scale(.96,.94);animation-timing-function:ease-in-out}60%{transform:translateY(0);animation-timing-function:cubic-bezier(.2,.7,.3,1)}82%,100%{transform:translateY(30%)}}
+@keyframes qsh{0%,30%{filter:drop-shadow(5px 9px 4px rgba(40,30,60,.22));animation-timing-function:cubic-bezier(.55,0,.85,.45)}46%{filter:drop-shadow(1px 2px 1px rgba(40,30,60,.38));animation-timing-function:ease-out}52%{filter:drop-shadow(1px 1px 1px rgba(40,30,60,.42));animation-timing-function:ease-in-out}60%{filter:drop-shadow(1px 2px 1px rgba(40,30,60,.38));animation-timing-function:cubic-bezier(.2,.7,.3,1)}82%,100%{filter:drop-shadow(5px 9px 4px rgba(40,30,60,.22))}}
+@media (prefers-reduced-motion:reduce){.qfing{animation:none;filter:drop-shadow(1px 2px 1px rgba(40,30,60,.38))}.qfing svg{animation:none}.qfing .rp{display:none}}
+.qfing.still{animation:qfin .3s ease-out;filter:drop-shadow(1px 2px 1px rgba(40,30,60,.38))}.qfing.still svg{animation:none}.qfing.still .rp{display:none}
 .fan.kid{width:min(60%,290px)}
 .fan.mcp svg{animation:mcp 1.05s ease-in-out infinite}
 @keyframes mcp{0%,100%{transform:scale(1);filter:none}18%{transform:scale(calc(1 + .03*var(--pulse,1)));filter:drop-shadow(0 0 calc(10px*var(--pulse,1)) var(--mc))}36%{transform:scale(1)}50%{transform:scale(calc(1 + .018*var(--pulse,1)))}}
