@@ -46,10 +46,17 @@ button:focus-visible{outline:3px solid #6B5BD6;outline-offset:2px}
 #stage .bg{pointer-events:none}
 .fan{position:absolute;bottom:9%;width:min(70%,340px);left:112%;transform:translateX(-50%);z-index:2;will-change:left,transform}
 .fan svg{display:block;width:100%;height:auto;overflow:visible}
-.fan .fing{position:absolute;left:66%;top:30%;width:20%;pointer-events:none;z-index:3;filter:drop-shadow(0 2px 3px rgba(40,30,60,.3));animation:fing 1s ease-in-out infinite;transform-origin:30% 0}
-.fan .fing svg{width:100%}
-@keyframes fing{0%,100%{transform:translate(0,-14%) scale(1)}45%{transform:translate(0,0) scale(.9)}60%{transform:translate(0,0) scale(.9)}}
-@media (prefers-reduced-motion:reduce){.fan .fing{animation:none}}
+/* 【指の印 2026-12-02 Hop】指を傾けて、指先を来た人の肩に付けたり離したりして「押してみて」を伝える。アイドルには言わせない。
+   外側（.fing）は傾きと置き場所だけ。中の指（svg）が指の向きに沿って近づく・押す・離れる。輪（.rp）は触れた所に残ったまま広がる。1回 1.3秒 */
+.fan .fing{position:absolute;left:74%;top:69%;width:20%;pointer-events:none;z-index:3;transform:rotate(-32deg);transform-origin:35% 95%}
+.fan .fing svg{display:block;width:100%;animation:fingp 1.3s infinite;filter:drop-shadow(5px 9px 4px rgba(40,30,60,.22))}
+.fan .fing .rp{position:absolute;left:40%;top:3%;width:56%;aspect-ratio:1;margin:-28% 0 0 -28%;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px rgba(43,37,64,.35),inset 0 0 0 1.5px rgba(43,37,64,.35);opacity:0;animation:fingr 1.3s infinite;pointer-events:none}
+/* 離れている（影は遠く大きく薄い）→ だんだん速く近づく → 触れて少し押し込む（影は近く小さく濃い）→ ふわっと離れる → 待つ */
+@keyframes fingp{0%,30%{transform:translateY(30%);filter:drop-shadow(5px 9px 4px rgba(40,30,60,.22));animation-timing-function:cubic-bezier(.55,0,.85,.45)}46%{transform:translateY(0);filter:drop-shadow(1px 2px 1px rgba(40,30,60,.38));animation-timing-function:ease-out}52%{transform:translateY(-4%) scale(.96,.94);filter:drop-shadow(1px 1px 1px rgba(40,30,60,.42));animation-timing-function:ease-in-out}60%{transform:translateY(0);filter:drop-shadow(1px 2px 1px rgba(40,30,60,.38));animation-timing-function:cubic-bezier(.2,.7,.3,1)}82%,100%{transform:translateY(30%);filter:drop-shadow(5px 9px 4px rgba(40,30,60,.22))}}
+@keyframes fingr{0%,47%{opacity:0;transform:scale(.25)}50%{opacity:.95;transform:scale(.35)}78%,100%{opacity:0;transform:scale(1.35)}}
+/* 動きを減らす人には、指先が触れたままの止まった絵で見せる（輪は出さない） */
+@media (prefers-reduced-motion:reduce){.fan .fing svg{animation:none;filter:drop-shadow(1px 2px 1px rgba(40,30,60,.38))}.fan .fing .rp{display:none}}
+.fan .fing.still svg{animation:none;filter:drop-shadow(1px 2px 1px rgba(40,30,60,.38))}.fan .fing.still .rp{display:none}
 .fan.kid{width:min(60%,290px)}
 .fan.mcp svg{animation:mcp 1.05s ease-in-out infinite}
 @keyframes mcp{0%,100%{transform:scale(1);filter:none}18%{transform:scale(calc(1 + .03*var(--pulse,1)));filter:drop-shadow(0 0 calc(10px*var(--pulse,1)) var(--mc))}36%{transform:scale(1)}50%{transform:scale(calc(1 + .018*var(--pulse,1)))}}
