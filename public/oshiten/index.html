@@ -153,6 +153,8 @@ html,body{-webkit-text-size-adjust:100%;touch-action:manipulation}
 @keyframes scrIn{from{opacity:0}to{opacity:1}}
 #ctl{padding-bottom:env(safe-area-inset-bottom)}
 #quit{transition:background .2s}#quit[data-arm]{background:#E84C7A;color:#fff}
+/* 【2026-12-03 Hop 決定】休憩・子連れの場面の話の枠が出ている間も「やめる」を押せるようにする（枠より手前に出す） */
+#main:has(#over.show) #quit{z-index:9}
 #wave .rip{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid rgba(232,76,122,.75);pointer-events:none;animation:rip .5s ease-out forwards}
 @keyframes rip{to{transform:scale(4.2);opacity:0}}
 #wave .hint{position:relative}
