@@ -29,18 +29,18 @@
   window.__LANG = l;
   // 名場面の動画（キャンバス）で訳を描く時の書体。英語は日本語の書体のまま
   window.__FAM = ({ th: '"Noto Sans Thai"', ko: '"Noto Sans KR"', tw: '"Noto Sans TC"' })[l] || '';
-  // 題名の画面の言語の切り替え（色えらびの箱の下の行 #lgbtn と、押すと開く小窓 #lgdlg。Hop 決定 2026-12-02）
+  // 題名の画面の言語の切り替え（一番下の段の #lgbtn と、押すと開く小窓 #lgdlg。Hop 決定 2026-12-02）
   // 選んだら端末に残し、住所の ?lang を外して開き直す（訳の表は最初に読み込むため）。
   // 開き直した後は、ページを開いた回として数えない印と、キーボードで選んだ時は言語の行へ戻る印を、このタブの中だけに残す
   var NAME = { ja: '日本語', en: 'English', ko: '한국어', tw: '繁體中文', th: 'ไทย' };
-  // 行と小窓の見出し。英語はどの言葉の時も添える（読めない言葉の画面でも見つけられるように）【仮：ko・tw・th の語】
+  // 小窓の見出しと、行の読み上げの名前。英語はどの言葉の時も添える（読めない言葉の画面でも見つけられるように）【仮：ko・tw・th の語】
   var HEAD = { ja: '言語 / Language', en: 'Language', ko: '언어 / Language', tw: '語言 / Language', th: 'ภาษา / Language' };
   var RK = 'oshiten_relang';
   try { var rv = sessionStorage.getItem(RK); if (rv) { sessionStorage.removeItem(RK); window.__RELANG = rv; } } catch (e) { }
   document.addEventListener('DOMContentLoaded', function () {
     var btn = document.getElementById('lgbtn'), dlg = document.getElementById('lgdlg'); if (!btn || !dlg) return;
     var box = dlg.querySelector('.bx'), list = document.getElementById('lglist'), x = document.getElementById('lgx');
-    document.getElementById('lgk').textContent = HEAD[l]; document.getElementById('lgh').textContent = HEAD[l];
+    document.getElementById('lgh').textContent = HEAD[l];
     var v = document.getElementById('lgv'); v.textContent = NAME[l]; v.lang = l === 'tw' ? 'zh-TW' : l;
     btn.setAttribute('aria-label', HEAD[l] + ': ' + NAME[l]);
     // 並びは固定（前の選ぶ欄と同じ順）。今の言葉を先頭に動かさない
