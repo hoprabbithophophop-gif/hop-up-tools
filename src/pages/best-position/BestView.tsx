@@ -1,5 +1,5 @@
 // 答え合わせの見比べ。自分の場所と、その番号・その身長でいちばん見やすかった場所から、同じ時刻に推しへ向けた止め絵を並べる。
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DEFAULT_RAISE, HIGH_ZONE } from "./sim/run";
 import { simulateEntry } from "./sim/crowd";
 import type { Crowd } from "./sim/crowd";
@@ -14,8 +14,8 @@ interface Props { venue: Venue; crowd: Crowd; no: number; mine: Spot; minePlaced
 const W = 180, H = 320;
 
 export default function BestView({ venue, crowd, no, mine, minePlaced, best, h, oshi }: Props) {
-  const [pics, setPics] = useState<{ mine: string; best: string; t: number } | null>(null);
-  const [fail, setFail] = useState(false);
+  const [pics, setPics] = useState<{ mine: ImageData; best: ImageData; t: number } | null>(null);
+  const [fail, setFail] = useState("");
   const same = best.spotId === mine.id;
   useEffect(() => {
     let cancelled = false;
@@ -27,15 +27,11 @@ export default function BestView({ venue, crowd, no, mine, minePlaced, best, h, 
         const canvas = document.createElement("canvas");
         const view = new StageView(canvas);
         view.resize(W, H);
-        // 描いた直後に、絵の土台から色を読み出して、ふつうの絵(2D)へ写してから画像にする。
-        // (iPhone の Safari では、WebGL の絵をそのまま画像にすると空になることがあるため)
+        // 描いた直後に、絵の土台から色を読み出して、ページの中の絵の枠(2D)へ直接置く。
+        // (iPhone の Safari では、絵を画像(data URL)に変えると空になったため。画像に変える手順を使わない)
         const gl = view.renderer.getContext();
         const pw = canvas.width, ph = canvas.height;
         const px = new Uint8Array(pw * ph * 4);
-        const flat = document.createElement("canvas");
-        flat.width = pw; flat.height = ph;
-        const g = flat.getContext("2d");
-        if (!g) throw new Error("2d");
         const shot = (placed: Placed[], pose: typeof m.pose) => {
           view.setScene(venue, placed, oshi);
           view.clearAll();
@@ -44,7 +40,7 @@ export default function BestView({ venue, crowd, no, mine, minePlaced, best, h, 
           gl.bindFramebuffer(gl.FRAMEBUFFER, null);
           gl.readPixels(0, 0, pw, ph, gl.RGBA, gl.UNSIGNED_BYTE, px);
           // 読み出した色は下から上の順なので、上下を入れ替えて置く。全部同じ色なら描けていない
-          const img = g.createImageData(pw, ph);
+          const img = new ImageData(pw, ph);
           let diff = 0;
           for (let y = 0; y < ph; y++) {
             const src = (ph - 1 - y) * pw * 4;
@@ -53,8 +49,7 @@ export default function BestView({ venue, crowd, no, mine, minePlaced, best, h, 
           for (let i = 4; i < px.length; i += 4 * 97) if (px[i] !== px[0] || px[i + 1] !== px[1] || px[i + 2] !== px[2]) { diff++; if (diff > 20) break; }
           for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
           if (diff <= 20) throw new Error("blank");
-          g.putImageData(img, 0, 0);
-          return flat.toDataURL("image/jpeg", 0.85);
+          return img;
         };
         const b = shot(bestPlaced, m.pose);
         const a = same ? b : shot(minePlaced, poseAt(venue, mine, h, oshi, DEFAULT_RAISE, 0, m.t));
@@ -62,19 +57,19 @@ export default function BestView({ venue, crowd, no, mine, minePlaced, best, h, 
         if (!cancelled) setPics({ mine: a, best: b, t: m.t });
       } catch (e) {
         console.error(e);
-        if (!cancelled) setFail(true);
+        if (!cancelled) setFail(e instanceof Error ? e.message.slice(0, 40) : "?");
       }
     }, 50);
     return () => { cancelled = true; window.clearTimeout(id); };
   }, [venue, crowd, no, mine, minePlaced, best, h, oshi, same]);
 
-  if (fail) return <p className="text-sm">この端末では見比べの絵を出せません。</p>;
+  if (fail) return <p className="text-sm">この端末では見比べの絵を出せません({fail})。</p>;
   if (!pics) return <p className="text-sm text-secondary" role="status">見比べの絵を描いています</p>;
   const arm = best.raise >= HIGH_ZONE ? "腕を高め" : best.raise < DEFAULT_RAISE ? "腕を低め" : "腕はふつう";
   const stepTxt = best.step < 0 ? "・半歩左" : best.step > 0 ? "・半歩右" : "";
-  const fig = (src: string, cap: string, sub: string) => (
+  const fig = (src: ImageData, cap: string, sub: string) => (
     <figure style={{ margin: 0 }}>
-      <img src={src} alt={cap} style={{ width: "100%", aspectRatio: "9 / 16", display: "block", background: "#edeeef" }} />
+      <Pic data={src} label={cap} />
       <figcaption className="text-xs" style={{ marginTop: 4 }}><b>{cap}</b><br />{sub}</figcaption>
     </figure>
   );
@@ -91,4 +86,16 @@ export default function BestView({ venue, crowd, no, mine, minePlaced, best, h, 
         )}
     </div>
   );
+}
+
+/** 読み出した色を、そのまま絵の枠に置く */
+function Pic({ data, label }: { data: ImageData; label: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    c.width = data.width; c.height = data.height;
+    c.getContext("2d")?.putImageData(data, 0, 0);
+  }, [data]);
+  return <canvas ref={ref} role="img" aria-label={label} style={{ width: "100%", aspectRatio: "9 / 16", display: "block", background: "#edeeef" }} />;
 }
