@@ -1228,7 +1228,9 @@ export default function PlacePage() {
    */
   const refineMarks = () => {
     const beatSec = estimateBeatSec(marks);
-    const { merged, removedCount } = mergeCloseMarks(marks, beatSec);
+    // 台本のある曲は、叩いた1回ずつが1音なので、近すぎる！をまとめない
+    // （WORKER讃歌で「こわす」「さがす」の「す」がまとめられて消えた。Hop の言葉・2026-12-07）
+    const { merged, removedCount } = scriptUnits ? { merged: marks, removedCount: 0 } : mergeCloseMarks(marks, beatSec);
     const filled = autoFillWords(merged, crowdWords, beatSec);
     setMarks(filled);
     if (removedCount > 0) {
@@ -1541,7 +1543,8 @@ export default function PlacePage() {
 
       // 送信直前にも念のため近すぎる！の統合を通す（振り返り後に追加で叩いて重ねた場合の保険）。
       // ここでは一言は出さない（振り返りを開いたときの一言で十分。ここは保険なので静かに）
-      const { merged: mergedRaw } = mergeCloseMarks(marks, estimateBeatSec(marks));
+      // 台本のある曲はまとめない（refineMarks と同じ理由）
+      const mergedRaw = scriptUnits ? marks : mergeCloseMarks(marks, estimateBeatSec(marks)).merged;
       // 台本のある曲は、まとめた後の並びで音を付け直してから送る
       const merged = scriptUnits ? applyScriptWords(mergedRaw, scriptUnits) : mergedRaw;
 
