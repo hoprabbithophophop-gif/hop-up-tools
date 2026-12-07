@@ -6,6 +6,7 @@ import HandsCanvas, { type HandsCanvasApi } from "../hi-tension/components/Hands
 import type { HiSession } from "../hi-tension/api";
 import { toVideoSec } from "./skeleton";
 import { findBuiltInSong } from "./builtInSongs";
+import { getScriptCalls, getScriptUnits, applyScriptWords } from "./scriptedCalls";
 import { ensureCanWrite } from "@/lib/anonAuth";
 import HumanCheckGate from "@/components/HumanCheckGate";
 import { ALL_MEMBERS } from "@/data/members";
@@ -544,6 +545,48 @@ function positionLaneItem(el: HTMLDivElement, g: LaneGroup, now: number, beatSec
  * 毎フレームReactを再描画しない: 位置・大きさ・色・不透明度は直接DOM（ref経由）を動かし、
  * Reactの再描画（state更新）は「窓に入っている言葉の集合が変わったとき」だけに絞る。
  */
+/**
+ * 台本のある曲で、言葉レーンの代わりに出す「次に叩く音」の帯。
+ * 今のコールの音を並べ、叩き終えた音は薄く、次の音だけ大きく白くする。
+ * 叩きすぎた時のために「1つ戻す」を添える。
+ */
+function ScriptStrip({ calls, units, done, onUndo }: {
+  calls: { text: string }[];
+  units: { text: string; callIndex: number; unitIndex: number }[];
+  done: number;
+  onUndo: () => void;
+}) {
+  const next = units[done];
+  const finished = !next;
+  const callIndex = next ? next.callIndex : calls.length - 1;
+  const callUnits = units.filter((u) => u.callIndex === callIndex);
+  const firstOfCall = units.findIndex((u) => u.callIndex === callIndex);
+  const nextCall = calls[callIndex + 1];
+  return (
+    <div style={S.scriptStrip}>
+      <div style={S.scriptHead}>
+        <span>{finished ? "全部置けました。右上の「！」の数を押すと送れます" : `${callIndex + 1}／${calls.length}　${calls[callIndex].text}`}</span>
+        <span style={S.scriptCount}>{Math.min(done, units.length)}／{units.length}</span>
+      </div>
+      <div style={S.scriptUnits}>
+        {callUnits.map((u, i) => {
+          const idx = firstOfCall + i;
+          const state = finished || idx < done ? "done" : idx === done ? "next" : "later";
+          return (
+            <span key={idx} style={state === "next" ? S.scriptUnitNext : state === "done" ? S.scriptUnitDone : S.scriptUnitLater}>
+              {u.text}
+            </span>
+          );
+        })}
+      </div>
+      <div style={S.scriptFoot}>
+        <span>{nextCall && !finished ? `次：${nextCall.text}` : ""}</span>
+        <button type="button" style={S.scriptUndo} onClick={onUndo} disabled={done === 0}>1つ戻す</button>
+      </div>
+    </div>
+  );
+}
+
 function WordLane({ playerRef, crowdWords, active }: {
   playerRef: { current: YouTubePlayerApi | null };
   crowdWords: WordPair[];
@@ -643,6 +686,9 @@ export default function PlacePage() {
   // 見つからなければ（直接この曲を開いた等）先頭の動画を使う（既存のSongTapPageと同じ流儀）
   const [searchParams] = useSearchParams();
   const wantVideo = searchParams.get("v");
+  // 台本のある曲（先にコールの文字を並べてある曲）は、叩いた順に1音ずつ言葉が付く
+  const scriptUnits = useMemo(() => getScriptUnits(slug), [slug]);
+  const scriptCalls = useMemo(() => getScriptCalls(slug), [slug]);
   const playerRef = useRef<YouTubePlayerApi>(null);
   const handsRef = useRef<HandsCanvasApi>(null);
   const markIdRef = useRef(0);
@@ -705,6 +751,11 @@ export default function PlacePage() {
   const previewToolsHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 叩いたもの一つひとつ。棚へ送るときはここから秒の列・メンバーIDの列を取り出す。
   const [marks, setMarks] = useState<MarkEntry[]>([]);
+  // 台本のある曲では、！が増えても減っても、時刻の早い順に台本の音を付け直す
+  useEffect(() => {
+    if (!scriptUnits) return;
+    setMarks((arr) => applyScriptWords(arr, scriptUnits));
+  }, [marks, scriptUnits]);
   // 今選んでいる色（ペンライトの色替え）。null=色なし（既定＝グレー扱い）
   const [currentColor, setCurrentColor] = useState<string | null>(null);
   // 振り返りの「見返す」で、カウントイン中の対象。無ければ固定巻き戻しのまま（バナーも出さない）
@@ -1221,6 +1272,15 @@ export default function PlacePage() {
     setMarks((arr) => [...arr, { id, sec, colorHex, memberId: colorIdToMemberId(currentColor), word: null }]);
   };
 
+  /** 台本のある曲で、いちばん最後に叩いた！を1つ取り消す（叩きすぎた時用） */
+  const undoLastMark = () => {
+    setMarks((arr) => {
+      if (arr.length === 0) return arr;
+      const last = arr.reduce((a, b) => (b.id > a.id ? b : a));
+      return arr.filter((m) => m.id !== last.id);
+    });
+  };
+
   // ！ボタンの押し込み見た目（HiTapButtonと同じ、白リング＋押下でわずかに縮む）。
   const [markPressed, setMarkPressed] = useState(false);
   const handleMarkDown = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -1526,6 +1586,19 @@ export default function PlacePage() {
   const onReviewKeepTapping = () => {
     clearPreview();
     cancelWordEdit();
+    if (scriptUnits && video) {
+      // 台本のある曲は、叩き直すと前の！と混ざって音の順番が崩れるので、頭からやり直す。
+      // 前の！は端末の別の控えに残す（万一のとき、そこから読み取れるように）
+      try {
+        localStorage.setItem(`${draftKey(slug, video.video_id)}:before-retry:${Date.now()}`, JSON.stringify(marks));
+      } catch { /* 控えが書けなくてもやり直しはできる */ }
+      setMarks([]);
+      playerRef.current?.play();
+      playerRef.current?.seekTo(video.offset_sec);
+      setPlaying(true);
+      setReviewTrigger(null);
+      return;
+    }
     playerRef.current?.play();
     playerRef.current?.seekTo(0);
     setPlaying(true);
@@ -1792,7 +1865,7 @@ export default function PlacePage() {
               {reviewTrigger === "back" && (
                 <button style={S.modalSecondary} onClick={onReviewLeaveWithoutSending} disabled={sending}>送らずに戻る（続きはあとで）</button>
               )}
-              <button style={S.modalSecondary} onClick={onReviewKeepTapping} disabled={sending}>まだ叩く（もう一度頭から）</button>
+              <button style={S.modalSecondary} onClick={onReviewKeepTapping} disabled={sending}>{scriptUnits ? "やり直す（もう一度頭から）" : "まだ叩く（もう一度頭から）"}</button>
             </div>
           </div>
           {/* 言葉の編集中（editingMarkId !== null）は今までどおり、一覧を縮める形の普通の兄弟要素として
@@ -1849,7 +1922,16 @@ export default function PlacePage() {
         <div style={S.belowVideo}>
           {/* 上段: 言葉レーン。段の縦中央=レーンの縦中央（WordLane内部は親いっぱいに広がる作り） */}
           <div style={S.laneSection}>
-            <WordLane playerRef={playerRef} crowdWords={crowdWords} active={playing} />
+            {scriptUnits && scriptCalls ? (
+              <ScriptStrip
+                calls={scriptCalls}
+                units={scriptUnits}
+                done={marks.length}
+                onUndo={undoLastMark}
+              />
+            ) : (
+              <WordLane playerRef={playerRef} crowdWords={crowdWords} active={playing} />
+            )}
           </div>
 
           {/* 中段: 跳ねる面。alignBottomのまま＝この段の下端から跳び上がる。動画の上には重ねない */}
@@ -1942,6 +2024,15 @@ const S: Record<string, React.CSSProperties> = {
   belowVideo: { position: "relative", flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column" },
   // 上段: 言葉レーン専用の器（WordLane はこの中いっぱいに広がる）
   laneSection: { position: "relative", flex: 1, minHeight: 0, overflow: "hidden" },
+  scriptStrip: { position: "absolute", inset: 0, display: "flex", flexDirection: "column", justifyContent: "center", gap: 6, padding: "0 16px" },
+  scriptHead: { display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13, fontWeight: 700, color: "#cbd2dc" },
+  scriptCount: { flex: "0 0 auto", color: "#9aa0a6", fontVariantNumeric: "tabular-nums" },
+  scriptUnits: { display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 10, minHeight: 44 },
+  scriptUnitNext: { fontSize: 36, fontWeight: 800, color: "#fff", lineHeight: 1.1 },
+  scriptUnitDone: { fontSize: 22, fontWeight: 700, color: "#555", lineHeight: 1.1 },
+  scriptUnitLater: { fontSize: 22, fontWeight: 700, color: "#9aa0a6", lineHeight: 1.1 },
+  scriptFoot: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12, color: "#9aa0a6" },
+  scriptUndo: { flex: "0 0 auto", background: "none", color: "#cbd2dc", border: 0, boxShadow: "inset 0 0 0 1px #444", padding: "8px 12px", minHeight: 36, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" },
   // 中段: 跳ねる面
   stage: { position: "relative", flex: 1, minHeight: 0, background: "#0a0a0c", overflow: "hidden" },
   // 下段: ！ボタン＋色えらび。段の中で縦中央寄せ
