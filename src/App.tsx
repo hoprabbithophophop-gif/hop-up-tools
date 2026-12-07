@@ -22,6 +22,8 @@ const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[
   { path: "/arigato-beat/beat", load: () => import("./pages/hi-tension/ArigatoBeatTapPage") },
   { path: "/arigato-beat/call", load: () => import("./pages/hi-tension/ArigatoBeatCallPage") },
   { path: "/arigato-beat", load: () => import("./pages/hi-tension/ArigatoBeatQuizPage") },
+  // WORKER讃歌の職業×動詞当て。アドレスは【仮】（公開前に Hop が決める）
+  { path: "/worker-sanka", load: () => import("./pages/worker-sanka/WorkerSankaPage") },
   { path: "/crossword", load: () => import("./pages/crossword/GalleryPage") },
   { path: "/crossword/list", load: () => import("./pages/crossword/GalleryPage") },
   { path: "/crossword/create", load: () => import("./pages/crossword/CrosswordPage") },
