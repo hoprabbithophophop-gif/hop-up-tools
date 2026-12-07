@@ -18,6 +18,9 @@ export type VideoClock = {
   recue: () => void;
 };
 
+/** 滑らかにする時に足す上限（秒）【仮】 */
+const SMOOTH_MAX_SEC = 0.5;
+
 type Props = {
   /** YouTube のプレーヤーの状態が変わった時（1=再生中, 2=一時停止, 3=読み込み中, 0=終わり, 5=頭合わせ済み） */
   onStateChange?: (state: number) => void;
@@ -31,11 +34,24 @@ const VideoStage = forwardRef<VideoClock, Props>(function VideoStage({ onStateCh
     playerRef.current?.cueVideo(VIDEO.videoId, { startSeconds: VIDEO.cueFromSec, endSeconds: VIDEO.songEndSec });
   };
 
+  // YouTube から届く秒はとびとびに進むので、流れている間は、前に値が変わってからの経過時間を足して滑らかにする。
+  // 締め切りの判定が回ごとにぶれないようにするため（難しさは変えない）。
+  // 読み込み待ちで止まった時に先へ走りすぎないよう、足すのは最大 SMOOTH_MAX_SEC まで
+  const lastRef = useRef<{ base: number; at: number } | null>(null);
+
   useImperativeHandle(ref, () => ({
     getSec: () => {
       if (!readyRef.current) return null;
       const t = playerRef.current?.getCurrentTime();
-      return typeof t === "number" && Number.isFinite(t) ? t : null;
+      if (typeof t !== "number" || !Number.isFinite(t)) return null;
+      const now = performance.now();
+      const last = lastRef.current;
+      if (!last || last.base !== t) {
+        lastRef.current = { base: t, at: now };
+        return t;
+      }
+      if (!(playerRef.current?.isPlaying() ?? false)) return t;
+      return t + Math.min(SMOOTH_MAX_SEC, (now - last.at) / 1000);
     },
     isPlaying: () => playerRef.current?.isPlaying() ?? false,
     recue: cue,
