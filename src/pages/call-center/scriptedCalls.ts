@@ -58,18 +58,58 @@ export function getScriptUnits(slug: string): ScriptUnit[] | null {
 }
 
 /**
+ * 同じコールの中の音どうしの間より長く空いたら、次のコールに進んだとみなす秒数。
+ * コールとコールの間には歌が入るので、ふつうはこれより長く空く【仮・動画の実物では未確認】。
+ */
+export const NEXT_CALL_GAP_SEC = 1.0;
+
+/**
  * 叩いた！に、時刻の早い順で台本の音を付け直す。
- * 消したり1つ戻したりしても、残った！に頭から順に付き直る。
- * 台本より多く叩いたぶんは言葉なし（null）になる。
+ *
+ * 1か所で叩く回数を数え違えても、後ろのコールまでずれないように、
+ * 前の！から NEXT_CALL_GAP_SEC より長く空いたら次のコールの頭から付ける。
+ * - そのコールの音より多く叩いたぶんは、言葉なし（null）
+ * - 少なかったぶんは、そのコールの残りの音を飛ばして次へ進む
+ * - 11か所より後に叩いたぶんも、言葉なし
  * 付け直す必要が無ければ、同じ配列をそのまま返す（無限に描き直さないため）。
  */
 export function applyScriptWords<T extends { id: number; sec: number; word: string | null }>(
   marks: T[],
   units: ScriptUnit[],
 ): T[] {
-  const order = [...marks].sort((a, b) => a.sec - b.sec || a.id - b.id);
-  const want = new Map<number, string | null>();
-  order.forEach((m, i) => want.set(m.id, units[i]?.text ?? null));
-  if (marks.every((m) => m.word === want.get(m.id))) return marks;
+  const want = assignScript(marks, units).wordById;
+  if (marks.every((m) => m.word === (want.get(m.id) ?? null))) return marks;
   return marks.map((m) => ({ ...m, word: want.get(m.id) ?? null }));
+}
+
+/**
+ * 言葉の付け方と、次に叩く音の位置をまとめて出す。
+ * next は「次の！がすぐ来たら付く音」の通し番号（units の添字）。全部終わったら null。
+ */
+export function assignScript(
+  marks: { id: number; sec: number }[],
+  units: ScriptUnit[],
+): { wordById: Map<number, string | null>; next: number | null; placed: number } {
+  const byCall: number[][] = [];
+  units.forEach((u, i) => (byCall[u.callIndex] ??= []).push(i));
+  const order = [...marks].sort((a, b) => a.sec - b.sec || a.id - b.id);
+  const wordById = new Map<number, string | null>();
+  let call = 0;
+  let pos = 0;
+  let placed = 0;
+  order.forEach((m, i) => {
+    if (i > 0 && m.sec - order[i - 1].sec > NEXT_CALL_GAP_SEC) {
+      call += 1;
+      pos = 0;
+    }
+    const idx = byCall[call]?.[pos];
+    wordById.set(m.id, idx !== undefined ? units[idx].text : null);
+    if (idx !== undefined) placed += 1;
+    pos += 1;
+  });
+  let next: number | null;
+  if (order.length === 0) next = byCall[0]?.[0] ?? null;
+  else if (byCall[call] && pos < byCall[call].length) next = byCall[call][pos];
+  else next = byCall[call + 1]?.[0] ?? null;
+  return { wordById, next, placed };
 }

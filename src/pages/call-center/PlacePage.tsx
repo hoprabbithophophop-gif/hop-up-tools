@@ -6,7 +6,7 @@ import HandsCanvas, { type HandsCanvasApi } from "../hi-tension/components/Hands
 import type { HiSession } from "../hi-tension/api";
 import { toVideoSec } from "./skeleton";
 import { findBuiltInSong } from "./builtInSongs";
-import { getScriptCalls, getScriptUnits, applyScriptWords } from "./scriptedCalls";
+import { getScriptCalls, getScriptUnits, applyScriptWords, assignScript } from "./scriptedCalls";
 import { ensureCanWrite } from "@/lib/anonAuth";
 import HumanCheckGate from "@/components/HumanCheckGate";
 import { ALL_MEMBERS } from "@/data/members";
@@ -550,13 +550,15 @@ function positionLaneItem(el: HTMLDivElement, g: LaneGroup, now: number, beatSec
  * 今のコールの音を並べ、叩き終えた音は薄く、次の音だけ大きく白くする。
  * 叩きすぎた時のために「1つ戻す」を添える。
  */
-function ScriptStrip({ calls, units, done, onUndo }: {
+function ScriptStrip({ calls, units, marks, onUndo }: {
   calls: { text: string }[];
   units: { text: string; callIndex: number; unitIndex: number }[];
-  done: number;
+  marks: MarkEntry[];
   onUndo: () => void;
 }) {
-  const next = units[done];
+  const { next: nextIdx, placed } = assignScript(marks, units);
+  const done = nextIdx ?? units.length;
+  const next = nextIdx !== null ? units[nextIdx] : undefined;
   const finished = !next;
   const callIndex = next ? next.callIndex : calls.length - 1;
   const callUnits = units.filter((u) => u.callIndex === callIndex);
@@ -566,7 +568,7 @@ function ScriptStrip({ calls, units, done, onUndo }: {
     <div style={S.scriptStrip}>
       <div style={S.scriptHead}>
         <span>{finished ? "全部置けました。右上の「！」の数を押すと送れます" : `${callIndex + 1}／${calls.length}　${calls[callIndex].text}`}</span>
-        <span style={S.scriptCount}>{Math.min(done, units.length)}／{units.length}</span>
+        <span style={S.scriptCount}>{placed}／{units.length}</span>
       </div>
       <div style={S.scriptUnits}>
         {callUnits.map((u, i) => {
@@ -581,7 +583,7 @@ function ScriptStrip({ calls, units, done, onUndo }: {
       </div>
       <div style={S.scriptFoot}>
         <span>{nextCall && !finished ? `次：${nextCall.text}` : ""}</span>
-        <button type="button" style={S.scriptUndo} onClick={onUndo} disabled={done === 0}>1つ戻す</button>
+        <button type="button" style={S.scriptUndo} onClick={onUndo} disabled={marks.length === 0}>1つ戻す</button>
       </div>
     </div>
   );
@@ -1539,7 +1541,9 @@ export default function PlacePage() {
 
       // 送信直前にも念のため近すぎる！の統合を通す（振り返り後に追加で叩いて重ねた場合の保険）。
       // ここでは一言は出さない（振り返りを開いたときの一言で十分。ここは保険なので静かに）
-      const { merged } = mergeCloseMarks(marks, estimateBeatSec(marks));
+      const { merged: mergedRaw } = mergeCloseMarks(marks, estimateBeatSec(marks));
+      // 台本のある曲は、まとめた後の並びで音を付け直してから送る
+      const merged = scriptUnits ? applyScriptWords(mergedRaw, scriptUnits) : mergedRaw;
 
       const { data: insertedRow, error: e3 } = await db.from("call_tap_sessions").insert({
         song_id: row.id,
@@ -1926,7 +1930,7 @@ export default function PlacePage() {
               <ScriptStrip
                 calls={scriptCalls}
                 units={scriptUnits}
-                done={marks.length}
+                marks={marks}
                 onUndo={undoLastMark}
               />
             ) : (
