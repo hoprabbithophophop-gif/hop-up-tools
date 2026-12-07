@@ -58,19 +58,19 @@ export function getScriptUnits(slug: string): ScriptUnit[] | null {
 }
 
 /**
- * 同じコールの中の音どうしの間より長く空いたら、次のコールに進んだとみなす秒数。
- * コールとコールの間には歌が入るので、ふつうはこれより長く空く【仮・動画の実物では未確認】。
+ * コールの途中で、前の！からこれより長く空いたら、そのコールの残りを飛ばして次のコールへ進む秒数【仮】。
+ * WORKER讃歌ではコールが間を置かずに続く（Hop の採譜 2026-12-07: コールの切れ目も0.7秒以下）ので、
+ * 「空いたら次へ」だけで進めると先へ進めない。コールの音を叩き終えたら、空かなくても次へ進む。
  */
 export const NEXT_CALL_GAP_SEC = 1.0;
 
 /**
  * 叩いた！に、時刻の早い順で台本の音を付け直す。
  *
- * 1か所で叩く回数を数え違えても、後ろのコールまでずれないように、
- * 前の！から NEXT_CALL_GAP_SEC より長く空いたら次のコールの頭から付ける。
- * - そのコールの音より多く叩いたぶんは、言葉なし（null）
- * - 少なかったぶんは、そのコールの残りの音を飛ばして次へ進む
- * - 11か所より後に叩いたぶんも、言葉なし
+ * - 基本は叩いた順に1音ずつ付ける。コールの音を叩き終えたら、次のコールの頭へ進む
+ * - コールの途中で NEXT_CALL_GAP_SEC より長く空いたら、叩き損ねたとみなし、そのコールの残りを飛ばして次へ進む
+ * - 叩きすぎたぶんは次のコールの音に付く（画面の帯で次の音が見えるので、「1つ戻す」で直す）
+ * - 11か所より後に叩いたぶんは、言葉なし
  * 付け直す必要が無ければ、同じ配列をそのまま返す（無限に描き直さないため）。
  */
 export function applyScriptWords<T extends { id: number; sec: number; word: string | null }>(
@@ -98,7 +98,12 @@ export function assignScript(
   let pos = 0;
   let placed = 0;
   order.forEach((m, i) => {
-    if (i > 0 && m.sec - order[i - 1].sec > NEXT_CALL_GAP_SEC) {
+    if (byCall[call] && pos >= byCall[call].length) {
+      // このコールの音は叩き終えた
+      call += 1;
+      pos = 0;
+    } else if (i > 0 && pos > 0 && m.sec - order[i - 1].sec > NEXT_CALL_GAP_SEC) {
+      // コールの途中で長く空いた＝叩き損ねた。残りを飛ばす
       call += 1;
       pos = 0;
     }
