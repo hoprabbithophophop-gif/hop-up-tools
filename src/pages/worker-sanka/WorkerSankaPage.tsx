@@ -10,7 +10,7 @@ import { CALLS, QUESTION_COUNT } from "./stage/song";
 import { TOPICS, findTopic, type Topic } from "./stage/topics";
 import { MEMBER_COLORS, ROOM_CAPACITY } from "./stage/colors";
 import { nextPhase } from "./stage/phase";
-import { useRoom, generateRoomCode, normalizeRoomCode, ROOM_CODE_LENGTH } from "./stage/useRoom";
+import { useRoom, generateRoomCode, normalizeRoomCode, ROOM_CODE_LENGTH, RECONNECT_DELAY_MS } from "./stage/useRoom";
 import ScoreBoard, { ColorChip, type ScoreRow } from "./stage/ScoreBoard";
 import type { ModeContext, Phase } from "./stage/types";
 import { DEFAULT_MODE } from "./modes";
@@ -321,7 +321,7 @@ function RoomStrip({
         </button>
       </div>
       {status === "connecting" && <p style={note}>つないでいます…</p>}
-      {status === "error" && <p style={note}>部屋につながりませんでした。「部屋を出る」から入り直してください。</p>}
+      {status === "error" && <p style={note}>部屋とのつながりが切れました。{RECONNECT_DELAY_MS / 1000}秒後につなぎ直します。</p>}
       {status === "full" && <p style={note}>この部屋は満員です（{ROOM_CAPACITY}人まで）。</p>}
       {status === "open" && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }} aria-label="部屋にいる人">

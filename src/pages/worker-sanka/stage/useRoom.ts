@@ -34,6 +34,15 @@ const MAX_INCOMING_PER_SEC = 10;
 const MAX_OUTGOING_PER_SEC = 10;
 /** 札を書き直す間隔の下限（ミリ秒）。続けて変わった時はまとめて1回にする */
 const TRACK_DEBOUNCE_MS = 150;
+/**
+ * 札の書き直しは、この間隔より詰めない（ミリ秒）。
+ * Supabase には「1台が札を書き直す回数」の枠があり、超えると部屋から切られる
+ * （2026-12-07 手元の確かめで、1秒おきの書き直しで ClientPresenceRateLimitReached が出て切れた）。
+ * 枠の正確な数字は公式の説明に無いので、余裕を見て5秒にする【仮】。最後の中身は必ず遅れて届く。
+ */
+const TRACK_MIN_INTERVAL_MS = 5000;
+/** 部屋とのつながりが切れた時、つなぎ直すまで待つ時間（ミリ秒）。すぐつなぎ直すと、また枠にかかるため */
+export const RECONNECT_DELAY_MS = 10000;
 
 export function generateRoomCode(): string {
   const buf = new Uint32Array(ROOM_CODE_LENGTH);
@@ -119,6 +128,16 @@ export function useRoom(opts: {
   const incomingRef = useRef(new Map<string, number[]>());
   const outgoingRef = useRef<number[]>([]);
   const fullRef = useRef(false);
+  const [attempt, setAttempt] = useState(0);
+  const lastTrackAtRef = useRef(0);
+  const trackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingCardRef = useRef<Card | null>(null);
+
+  // 合言葉が変わったら、入った時刻を忘れる（つなぎ直しでは忘れない。部屋を作った人の順番を保つため）
+  useEffect(() => {
+    joinedAtRef.current = null;
+    fullRef.current = false;
+  }, [code]);
 
   // 部屋へつなぐ（合言葉が変わったらつなぎ直す）
   useEffect(() => {
@@ -128,8 +147,7 @@ export function useRoom(opts: {
       return;
     }
     setStatus("connecting");
-    fullRef.current = false;
-    joinedAtRef.current = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     const supabase = getSupabase();
     const channel = supabase.channel(`${CHANNEL_BASE}:${code}`, {
       config: { broadcast: { self: false }, presence: { key: me } },
@@ -187,31 +205,49 @@ export function useRoom(opts: {
         } else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT" || (s === "CLOSED" && subscribedRef.current)) {
           subscribedRef.current = false;
           setStatus("error");
+          // 少し待ってから、同じ合言葉・同じ印でつなぎ直す
+          if (!retryTimer) retryTimer = setTimeout(() => setAttempt((n) => n + 1), RECONNECT_DELAY_MS);
         }
       });
 
     return () => {
+      if (retryTimer) clearTimeout(retryTimer);
       subscribedRef.current = false;
       channelRef.current = null;
       supabase.removeChannel(channel);
       setCards([]);
       incomingRef.current.clear();
     };
-  }, [code, me]);
+  }, [code, me, attempt]);
 
   // 色を選んだ人は札を出す。中身（お題・区切り・点数）が変わったら書き直す
   const scoresJson = JSON.stringify(scores);
   useEffect(() => {
     if (!code || !color || fullRef.current) return;
-    const timer = setTimeout(() => {
+    if (joinedAtRef.current === null) joinedAtRef.current = Date.now();
+    pendingCardRef.current = { k: me, c: color, j: joinedAtRef.current, t: topicId, p: phase, s: JSON.parse(scoresJson) };
+    const flush = () => {
+      trackTimerRef.current = null;
       const ch = channelRef.current;
-      if (!ch || !subscribedRef.current) return;
-      if (joinedAtRef.current === null) joinedAtRef.current = Date.now();
-      const card: Card = { k: me, c: color, j: joinedAtRef.current, t: topicId, p: phase, s: JSON.parse(scoresJson) };
+      const card = pendingCardRef.current;
+      if (!ch || !subscribedRef.current || !card || fullRef.current) return;
+      pendingCardRef.current = null;
+      lastTrackAtRef.current = Date.now();
       void ch.track(card);
-    }, TRACK_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
+    };
+    if (trackTimerRef.current) return; // 書き直しの予約がもうある。中身だけ新しくしておけば、その時に届く
+    const wait = Math.max(TRACK_DEBOUNCE_MS, lastTrackAtRef.current + TRACK_MIN_INTERVAL_MS - Date.now());
+    trackTimerRef.current = setTimeout(flush, wait);
   }, [code, me, color, topicId, phase, scoresJson, status]);
+
+  // 部屋を出る・画面を閉じる時は、書き直しの予約を消す
+  useEffect(
+    () => () => {
+      if (trackTimerRef.current) clearTimeout(trackTimerRef.current);
+      trackTimerRef.current = null;
+    },
+    [code],
+  );
 
   // 上限を超えて入ってしまったら、札を下げて「満員」にする
   useEffect(() => {
