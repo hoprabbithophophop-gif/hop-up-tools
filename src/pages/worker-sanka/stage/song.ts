@@ -19,15 +19,16 @@ export type Call = {
   text: string;
   /**
    * 判定の締め切り（動画の秒）。そのコールの1音目を声に出す瞬間。
-   * 【仮】Hop の採譜がまだなので、曲の中に等間隔で置いた見込みの値。採譜の結果が出たら差し替える。
+   * Hop の採譜（2026-12-07、集約センターの置く画面で1音ずつ叩いた一発撮り）の、各コールの1音目の秒。
    */
   sec: number;
 };
 
 /** 締め切りの秒が採譜の結果か、仮の置き値か。仮の間は画面の動きは試せるが、本番の判定には使えない */
-export const CALL_SECS_PROVISIONAL = true;
+export const CALL_SECS_PROVISIONAL = false;
 
-const PROVISIONAL_SECS = [760, 778, 796, 814, 832, 850, 868, 886, 904, 922, 950];
+// コールは 892〜905秒の約12秒に詰まっていて、コールどうしの間は約1秒
+const CALL_SECS = [892.21, 893.18, 894.11, 895.03, 896.04, 896.93, 897.88, 898.8, 900.0, 900.68, 902.56];
 
 const CALL_TEXTS = [
   "あせ",
@@ -44,7 +45,7 @@ const CALL_TEXTS = [
 ];
 
 /** コール11か所。最後の「応援してる」は全お題で共通の決まったコール（問題にしない） */
-export const CALLS: Call[] = CALL_TEXTS.map((text, i) => ({ text, sec: PROVISIONAL_SECS[i] }));
+export const CALLS: Call[] = CALL_TEXTS.map((text, i) => ({ text, sec: CALL_SECS[i] }));
 
 /** 問題になるか所の数（最後の1か所を除く） */
 export const QUESTION_COUNT = CALLS.length - 1;
