@@ -41,6 +41,8 @@ export default function WorkerSankaPage() {
   const [myScores, setMyScores] = useState<Record<string, number>>({});
   const endedRef = useRef(false);
   const phaseRef = useRef<Phase>("before");
+  /** 「もう一度」で頭を合わせ直している最中か（届くまで動画の秒を読まない） */
+  const recueingRef = useRef(false);
 
   const room = useRoom({ code, me, color, topicId: myTopicId, phase, scores: myScores });
   const solo = code === null;
@@ -61,6 +63,9 @@ export default function WorkerSankaPage() {
       raf = requestAnimationFrame(tick);
       const c = clockRef.current;
       if (!c) return;
+      // 「もう一度」の直後は、頭合わせが YouTube に届くまで、前の回の終わり近くの秒と「再生中」が残って見える。
+      // それを読むと、すぐまた「後」に戻ってしまう（2026-12-09 手元で確認）。頭合わせを受け付けた知らせが来るまで読まない
+      if (recueingRef.current) return;
       const next = nextPhase(phaseRef.current, c.getSec(), c.isPlaying(), endedRef.current);
       if (next !== phaseRef.current) {
         if (phaseRef.current === "before" && next !== "before") setFrozenTopic(roomTopicRef.current);
@@ -75,11 +80,15 @@ export default function WorkerSankaPage() {
   const onStateChange = useCallback((state: number) => {
     // 頭を合わせ直した直後にも YouTube は「終わり」を1回知らせてくることがある（2026-12-07 手元で確認）。
     // 実際に流れ始めたら印を消し、流れている間に来た「終わり」だけを本物として扱う
+    // 頭合わせを受け付けた知らせ（-1=読み込み直し, 5=頭合わせ済み）。YouTube からの知らせは順に届くので、
+    // これより後に来る秒は頭合わせの後の物
+    if (state === -1 || state === 5) recueingRef.current = false;
     if (state === 1) endedRef.current = false;
     if (state === 0) endedRef.current = true;
   }, []);
 
   const playAgain = () => {
+    recueingRef.current = true;
     endedRef.current = false;
     phaseRef.current = "before";
     setPhase("before");
