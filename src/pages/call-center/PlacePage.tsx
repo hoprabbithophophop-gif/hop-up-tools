@@ -272,6 +272,8 @@ function withPinnedFirst(list: string[], pinned: string | null): string[] {
 
 /** 見返すときに何秒巻き戻すか。BPMが出せなかったときの代わり ※仮 */
 const REWIND_SEC = 5;
+/** ！を押してから処理されるまでに過ぎた時間を、記録する秒から引く上限（秒）【仮】。これより遅れた時は端末の時計の食い違いを疑い、引きすぎないよう止める */
+const MAX_INPUT_LAG_SEC = 0.3;
 
 /** 配列の中央値。採譜画面（ArigatoBeatTapPage）の同名の関数と同じ計算 */
 function median(xs: number[]): number {
@@ -1271,7 +1273,16 @@ export default function PlacePage() {
     e.preventDefault();
     const colorHex = chipColorIdToHex(currentColor);
     handsRef.current?.spawnSelf(colorHex);
-    const sec = Math.round((playerRef.current?.getCurrentTime() ?? 0) * 1000) / 1000;
+    // 秒は「この処理が動いた時刻」ではなく「指が触れた時刻」で出す。
+    // 端末が重い時は押しの受け付けが後回しになり、続けて押した2回がほぼ同じ時刻に処理されて
+    // 秒が寄ることがあるため、触れてから処理までに過ぎた分を引く（最大 MAX_INPUT_LAG_SEC まで）。
+    // 再生中だけ引く（止まっている間は動画の秒が進まないので、引くとずれる）
+    const p = playerRef.current;
+    const raw = p?.getCurrentTime() ?? 0;
+    const lagSec = p?.isPlaying()
+      ? Math.min(MAX_INPUT_LAG_SEC, Math.max(0, (performance.now() - e.timeStamp) / 1000))
+      : 0;
+    const sec = Math.round(Math.max(0, raw - lagSec) * 1000) / 1000;
     const id = ++markIdRef.current;
     setMarks((arr) => [...arr, { id, sec, colorHex, memberId: colorIdToMemberId(currentColor), word: null }]);
   };
