@@ -13,6 +13,8 @@ const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[
   { path: "/youtube", load: () => import("./pages/youtube/YouTubePage") },
   { path: "/youtube/pickup", load: () => import("./pages/youtube/YouTubePickupPage") },
   { path: "/the-ballad", load: () => import("./pages/the-ballad/TheBalladPage") },
+  // 説明のページ（AdSense の中身の手当て・見本の1枚）
+  { path: "/the-ballad/about", load: () => import("./pages/the-ballad/TheBalladAboutPage") },
   { path: "/hi-tension", load: () => import("./pages/hi-tension/HiTensionPage") },
   { path: "/hai-to-diamond", load: () => import("./pages/hai-to-diamond/HaiToDiamondPage") },
   // シェアのリンクに乗る色と構図の札つきの住所。ページは同じ物を出す（札は看板の絵と入口の最初の色に使う）

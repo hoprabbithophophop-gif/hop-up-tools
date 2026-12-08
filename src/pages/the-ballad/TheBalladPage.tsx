@@ -95,6 +95,9 @@ export default function TheBalladPage() {
         <p style={{ fontSize: "0.8125rem", color: C.meta, margin: "0.8rem 0 0", lineHeight: 1.5 }}>
           Hello! Project 2020 〜The Ballad〜 秋ツアーで歌われた{SHOWS.length}公演・{SETLIST.length}曲のソロカバーを、曲・メンバー・公演から検索できます。公式ダイジェスト映像のある曲はその箇所から再生できます。
         </p>
+        <Link to="/the-ballad/about" style={{ ...labelStyle, textDecoration: "none", display: "inline-block", marginTop: "0.8rem" }}>
+          このデータベースについて →
+        </Link>
       </header>
 
       <main style={{ maxWidth: 720, margin: "0 auto", padding: "0 1.6rem 4rem" }}>
