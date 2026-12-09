@@ -133,7 +133,7 @@ function ChoiceModeView({ ctx }: { ctx: ModeContext }) {
         <p style={caption}>お題</p>
         <p style={{ margin: 0, fontSize: 28, fontWeight: 900, letterSpacing: "-0.02em", color: INK }}>{topic.label}</p>
         <p style={{ margin: 0, fontSize: 14, color: SUB }}>
-          ▶ を押したら、コールが始まるまでに{topic.id === "original" ? "正しい" : `${topic.label}らしい`}言葉を選んでください。
+          {topic.id === "original" ? "次のコールはどれ？ 叫ぶ前に選ぼう。" : `${topic.label}なら、なんて叫ぶ？ コールより先に選ぼう。`}
         </p>
       </div>
     );
