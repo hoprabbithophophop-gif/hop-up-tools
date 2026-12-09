@@ -23,8 +23,19 @@ export type Answer = {
 
 export type Verdict = "correct" | "wrong" | "missed";
 
-/** 動画の秒 sec の時に答えられるか所。全部の締め切りを過ぎていたら -1 */
-export function slotAt(sec: number, deadlines: number[]): number {
+/**
+ * 動画の秒 sec の時に答えられるか所。全部の締め切りを過ぎていたら -1。
+ * opens を渡した時は、opens[i] を過ぎるまでは i か所目を開かない（開く前の間は -1）。
+ */
+export function slotAt(sec: number, deadlines: number[], opens?: number[]): number {
+  for (let i = 0; i < deadlines.length; i++) {
+    if (sec <= deadlines[i]) return opens && sec <= opens[i] ? -1 : i;
+  }
+  return -1;
+}
+
+/** 次に締め切りが来るか所（開く前の間も含む）。全部過ぎていたら -1 */
+export function upcomingAt(sec: number, deadlines: number[]): number {
   for (let i = 0; i < deadlines.length; i++) if (sec <= deadlines[i]) return i;
   return -1;
 }
@@ -45,13 +56,16 @@ export function acceptAnswer(
   deadlines: number[],
   maxSeenSec: number,
   answers: Answer[],
+  opens?: number[],
 ): Answer | null {
   if (slot < 0 || slot >= deadlines.length) return null;
   if (answers.some((a) => a.slot === slot)) return null;
   if (isClosed(slot, deadlines, maxSeenSec)) return null;
   if (atSec > deadlines[slot]) return null;
   // 前のか所の締め切りより前（まだ開いていない）に押した物も受け付けない
-  if (slot > 0 && atSec <= deadlines[slot - 1]) return null;
+  if (opens) {
+    if (atSec <= opens[slot]) return null;
+  } else if (slot > 0 && atSec <= deadlines[slot - 1]) return null;
   return { slot, optionId, atSec };
 }
 

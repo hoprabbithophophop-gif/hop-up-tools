@@ -14,6 +14,7 @@ import {
   scoreOf,
   shuffleOptions,
   slotAt,
+  upcomingAt,
   verdictOf,
   type Answer,
   type ChoiceOption,
@@ -25,6 +26,13 @@ const REVEAL_SEC = 1.6;
 const FIRST_OPEN_SEC = 10;
 /** 最後の共通コールを、その秒の何秒前から出すか【仮】 */
 const FINAL_LEAD_SEC = 0.6;
+
+/**
+ * 締め切りの試しの形（Hop が確認用ページで比べるため）。アドレスに ?timing=end を付けた時だけ、
+ * 3択をそのコールの1音目で出し、最後の1音で締め切る。付けない時は今の形
+ * （前のコールの1音目で次の3択を出し、そのコールの1音目で締め切る）。
+ */
+const TIMING_END = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("timing") === "end";
 
 const INK = "#000000";
 const SUB = "#585f6c";
@@ -38,18 +46,21 @@ type View = {
   reveal: number;
   /** 最後の共通コールを出しているか */
   final: boolean;
+  /** 次に締め切りが来るか所（開く前の間も含む）。全部過ぎていたら -1 */
+  upcoming: number;
 };
 
 function ChoiceModeView({ ctx }: { ctx: ModeContext }) {
   const { topic, calls, phase, playId } = ctx;
   const questionCalls = calls.slice(0, calls.length - 1);
-  const deadlines = useMemo(() => questionCalls.map((c) => c.sec), [questionCalls]);
+  const deadlines = useMemo(() => questionCalls.map((c) => (TIMING_END ? c.endSec : c.sec)), [questionCalls]);
+  const opens = useMemo(() => (TIMING_END ? questionCalls.map((c) => c.sec) : undefined), [questionCalls]);
   const finalSec = calls[calls.length - 1].sec;
 
   const [answers, setAnswers] = useState<Answer[]>([]);
   const answersRef = useRef<Answer[]>([]);
   const maxSeenRef = useRef(-Infinity);
-  const [view, setView] = useState<View>({ slot: 0, reveal: -1, final: false });
+  const [view, setView] = useState<View>({ slot: TIMING_END ? -1 : 0, reveal: -1, final: false, upcoming: 0 });
   const barRef = useRef<HTMLDivElement>(null);
   // 回ごとに選択肢の並びを変えるための種（端末の中だけ。どこにも残さない）
   const salt = useMemo(() => Math.floor(Math.random() * 1e9), [playId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -59,7 +70,7 @@ function ChoiceModeView({ ctx }: { ctx: ModeContext }) {
     answersRef.current = [];
     setAnswers([]);
     maxSeenRef.current = -Infinity;
-    setView({ slot: 0, reveal: -1, final: false });
+    setView({ slot: TIMING_END ? -1 : 0, reveal: -1, final: false, upcoming: 0 });
   }, [playId, topic.id]);
 
   // 点数は「自分に何点」だけを土台へ渡す。締め切りを過ぎたか所の分だけ数える
@@ -82,18 +93,21 @@ function ChoiceModeView({ ctx }: { ctx: ModeContext }) {
       const t = getVideoSec();
       if (t === null) return;
       if (t > maxSeenRef.current) maxSeenRef.current = t;
-      const slot = slotAt(t, deadlines);
+      const slot = slotAt(t, deadlines, opens);
       let reveal = -1;
       for (let i = 0; i < deadlines.length; i++) {
         if (t > deadlines[i] && t <= deadlines[i] + REVEAL_SEC) reveal = i;
       }
       const final = t >= finalSec - FINAL_LEAD_SEC;
-      setView((v) => (v.slot === slot && v.reveal === reveal && v.final === final ? v : { slot, reveal, final }));
+      const upcoming = upcomingAt(t, deadlines);
+      setView((v) =>
+        v.slot === slot && v.reveal === reveal && v.final === final && v.upcoming === upcoming ? v : { slot, reveal, final, upcoming },
+      );
       // 締め切りまでの残りを、細い帯の長さで見せる（毎コマ描き直さず、帯の幅だけを変える）
       const bar = barRef.current;
       if (bar) {
         if (slot >= 0) {
-          const open = slot === 0 ? deadlines[0] - FIRST_OPEN_SEC : deadlines[slot - 1];
+          const open = opens ? opens[slot] : slot === 0 ? deadlines[0] - FIRST_OPEN_SEC : deadlines[slot - 1];
           const left = Math.min(1, Math.max(0, (deadlines[slot] - t) / Math.max(0.1, deadlines[slot] - open)));
           bar.style.transform = `scaleX(${left})`;
         } else {
@@ -103,7 +117,7 @@ function ChoiceModeView({ ctx }: { ctx: ModeContext }) {
     };
     tick();
     return () => cancelAnimationFrame(raf);
-  }, [phase, getVideoSec, deadlines, finalSec]);
+  }, [phase, getVideoSec, deadlines, opens, finalSec]);
 
   const optionsFor = (slot: number): ChoiceOption[] => {
     const decoys = DECOYS[topic.id]?.[slot] ?? ["", ""];
@@ -121,7 +135,7 @@ function ChoiceModeView({ ctx }: { ctx: ModeContext }) {
     const atSec = getVideoSec();
     if (atSec === null) return;
     if (atSec > maxSeenRef.current) maxSeenRef.current = atSec;
-    const a = acceptAnswer(slot, optionId, atSec, deadlines, maxSeenRef.current, answersRef.current);
+    const a = acceptAnswer(slot, optionId, atSec, deadlines, maxSeenRef.current, answersRef.current, opens);
     if (!a) return;
     answersRef.current = [...answersRef.current, a];
     setAnswers(answersRef.current);
@@ -133,7 +147,8 @@ function ChoiceModeView({ ctx }: { ctx: ModeContext }) {
         <p style={caption}>お題</p>
         <p style={{ margin: 0, fontSize: 28, fontWeight: 900, letterSpacing: "-0.02em", color: INK }}>{topic.label}</p>
         <p style={{ margin: 0, fontSize: 14, color: SUB }}>
-          {topic.id === "original" ? "次のコールはどれ？ 叫ぶ前に選ぼう。" : `${topic.label}の仕事はどれ？ コールが来る前に選ぼう。`}
+          {topic.id === "original" ? "次のコールはどれ？ " : `${topic.label}の仕事はどれ？ `}
+          {TIMING_END ? "コールを言い終える前に選ぼう。" : topic.id === "original" ? "叫ぶ前に選ぼう。" : "コールが来る前に選ぼう。"}
         </p>
       </div>
     );
@@ -164,11 +179,11 @@ function ChoiceModeView({ ctx }: { ctx: ModeContext }) {
   }
 
   // 曲の最中
-  const { slot, reveal, final } = view;
+  const { slot, reveal, final, upcoming } = view;
   let big: { text: string; tone: "answer" | "final" | "wait" };
   if (reveal >= 0) big = { text: topic.answers[reveal], tone: "answer" };
   else if (final) big = { text: calls[calls.length - 1].text, tone: "final" };
-  else big = { text: slot >= 0 ? `${slot + 1}／${questionCalls.length}` : "", tone: "wait" };
+  else big = { text: upcoming >= 0 ? `${upcoming + 1}／${questionCalls.length}` : "", tone: "wait" };
   const revealVerdict = reveal >= 0 ? verdictOf(reveal, answers) : null;
   const showSlot = slot >= 0 && !(reveal >= 0 && reveal === slot) ? slot : -1;
   const answered = showSlot >= 0 ? answers.find((a) => a.slot === showSlot) : undefined;
