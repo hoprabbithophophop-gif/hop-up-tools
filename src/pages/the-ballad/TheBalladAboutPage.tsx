@@ -33,7 +33,6 @@ export default function TheBalladAboutPage() {
 
   const n = useMemo(() => {
     const solo = SETLIST.filter((e) => !isEnsemble(e.member));
-    const ensemble = SETLIST.filter((e) => isEnsemble(e.member));
     const soloSongs = countBy(solo, (e) => `${e.songCore}\u0000${e.artist}`);
     return {
       shows: SHOWS.length,
@@ -41,9 +40,7 @@ export default function TheBalladAboutPage() {
       last: jpDate(SHOWS[SHOWS.length - 1]?.date ?? ""),
       venues: new Set(SHOWS.map((x) => x.venue)).size,
       prefs: new Set(SHOWS.map((x) => x.pref)).size,
-      total: SETLIST.length,
       solo: solo.length,
-      ensemble: ensemble.length,
       soloSongCount: soloSongs.length,
       soloMembers: new Set(solo.map((e) => e.member)).size,
       artists: new Set(solo.map((e) => e.artist)).size,
@@ -87,21 +84,19 @@ export default function TheBalladAboutPage() {
       <div style={{ marginBottom: "1rem" }}>
         <div style={stat}><span>公演</span><span style={statNum}>{n.shows}公演</span></div>
         <div style={stat}><span>会場</span><span style={statNum}>{n.venues}会場（{n.prefs}都道府県）</span></div>
-        <div style={stat}><span>歌われた曲（のべ）</span><span style={statNum}>{n.total}曲</span></div>
-        <div style={stat}><span>　うち1人で歌った曲</span><span style={statNum}>{n.solo}曲</span></div>
-        <div style={stat}><span>　うち全員で歌った曲</span><span style={statNum}>{n.ensemble}曲</span></div>
-        <div style={stat}><span>1人で歌われた曲の種類</span><span style={statNum}>{n.soloSongCount}曲</span></div>
-        <div style={stat}><span>原曲のアーティスト</span><span style={statNum}>{n.artists}組</span></div>
-        <div style={stat}><span>1人で歌ったメンバー</span><span style={statNum}>{n.soloMembers}人</span></div>
-        <div style={stat}><span>曲の頭から再生できる場面</span><span style={statNum}>{n.scenes}か所</span></div>
+        <div style={stat}><span>ソロで歌ったメンバー</span><span style={statNum}>{n.soloMembers}人</span></div>
+        <div style={stat}><span>ソロで歌われた曲（重複なし）</span><span style={statNum}>{n.soloSongCount}曲</span></div>
+        <div style={stat}><span>原曲のアーティスト（ソロ分）</span><span style={statNum}>{n.artists}組</span></div>
+        <div style={stat}><span>ソロで歌われた回数（全公演の合計）</span><span style={statNum}>{n.solo}回</span></div>
+        <div style={stat}><span>映像で曲の頭から見られる所</span><span style={statNum}>{n.scenes}か所</span></div>
       </div>
-      <p style={s.p}>1人で歌われた回数が多かった曲は、次の5曲です。</p>
-      <ol style={{ paddingLeft: "1.5rem", margin: "0 0 0.75rem", listStyle: "decimal" }}>
+      <p style={s.p}>ソロで歌われた回数が多かった5曲です。</p>
+      <ul style={{ paddingLeft: "1.25rem", margin: "0 0 0.75rem", listStyle: "disc" }}>
         {n.topSolo.map((t) => (
-          <li key={t.song + t.artist}>{t.song}（{t.artist}）… {t.count}回</li>
+          <li key={t.song + t.artist}>{t.count}回　{t.song}（{t.artist}）</li>
         ))}
-      </ol>
-      <p style={s.note}>数字は、このデータベースに入っている記録から数えています。</p>
+      </ul>
+      <p style={s.note}>「ソロ」は、メンバーが1人で1曲を歌うことを指します。数字は、このデータベースに入っている記録から数えています。</p>
 
       <h2 style={s.h2}>使い方</h2>
       <p style={s.p}>画面の上の5つの切り替えで、探し方を選びます。</p>
