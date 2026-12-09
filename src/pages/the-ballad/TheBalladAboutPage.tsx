@@ -35,8 +35,6 @@ export default function TheBalladAboutPage() {
     const solo = SETLIST.filter((e) => !isEnsemble(e.member));
     const ensemble = SETLIST.filter((e) => isEnsemble(e.member));
     const soloSongs = countBy(solo, (e) => `${e.songCore}\u0000${e.artist}`);
-    const ensembleSongs = countBy(ensemble, (e) => e.songCore);
-    const ensembleShows = (song: string) => new Set(ensemble.filter((e) => e.songCore === song).map((e) => e.showNo)).size;
     return {
       shows: SHOWS.length,
       first: jpDate(SHOWS[0]?.date ?? ""),
@@ -55,7 +53,6 @@ export default function TheBalladAboutPage() {
         const [song, artist] = k.split("\u0000");
         return { song, artist, count: c };
       }),
-      topEnsemble: ensembleSongs.slice(0, 2).map(([song]) => ({ song, shows: ensembleShows(song) })),
       studio: (omakeRaw as unknown[]).length,
       chusen: (omakeChusenRaw as unknown[]).length,
     };
@@ -104,9 +101,6 @@ export default function TheBalladAboutPage() {
           <li key={t.song + t.artist}>{t.song}（{t.artist}）… {t.count}回</li>
         ))}
       </ol>
-      <p style={s.p}>
-        全員で歌う曲は、{n.topEnsemble.map((t) => `「${t.song}」が${t.shows}公演`).join("、")}で歌われました。
-      </p>
       <p style={s.note}>数字は、このデータベースに入っている記録から数えています。</p>
 
       <h2 style={s.h2}>使い方</h2>
