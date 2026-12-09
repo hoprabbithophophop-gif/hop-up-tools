@@ -21,7 +21,7 @@ fs.writeFileSync(
     `export * from ${JSON.stringify(path.join(root, "src/pages/worker-sanka/modes/choice/judge.ts").replace(/\\/g, "/"))};`,
     `export { DECOYS, FUN_VERBS } from ${JSON.stringify(path.join(root, "src/pages/worker-sanka/modes/choice/decoys.ts").replace(/\\/g, "/"))};`,
     `export { TOPICS } from ${JSON.stringify(path.join(root, "src/pages/worker-sanka/stage/topics.ts").replace(/\\/g, "/"))};`,
-    `export { CALLS, QUESTION_COUNT, VIDEO } from ${JSON.stringify(path.join(root, "src/pages/worker-sanka/stage/song.ts").replace(/\\/g, "/"))};`,
+    `export { CALLS, QUESTION_COUNT, VIDEO, RANGES } from ${JSON.stringify(path.join(root, "src/pages/worker-sanka/stage/song.ts").replace(/\\/g, "/"))};`,
     `export { nextPhase } from ${JSON.stringify(path.join(root, "src/pages/worker-sanka/stage/phase.ts").replace(/\\/g, "/"))};`,
   ].join("\n"),
 );
@@ -112,20 +112,23 @@ const a1 = play(D.map((d, i) => ({ at: d - 0.3, slot: i, id: 0 })), 0);
 const a2 = play(D.map((d, i) => ({ at: d - 0.3, slot: i, id: 0 })), 4.2);
 ok(m.scoreOf(a1) === 10 && m.scoreOf(a2) === 10, "4.2秒遅れて始めた人も10点");
 
-// 4. 区切り
-let p = "before";
-p = m.nextPhase(p, m.VIDEO.cueFromSec, false, false);
-ok(p === "before", "頭合わせしただけでは曲の前のまま");
-p = m.nextPhase(p, m.VIDEO.songStartSec + 0.1, false, false);
-ok(p === "before", "流れていなければ曲の前のまま");
-p = m.nextPhase(p, m.VIDEO.songStartSec + 0.1, true, false);
-ok(p === "during", "流れて曲の頭を過ぎたら最中");
-p = m.nextPhase(p, m.VIDEO.songStartSec - 5, true, false);
-ok(p === "during", "巻き戻しても最中のまま");
-p = m.nextPhase(p, 900, false, true);
-ok(p === "after", "動画が終わったら後");
-p = m.nextPhase(p, m.VIDEO.songStartSec + 1, true, false);
-ok(p === "after", "後から戻らない");
+// 4. 区切り（ショート・フルの両方で）
+for (const [name, R] of Object.entries(m.RANGES)) {
+  let p = "before";
+  p = m.nextPhase(p, R.startSec, false, false, R);
+  ok(p === "before", `${name}: 頭合わせしただけでは曲の前のまま`);
+  p = m.nextPhase(p, R.startSec + 0.1, false, false, R);
+  ok(p === "before", `${name}: 流れていなければ曲の前のまま`);
+  p = m.nextPhase(p, R.startSec + 0.1, true, false, R);
+  ok(p === "during", `${name}: 流れて範囲の頭を過ぎたら最中`);
+  p = m.nextPhase(p, R.startSec - 5, true, false, R);
+  ok(p === "during", `${name}: 巻き戻しても最中のまま`);
+  p = m.nextPhase(p, R.endSec - 0.1, true, false, R);
+  ok(p === "after", `${name}: 範囲の終わりで後`);
+  p = m.nextPhase(p, R.startSec + 1, true, false, R);
+  ok(p === "after", `${name}: 後から戻らない`);
+  ok(m.CALLS.every((c) => c.sec > R.startSec && c.endSec < R.endSec - 0.3), `${name}: コール11か所がすべて範囲の中`);
+}
 
 console.log(fails === 0 ? "ALL OK" : `${fails} 件 NG`);
 process.exit(fails === 0 ? 0 : 1);

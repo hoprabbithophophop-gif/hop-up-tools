@@ -8,7 +8,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import YouTubePlayer, { type YouTubePlayerApi } from "../../hi-tension/components/YouTubePlayer";
 import { PAUSE_PLAYERS_EVENT } from "../../../lib/pageWave";
-import { VIDEO } from "./song";
+import { VIDEO, type SongRange } from "./song";
 
 export type VideoClock = {
   /** 今の動画の秒。読めない時は null */
@@ -24,14 +24,19 @@ const SMOOTH_MAX_SEC = 0.5;
 type Props = {
   /** YouTube のプレーヤーの状態が変わった時（1=再生中, 2=一時停止, 3=読み込み中, 0=終わり, 5=頭合わせ済み） */
   onStateChange?: (state: number) => void;
+  /** 流す範囲（ショート／フル） */
+  range: SongRange;
 };
 
-const VideoStage = forwardRef<VideoClock, Props>(function VideoStage({ onStateChange }, ref) {
+const VideoStage = forwardRef<VideoClock, Props>(function VideoStage({ onStateChange, range }, ref) {
   const playerRef = useRef<YouTubePlayerApi>(null);
   const readyRef = useRef(false);
+  const rangeRef = useRef(range);
+  rangeRef.current = range;
 
   const cue = () => {
-    playerRef.current?.cueVideo(VIDEO.videoId, { startSeconds: VIDEO.cueFromSec, endSeconds: VIDEO.songEndSec });
+    const r = rangeRef.current;
+    playerRef.current?.cueVideo(VIDEO.videoId, { startSeconds: r.startSec, endSeconds: r.endSec });
   };
 
   // YouTube から届く秒はとびとびに進むので、流れている間は、前に値が変わってからの経過時間を足して滑らかにする。

@@ -5,14 +5,23 @@
  * 集約センターが公開されていなくても、このゲームはこの写しだけで動く。
  */
 
-/** 遊ぶ動画: ハロ！ステ#556。曲は 731秒から（目視: 曲名の字幕）、977秒で止める（975.5秒は拍手、978秒はスタジオ） */
+/** 遊ぶ動画: ハロ！ステ#556 */
 export const VIDEO = {
   videoId: "dg0bDqJJANo",
-  songStartSec: 731,
-  songEndSec: 977,
-  /** 動画を読み込んだ時に頭を合わせておく所。曲の少し前から見せる【仮】5秒前 */
-  cueFromSec: 726,
 } as const;
+
+/** 動画のどこからどこまでを流すか。頭を合わせる所＝曲の始まり（この秒を過ぎて流れたら「曲の最中」） */
+export type SongRange = { startSec: number; endSec: number };
+
+/**
+ * ショート（最初から選んである）: 14:38〜15:07。フル: 12:10〜16:17。
+ * Hop の言葉（2026-12-09）「始まるまでが長いので14:38ぐらいから15:07ぐらいまでにしてほしい」
+ * 「フルバージョンを見る場合は12:10〜16:17までをトグルスイッチで切り替えられるように」
+ */
+export const RANGES = {
+  short: { startSec: 878, endSec: 907 },
+  full: { startSec: 730, endSec: 977 },
+} as const satisfies Record<string, SongRange>;
 
 export type Call = {
   /** 原曲のコールの文字 */

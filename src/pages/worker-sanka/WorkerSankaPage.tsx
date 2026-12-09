@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import VideoStage, { type VideoClock } from "./stage/VideoStage";
-import { CALLS, QUESTION_COUNT } from "./stage/song";
+import { CALLS, QUESTION_COUNT, RANGES } from "./stage/song";
 import { TOPICS, findTopic, type Topic } from "./stage/topics";
 import { MEMBER_COLORS, ROOM_CAPACITY } from "./stage/colors";
 import { nextPhase } from "./stage/phase";
@@ -36,6 +36,11 @@ export default function WorkerSankaPage() {
   const [codeInput, setCodeInput] = useState("");
   const [color, setColor] = useState<string | null>(null);
   const [myTopicId, setMyTopicId] = useState<string>(TOPICS[0].id);
+  // ショート（最初から選んである）かフルか。端末ごとの選択で、どこにも残さない
+  const [full, setFull] = useState(false);
+  const range = full ? RANGES.full : RANGES.short;
+  const rangeRef = useRef(range);
+  rangeRef.current = range;
   const [phase, setPhase] = useState<Phase>("before");
   const [playId, setPlayId] = useState(0);
   const [myScores, setMyScores] = useState<Record<string, number>>({});
@@ -66,7 +71,7 @@ export default function WorkerSankaPage() {
       // 「もう一度」の直後は、頭合わせが YouTube に届くまで、前の回の終わり近くの秒と「再生中」が残って見える。
       // それを読むと、すぐまた「後」に戻ってしまう（2026-12-09 手元で確認）。頭合わせを受け付けた知らせが来るまで読まない
       if (recueingRef.current) return;
-      const next = nextPhase(phaseRef.current, c.getSec(), c.isPlaying(), endedRef.current);
+      const next = nextPhase(phaseRef.current, c.getSec(), c.isPlaying(), endedRef.current, rangeRef.current);
       if (next !== phaseRef.current) {
         if (phaseRef.current === "before" && next !== "before") setFrozenTopic(roomTopicRef.current);
         phaseRef.current = next;
@@ -97,6 +102,19 @@ export default function WorkerSankaPage() {
     setPlayId((n) => n + 1);
     clockRef.current?.recue();
   };
+
+  // ショート／フルを切り替えたら、曲の前なら新しい範囲の頭に合わせ直す（再生はしない）
+  const firstRangeRef = useRef(true);
+  useEffect(() => {
+    if (firstRangeRef.current) {
+      firstRangeRef.current = false;
+      return;
+    }
+    if (phaseRef.current !== "before") return;
+    recueingRef.current = true;
+    endedRef.current = false;
+    clockRef.current?.recue();
+  }, [full]);
 
   // 同じ色を先に使っている人がいたら、選び直してもらう
   useEffect(() => {
@@ -160,7 +178,7 @@ export default function WorkerSankaPage() {
           <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", color: SUB }}>BEYOOOOONDS</span>
         </header>
 
-        <VideoStage ref={clockRef} onStateChange={onStateChange} />
+        <VideoStage ref={clockRef} onStateChange={onStateChange} range={range} />
 
         {!solo && (
           <RoomStrip
@@ -232,6 +250,48 @@ export default function WorkerSankaPage() {
               })}
             </div>
           </section>
+        )}
+
+        {phase === "before" && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={full}
+            onClick={() => setFull((f) => !f)}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              minHeight: 44,
+              padding: 0,
+              border: "none",
+              background: "transparent",
+              color: INK,
+              fontSize: 15,
+              fontWeight: 700,
+              fontFamily: "inherit",
+              cursor: "pointer",
+              alignSelf: "flex-start",
+            }}
+          >
+            <span
+              aria-hidden
+              style={{ position: "relative", width: 44, height: 24, background: full ? INK : "#c4c7cc", transition: "background 0.15s" }}
+            >
+              <span
+                style={{
+                  position: "absolute",
+                  top: 3,
+                  left: full ? 23 : 3,
+                  width: 18,
+                  height: 18,
+                  background: SURFACE,
+                  transition: "left 0.15s",
+                }}
+              />
+            </span>
+            フルバージョン
+          </button>
         )}
 
         {room.status !== "full" && <Mode ctx={ctx} />}
