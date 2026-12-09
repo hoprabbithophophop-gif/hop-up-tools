@@ -133,7 +133,7 @@ function ChoiceModeView({ ctx }: { ctx: ModeContext }) {
         <p style={caption}>お題</p>
         <p style={{ margin: 0, fontSize: 28, fontWeight: 900, letterSpacing: "-0.02em", color: INK }}>{topic.label}</p>
         <p style={{ margin: 0, fontSize: 14, color: SUB }}>
-          {topic.id === "original" ? "次のコールはどれ？ 叫ぶ前に選ぼう。" : `${topic.label}なら、なんて叫ぶ？ コールより先に選ぼう。`}
+          {topic.id === "original" ? "次のコールはどれ？ 叫ぶ前に選ぼう。" : `${topic.label}なら、なんて叫ぶ？ コールが来る前に選ぼう。`}
         </p>
       </div>
     );
