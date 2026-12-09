@@ -134,9 +134,9 @@ function ChoiceModeView({ ctx }: { ctx: ModeContext }) {
         <p style={{ margin: 0, fontSize: 28, fontWeight: 900, letterSpacing: "-0.02em", color: INK }}>{topic.label}</p>
         <p style={{ margin: 0, fontSize: 14, color: SUB }}>
           {topic.id === "original"
-            ? "本物のコールを当てる遊びです。"
-            : `コールの言葉を、${topic.label}らしい言葉に言いかえる遊びです。`}
-          コールごとに、そのコールが始まるまでに3つから1つ選んでください。動画の ▶ を押すと始まります。
+            ? "WORKER讃歌のコールを当てる遊びです。コールのたびに3つの言葉が出るので、そのコールが始まるまでに正しい1つを選んでください。"
+            : `WORKER讃歌のコールを、${topic.label}らしい言葉に言いかえる遊びです。コールのたびに3つの言葉が出るので、そのコールが始まるまでに${topic.label}らしい1つを選んでください。`}
+          上の動画の ▶ を押すと始まります。
         </p>
       </div>
     );
