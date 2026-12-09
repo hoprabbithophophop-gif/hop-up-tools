@@ -132,7 +132,12 @@ function ChoiceModeView({ ctx }: { ctx: ModeContext }) {
       <div style={wrap}>
         <p style={caption}>お題</p>
         <p style={{ margin: 0, fontSize: 28, fontWeight: 900, letterSpacing: "-0.02em", color: INK }}>{topic.label}</p>
-        <p style={{ margin: 0, fontSize: 14, color: SUB }}>動画の ▶ を押すと始まります。コールの前に、合う言葉を1つ選んでください。</p>
+        <p style={{ margin: 0, fontSize: 14, color: SUB }}>
+          {topic.id === "original"
+            ? "本物のコールを当てる遊びです。"
+            : `コールの言葉を、${topic.label}らしい言葉に言いかえる遊びです。`}
+          コールごとに、そのコールが始まるまでに3つから1つ選んでください。動画の ▶ を押すと始まります。
+        </p>
       </div>
     );
   }
