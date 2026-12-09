@@ -1,7 +1,7 @@
 /**
  * 遊び方「選択肢から選ぶ」（ルールブック）。
  *
- * コールの1音目までに、お題の職業に合う動詞を3つから1つ選ぶ。
+ * コールの1音目で3択を出し、そのコールを言い終える（最後の1音）までに、お題の職業に合う動詞を1つ選ぶ。
  * 締め切りの瞬間に正解を大きく出す（声に出したくなる方を選ぶ、コンセプトの2本目）。
  * 点数は正解の数だけで、土台には「自分に何点」だけを渡す。
  */
@@ -22,17 +22,8 @@ import {
 
 /** 締め切りの後、正解を大きく出しておく長さ（秒）【仮】 */
 const REVEAL_SEC = 1.6;
-/** 1か所目の残りの帯を、締め切りの何秒前から縮め始めるか【仮】 */
-const FIRST_OPEN_SEC = 10;
 /** 最後の共通コールを、その秒の何秒前から出すか【仮】 */
 const FINAL_LEAD_SEC = 0.6;
-
-/**
- * 締め切りの試しの形（Hop が確認用ページで比べるため）。アドレスに ?timing=end を付けた時だけ、
- * 3択をそのコールの1音目で出し、最後の1音で締め切る。付けない時は今の形
- * （前のコールの1音目で次の3択を出し、そのコールの1音目で締め切る）。
- */
-const TIMING_END = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("timing") === "end";
 
 const INK = "#000000";
 const SUB = "#585f6c";
@@ -53,14 +44,14 @@ type View = {
 function ChoiceModeView({ ctx }: { ctx: ModeContext }) {
   const { topic, calls, phase, playId } = ctx;
   const questionCalls = calls.slice(0, calls.length - 1);
-  const deadlines = useMemo(() => questionCalls.map((c) => (TIMING_END ? c.endSec : c.sec)), [questionCalls]);
-  const opens = useMemo(() => (TIMING_END ? questionCalls.map((c) => c.sec) : undefined), [questionCalls]);
+  const deadlines = useMemo(() => questionCalls.map((c) => c.endSec), [questionCalls]);
+  const opens = useMemo(() => questionCalls.map((c) => c.sec), [questionCalls]);
   const finalSec = calls[calls.length - 1].sec;
 
   const [answers, setAnswers] = useState<Answer[]>([]);
   const answersRef = useRef<Answer[]>([]);
   const maxSeenRef = useRef(-Infinity);
-  const [view, setView] = useState<View>({ slot: TIMING_END ? -1 : 0, reveal: -1, final: false, upcoming: 0 });
+  const [view, setView] = useState<View>({ slot: -1, reveal: -1, final: false, upcoming: 0 });
   const barRef = useRef<HTMLDivElement>(null);
   // 回ごとに選択肢の並びを変えるための種（端末の中だけ。どこにも残さない）
   const salt = useMemo(() => Math.floor(Math.random() * 1e9), [playId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -70,7 +61,7 @@ function ChoiceModeView({ ctx }: { ctx: ModeContext }) {
     answersRef.current = [];
     setAnswers([]);
     maxSeenRef.current = -Infinity;
-    setView({ slot: TIMING_END ? -1 : 0, reveal: -1, final: false, upcoming: 0 });
+    setView({ slot: -1, reveal: -1, final: false, upcoming: 0 });
   }, [playId, topic.id]);
 
   // 点数は「自分に何点」だけを土台へ渡す。締め切りを過ぎたか所の分だけ数える
@@ -107,7 +98,7 @@ function ChoiceModeView({ ctx }: { ctx: ModeContext }) {
       const bar = barRef.current;
       if (bar) {
         if (slot >= 0) {
-          const open = opens ? opens[slot] : slot === 0 ? deadlines[0] - FIRST_OPEN_SEC : deadlines[slot - 1];
+          const open = opens[slot];
           const left = Math.min(1, Math.max(0, (deadlines[slot] - t) / Math.max(0.1, deadlines[slot] - open)));
           bar.style.transform = `scaleX(${left})`;
         } else {
@@ -148,7 +139,7 @@ function ChoiceModeView({ ctx }: { ctx: ModeContext }) {
         <p style={{ margin: 0, fontSize: 28, fontWeight: 900, letterSpacing: "-0.02em", color: INK }}>{topic.label}</p>
         <p style={{ margin: 0, fontSize: 14, color: SUB }}>
           {topic.id === "original" ? "次のコールはどれ？ " : `${topic.label}の仕事はどれ？ `}
-          {TIMING_END ? "コールを言い終える前に選ぼう。" : topic.id === "original" ? "叫ぶ前に選ぼう。" : "コールが来る前に選ぼう。"}
+          コールを言い終える前に選ぼう。
         </p>
       </div>
     );

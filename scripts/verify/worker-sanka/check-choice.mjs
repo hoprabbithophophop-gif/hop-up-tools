@@ -63,7 +63,9 @@ ok(lastCall.text === "応援してる", "最後のコールは応援してる");
 ok(m.TOPICS[0].id === "original" && m.TOPICS[0].label === "原曲", "先頭のお題は原曲");
 
 // 2. 判定
-const D = m.CALLS.slice(0, m.QUESTION_COUNT).map((c) => c.sec);
+const D = m.CALLS.slice(0, m.QUESTION_COUNT).map((c) => c.endSec);
+const O = m.CALLS.slice(0, m.QUESTION_COUNT).map((c) => c.sec);
+const mid = (i) => (O[i] + D[i]) / 2;
 const play = (events, offset = 0) => {
   // events: [{at: 曲の頭からの秒, slot, id}] / offset: その人の動画が何秒遅れて始まったか（壁の時計で）
   // 判定は動画の秒だけで行うので、offset は動画の秒には影響しない（その人の動画の秒＝曲の秒）
@@ -77,7 +79,7 @@ const play = (events, offset = 0) => {
       continue;
     }
     maxSeen = Math.max(maxSeen, videoSec);
-    const a = m.acceptAnswer(e.slot, e.id, videoSec, D, maxSeen, answers);
+    const a = m.acceptAnswer(e.slot, e.id, videoSec, D, maxSeen, answers, O);
     if (a) answers = [...answers, a];
   }
   return answers;
@@ -86,17 +88,21 @@ const play = (events, offset = 0) => {
 ok(play([{ at: D[0], slot: 0, id: 0 }]).length === 1, "締め切りちょうどは受け付ける");
 ok(play([{ at: D[0] + 0.01, slot: 0, id: 0 }]).length === 0, "締め切りを過ぎたら受け付けない");
 // 2回押しは最初の1回だけ
-const twice = play([{ at: D[0] - 2, slot: 0, id: 1 }, { at: D[0] - 1, slot: 0, id: 0 }]);
+const twice = play([{ at: O[0] + 0.1, slot: 0, id: 1 }, { at: O[0] + 0.2, slot: 0, id: 0 }]);
 ok(twice.length === 1 && twice[0].optionId === 1, "1か所につき最初の1回だけ");
 // 前のか所の時間に、後ろのか所へ押した物は受け付けない
-ok(play([{ at: D[0] - 1, slot: 1, id: 0 }]).length === 0, "まだ開いていないか所は受け付けない");
+ok(play([{ at: O[1] - 0.05, slot: 1, id: 0 }]).length === 0, "まだ開いていないか所は受け付けない");
+ok(play([{ at: O[0], slot: 0, id: 0 }]).length === 0, "コールの1音目ちょうどはまだ開いていない");
+ok(play([{ at: O[0] + 0.01, slot: 0, id: 0 }]).length === 1, "コールの1音目を過ぎたら受け付ける");
+for (let i = 0; i < D.length; i++) ok(D[i] > O[i] && (i === 0 || O[i] > D[i - 1]), `${i + 1}か所目: 開いてから締め切るまでが前のか所と重ならない`);
+for (let i = 0; i < D.length; i++) ok(m.slotAt(mid(i), D, O) === i && m.slotAt(O[i], D, O) === -1, `${i + 1}か所目: slotAt が開いている間だけ返す`);
 // 巻き戻し: 締め切りを過ぎたあとに戻って押しても受け付けない
-ok(play([{ seekTo: D[0] + 1 }, { at: D[0] - 3, slot: 0, id: 0 }]).length === 0, "巻き戻しても締まったか所は開かない");
+ok(play([{ seekTo: D[0] + 1 }, { at: mid(0), slot: 0, id: 0 }]).length === 0, "巻き戻しても締まったか所は開かない");
 // 飛ばし: 先へ飛ばして戻らなかったか所は答えなし
-const skipped = play([{ seekTo: D[4] - 1 }, { at: D[4] - 0.5, slot: 4, id: 0 }]);
+const skipped = play([{ seekTo: O[4] }, { at: mid(4), slot: 4, id: 0 }]);
 ok(m.verdictOf(0, skipped) === "missed" && m.verdictOf(4, skipped) === "correct", "飛ばしたか所は答えなし・その後は答えられる");
 // 点数は正解の数だけ
-const full = play(D.map((d, i) => ({ at: d - 0.5, slot: i, id: i % 2 === 0 ? 0 : 2 })));
+const full = play(D.map((d, i) => ({ at: mid(i), slot: i, id: i % 2 === 0 ? 0 : 2 })));
 ok(m.scoreOf(full) === 5, `全10か所に答えて正解5つなら5点（実際 ${m.scoreOf(full)}）`);
 // 正誤は番号で持つ: 並びを混ぜても正解は id 0 のまま
 const opts = [{ id: 0, text: "A" }, { id: 1, text: "B" }, { id: 2, text: "C" }];
@@ -108,8 +114,8 @@ const positions = new Set(Array.from({ length: 60 }, (_, s) => m.shuffleOptions(
 ok(positions.size === 3, "正解の位置は上・中・下のどれにもなる");
 
 // 3. 数秒遅れて始めた人: 同じ押し方（自分の動画の秒で同じ所）なら同じ結果
-const a1 = play(D.map((d, i) => ({ at: d - 0.3, slot: i, id: 0 })), 0);
-const a2 = play(D.map((d, i) => ({ at: d - 0.3, slot: i, id: 0 })), 4.2);
+const a1 = play(D.map((d, i) => ({ at: mid(i), slot: i, id: 0 })), 0);
+const a2 = play(D.map((d, i) => ({ at: mid(i), slot: i, id: 0 })), 4.2);
 ok(m.scoreOf(a1) === 10 && m.scoreOf(a2) === 10, "4.2秒遅れて始めた人も10点");
 
 // 4. 区切り（ショート・フルの両方で）

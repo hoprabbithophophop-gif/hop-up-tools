@@ -1,8 +1,9 @@
 /**
  * 遊び方「選択肢から選ぶ」の判定（画面から切り離した、計算だけの部品）。
  *
- * - 問題は10か所。i か所目の締め切りは、そのコールの1音目の動画の秒。
- * - i か所目に答えられるのは、1つ前の締め切りを過ぎてから i か所目の締め切りまで。
+ * - 問題は10か所。i か所目の3択は、そのコールの1音目（opens[i]）を過ぎたら開き、
+ *   そのコールの最後の1音（deadlines[i]）で締め切る（Hop 決定・2026-12-09「そうして」）。
+ * - i か所目に答えられるのは、opens[i] を過ぎてから deadlines[i] まで。
  * - 押した瞬間の動画の秒が締め切り以下で、選んだ物が正解なら1点。早押しの加点は無い。
  * - 1か所につき答えは1回だけ。締め切りを一度過ぎたか所は、巻き戻しても開き直さない。
  * 正誤は選択肢の番号（0が正解）で持ち、並び位置や文字では持たない。
@@ -23,13 +24,10 @@ export type Answer = {
 
 export type Verdict = "correct" | "wrong" | "missed";
 
-/**
- * 動画の秒 sec の時に答えられるか所。全部の締め切りを過ぎていたら -1。
- * opens を渡した時は、opens[i] を過ぎるまでは i か所目を開かない（開く前の間は -1）。
- */
-export function slotAt(sec: number, deadlines: number[], opens?: number[]): number {
+/** 動画の秒 sec の時に答えられるか所。開く前の間と、全部の締め切りを過ぎた後は -1 */
+export function slotAt(sec: number, deadlines: number[], opens: number[]): number {
   for (let i = 0; i < deadlines.length; i++) {
-    if (sec <= deadlines[i]) return opens && sec <= opens[i] ? -1 : i;
+    if (sec <= deadlines[i]) return sec <= opens[i] ? -1 : i;
   }
   return -1;
 }
@@ -56,16 +54,14 @@ export function acceptAnswer(
   deadlines: number[],
   maxSeenSec: number,
   answers: Answer[],
-  opens?: number[],
+  opens: number[],
 ): Answer | null {
   if (slot < 0 || slot >= deadlines.length) return null;
   if (answers.some((a) => a.slot === slot)) return null;
   if (isClosed(slot, deadlines, maxSeenSec)) return null;
   if (atSec > deadlines[slot]) return null;
   // 前のか所の締め切りより前（まだ開いていない）に押した物も受け付けない
-  if (opens) {
-    if (atSec <= opens[slot]) return null;
-  } else if (slot > 0 && atSec <= deadlines[slot - 1]) return null;
+  if (atSec <= opens[slot]) return null;
   return { slot, optionId, atSec };
 }
 
