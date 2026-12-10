@@ -23,6 +23,33 @@ const ANGLES = [-58, 205, 128];
 
 type Rect = { left: number; top: number; right: number; bottom: number };
 
+/** 動画の器の範囲（GAP 込み）。無ければ null */
+function playerRect(): Rect | null {
+  const player = document.getElementById("hi-tension-player")?.parentElement;
+  if (!player) return null;
+  const r = player.getBoundingClientRect();
+  return { left: r.left - GAP, top: r.top - GAP, right: r.right + GAP, bottom: r.bottom + GAP };
+}
+
+/**
+ * 塊を動画の器の外へ出す。上下左右のうち、画面からはみ出さずに済む向きの中で一番近い所へ動かす。
+ * 動画の横のすき間が塊より狭い時は、上か下へ出る（横に押し込まない）。
+ */
+function pushOutOfPlayer(s: { x: number; y: number; w: number; h: number }, p: Rect, W: number, H: number) {
+  if (s.x + s.w <= p.left || s.x >= p.right || s.y + s.h <= p.top || s.y >= p.bottom) return false;
+  const cands = [
+    { x: s.x, y: p.bottom },
+    { x: s.x, y: p.top - s.h },
+    { x: p.left - s.w, y: s.y },
+    { x: p.right, y: s.y },
+  ].filter((c) => c.x >= EDGE && c.y >= EDGE && c.x + s.w <= W - EDGE && c.y + s.h <= H - EDGE);
+  if (cands.length === 0) return false;
+  cands.sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y));
+  s.x = cands[0].x;
+  s.y = cands[0].y;
+  return true;
+}
+
 function obstacles(root: HTMLElement): Rect[] {
   const list: Rect[] = [];
   const player = document.getElementById("hi-tension-player")?.parentElement;
@@ -75,6 +102,7 @@ export default function RoamingLyrics({ chunks }: { chunks: string[] }) {
     });
 
     let obs = obstacles(root);
+    let pr = playerRect();
     let lastObs = 0;
     let last = performance.now();
     let raf = 0;
@@ -82,7 +110,7 @@ export default function RoamingLyrics({ chunks }: { chunks: string[] }) {
     const step = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      if (now - lastObs > 400) { obs = obstacles(root); lastObs = now; }
+      if (now - lastObs > 400) { obs = obstacles(root); pr = playerRect(); lastObs = now; }
       const W = window.innerWidth;
       const H = window.innerHeight;
       for (const s of state) {
@@ -125,6 +153,18 @@ export default function RoamingLyrics({ chunks }: { chunks: string[] }) {
             const v = s.vy; s.vy = t.vy; t.vy = v;
             if (Math.sign(s.vy) !== dir) s.vy = dir * Math.abs(s.vy);
           }
+        }
+      }
+      // 塊どうしで押し合った結果、画面の端から出た物を内側へ戻してから描く
+      for (const s of state) {
+        s.x = Math.min(Math.max(s.x, EDGE), Math.max(EDGE, W - EDGE - s.w));
+        s.y = Math.min(Math.max(s.y, EDGE), Math.max(EDGE, H - EDGE - s.h));
+        // 最後に必ず動画の器の外へ（決まり: 埋め込みプレーヤーの前に物を出さない）。押し出したら向きも外向きにする
+        if (pr && pushOutOfPlayer(s, pr, W, H)) {
+          if (s.y >= pr.bottom) s.vy = Math.abs(s.vy);
+          else if (s.y + s.h <= pr.top) s.vy = -Math.abs(s.vy);
+          else if (s.x + s.w <= pr.left) s.vx = -Math.abs(s.vx);
+          else s.vx = Math.abs(s.vx);
         }
         const tilt = Math.sin(now / 900 + s.phase) * 4;
         s.el.style.transform = `translate(${s.x}px, ${s.y}px) rotate(${tilt}deg)`;
