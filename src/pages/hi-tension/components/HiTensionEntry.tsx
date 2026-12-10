@@ -48,6 +48,54 @@ function wrapIndex(v: number, n: number): number {
   return ((v % n) + n) % n;
 }
 
+/** 読み込み中の丸（LoadingDots）と同じ跳ね方：1回の跳ねは 0.84 秒、隣の文字は 0.12 秒ずつ遅れて跳ねる。
+ *  一番後ろの文字が跳ね終わってから 0.6 秒休んで、また頭から。 */
+const HOP_STEP = 0.12;
+const HOP_LEN = 0.84;
+const HOP_REST = 0.6;
+
+/** 白で縁取りした文字を、一文字ずつ順番に跳ねさせる。animate=false（動きを減らす設定）では止めて出す。
+ *  読み上げは文全体を1回だけ読むよう、跳ねる文字の並びは読み上げから外し、見えない全文を別に置く。 */
+function BouncyText({ text, animate }: { text: string; animate: boolean }) {
+  const chars = [...text];
+  const period = (chars.length - 1) * HOP_STEP + HOP_LEN + HOP_REST;
+  const up = ((HOP_LEN / 2 / period) * 100).toFixed(2);
+  const end = ((HOP_LEN / period) * 100).toFixed(2);
+  const name = `hi-subtitle-hop-${chars.length}`;
+  const outline =
+    "1.5px 0 0 #fff, -1.5px 0 0 #fff, 0 1.5px 0 #fff, 0 -1.5px 0 #fff, 1px 1px 0 #fff, -1px 1px 0 #fff, 1px -1px 0 #fff, -1px -1px 0 #fff";
+  return (
+    <>
+      {animate && (
+        <style>{`
+          @keyframes ${name} {
+            0%, ${end}%, 100% { transform: translateY(0); }
+            ${up}% { transform: translateY(-0.45em); }
+          }
+          @media (prefers-reduced-motion: reduce) { .hi-subtitle-char { animation: none !important; } }
+        `}</style>
+      )}
+      <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>{text}</span>
+      <span aria-hidden="true" style={{ textShadow: outline }}>
+        {chars.map((c, i) => (
+          <span
+            key={i}
+            className="hi-subtitle-char"
+            style={{
+              display: "inline-block",
+              ...(animate
+                ? { animation: `${name} ${period.toFixed(2)}s ease-in-out infinite`, animationDelay: `${(i * HOP_STEP).toFixed(2)}s` }
+                : {}),
+            }}
+          >
+            {c}
+          </span>
+        ))}
+      </span>
+    </>
+  );
+}
+
 /** 文を「、」「。」の後ろと「（」「～」の前で塊に分け、塊の途中では折らない形で並べる。
  *  塊が列の幅より長い時だけ、その塊の中でも折れる（max-width:100%）。
  *  iPhone の Safari で word-break:keep-all が効かず「幸せにな／りたいか」と折れたための書き方。 */
@@ -133,19 +181,10 @@ export default function HiTensionEntry({
   const selectedEvent = events.find((e) => e.key === selectedEventKey) ?? null;
   const isSpecial = selectedEvent != null;
   const eventColor = selectedEvent?.color ?? null;
-  // スペシャル回の副題（〜◯◯さんバースデースペシャル〜）は、暗い背景や手の絵の上で沈まないよう、
-  // 白っぽい角丸の帯を敷いてその上に回の色で書く（Hop 指示 2026-12-10「背景に何か敷いて見えるようにしておきたい」）。
-  // 黄色など明るい回の色は帯の上で薄くなるので、その時だけ暗くして書く。
+  // スペシャル回の副題（〜◯◯さんバースデースペシャル〜）は、暗い背景や手の絵の上で沈まないよう白で縁取りし、
+  // 読み込み中の丸（LoadingDots）と同じく一文字ずつ順番に跳ねさせる（Hop 指示 2026-12-10）。
+  // 黄色など明るい回の色は白い縁の中で薄くなるので、その時だけ暗くして書く。
   const subtitleInk = eventColor ? (isLight(eventColor) ? darken(eventColor) : eventColor) : "#777";
-  const subtitleChip = {
-    display: "inline",
-    background: TEXT_WHITE,
-    padding: "0.1em 0.7em",
-    borderRadius: 999,
-    // 2行に折れた時も、行ごとに角丸の帯になるように
-    WebkitBoxDecorationBreak: "clone",
-    boxDecorationBreak: "clone",
-  } as const;
 
   // ---- ダイヤル（普段の日の色えらび）----
   // 並び順は今の段（ユニット3段＋新メンバーの1段）を上から順につないだ並びそのまま。
@@ -693,7 +732,7 @@ export default function HiTensionEntry({
               color: subtitleInk,
             }}
           >
-            {isSpecial ? <span style={subtitleChip}>{`〜${selectedEvent.title}〜`}</span> : ""}
+            {isSpecial ? <BouncyText text={`〜${selectedEvent.title}〜`} animate={!reduceMotion} /> : ""}
           </p>
 
           {/* 中央：背景の✋モチーフに重ねて、色選択を縦中央に置く。 */}
@@ -971,7 +1010,7 @@ export default function HiTensionEntry({
                     color: subtitleInk,
                   }}
                 >
-                  <span style={subtitleChip}>{`〜${selectedEvent.title}〜`}</span>
+                  <BouncyText text={`〜${selectedEvent.title}〜`} animate={!reduceMotion} />
                 </p>
               )}
               {/* 問いかけ。帯が低い画面（見える高さ336px以下＝帯130px以下）の時だけ、動画の下の帯から
