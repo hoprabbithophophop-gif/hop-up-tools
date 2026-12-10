@@ -53,6 +53,8 @@ function wrapIndex(v: number, n: number): number {
 const HOP_STEP = 0.12;
 const HOP_LEN = 0.84;
 const HOP_REST = 0.6;
+/** 歌詞を塊（フレーズ）ごとに跳ねさせる時、最後の塊が跳ね終わってから頭に戻るまで休む秒数（Hop 指示 2026-12-11）。 */
+const HOP_PHRASE_REST = 2;
 /** 跳ねる高さ。2行に折れた時に下の行の字が上の行に当たらない高さ。 */
 const HOP_HEIGHT = "0.35em";
 
@@ -84,11 +86,30 @@ function phraseSpans(text: string, hop = false) {
       </Fragment>
     ));
   }
-  const total = parts.reduce((n, p) => n + [...p.text].filter((c) => c !== " ").length, 0);
-  const period = (total - 1) * HOP_STEP + HOP_LEN + HOP_REST;
-  const up = ((HOP_LEN / 2 / period) * 100).toFixed(2);
-  const end = ((HOP_LEN / period) * 100).toFixed(2);
-  const name = `hi-lyric-hop-${total}`;
+  // 改行の印で区切った塊（歌詞の1フレーズ）ごとに順番に跳ねる（Hop 指示 2026-12-11）。
+  // 前の塊の最後の字が跳ね終わってから次の塊の頭の字が跳ね始め、最後の塊が跳ね終わったら
+  // HOP_PHRASE_REST 秒休んで頭に戻る。塊が1つだけの文は、今までどおり HOP_REST 秒休む。
+  const delays: number[] = [];
+  let blockStart = 0;
+  let inBlock = 0;
+  let blocks = 1;
+  parts.forEach((p, i) => {
+    for (const c of p.text) {
+      if (c === " ") continue;
+      delays.push(blockStart + inBlock * HOP_STEP);
+      inBlock++;
+    }
+    const lastPart = i === parts.length - 1;
+    if ((p.spaceAfter || lastPart) && inBlock > 0) {
+      blockStart += (inBlock - 1) * HOP_STEP + HOP_LEN;
+      inBlock = 0;
+      if (!lastPart) blocks++;
+    }
+  });
+  const period = blockStart + (blocks > 1 ? HOP_PHRASE_REST : HOP_REST);
+  const up = ((HOP_LEN / 2 / period) * 100).toFixed(3);
+  const end = ((HOP_LEN / period) * 100).toFixed(3);
+  const name = `hi-lyric-hop-${Math.round(period * 100)}`;
   let k = 0;
   return (
     <>
@@ -115,7 +136,7 @@ function phraseSpans(text: string, hop = false) {
                     style={{
                       display: "inline-block",
                       animation: `${name} ${period.toFixed(2)}s ease-in-out infinite`,
-                      animationDelay: `${(k++ * HOP_STEP).toFixed(2)}s`,
+                      animationDelay: `${delays[k++].toFixed(2)}s`,
                     }}
                   >
                     {c}
