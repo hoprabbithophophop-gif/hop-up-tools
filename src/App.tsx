@@ -12,6 +12,7 @@ const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[
   { path: "/fc-ticket", load: () => import("./pages/fc-ticket/FcTicketPage") },
   { path: "/youtube", load: () => import("./pages/youtube/YouTubePage") },
   { path: "/youtube/pickup", load: () => import("./pages/youtube/YouTubePickupPage") },
+  { path: "/youtube/about", load: () => import("./pages/youtube/YouTubeAboutPage") },
   { path: "/the-ballad", load: () => import("./pages/the-ballad/TheBalladPage") },
   // 説明のページ（AdSense の中身の手当て・見本の1枚）
   { path: "/the-ballad/about", load: () => import("./pages/the-ballad/TheBalladAboutPage") },

@@ -1,0 +1,90 @@
+import { useEffect } from "react";
+import { Link } from "react-router-dom";
+import { s } from "../news/style";
+
+// HELLO! VIDEO の説明のページ（/youtube/about）。
+// AdSense の「有用性の低いコンテンツ」への手当ての2枚目。形は The Ballad の説明のページ（/the-ballad/about）と同じ。
+// このページには広告が出るので、YouTube から取った物（動画の本数・題名・サムネイル・埋め込み）は載せない。
+// 道具の働きと使い方だけを書く（decisions.md 2026-12-11）。
+// 見た目はお知らせ・プライバシーポリシーと同じ定義（src/pages/news/style.ts）。
+
+// 薄い字は、地の色との濃さの差が 4.5:1 を超える #585f6c にする（The Ballad の説明のページと同じ）
+const SUB = "#585f6c";
+// 押せる高さを 44px にする（字の見た目は変えず、上下の余白だけ広げる）
+const back: React.CSSProperties = { ...s.back, color: SUB, padding: "11px 0", margin: "-11px 0 calc(1.5rem - 11px)" };
+const footLink: React.CSSProperties = { ...s.link, display: "inline-block", padding: "10px 0" };
+
+export default function YouTubeAboutPage() {
+  useEffect(() => {
+    document.title = "HELLO! VIDEO について | hop-up-tools";
+  }, []);
+
+  return (
+    <div style={{ background: "#f8f9fa", minHeight: "100vh" }}><main style={s.wrap}>
+      <Link to="/youtube" style={back}><span aria-hidden="true">← </span>HELLO! VIDEO へ</Link>
+      <h1 style={s.header}>HELLO! VIDEO について</h1>
+
+      <p style={s.p}>
+        HELLO! VIDEO は、YouTube に上がっているハロプロの動画を探して、見たい所だけをつないで見るための道具です。MV もライブもバラエティも同じ画面から探せます。説明欄にチャプターが書かれた動画なら、見たい曲だけを選んで、別の動画の曲と続けて流せます。
+      </p>
+
+      <h2 style={s.h2}>動画を探す</h2>
+      <p style={s.p}>
+        HOME には動画が新しい順に並びます。新しく上がった動画は1日に何回か自動で入り、削除・非公開・限定公開になった動画は外れます。頭の帯の、虫めがねの左のボタンを押すたびに、すべて→通常の動画だけ→ショートだけの順に表示が切り替わります。
+      </p>
+      <p style={s.p}>
+        虫めがねを押すと検索の画面が開き、曲名やメンバー名で探せます。空白で区切って語を並べると、どの語も題名か説明欄に入っている動画だけが出ます。
+      </p>
+      <p style={s.p}>
+        検索の画面の GROUP・TYPE・CHANNEL・YEAR の4つのタブで、さらに絞り込めます。GROUP では現役のグループと「ハロー！プロジェクト」から選べて、グループを選ぶとそのメンバーの名前でも絞れます。TYPE は MV・LIVE・VARIETY などの種類、YEAR は公開された年で絞れます。
+      </p>
+      <p style={s.p}>
+        検索の画面で何も入力していない時は、DISCOVER と HISTORY が出ます。DISCOVER には、グループの公式チャンネル以外に上がった、ここ数年の動画がランダムに並び、「SHUFFLE」で引き直せます。HISTORY には再生の記録が並びます。
+      </p>
+
+      <h2 style={s.h2}>見たい所を選ぶ</h2>
+      <p style={s.p}>
+        動画のカードを押すと、その動画のチャプターの一覧が開きます。ここでのチャプターは、動画の説明欄に「0:00 曲名」の形で書かれた区切りです。一覧の先頭はいつも「全編再生」で、区切りが書かれていない動画では「チャプター情報がありません」と出ます。その場合も「全編再生」から見られます。
+      </p>
+      <p style={s.p}>
+        チャプターの名前を押すと、その場の小さな画面で試しに見られます。行の右の＋を押すとキューに入り、もう一度押すと外れます。その動画のチャプターをまとめて入れたい時は、一覧の下の「すべてをキューに追加」を使います。
+      </p>
+
+      <h2 style={s.h2}>続けて再生する</h2>
+      <p style={s.p}>
+        画面の下の PLAYLIST を開くと、キューに入れたチャプターが並んでいます。「すべて再生」を押すと、上から順に続けて再生します。並び順は入れ替えられます。
+      </p>
+      <p style={s.p}>
+        再生中は、再生の操作の下の「開始」「終了」の欄で、始まりと終わりの時刻を直せます。始めたい所で「開始をここに」、終えたい所で「終了をここに」を押すと、その位置が入ります。
+      </p>
+
+      <h2 style={s.h2}>共有する</h2>
+      <p style={s.p}>
+        キューは、PLAYLIST の一覧の下の「共有」から URL にして送れます。入るのは先頭から30件までで、題名（50字まで）は付けても付けなくてもかまいません。URL は7日間有効で、開かれるたびに期限が延びます。共有したキューの中身はサーバーに保存し、期限が切れたものは消えます。
+      </p>
+      <p style={s.p}>
+        チャプターの行の右にある共有のアイコンからは、チャプター1つだけを送れます。始まりの時刻を直すこともでき、「URLをコピー」「YouTubeで開く」「𝕏」「その他...」から選べます。こちらは YouTube の動画をその時刻から開く URL で、サーバーには何も残りません。
+      </p>
+
+      <h2 style={s.h2}>記録とログイン</h2>
+      <p style={s.p}>
+        キューと再生の記録は、共有したものを除いて、使っている端末の中にだけ残ります。ログインは要りません。
+      </p>
+
+      <h2 style={s.h2}>映像の出どころ</h2>
+      <p style={s.p}>
+        HELLO! VIDEO で流れる映像は、YouTube の再生画面をそのまま埋め込んだものです。このサイトは映像を持っていません。
+      </p>
+
+      <h2 style={s.h2}>関連するページ</h2>
+      <ul style={{ paddingLeft: "1.25rem", margin: "0 0 2rem" }}>
+        <li><Link to="/youtube" style={footLink}>HELLO! VIDEO を開く</Link></li>
+        <li><Link to="/" style={footLink}>hop-up-tools のトップ</Link></li>
+      </ul>
+
+      <p style={{ ...s.note, color: SUB, marginTop: "2.5rem" }}>
+        非公式のファンツールです。株式会社アップフロントグループとは関係がありません。
+      </p>
+    </main></div>
+  );
+}
