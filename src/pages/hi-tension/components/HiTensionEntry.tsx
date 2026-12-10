@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, ty
 import { ALL_HI_MEMBERS, findMember, PRACTICE_VIDEOS } from "../data";
 import HandIcon from "./HandIcon";
 import FaIcon from "./FaIcon";
+import { darken, isLight } from "@/lib/colorUtils";
 import { faHandPointer } from "@fortawesome/free-solid-svg-icons";
 import type { SpecialEvent } from "../events";
 
@@ -132,6 +133,19 @@ export default function HiTensionEntry({
   const selectedEvent = events.find((e) => e.key === selectedEventKey) ?? null;
   const isSpecial = selectedEvent != null;
   const eventColor = selectedEvent?.color ?? null;
+  // スペシャル回の副題（〜◯◯さんバースデースペシャル〜）は、暗い背景や手の絵の上で沈まないよう、
+  // 白っぽい角丸の帯を敷いてその上に回の色で書く（Hop 指示 2026-12-10「背景に何か敷いて見えるようにしておきたい」）。
+  // 黄色など明るい回の色は帯の上で薄くなるので、その時だけ暗くして書く。
+  const subtitleInk = eventColor ? (isLight(eventColor) ? darken(eventColor) : eventColor) : "#777";
+  const subtitleChip = {
+    display: "inline",
+    background: TEXT_WHITE,
+    padding: "0.1em 0.7em",
+    borderRadius: 999,
+    // 2行に折れた時も、行ごとに角丸の帯になるように
+    WebkitBoxDecorationBreak: "clone",
+    boxDecorationBreak: "clone",
+  } as const;
 
   // ---- ダイヤル（普段の日の色えらび）----
   // 並び順は今の段（ユニット3段＋新メンバーの1段）を上から順につないだ並びそのまま。
@@ -676,10 +690,10 @@ export default function HiTensionEntry({
               fontWeight: 700,
               letterSpacing: "0.02em",
               textAlign: "center",
-              color: eventColor ?? "#777",
+              color: subtitleInk,
             }}
           >
-            {isSpecial ? `〜${selectedEvent.title}〜` : ""}
+            {isSpecial ? <span style={subtitleChip}>{`〜${selectedEvent.title}〜`}</span> : ""}
           </p>
 
           {/* 中央：背景の✋モチーフに重ねて、色選択を縦中央に置く。 */}
@@ -954,10 +968,10 @@ export default function HiTensionEntry({
                     fontWeight: 700,
                     letterSpacing: "0.02em",
                     textAlign: "center",
-                    color: eventColor ?? "#777",
+                    color: subtitleInk,
                   }}
                 >
-                  {`〜${selectedEvent.title}〜`}
+                  <span style={subtitleChip}>{`〜${selectedEvent.title}〜`}</span>
                 </p>
               )}
               {/* 問いかけ。帯が低い画面（見える高さ336px以下＝帯130px以下）の時だけ、動画の下の帯から
