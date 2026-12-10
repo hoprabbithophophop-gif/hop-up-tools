@@ -53,53 +53,19 @@ function wrapIndex(v: number, n: number): number {
 const HOP_STEP = 0.12;
 const HOP_LEN = 0.84;
 const HOP_REST = 0.6;
+/** 跳ねる高さ。2行に折れた時に下の行の字が上の行に当たらない高さ。 */
+const HOP_HEIGHT = "0.35em";
 
-/** 白で縁取りした文字を、一文字ずつ順番に跳ねさせる。animate=false（動きを減らす設定）では止めて出す。
- *  読み上げは文全体を1回だけ読むよう、跳ねる文字の並びは読み上げから外し、見えない全文を別に置く。 */
-function BouncyText({ text, animate }: { text: string; animate: boolean }) {
-  const chars = [...text];
-  const period = (chars.length - 1) * HOP_STEP + HOP_LEN + HOP_REST;
-  const up = ((HOP_LEN / 2 / period) * 100).toFixed(2);
-  const end = ((HOP_LEN / period) * 100).toFixed(2);
-  const name = `hi-subtitle-hop-${chars.length}`;
-  const outline =
-    "1.5px 0 0 #fff, -1.5px 0 0 #fff, 0 1.5px 0 #fff, 0 -1.5px 0 #fff, 1px 1px 0 #fff, -1px 1px 0 #fff, 1px -1px 0 #fff, -1px -1px 0 #fff";
-  return (
-    <>
-      {animate && (
-        <style>{`
-          @keyframes ${name} {
-            0%, ${end}%, 100% { transform: translateY(0); }
-            ${up}% { transform: translateY(-0.45em); }
-          }
-          @media (prefers-reduced-motion: reduce) { .hi-subtitle-char { animation: none !important; } }
-        `}</style>
-      )}
-      <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>{text}</span>
-      <span aria-hidden="true" style={{ textShadow: outline }}>
-        {chars.map((c, i) => (
-          <span
-            key={i}
-            className="hi-subtitle-char"
-            style={{
-              display: "inline-block",
-              ...(animate
-                ? { animation: `${name} ${period.toFixed(2)}s ease-in-out infinite`, animationDelay: `${(i * HOP_STEP).toFixed(2)}s` }
-                : {}),
-            }}
-          >
-            {c}
-          </span>
-        ))}
-      </span>
-    </>
-  );
-}
+/** スペシャル回の副題の白い縁取り（暗い背景や手の絵の上で沈まないように）。 */
+const SUBTITLE_OUTLINE =
+  "1.5px 0 0 #fff, -1.5px 0 0 #fff, 0 1.5px 0 #fff, 0 -1.5px 0 #fff, 1px 1px 0 #fff, -1px 1px 0 #fff, 1px -1px 0 #fff, -1px -1px 0 #fff";
 
 /** 文を「、」「。」の後ろと「（」「～」の前で塊に分け、塊の途中では折らない形で並べる。
  *  塊が列の幅より長い時だけ、その塊の中でも折れる（max-width:100%）。
- *  iPhone の Safari で word-break:keep-all が効かず「幸せにな／りたいか」と折れたための書き方。 */
-function phraseSpans(text: string) {
+ *  iPhone の Safari で word-break:keep-all が効かず「幸せにな／りたいか」と折れたための書き方。
+ *  hop=true の時は、一文字ずつ順番に跳ねさせる（スペシャル回の歌詞。Hop 指示 2026-12-10）。
+ *  その時は読み上げが文全体を1回だけ読むよう、跳ねる文字の並びは読み上げから外し、見えない全文を別に置く。 */
+function phraseSpans(text: string, hop = false) {
   // 文言の中の改行（"\n"）は「ここでなら折り返してよい」印。1行に収まる時は空白1つでつなぐ。
   const parts: { text: string; spaceAfter: boolean }[] = [];
   let cur = "";
@@ -110,17 +76,64 @@ function phraseSpans(text: string) {
     if (ch === "、" || ch === "。") { parts.push({ text: cur, spaceAfter: false }); cur = ""; }
   }
   if (cur) parts.push({ text: cur, spaceAfter: false });
-  return parts.map((p, i) => (
-    <Fragment key={i}>
-      <span style={{ display: "inline-block", maxWidth: "100%" }}>{p.text}</span>
-      {p.spaceAfter ? " " : null}
-    </Fragment>
-  ));
+  if (!hop) {
+    return parts.map((p, i) => (
+      <Fragment key={i}>
+        <span style={{ display: "inline-block", maxWidth: "100%" }}>{p.text}</span>
+        {p.spaceAfter ? " " : null}
+      </Fragment>
+    ));
+  }
+  const total = parts.reduce((n, p) => n + [...p.text].filter((c) => c !== " ").length, 0);
+  const period = (total - 1) * HOP_STEP + HOP_LEN + HOP_REST;
+  const up = ((HOP_LEN / 2 / period) * 100).toFixed(2);
+  const end = ((HOP_LEN / period) * 100).toFixed(2);
+  const name = `hi-lyric-hop-${total}`;
+  let k = 0;
+  return (
+    <>
+      <style>{`
+        @keyframes ${name} {
+          0%, ${end}%, 100% { transform: translateY(0); }
+          ${up}% { transform: translateY(-${HOP_HEIGHT}); }
+        }
+        @media (prefers-reduced-motion: reduce) { .hi-lyric-char { animation: none !important; } }
+      `}</style>
+      <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>
+        {text.split("\n").join(" ")}
+      </span>
+      <span aria-hidden="true">
+        {parts.map((p, i) => (
+          <Fragment key={i}>
+            <span style={{ display: "inline-block", maxWidth: "100%" }}>
+              {[...p.text].map((c, j) =>
+                // 空白は跳ねさせない（1文字だけの箱にすると幅が0になって詰まるため）
+                c === " " ? " " : (
+                  <span
+                    key={j}
+                    className="hi-lyric-char"
+                    style={{
+                      display: "inline-block",
+                      animation: `${name} ${period.toFixed(2)}s ease-in-out infinite`,
+                      animationDelay: `${(k++ * HOP_STEP).toFixed(2)}s`,
+                    }}
+                  >
+                    {c}
+                  </span>
+                ),
+              )}
+            </span>
+            {p.spaceAfter ? " " : null}
+          </Fragment>
+        ))}
+      </span>
+    </>
+  );
 }
 
 /** 問いかけの文。改行の印が入った文だけ塊に分け、印の無い文（ふだんの問いかけ）は今までどおりそのまま出す。 */
-function inviteText(text: string) {
-  return text.includes("\n") ? phraseSpans(text) : text;
+function inviteText(text: string, hop = false) {
+  return text.includes("\n") ? phraseSpans(text, hop) : text;
 }
 
 /** 入口の文字の色。見出し・リンク・問いかけまで全部この白にそろえる（印の灰色は別）。 */
@@ -184,6 +197,8 @@ export default function HiTensionEntry({
   // スペシャル回の副題（〜◯◯さんバースデースペシャル〜）は、暗い背景や手の絵の上で沈まないよう白で縁取りし、
   // 読み込み中の丸（LoadingDots）と同じく一文字ずつ順番に跳ねさせる（Hop 指示 2026-12-10）。
   // 黄色など明るい回の色は白い縁の中で薄くなるので、その時だけ暗くして書く。
+  // スペシャル回の歌詞（改行の印の入った問いかけ）は一文字ずつ跳ねる。表示設定で動きを減らしている時は止める。
+  const lyricHop = !!selectedEvent?.enterLabel?.includes("\n") && !reduceMotion;
   const subtitleInk = eventColor ? (isLight(eventColor) ? darken(eventColor) : eventColor) : "#777";
 
   // ---- ダイヤル（普段の日の色えらび）----
@@ -732,7 +747,7 @@ export default function HiTensionEntry({
               color: subtitleInk,
             }}
           >
-            {isSpecial ? <BouncyText text={`〜${selectedEvent.title}〜`} animate={!reduceMotion} /> : ""}
+            {isSpecial ? <span style={{ textShadow: SUBTITLE_OUTLINE }}>{`〜${selectedEvent.title}〜`}</span> : ""}
           </p>
 
           {/* 中央：背景の✋モチーフに重ねて、色選択を縦中央に置く。 */}
@@ -892,7 +907,7 @@ export default function HiTensionEntry({
                 zIndex: 1,
               }}
             >
-              {inviteText(selectedEvent?.enterLabel ?? "みんな、幸せになりたいか～！？")}
+              {inviteText(selectedEvent?.enterLabel ?? "みんな、幸せになりたいか～！？", lyricHop)}
             </p>
             </div>
           </div>
@@ -985,7 +1000,10 @@ export default function HiTensionEntry({
                 // 列の下の端は動画の下の端（＝下の帯の上端）。帯の中に入り込んで色の丸に重ならないように。
                 bottom: `calc(100% - (${bandTop}))`,
                 width: sideColW,
-                overflow: "hidden",
+                // 横だけ切る。縦は切らない：細い横持ちで歌詞が列の下の端を越えても、
+                // 列の下の空いている所まで出して読めるようにする（Hop 指示 2026-12-10「下にはみ出しても見えるように」）。
+                overflowX: "clip",
+                overflowY: "visible",
                 boxSizing: "border-box",
                 padding: "4px 4px 12px 12px",
                 containerType: "inline-size",
@@ -1010,7 +1028,7 @@ export default function HiTensionEntry({
                     color: subtitleInk,
                   }}
                 >
-                  <BouncyText text={`〜${selectedEvent.title}〜`} animate={!reduceMotion} />
+                  <span style={{ textShadow: SUBTITLE_OUTLINE }}>{`〜${selectedEvent.title}〜`}</span>
                 </p>
               )}
               {/* 問いかけ。帯が低い画面（見える高さ336px以下＝帯130px以下）の時だけ、動画の下の帯から
@@ -1026,7 +1044,7 @@ export default function HiTensionEntry({
                   color: TEXT_WHITE,
                 }}
               >
-                {phraseSpans(selectedEvent?.enterLabel ?? "みんな、幸せになりたいか～！？")}
+                {phraseSpans(selectedEvent?.enterLabel ?? "みんな、幸せになりたいか～！？", lyricHop)}
               </p>
             </div>
 
@@ -1273,7 +1291,7 @@ export default function HiTensionEntry({
                   zIndex: 1,
                 }}
               >
-                {inviteText(selectedEvent?.enterLabel ?? "みんな、幸せになりたいか～！？")}
+                {inviteText(selectedEvent?.enterLabel ?? "みんな、幸せになりたいか～！？", lyricHop)}
               </p>
             </div>
           </>
