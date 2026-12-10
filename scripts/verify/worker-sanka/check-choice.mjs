@@ -63,8 +63,7 @@ ok(lastCall.text === "応援してる", "最後のコールは応援してる");
 ok(m.TOPICS[0].id === "original" && m.TOPICS[0].label === "原曲", "先頭のお題は原曲");
 
 // 2. 判定
-const D = m.CALLS.slice(0, m.QUESTION_COUNT).map((c) => c.endSec);
-const O = m.CALLS.slice(0, m.QUESTION_COUNT).map((c) => c.sec);
+const { deadlines: D, opens: O } = m.windowsOf(m.CALLS.slice(0, m.QUESTION_COUNT));
 const mid = (i) => (O[i] + D[i]) / 2;
 const play = (events, offset = 0) => {
   // events: [{at: 曲の頭からの秒, slot, id}] / offset: その人の動画が何秒遅れて始まったか（壁の時計で）

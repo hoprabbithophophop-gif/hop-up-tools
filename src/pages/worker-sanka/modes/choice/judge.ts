@@ -9,6 +9,23 @@
  * 正誤は選択肢の番号（0が正解）で持ち、並び位置や文字では持たない。
  */
 
+/**
+ * 選べる時間の広げ幅【仮】（Hop の言葉・2026-12-11「選択可能なタイミングをもうちょっと伸ばしたい」）。
+ * 3択はコールの1音目の OPEN_LEAD_SEC 前に出し、最後の1音の CLOSE_TAIL_SEC 後に締め切る。
+ * 2つの合計は、コールの言い終わりから次のコールの1音目までの一番短い間（約0.27秒）より短くする
+ * （超えると前後の問題が同時に開く）。
+ */
+export const OPEN_LEAD_SEC = 0.15;
+export const CLOSE_TAIL_SEC = 0.1;
+
+/** コールの秒から、各か所の開く秒と締め切りの秒を出す */
+export function windowsOf(calls: { sec: number; endSec: number }[]): { opens: number[]; deadlines: number[] } {
+  return {
+    opens: calls.map((c) => c.sec - OPEN_LEAD_SEC),
+    deadlines: calls.map((c) => c.endSec + CLOSE_TAIL_SEC),
+  };
+}
+
 export type ChoiceOption = {
   /** 0 が正解、1・2 がはずれ */
   id: 0 | 1 | 2;

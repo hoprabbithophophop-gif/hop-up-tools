@@ -16,6 +16,7 @@ import {
   slotAt,
   upcomingAt,
   verdictOf,
+  windowsOf,
   type Answer,
   type ChoiceOption,
 } from "./judge";
@@ -44,8 +45,7 @@ type View = {
 function ChoiceModeView({ ctx }: { ctx: ModeContext }) {
   const { topic, calls, phase, playId } = ctx;
   const questionCalls = calls.slice(0, calls.length - 1);
-  const deadlines = useMemo(() => questionCalls.map((c) => c.endSec), [questionCalls]);
-  const opens = useMemo(() => questionCalls.map((c) => c.sec), [questionCalls]);
+  const { opens, deadlines } = useMemo(() => windowsOf(questionCalls), [questionCalls]);
   const finalSec = calls[calls.length - 1].sec;
 
   const [answers, setAnswers] = useState<Answer[]>([]);
