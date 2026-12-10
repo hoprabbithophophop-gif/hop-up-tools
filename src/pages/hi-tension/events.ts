@@ -179,6 +179,29 @@ ${SHARE_URL}`,
     // 里吉さん回と同じ一言（別のパートで同じ歌詞を歌っているため。Hop 指示 2026-10-20）
     enterLabel: "テンション高く手を挙げよう",
   },
+  {
+    key: "hirai_bd_2026",
+    title: "平井美葉さんバースデースペシャル",
+    shortTitle: "平井美葉さん💜",
+    // メンバーカラーのパープルに合わせて💜（紫のハートは未使用）【仮】
+    heart: "💜",
+    // 色はパープル限定（Hop 指示 2026-12-10）。名簿の #582c83。
+    color: "#582c83",
+    targetMemberId: "hirai",
+    kind: "birthday",
+    start: "2026-12-11T00:00:00+09:00",
+    end: "2026-12-12T00:00:00+09:00",
+    // バースデーメッセージカードの締切（翌月15日）に合わせ、1/15いっぱいまで参加可。
+    joinableUntil: "2027-01-16T00:00:00+09:00",
+    endCardCongrats: "平井美葉さん お誕生日おめでとう🎂💜",
+    shareText: (count: number) =>
+      `平井美葉さん お誕生日おめでとう🎂💜
+ハイ！テンション✋ practice ver. で ${count}回 手を挙げてお祝いしました🖐️
+#ハイテンションPractice
+${SHARE_URL}`,
+    // Hop 指示 2026-12-10。"\n" は折り返してよい所の印（言葉の途中で折らないため。1行に収まる時は空白でつなぐ）。
+    enterLabel: "Don't be shy!\n柄じゃないけれど\n人生の主役へ立候補",
+  },
 ];
 
 export function getEvent(key: string | null | undefined): SpecialEvent | null {

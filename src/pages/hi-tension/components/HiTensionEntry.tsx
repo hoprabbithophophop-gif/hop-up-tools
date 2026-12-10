@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ALL_HI_MEMBERS, findMember, PRACTICE_VIDEOS } from "../data";
 import HandIcon from "./HandIcon";
 import FaIcon from "./FaIcon";
@@ -51,17 +51,27 @@ function wrapIndex(v: number, n: number): number {
  *  塊が列の幅より長い時だけ、その塊の中でも折れる（max-width:100%）。
  *  iPhone の Safari で word-break:keep-all が効かず「幸せにな／りたいか」と折れたための書き方。 */
 function phraseSpans(text: string) {
-  const parts: string[] = [];
+  // 文言の中の改行（"\n"）は「ここでなら折り返してよい」印。1行に収まる時は空白1つでつなぐ。
+  const parts: { text: string; spaceAfter: boolean }[] = [];
   let cur = "";
   for (const ch of text) {
-    if ((ch === "（" || ch === "～") && cur) { parts.push(cur); cur = ""; }
+    if (ch === "\n") { if (cur) parts.push({ text: cur, spaceAfter: true }); cur = ""; continue; }
+    if ((ch === "（" || ch === "～") && cur) { parts.push({ text: cur, spaceAfter: false }); cur = ""; }
     cur += ch;
-    if (ch === "、" || ch === "。") { parts.push(cur); cur = ""; }
+    if (ch === "、" || ch === "。") { parts.push({ text: cur, spaceAfter: false }); cur = ""; }
   }
-  if (cur) parts.push(cur);
+  if (cur) parts.push({ text: cur, spaceAfter: false });
   return parts.map((p, i) => (
-    <span key={i} style={{ display: "inline-block", maxWidth: "100%" }}>{p}</span>
+    <Fragment key={i}>
+      <span style={{ display: "inline-block", maxWidth: "100%" }}>{p.text}</span>
+      {p.spaceAfter ? " " : null}
+    </Fragment>
   ));
+}
+
+/** 問いかけの文。改行の印が入った文だけ塊に分け、印の無い文（ふだんの問いかけ）は今までどおりそのまま出す。 */
+function inviteText(text: string) {
+  return text.includes("\n") ? phraseSpans(text) : text;
 }
 
 /** 入口の文字の色。見出し・リンク・問いかけまで全部この白にそろえる（印の灰色は別）。 */
@@ -829,7 +839,7 @@ export default function HiTensionEntry({
                 zIndex: 1,
               }}
             >
-              {selectedEvent?.enterLabel ?? "みんな、幸せになりたいか～！？"}
+              {inviteText(selectedEvent?.enterLabel ?? "みんな、幸せになりたいか～！？")}
             </p>
             </div>
           </div>
@@ -1210,7 +1220,7 @@ export default function HiTensionEntry({
                   zIndex: 1,
                 }}
               >
-                {selectedEvent?.enterLabel ?? "みんな、幸せになりたいか～！？"}
+                {inviteText(selectedEvent?.enterLabel ?? "みんな、幸せになりたいか～！？")}
               </p>
             </div>
           </>
