@@ -2,7 +2,6 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, ty
 import { ALL_HI_MEMBERS, findMember, PRACTICE_VIDEOS } from "../data";
 import HandIcon from "./HandIcon";
 import FaIcon from "./FaIcon";
-import RoamingLyrics from "./RoamingLyrics";
 import { faHandPointer } from "@fortawesome/free-solid-svg-icons";
 import type { SpecialEvent } from "../events";
 
@@ -51,7 +50,7 @@ function wrapIndex(v: number, n: number): number {
 /** 文を「、」「。」の後ろと「（」「～」の前で塊に分け、塊の途中では折らない形で並べる。
  *  塊が列の幅より長い時だけ、その塊の中でも折れる（max-width:100%）。
  *  iPhone の Safari で word-break:keep-all が効かず「幸せにな／りたいか」と折れたための書き方。 */
-function phraseSpans(text: string, ghost = false) {
+function phraseSpans(text: string) {
   // 文言の中の改行（"\n"）は「ここでなら折り返してよい」印。1行に収まる時は空白1つでつなぐ。
   const parts: { text: string; spaceAfter: boolean }[] = [];
   let cur = "";
@@ -64,27 +63,15 @@ function phraseSpans(text: string, ghost = false) {
   if (cur) parts.push({ text: cur, spaceAfter: false });
   return parts.map((p, i) => (
     <Fragment key={i}>
-      <span
-        data-hi-lyric-chunk={ghost ? i : undefined}
-        style={{ display: "inline-block", maxWidth: "100%", ...(ghost ? { opacity: 0 } : {}) }}
-      >
-        {p.text}
-      </span>
+      <span style={{ display: "inline-block", maxWidth: "100%" }}>{p.text}</span>
       {p.spaceAfter ? " " : null}
     </Fragment>
   ));
 }
 
-/** 問いかけの文。改行の印が入った文（スペシャル回の歌詞）だけ塊に分ける。
- *  roam=true の時は、決まった場所の文を見えなくし（場所と読み上げは残す）、同じ塊を RoamingLyrics が画面じゅうに泳がせる。
- *  印の無い文（ふだんの問いかけ）は今までどおりそのまま出す。 */
-function inviteText(text: string, roam: boolean) {
-  return text.includes("\n") ? phraseSpans(text, roam) : text;
-}
-
-/** 改行の印で塊に分けた歌詞（泳がせる塊）。 */
-function lyricChunks(text: string): string[] {
-  return text.split("\n").map((t) => t.trim()).filter(Boolean);
+/** 問いかけの文。改行の印が入った文だけ塊に分け、印の無い文（ふだんの問いかけ）は今までどおりそのまま出す。 */
+function inviteText(text: string) {
+  return text.includes("\n") ? phraseSpans(text) : text;
 }
 
 /** 入口の文字の色。見出し・リンク・問いかけまで全部この白にそろえる（印の灰色は別）。 */
@@ -144,8 +131,6 @@ export default function HiTensionEntry({
   // 表示中のスペシャル回（お祝い等）。選ばれていれば入口の色・文言をその回仕様にする。
   const selectedEvent = events.find((e) => e.key === selectedEventKey) ?? null;
   const isSpecial = selectedEvent != null;
-  // スペシャル回の歌詞（改行の印入り）は画面じゅうを泳がせる。動きを減らす設定（表示設定・端末）では決まった場所に止めて出す。
-  const roamLyrics = !!selectedEvent?.enterLabel?.includes("\n") && !reduceMotion && !prefersReducedMotion();
   const eventColor = selectedEvent?.color ?? null;
 
   // ---- ダイヤル（普段の日の色えらび）----
@@ -457,7 +442,6 @@ export default function HiTensionEntry({
 
   return (
     <>
-      {roamLyrics && selectedEvent?.enterLabel && <RoamingLyrics chunks={lyricChunks(selectedEvent.enterLabel)} />}
       <style>{`
         /* 本編/待機室の hand-hop と同じ「squash→stretch」の感触。全画面の✋なので
            平行移動はせず、その場で潰れて伸びて戻る（色を押すたびに走る）。 */
@@ -613,7 +597,6 @@ export default function HiTensionEntry({
         @media (prefers-reduced-motion: reduce) {
           .hi-start-blink { animation: none; }
         }
-
       `}</style>
 
       {/* 縦画面はここから下、今まで通り。横画面はレイアウトそのものが別物なので、
@@ -856,7 +839,7 @@ export default function HiTensionEntry({
                 zIndex: 1,
               }}
             >
-              {inviteText(selectedEvent?.enterLabel ?? "みんな、幸せになりたいか～！？", roamLyrics)}
+              {inviteText(selectedEvent?.enterLabel ?? "みんな、幸せになりたいか～！？")}
             </p>
             </div>
           </div>
@@ -990,11 +973,7 @@ export default function HiTensionEntry({
                   color: TEXT_WHITE,
                 }}
               >
-                {phraseSpans(
-                  selectedEvent?.enterLabel ?? "みんな、幸せになりたいか～！？",
-                  // 歌詞が泳いでいる間は、ここは出発点の目印（見えない）にする。
-                  roamLyrics,
-                )}
+                {phraseSpans(selectedEvent?.enterLabel ?? "みんな、幸せになりたいか～！？")}
               </p>
             </div>
 
@@ -1241,7 +1220,7 @@ export default function HiTensionEntry({
                   zIndex: 1,
                 }}
               >
-                {inviteText(selectedEvent?.enterLabel ?? "みんな、幸せになりたいか～！？", roamLyrics)}
+                {inviteText(selectedEvent?.enterLabel ?? "みんな、幸せになりたいか～！？")}
               </p>
             </div>
           </>
