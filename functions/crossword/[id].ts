@@ -1,12 +1,12 @@
 /**
  * Cloudflare Pages Function: /crossword/<8字の問題番号>
  *
- * 問題が読めて隠されていなければ、index.html の <head> に、その問題の題名とシェア画像のカード用メタタグを差し込んで返す。
+ * 問題が読めて隠されていなければ、入口のファイル（_shared/pageShell.ts）の <head> に、その問題の題名とシェア画像のカード用メタタグを差し込んで返す。
  * 手本は functions/hai-to-diamond/[[path]].ts・functions/_shared/haiToDiamondCard.ts・functions/news/[id].ts。
  *
- * /crossword/list・形の合わない番号・隠された問題・無い問題・読み込みの失敗は、何も差し込まずに index.html を返す。
+ * /crossword/list・形の合わない番号・隠された問題・無い問題・読み込みの失敗は、何も差し込まずに入口のファイルを返す。
  * どの場合も番号は 200。404 を返さない（受付係のある住所は Pages の既定の SPA の動きに乗らないので、
- * ここで index.html を返さないとページが開けなくなる。public/_redirects の頭の説明を参照）。
+ * ここで入口のファイルを返さないとページが開けなくなる。public/_redirects の頭の説明を参照）。
  *
  * 問題は公開用の鍵（anon）で読む。RLS が隠された問題を返さないので、「無い」と「隠された」は同じ扱いになる。
  * 画像の住所は保存の受付係が置く場所。置けていなかった・通報で消された問題は、先に HEAD で確かめて、無ければ絵の無い札にする。
@@ -16,6 +16,7 @@
  * 番号と同じ8字の形でも、画面の決まった住所（/crossword/tutorial）は問題ではないので問い合わせない。
  */
 
+import { pageShell } from '../_shared/pageShell';
 import { buildMetaTags } from '../_shared/ogp';
 import { ogpPublicUrl } from '../_shared/crosswordOgp';
 
@@ -50,7 +51,8 @@ export async function onRequest(context: {
   const { request, env, params } = context;
   const url = new URL(request.url);
 
-  const indexRes = await env.ASSETS.fetch(new Request(new URL('/index.html', url.origin).toString()));
+  // /crossword/list・create・mine・tutorial はそれぞれの入口のファイルを、問題の番号の住所は文字の入っていない入口を返す
+  const indexRes = await pageShell(env.ASSETS, url);
 
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
   if (!id || !ID_RE.test(id) || RESERVED.has(id)) return indexRes;
