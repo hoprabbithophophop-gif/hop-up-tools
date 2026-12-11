@@ -204,6 +204,29 @@ ${SHARE_URL}`,
     // Hop 指示 2026-12-10。"\n" は折り返してよい所の印（言葉の途中で折らないため。1行に収まる時は空白でつなぐ）。
     enterLabel: "Don't be shy!\n柄じゃないけれど\n人生の主役へ立候補",
   },
+  {
+    key: "kiyono_bd_2026",
+    title: "清野桃々姫さんバースデースペシャル",
+    shortTitle: "清野桃々姫さん🧡",
+    // メンバーカラーのオレンジに合わせて🧡（オレンジのハートは未使用）【仮】
+    heart: "🧡",
+    // 名簿（data.ts）の清野さんの色。
+    color: "#fc4c02",
+    targetMemberId: "kiyono",
+    kind: "birthday",
+    start: "2026-12-22T00:00:00+09:00",
+    end: "2026-12-23T00:00:00+09:00",
+    // バースデーメッセージカードの締切（翌月15日）に合わせ、1/15いっぱいまで参加可。
+    joinableUntil: "2027-01-16T00:00:00+09:00",
+    endCardCongrats: "清野桃々姫さん お誕生日おめでとう🎂🧡",
+    shareText: (count: number) =>
+      `清野桃々姫さん お誕生日おめでとう🎂🧡
+ハイ！テンション✋ practice ver. で ${count}回 手を挙げてお祝いしました🖐️
+#ハイテンションPractice
+${SHARE_URL}`,
+    // Hop 指示 2026-12-12。
+    enterLabel: "この場を盛り上げたい！！！！！",
+  },
 ];
 
 export function getEvent(key: string | null | undefined): SpecialEvent | null {
