@@ -62,6 +62,10 @@ function extract() {
     let inner = "";
     for (const c of el.childNodes) inner += walk(c);
     if (el.tagName === "BR") return "<br>";
+    // 字の無いアイコンだけのリンクは、機械向けの名前（aria-label）を字として残す（トップの下の5つなど）
+    if (!inner.trim() && el.tagName === "A" && el.getAttribute("href") && el.getAttribute("aria-label")) {
+      return `<a href="${esc(el.getAttribute("href"))}">${esc(el.getAttribute("aria-label"))}</a>`;
+    }
     if (!inner.trim()) return "";
     if (KEEP.has(el.tagName)) {
       const tag = el.tagName.toLowerCase();
