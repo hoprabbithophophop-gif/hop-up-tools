@@ -97,7 +97,8 @@ Deno.serve(async (req: Request) => {
   /** 断る時はここを通す：記録を残してから返事を返す */
   const reject = async (r: Rejection): Promise<Response> => {
     await logRejection(supabase, r);
-    return jsonResp(r.detail ? { error: r.reason, detail: r.detail } : { error: r.reason }, r.status);
+    // 送り手への返事は前と同じ形（データベースの断り文を返すのは insert_failed の時だけ）
+    return jsonResp(r.reason === "insert_failed" && r.detail ? { error: r.reason, detail: r.detail } : { error: r.reason }, r.status);
   };
 
   if (req.method !== "POST") {
