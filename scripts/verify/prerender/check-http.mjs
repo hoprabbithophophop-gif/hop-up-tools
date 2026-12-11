@@ -20,7 +20,10 @@ const REAL = [
   ["/arigato-beat", 200, "コール練習クイズ"],
   ["/arigato-beat/beat", 200, "コール採譜ツール"],
   ["/arigato-beat/call", 200, "コール練習"],
-  ["/hai-to-diamond", 200, ""],
+  ["/hai-to-diamond", 200, "灰toダイヤモンド"],
+  ["/hai-to-diamond/", 200, ""],
+  ["/hai-to-diamond/red/1", 200, ""],
+  ["/youtube/", 200, ""],
   ["/crossword", 200, "パズルギャラリー"],
   ["/crossword/list", 200, "パズルギャラリー"],
   ["/crossword/create", 200, "クロスワードパズル作成"],
@@ -37,11 +40,19 @@ if (puzzle) {
   REAL.push([`/crossword/${puzzle}`, 200, ""], [`/crossword/${puzzle}/ranking`, 200, ""], [`/crossword/hints/${puzzle}`, 200, ""]);
 }
 const MISSING = [
+  ["/hai-to-diamond/nope", 404, "ページが見つかりません"],
+  ["/hai-to-diamond/a/b/c", 404, "ページが見つかりません"],
+  ["/crossword/nope", 404, ""],
+  ["/crossword/ZZZZZZZZ", 404, ""],
+  ["/crossword/nope/ranking", 404, ""],
+  ["/crossword/hints/nope", 404, ""],
+  ["/app-shell", 404, ""],
+  ["/404", 404, ""],
+  ["/favicon.ico", 404, ""],
   ["/this-page-does-not-exist-check", 404, "ページが見つかりません"],
   ["/youtube/nope", 404, "ページが見つかりません"],
   ["/fc-ticket/nope", 404, "ページが見つかりません"],
   ["/news/no-such-news", 404, ""],
-  ["/robots.txt", 404, ""],
 ];
 
 let bad = 0;
@@ -55,6 +66,12 @@ for (const [path, want, text] of [...REAL, ...MISSING]) {
   if (!ok) bad++;
   const loc = res.headers.get("location");
   console.log(`${ok ? "OK " : "NG "} ${res.status}${loc ? ` → ${loc}` : ""}  ${path}  ${text ? (has ? `本文「${text}」あり` : `本文「${text}」なし`) : ""}  ${res.headers.get("content-type") || ""}`);
+}
+// 決まりを置いていない物・合否を付けない形は、今の動きを書き出すだけ
+console.log("\n（合否なし・今の動きの書き出し）");
+for (const path of ["/robots.txt", "/fc-ticket/", "/the-ballad/", "/news/", "/fc-ticket/?x=1", "/FC-TICKET", "/fc-ticket.html"]) {
+  const res = await fetch(base + path, { redirect: "manual", headers: { "User-Agent": "hop-up-tools-check" } });
+  console.log(`    ${res.status}${res.headers.get("location") ? ` → ${res.headers.get("location")}` : ""}  ${path}  ${res.headers.get("content-type") || ""}`);
 }
 console.log(bad ? `\n食い違い ${bad} 件` : "\nすべて期待どおり");
 process.exitCode = bad ? 1 : 0;

@@ -15,7 +15,9 @@ const [PREVIEW, PROD, OUT] = process.argv.slice(2).map((s) => s && s.replace(/\/
 if (!PREVIEW || !PROD || !OUT) { console.error("住所2つと置き場を渡してください"); process.exit(2); }
 mkdirSync(OUT, { recursive: true });
 
-const PAGES = ["/", "/fc-ticket", "/youtube", "/the-ballad", "/hi-tension", "/crossword", "/crossword/tutorial", "/news", "/privacy", "/terms", "/this-page-does-not-exist-check"];
+const PAGES = ["/", "/fc-ticket", "/youtube", "/youtube/pickup", "/the-ballad", "/hi-tension", "/hi-tension/practice", "/hi-tension/author", "/hai-to-diamond", "/arigato-beat", "/arigato-beat/beat", "/arigato-beat/call", "/crossword", "/crossword/list", "/crossword/create", "/crossword/mine", "/crossword/tutorial", "/news", "/news/2026-09-11-play-count", "/privacy", "/terms", "/this-page-does-not-exist-check"];
+// プログラムを止めた時に、これだけしか読めないなら不合格（待ちの字は本文ではない）
+const WAITING = /^(Loading\.{3}|読み込み中[.…]*|準備に少し時間がかかっています|焼き中? [\d.]+秒|\s)*$/;
 const browser = await chromium.launch();
 let bad = 0;
 const say = (ok, msg) => { if (!ok) bad++; console.log(`${ok ? "OK" : "NG"}  ${msg}`); };
@@ -103,7 +105,7 @@ for (const path of PAGES) {
     const text = (await page.evaluate(() => document.body.innerText)).trim();
     const name = (path === "/" ? "top" : path.slice(1).replace(/\//g, "_"));
     await page.screenshot({ path: join(OUT, `${name}_nojs.png`), fullPage: true });
-    say(text.length > 0, `${path} プログラムを止めた時に見える字 ${text.length}字: 「${text.slice(0, 40).replace(/\s+/g, " ")}…」`);
+    say(text.length > 0 && !WAITING.test(text) && !/Loading\.{3}|読み込み中/.test(text), `${path} プログラムを止めた時に見える字（待ちの字なし） ${text.length}字: 「${text.slice(0, 40).replace(/\s+/g, " ")}…」`);
     await ctx.close();
   }
 }

@@ -12,8 +12,25 @@ interface Assets {
   fetch(req: Request): Promise<Response>;
 }
 
-export async function pageShell(assets: Assets, url: URL, fallbackPath = '/app-shell'): Promise<Response> {
+const isHtml = (res: Response) => res.ok && (res.headers.get('Content-Type') ?? '').includes('text/html');
+
+/** 今来た住所の入口のファイル。無ければ null */
+export async function ownPage(assets: Assets, url: URL): Promise<Response | null> {
   const own = await assets.fetch(new Request(new URL(url.pathname, url.origin).toString()));
-  if (own.ok && (own.headers.get('Content-Type') ?? '').includes('text/html')) return own;
-  return assets.fetch(new Request(new URL(fallbackPath, url.origin).toString()));
+  return isHtml(own) ? own : null;
+}
+
+export async function pageShell(assets: Assets, url: URL, fallbackPath = '/app-shell'): Promise<Response> {
+  return (await ownPage(assets, url)) ?? assets.fetch(new Request(new URL(fallbackPath, url.origin).toString()));
+}
+
+/**
+ * 「無い」と返す（番号 404）。中身は bodyPath の入口のファイル。
+ * 既定の /404 は「ページが見つかりません」の文字入り（404.html）。画面はブラウザの中で今までどおり組み立てる。
+ */
+export async function notFound(assets: Assets, url: URL, bodyPath = '/404'): Promise<Response> {
+  const res = await assets.fetch(new Request(new URL(bodyPath, url.origin).toString()));
+  const headers = new Headers(res.headers);
+  headers.delete('ETag');
+  return new Response(res.body, { status: 404, headers });
 }

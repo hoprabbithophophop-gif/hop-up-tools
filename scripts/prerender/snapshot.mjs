@@ -12,7 +12,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-import { ROOT, staticRoutes } from "./routes.mjs";
+import { ROOT, staticRoutes, sourceHash, SOURCE_HASH_KEY } from "./routes.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -47,6 +47,7 @@ function extract() {
   const root = document.getElementById("root");
   const KEEP = new Set(["H1", "H2", "H3", "H4", "H5", "H6", "P", "UL", "OL", "LI", "A", "STRONG", "EM", "B", "SMALL", "TABLE", "THEAD", "TBODY", "TR", "TH", "TD", "DL", "DT", "DD", "BLOCKQUOTE", "BR"]);
   const DROP = new Set(["SCRIPT", "STYLE", "SVG", "CANVAS", "IFRAME", "VIDEO", "AUDIO", "NOSCRIPT", "INPUT", "SELECT", "TEXTAREA", "IMG", "PICTURE", "TEMPLATE", "OBJECT"]);
+  const WAITING = /^(Loading\.{3}|(フォント)?読み込み中[.…]*|準備に少し時間がかかっています|焼き中? [\d.]+秒)$/;
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const shown = (el) => {
     if (el.closest("[aria-hidden='true'], .page-wave, .material-symbols-outlined, [hidden]")) return false;
@@ -59,6 +60,8 @@ function extract() {
     if (node.nodeType !== 1) return "";
     const el = node;
     if (DROP.has(el.tagName) || !shown(el)) return "";
+    // 読み込みを待つ間だけ出る字は写さない（データを止めて写すので、実際より長く出ている）
+    if (WAITING.test(el.textContent.trim()) && !el.querySelector("a, h1, h2, h3")) return "";
     let inner = "";
     for (const c of el.childNodes) inner += walk(c);
     if (el.tagName === "BR") return "<br>";
@@ -107,7 +110,7 @@ async function main() {
     const CAPTURE_TIME = captureTime();
     console.log(`写し取る時の時刻: ${new Date(CAPTURE_TIME).toISOString()}`);
     const browser = await chromium.launch();
-    const result = {};
+    const result = { [SOURCE_HASH_KEY]: sourceHash() };
     for (const route of routesToCapture()) {
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce", locale: "ja-JP" });
       // このサイト以外への通信は止める（データベース・YouTube・広告・字の形など）。
@@ -116,6 +119,9 @@ async function main() {
       await ctx.route("**/*", (r) => {
         const req = r.request();
         if (req.url().startsWith(ORIGIN)) return r.continue();
+        // YouTube の再生機は読み込ませる（灰toダイヤモンドなど、再生機の支度が済むまで入口を出さないページがあるため）。
+        // 再生機の中（iframe）の字は写し取りで捨てるので、動画の題名は入らない
+        if (/^https:\/\/([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com|ytimg\.com|googlevideo\.com)\//.test(req.url()) && req.resourceType() !== "fetch" && req.resourceType() !== "xhr") return r.continue();
         const type = req.resourceType();
         if (type === "fetch" || type === "xhr" || type === "websocket" || type === "eventsource") return; // 待たせる
         if (type === "stylesheet") return r.fulfill({ status: 200, contentType: "text/css", body: "" });
@@ -128,6 +134,9 @@ async function main() {
       await page.goto(ORIGIN + path, { waitUntil: "domcontentloaded" });
       // 読み込み待ちの上限（5秒、App.tsx の DATA_WAIT_CAP_MS）を越えるまで待ってから写す
       await page.waitForTimeout(7000);
+      // 支度に時間のかかるページ（灰toダイヤモンドの💎の絵の焼き上げなど）は、待ちの字が消えるまで最長30秒待つ
+      await page.waitForFunction(() => !/準備に少し時間がかかっています|焼き中 /.test(document.body.innerText), null, { timeout: 30000 }).catch(() => {});
+      await page.waitForTimeout(1000);
       result[route] = await page.evaluate(extract);
       await ctx.close();
       console.log(`${route}  ${result[route].html.length}字  「${result[route].title}」`);

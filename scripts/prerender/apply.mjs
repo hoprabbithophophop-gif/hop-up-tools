@@ -13,7 +13,7 @@
 // 通行のきまり（_headers の CSP）はインラインの script を通さないので、script は使わずに style だけで切り替える。
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { ROOT, staticRoutes, dynamicRoutes, fileForRoute } from "./routes.mjs";
+import { ROOT, staticRoutes, dynamicRoutes, fileForRoute, sourceHash, SOURCE_HASH_KEY } from "./routes.mjs";
 
 const DIST = join(ROOT, "dist");
 const SNAPSHOTS = join(ROOT, "prerender", "snapshots.json");
@@ -69,16 +69,20 @@ if (base.includes(BOX_ID)) fail("dist/index.html はもう加工済みです（�
 let snapshots = {};
 if (existsSync(SNAPSHOTS)) snapshots = JSON.parse(readFileSync(SNAPSHOTS, "utf8"));
 else console.warn("[prerender] prerender/snapshots.json が無いので、文字は入れずに入口だけ作ります");
+// 写しを撮った後に画面のプログラム（src/）が変わっていたら、組み立ての記録に警告を出す（組み立ては止めない）
+{
+  const now = sourceHash();
+  const was = snapshots[SOURCE_HASH_KEY];
+  if (was !== now) console.warn(`[prerender] 警告: 写しを撮った後に src/ が変わっています（写し ${was ?? "なし"} / 今 ${now}）。npm run prerender:snapshot で撮り直してください`);
+}
 
-const escText = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const SHOW_WITHOUT_JS = `<noscript><style>#${BOX_ID}{display:block!important}</style></noscript>`;
 
 function page(snap) {
   if (!snap || !snap.html) return base;
   let html = base.replace(EMPTY_ROOT, `<div id="root"><div id="${BOX_ID}" style="display:none">${snap.html}</div></div>`);
   html = html.replace("</head>", `    ${SHOW_WITHOUT_JS}\n  </head>`);
-  // 題名は、そのページ自身が付ける題名（写し取った時の document.title）にそろえる
-  if (snap.title) html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escText(snap.title)}</title>`);
+  // 題名（<title>）は変えない。公開中の文言に当たるため、差し替えるかは Hop が決める（2026-12-12）
   return html;
 }
 
