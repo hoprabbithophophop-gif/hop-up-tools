@@ -3,7 +3,7 @@
  *（曲が同じでも編集＝タップ時刻が違うのでデータは混ぜない）。
  * 配列が2本以上になると入口に映像切替トグルが出る（1本の間は出さない）。
  * MV(WU-IF-cLPCY)は 2026-06-10 公開・埋め込み可(playableInEmbed:true)を確認して追加。
- * ※サーバー側 Edge関数 submit-hi-session の VALID_VIDEO_IDS にも同じ id が必要。
+ * ※（2026-12-11 から受付は映像の番号の形だけを見るので、受付の名簿に足す作業は要らない。受付は supabase/functions/submit-hi-session）
  */
 export type PracticeVideo = {
   id: string;
