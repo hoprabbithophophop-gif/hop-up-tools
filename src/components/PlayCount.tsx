@@ -4,8 +4,8 @@ import { formatDate } from "../pages/news/news";
 import { quote, s } from "../pages/news/style";
 import { findPlayCountTool, onPageFeatures, playCountNews, PLAY_COUNT, toolVerdict, VERDICT_TEXT } from "../data/playCount";
 
-/** 機能の説明のすぐそばに置く1段落。lead は「どの再生の話か」で、後ろの文は状態表の判定から付く */
-export function PlayCountHere({ tool, ids, lead }: { tool: string; ids: string[]; lead: string }) {
+/** 機能の説明のすぐそばに置く1段落。lead は「どの再生の話か」で、後ろの文は状態表の判定から付く。more は、そのページで最初の1か所だけに付ける（下の段落への案内が付く） */
+export function PlayCountHere({ tool, ids, lead, more }: { tool: string; ids: string[]; lead: string; more?: boolean }) {
   const features = findPlayCountTool(tool).features.filter((f) => ids.includes(f.id));
   const verdict = features[0]?.verdict;
   if (features.length !== ids.length || features.some((f) => f.verdict !== verdict) || (verdict !== "native" && verdict !== "site")) {
@@ -14,8 +14,9 @@ export function PlayCountHere({ tool, ids, lead }: { tool: string; ids: string[]
   return (
     <p style={s.p}>
       {lead}
-      {verdict === "site" ? "このサイトの側から始まります。この始まり方の再生は、" : "元から付いている再生ボタンで始まります。公式の再生回数については、"}
+      {verdict === "site" ? "動画に元から付いている再生ボタンではなく、このサイトからの命令で始まります。この始まり方の再生は、" : "動画に元から付いている再生ボタンで始まります。公式の再生回数については、"}
       {VERDICT_TEXT[verdict]}
+      {more && <>{verdict === "site" ? "理由" : "条件"}は、このページの「<a href="#play-count" style={s.link}>公式の再生回数について</a>」に書いています。</>}
     </p>
   );
 }
@@ -32,10 +33,10 @@ export function PlayCountSection({ tool: id }: { tool: string }) {
   );
   return (
     <>
-      <h2 style={s.h2}>公式の再生回数について</h2>
+      <h2 id="play-count" style={s.h2}>公式の再生回数について</h2>
       <p style={s.p}>YouTube は、<a href={news.evidence.sourceUrl} target="_blank" rel="noopener noreferrer" style={s.link}>開発者向けの説明書</a>に、公式の再生回数についての次の注記を載せています。</p>
       <p style={quote}>{news.evidence.translation}</p>
-      {verdict === "mixed" && <p style={s.p}>{tool.shortName ?? tool.name}の再生の始まり方は、{VERDICT_TEXT.mixed}</p>}
+      {verdict === "mixed" && <p style={s.p}>{tool.shortName ?? tool.name}の再生の始まり方は2通りあり、{VERDICT_TEXT.mixed}</p>}
       {verdict !== "site" && (
         <>
           <p style={s.p}>次の再生は、動画に元から付いている再生ボタンで始まります。公式の再生回数については、{VERDICT_TEXT.native}</p>
@@ -44,7 +45,7 @@ export function PlayCountSection({ tool: id }: { tool: string }) {
       )}
       {verdict !== "native" && (
         <>
-          <p style={s.p}>次の再生は、このサイトの側から始まります。この始まり方の再生は、{VERDICT_TEXT.site}</p>
+          <p style={s.p}>次の再生は、動画に元から付いている再生ボタンではなく、このサイトからの命令で始まります。この始まり方の再生は、{VERDICT_TEXT.site}</p>
           {list("site")}
         </>
       )}

@@ -12,7 +12,7 @@ export default function ArigatoBeatAboutPage() {
 
       <h2 style={s.h2}>レベルを選ぶ</h2>
       <p style={s.p}>最初の画面で「レベル1」か「レベル2」を押すと、動画が始まります。</p>
-      <PlayCountHere tool="arigato-beat" ids={["play"]} lead="どちらのレベルの動画も、結果の画面の「もう一回」で始まる時を含めて、" />
+      <PlayCountHere tool="arigato-beat" ids={["play"]} lead="どちらのレベルの動画も、結果の画面の「もう一回」で始まる時を含めて、" more />
       <p style={s.p}>
         「レベル1」は「コールを見ながら」の練習です。コールの入れ方を教えるレクチャー動画が流れ、画面を流れるバーにもコールの文字が出ます。
       </p>

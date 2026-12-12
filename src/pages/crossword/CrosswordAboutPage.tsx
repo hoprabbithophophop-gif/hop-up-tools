@@ -24,7 +24,7 @@ export default function CrosswordAboutPage() {
       <p style={s.p}>
         分からない時は、文字盤の上の「ヒント」を押すと、作った人が付けた YouTube の動画か、ブログや X などへのリンクが出ます。「1文字見る」を押すと、選んでいるマスに正しい字が入ります。
       </p>
-      <PlayCountHere tool="crossword" ids={["hint-solve"]} lead="ヒントの動画は、" />
+      <PlayCountHere tool="crossword" ids={["hint-solve"]} lead="ヒントの動画の再生は、" more />
       <p style={s.p}>
         タイムは問題を開いている間だけ進み、ほかの画面に切り替えると自動で一時停止します。戻ってきても、自動では再開しません。
       </p>
@@ -44,7 +44,7 @@ export default function CrosswordAboutPage() {
       <p style={s.p}>
         公開するには、マス目に入った答えの全部にカギとヒントが必要です。カギは100字までです。ヒントには、答えが正しいと確かめられるハロプロの公式の YouTube・アメブロ・X・Instagram・公式サイトなどを選ぶよう、画面で案内しています。
       </p>
-      <PlayCountHere tool="crossword" ids={["hint-make"]} lead="作る画面で確かめるヒントの動画も、" />
+      <PlayCountHere tool="crossword" ids={["hint-make"]} lead="作る画面で確かめるヒントの動画の再生も、" />
       <p style={s.p}>
         「試す」に切り替えると、公開する前に自分で解けます。「公開の準備」で題名を付けて「公開する」を押すと、パズルギャラリーに載り、誰でも遊べるようになります。
       </p>

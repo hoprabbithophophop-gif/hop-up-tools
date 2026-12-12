@@ -88,7 +88,7 @@ export default function TheBalladAboutPage() {
         秋の公演のうち、12月2日の日本武道館はこのデータベースに入れていません。この日はユニットやグループがハロプロの曲を歌う内容で、ほかのアーティストの曲を歌い継ぐ公演ではありませんでした。
       </p>
       <p style={s.p}>
-        同じ年の夏には「Hello! Project 2020 Summer COVERS 〜The Ballad〜」が開かれました。夏の公演は、このデータベースの公演の一覧には入っていません。Summer COVERS で披露された曲の一部は、スタジオで録った映像をハロプロの公式 YouTube が公開していて、データベースの画面の上にある Omake ボタンから見られます。
+        同じ年の夏には「Hello! Project 2020 Summer COVERS 〜The Ballad〜」が開かれました。夏の公演は、このデータベースの公演の一覧には入っていませんが、歌唱の一部は、下に書く「ハロ！ステ」の映像で見られます。Summer COVERS で披露された曲の一部は、スタジオで録った映像をハロプロの公式 YouTube が公開していて、データベースの画面の上にある Omake ボタンから見られます。
       </p>
 
       <h2 style={s.h2}>作った理由</h2>
@@ -101,7 +101,7 @@ export default function TheBalladAboutPage() {
         <li><strong>ダイジェスト映像</strong> … このデータベースからは、見たい曲の頭から再生できます。</li>
         <li><strong>ハロ！ステ</strong> … 1曲あたり3〜6分の歌唱を、曲の頭から見られます。夏の7月12日 中野・8月23日 中野・9月5日 八王子と、秋の10月12日 日本武道館の、あわせて{n.halo}の歌唱があります。Songs で曲を開くと、歌ったメンバーの欄に出ます。</li>
       </ul>
-      <PlayCountHere tool="the-ballad" ids={["play"]} lead="どちらの映像も、" />
+      <PlayCountHere tool="the-ballad" ids={["play"]} lead="どちらの映像も、" more />
 
       <h2 style={s.h2}>数字で見る The Ballad</h2>
       <p style={s.p}>このデータベースに入れた秋の公演で、メンバーが歌い継いだ曲の数字です。</p>

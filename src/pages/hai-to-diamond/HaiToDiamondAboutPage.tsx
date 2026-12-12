@@ -16,7 +16,7 @@ export default function HaiToDiamondAboutPage() {
       <p style={s.p}>
         動画の再生ボタンを押すと始まります。再生が始まると、画面の下にメンバーカラーの💎が並びます。卒業したメンバーの色もあります。
       </p>
-      <PlayCountHere tool="hai-to-diamond" ids={["entry"]} lead="最初の画面の動画は、" />
+      <PlayCountHere tool="hai-to-diamond" ids={["entry"]} lead="最初の画面からの再生は、" more />
       <p style={s.p}>
         💎を押すと、その色の💎が1つ飛びます。左右に動かすとほかの色が出てきて、色は曲の途中で何度でも替えられます。動画の上の「あなたの💎」は、その回に飛ばした数です。一時停止している間は、押しても飛びません。
       </p>

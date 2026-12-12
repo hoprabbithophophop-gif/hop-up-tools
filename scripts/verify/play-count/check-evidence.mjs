@@ -31,14 +31,15 @@ const CALL = /\b(playVideo|loadVideoById|loadVideoByUrl|loadPlaylist|loadVideo|c
 const calls = {};
 for (const p of [...walk(join(ROOT, "src")), ...walk(join(ROOT, "public")), ...walk(join(ROOT, "functions"))]) {
   if (!/\.(tsx?|jsx?|html)$/.test(p) || p.endsWith(".d.ts")) continue;
-  const n = readFileSync(p, "utf8").split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).reduce((a, l) => a + (l.match(CALL)?.length ?? 0), 0);
-  if (n) calls[relative(ROOT, p).replaceAll("\\", "/")] = n;
+  const kinds = {};   // 種類ごとに数える（止めて置く命令を、始める命令に書き換えただけの時も気づくように）
+  for (const l of readFileSync(p, "utf8").split("\n")) if (!/^\s*(\/\/|\*|\/\*)/.test(l)) for (const m of l.match(CALL) ?? []) { const k = m.replace(/[?.(=\s]+$/, ""); kinds[k] = (kinds[k] ?? 0) + 1; }
+  if (Object.keys(kinds).length) calls[relative(ROOT, p).replaceAll("\\", "/")] = Object.entries(kinds).sort().map(([k, n]) => `${k}×${n}`).join(" ");
 }
 const COUNTS = join(import.meta.dirname, "calls.json");
 if (process.argv.includes("--accept")) writeFileSync(COUNTS, JSON.stringify({ checkedAt: table.checkedAt, calls }, null, 2) + "\n");
 const base = JSON.parse(readFileSync(COUNTS, "utf8"));
 for (const f of new Set([...Object.keys(calls), ...Object.keys(base.calls)]))
-  if ((calls[f] ?? 0) !== (base.calls[f] ?? 0)) ng.push(`再生の命令の数が変わった ${f}: ${base.calls[f] ?? 0} → ${calls[f] ?? 0}（始まり方を確かめ直し、状態表の判定と checkedAt を直してから --accept で控え直す）`);
+  if (calls[f] !== base.calls[f]) ng.push(`再生の命令の数が変わった ${f}: ${base.calls[f] ?? "なし"} → ${calls[f] ?? "なし"}（始まり方を確かめ直し、状態表の判定と checkedAt を直してから --accept で控え直す）`);
 if (base.checkedAt !== table.checkedAt) ng.push(`控えの日付 ${base.checkedAt} と状態表の checkedAt ${table.checkedAt} が違う（--accept で控え直す）`);
 
 // お知らせが「再生ボタンから遊べるように変更」と書いた道具は、入口の再生が元から付いている再生ボタンのままか
