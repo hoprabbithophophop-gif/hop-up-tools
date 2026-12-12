@@ -6,6 +6,8 @@ import furusatoRaw from "@/data/the-ballad/furusato.json";
 import omakeRaw from "@/data/the-ballad/omake.json";
 import omakeChusenRaw from "@/data/the-ballad/omakeChusen.json";
 import { PlayCountHere, PlayCountSection } from "../../components/PlayCount";
+import { N } from "../../components/Fig";
+import { CompareFig, MineFig, QuizFig, ReportFig, SongFig, TabsFig } from "./aboutFigures";
 import { s } from "../news/style";
 
 // The Balladデータベースの説明のページ（/the-ballad/about）。
@@ -98,9 +100,10 @@ export default function TheBalladAboutPage() {
 
       <h2 style={s.h2}>見られる映像</h2>
       <ul style={{ paddingLeft: "1.25rem", margin: "0 0 0.75rem" }}>
-        <li><strong>ダイジェスト映像</strong> … このデータベースからは、見たい曲の頭から再生できます。</li>
-        <li><strong>ハロ！ステ</strong> … 1曲あたり3〜6分の歌唱を、曲の頭から見られます。夏の7月12日 中野・8月23日 中野・9月5日 八王子と、秋の10月12日 日本武道館の、あわせて{n.halo}の歌唱があります。Songs で曲を開くと、歌ったメンバーの欄に出ます。</li>
+        <li><strong>ダイジェスト映像</strong> … Songs で曲を開き、歌ったメンバーの欄を開いて<N n={3} />「▶ 公式映像」を押すと、その曲の頭から再生できます。</li>
+        <li><strong>ハロ！ステ</strong> … 1曲あたり3〜6分の歌唱を、曲の頭から見られます。夏の7月12日 中野・8月23日 中野・9月5日 八王子と、秋の10月12日 日本武道館の、あわせて{n.halo}の歌唱があります。Songs で<N n={1} />曲を開くと、<N n={2} />歌ったメンバーの欄に出ます。</li>
       </ul>
+      <SongFig />
       <PlayCountHere tool="the-ballad" ids={["play"]} lead="どちらの映像も、" more />
 
       <h2 style={s.h2}>数字で見る The Ballad</h2>
@@ -122,17 +125,19 @@ export default function TheBalladAboutPage() {
       </ul>
 
       <h2 style={s.h2}>使い方</h2>
+      <TabsFig />
       <ul style={{ paddingLeft: "1.25rem", margin: "0 0 0.75rem" }}>
-        <li><strong>Songs</strong> … 曲名や原曲のアーティストから探せます。同じ曲が何回歌われたかが分かり、「聴き比べ」で別の公演の歌唱に切り替えながら聴けます。</li>
-        <li><strong>Members</strong> … メンバーごとに、歌った曲が並びます。</li>
-        <li><strong>Shows</strong> … 公演ごとに、歌われた曲が、歌われた順に並びます。</li>
-        <li><strong>Mine</strong> … 行った公演に印を付けると、それらの公演で聴いた曲をまとめて振り返れます。印はこの端末の中にだけ残り、ログインは要りません。</li>
-        <li><strong>Omake</strong> … Summer COVERS のスタジオ映像{n.studio}本と、歌唱順抽選会の舞台裏の映像{n.chusen}本があります。クイズ「どの公演のふるさと？」は、{n.shows}公演のうち{n.furusato}公演で全員が歌った「ふるさと」を使い、ダイジェストに入っている{n.furusatoClips}公演分の映像から、どの公演かを3択で当てます。</li>
+        <li><N n={4} /><strong>Songs</strong> … 曲名や原曲のアーティストから探せます。同じ曲が何回歌われたかが分かり、<N n={9} />「聴き比べ」で<N n={10} />別の公演の歌唱に切り替えながら聴けます。<CompareFig /></li>
+        <li><N n={5} /><strong>Members</strong> … メンバーごとに、歌った曲が並びます。</li>
+        <li><N n={6} /><strong>Shows</strong> … 公演ごとに、歌われた曲が、歌われた順に並びます。</li>
+        <li><N n={7} /><strong>Mine</strong> … 行った公演に<N n={11} />印を付けると、それらの公演で聴いた曲をまとめて振り返れます。印はこの端末の中にだけ残り、ログインは要りません。<MineFig /></li>
+        <li><N n={8} /><strong>Omake</strong> … Summer COVERS のスタジオ映像{n.studio}本と、歌唱順抽選会の舞台裏の映像{n.chusen}本があります。クイズ<N n={12} />「どの公演のふるさと？」は、{n.shows}公演のうち{n.furusato}公演で全員が歌った「ふるさと」を使い、ダイジェストに入っている{n.furusatoClips}公演分の映像から、どの公演かを<N n={13} />3択で当てます。<QuizFig /></li>
       </ul>
       <PlayCountHere tool="the-ballad" ids={["compare", "omake", "quiz"]} lead="「聴き比べ」・Omake の映像・クイズの映像も、" />
       <p style={s.p}>
-        再生が始まった所が曲の頭とずれていた時は、映像の下の「⚠ 再生がおかしい」から知らせてください。
+        再生が始まった所が曲の頭とずれていた時は、映像の下の<N n={14} />「⚠ 再生がおかしい」から知らせてください。
       </p>
+      <ReportFig />
 
       <h2 style={s.h2}>データの出どころ</h2>
       <p style={s.p}>

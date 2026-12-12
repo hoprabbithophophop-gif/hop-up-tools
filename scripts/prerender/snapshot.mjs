@@ -60,6 +60,8 @@ function extract() {
     if (node.nodeType !== 1) return "";
     const el = node;
     if (DROP.has(el.tagName) || !shown(el)) return "";
+    // 説明のページの線画の図は、枠の中の短い字の代わりに、読み上げ用の説明文を写す
+    if (el.classList.contains("fg-pic")) return `<p>${esc(el.getAttribute("aria-label"))}</p>`;
     // 読み込みを待つ間だけ出る字は写さない（データを止めて写すので、実際より長く出ている）
     if (WAITING.test(el.textContent.trim()) && !el.querySelector("a, h1, h2, h3")) return "";
     let inner = "";

@@ -11,8 +11,8 @@ const SUB = "#585f6c";
 const back: CSSProperties = { ...s.back, color: SUB, padding: "11px 0", margin: "-11px 0 calc(1.5rem - 11px)" };
 const footLink: CSSProperties = { ...s.link, display: "inline-block", padding: "10px 0" };
 
-/** tool は状態表（src/data/play-count.json）の道具の名前。name は道具の名前、path は道具の住所 */
-export default function AboutPage({ tool, name, path, children }: { tool: string; name: string; path: string; children: ReactNode }) {
+/** tool は状態表（src/data/play-count.json）の道具の名前。name は道具の名前、path は道具の住所。unofficial を false にすると、最後の非公式の一文を出さない（クロスワードのページだけ。Hop 決定 2026-10-03・docs/DESIGN.md） */
+export default function AboutPage({ tool, name, path, unofficial = true, children }: { tool: string; name: string; path: string; unofficial?: boolean; children: ReactNode }) {
   useEffect(() => {
     document.title = `${name}について | hop-up-tools`;
   }, [name]);
@@ -31,9 +31,9 @@ export default function AboutPage({ tool, name, path, children }: { tool: string
         <li><Link to="/" style={footLink}>hop-up-tools のトップ</Link></li>
       </ul>
 
-      <p style={{ ...s.note, color: SUB, marginTop: "2.5rem" }}>
+      {unofficial && <p style={{ ...s.note, color: SUB, marginTop: "2.5rem" }}>
         非公式のファンツールです。株式会社アップフロントグループとは関係がありません。
-      </p>
+      </p>}
     </main></div>
   );
 }
