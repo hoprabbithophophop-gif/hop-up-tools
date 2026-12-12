@@ -49,7 +49,7 @@ export default function HaiToDiamondAboutPage() {
       </p>
       <PlayCountHere tool="hai-to-diamond" ids={["highlight"]} lead="時刻を押して見返す動画は、" />
       <p style={s.p}>
-        <N n={11} />「𝕏 でシェア」を押すと、飛ばした数の入った投稿の下書きが開きます。
+        <N n={11} />「𝕏 でシェア」を押すと、飛ばした数の入った X の投稿画面が開きます。
       </p>
 
       <h2 style={s.h2}>表示を変える</h2>

@@ -1,0 +1,154 @@
+{
+  "src/pages/youtube/aboutFigures.tsx#SearchFig": {
+    "src/features/youtube/components/BrowseView.tsx": "14ba40c3be4a",
+    "src/features/youtube/components/SearchBar.tsx": "1e7ada973dbd",
+    "src/features/youtube/components/FilterPanel.tsx": "eb081b4a3aae",
+    "src/pages/youtube/YouTubePage.tsx": "bf136f7c7e7d"
+  },
+  "src/pages/youtube/aboutFigures.tsx#ChapterFig": {
+    "src/features/youtube/components/VideoChapterSheet.tsx": "22b2826033e6"
+  },
+  "src/pages/youtube/aboutFigures.tsx#PlaylistFig": {
+    "src/features/youtube/components/PlayView.tsx": "e8b39d28dbdb",
+    "src/features/youtube/components/QueueList.tsx": "f53ad4ec30b4",
+    "src/features/youtube/components/FloatingBar.tsx": "584c949ee6de",
+    "src/pages/youtube/YouTubePage.tsx": "bf136f7c7e7d"
+  },
+  "src/pages/youtube/aboutFigures.tsx#SortFig": {
+    "src/features/youtube/components/PlayView.tsx": "e8b39d28dbdb"
+  },
+  "src/pages/youtube/aboutFigures.tsx#TrimFig": {
+    "src/features/youtube/components/PlayView.tsx": "e8b39d28dbdb",
+    "src/features/youtube/components/TrimPanel.tsx": "e7b020e5f0eb",
+    "src/features/youtube/components/PlayControls.tsx": "a921a4440c6b"
+  },
+  "src/pages/youtube/aboutFigures.tsx#ShareFig": {
+    "src/features/youtube/components/PlayView.tsx": "e8b39d28dbdb",
+    "src/features/youtube/components/ShareModal.tsx": "9607de7b506c"
+  },
+  "src/pages/youtube/aboutFigures.tsx#ReceiveFig": {
+    "src/pages/youtube/YouTubePage.tsx": "bf136f7c7e7d"
+  },
+  "src/pages/youtube/aboutFigures.tsx#ChapterShareFig": {
+    "src/features/youtube/components/VideoChapterSheet.tsx": "22b2826033e6"
+  },
+  "src/pages/the-ballad/aboutFigures.tsx#SongFig": {
+    "src/pages/the-ballad/components/SongView.tsx": "eb348b97d54b",
+    "src/pages/the-ballad/components/VideoChips.tsx": "712803495423",
+    "src/pages/the-ballad/components/PlayChip.tsx": "ea431908dedf",
+    "src/pages/the-ballad/components/ShareChip.tsx": "cf476212b6dd"
+  },
+  "src/pages/the-ballad/aboutFigures.tsx#TabsFig": {
+    "src/pages/the-ballad/TheBalladPage.tsx": "f5c82875a02a"
+  },
+  "src/pages/the-ballad/aboutFigures.tsx#CompareFig": {
+    "src/pages/the-ballad/components/SongView.tsx": "eb348b97d54b",
+    "src/pages/the-ballad/components/CompareView.tsx": "bdf8aa9f0fee",
+    "src/pages/the-ballad/components/CompareModal.tsx": "083bc62080ea"
+  },
+  "src/pages/the-ballad/aboutFigures.tsx#MineFig": {
+    "src/pages/the-ballad/components/MineView.tsx": "e97aa23b4752"
+  },
+  "src/pages/the-ballad/aboutFigures.tsx#QuizFig": {
+    "src/pages/the-ballad/components/OmakeView.tsx": "825389e8e47f",
+    "src/pages/the-ballad/components/FurusatoQuiz.tsx": "c01c0e3b1c56"
+  },
+  "src/pages/the-ballad/aboutFigures.tsx#ReportFig": {
+    "src/pages/the-ballad/components/VideoModal.tsx": "b8baef7b3054"
+  },
+  "src/pages/hi-tension/aboutFigures.tsx#EntryFig": {
+    "src/pages/hi-tension/components/HiTensionEntry.tsx": "8308f0e675c6"
+  },
+  "src/pages/hi-tension/aboutFigures.tsx#PlayFig": {
+    "src/pages/hi-tension/HiTensionPage.tsx": "681ce90a72a5",
+    "src/pages/hi-tension/components/HiTapButton.tsx": "c1e7b3c724a8",
+    "src/pages/hi-tension/components/LiveHeatmap.tsx": "4fdddae621f7"
+  },
+  "src/pages/hi-tension/aboutFigures.tsx#SettingsFig": {
+    "src/pages/hi-tension/data.ts": "a304fafb891f",
+    "src/pages/hi-tension/components/HiTensionEntry.tsx": "8308f0e675c6",
+    "src/pages/hi-tension/components/SettingsSheet.tsx": "478de0f3290f"
+  },
+  "src/pages/hi-tension/aboutFigures.tsx#EndFig": {
+    "src/pages/hi-tension/components/EndCard.tsx": "48903189d919",
+    "src/pages/hi-tension/components/HeatmapChart.tsx": "175a13a1ae37"
+  },
+  "src/pages/hi-tension/aboutFigures.tsx#PracticeFig": {
+    "src/pages/hi-tension/data.ts": "a304fafb891f",
+    "src/pages/hi-tension/components/HiTensionEntry.tsx": "8308f0e675c6",
+    "src/pages/hi-tension/HiTensionPracticePage.tsx": "8a12b224cd62"
+  },
+  "src/pages/hi-tension/arigatoAboutFigures.tsx#LevelFig": {
+    "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "98b4ffe286e7"
+  },
+  "src/pages/hi-tension/arigatoAboutFigures.tsx#CallFig": {
+    "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "98b4ffe286e7"
+  },
+  "src/pages/hi-tension/arigatoAboutFigures.tsx#ResultFig": {
+    "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "98b4ffe286e7"
+  },
+  "src/pages/hi-tension/arigatoAboutFigures.tsx#ReviewFig": {
+    "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "98b4ffe286e7"
+  },
+  "src/pages/hai-to-diamond/aboutFigures.tsx#EntryFig": {
+    "src/pages/hai-to-diamond/DiamondEntry.tsx": "27ad5a5a1c73"
+  },
+  "src/pages/hai-to-diamond/aboutFigures.tsx#PlayFig": {
+    "src/pages/hai-to-diamond/HaiToDiamondPage.tsx": "f8746b5017e6",
+    "src/pages/hai-to-diamond/DiamondColorCarousel.tsx": "2e9c54936bb3"
+  },
+  "src/pages/hai-to-diamond/aboutFigures.tsx#CommentFig": {
+    "src/pages/hai-to-diamond/DiamondCommentTicker.tsx": "3149b5b54215",
+    "src/pages/hai-to-diamond/HaiToDiamondPage.tsx": "f8746b5017e6"
+  },
+  "src/pages/hai-to-diamond/aboutFigures.tsx#EndFig": {
+    "src/pages/hai-to-diamond/HaiToDiamondPage.tsx": "f8746b5017e6"
+  },
+  "src/pages/hai-to-diamond/aboutFigures.tsx#SettingsFig": {
+    "src/pages/hai-to-diamond/DiamondSettingsSheet.tsx": "9b758fad3164",
+    "src/pages/hai-to-diamond/DiamondEntry.tsx": "27ad5a5a1c73"
+  },
+  "src/pages/crossword/aboutFigures.tsx#GalleryFig": {
+    "src/pages/crossword/GalleryPage.tsx": "a0f0164db130",
+    "src/pages/crossword/components/PuzzleGalleryCard.tsx": "65b121683381"
+  },
+  "src/pages/crossword/aboutFigures.tsx#BoardFig": {
+    "src/pages/crossword/CrosswordPage.tsx": "591d6e2097ab",
+    "src/pages/crossword/components/PuzzleGridMinimal.tsx": "3cac30c21a1e"
+  },
+  "src/pages/crossword/aboutFigures.tsx#KeypadFig": {
+    "src/pages/crossword/components/PuzzleKeypad.tsx": "59213e362a69",
+    "src/pages/crossword/components/PuzzleCloseupModal.tsx": "9c353c57a10c",
+    "src/pages/crossword/CrosswordPage.tsx": "591d6e2097ab"
+  },
+  "src/pages/crossword/aboutFigures.tsx#NameFig": {
+    "src/pages/crossword/components/NameEntryModal.tsx": "1dcb886b213c"
+  },
+  "src/pages/crossword/aboutFigures.tsx#RankingFig": {
+    "src/pages/crossword/RankingPage.tsx": "6bfeffcbff2e",
+    "src/pages/crossword/components/PuzzleRanking.tsx": "4c80d1f25b67",
+    "src/pages/crossword/components/PuzzleGalleryCard.tsx": "65b121683381"
+  },
+  "src/pages/crossword/aboutFigures.tsx#CreateFig": {
+    "src/pages/crossword/GalleryPage.tsx": "a0f0164db130",
+    "src/pages/crossword/create/CreatePage.tsx": "ec78d9ac6126",
+    "src/pages/crossword/create/texts.ts": "b753fce1685a"
+  },
+  "src/pages/crossword/aboutFigures.tsx#HintFig": {
+    "src/pages/crossword/components/HintField.tsx": "c3cb5b1a2425",
+    "src/pages/crossword/components/HintPlayer.tsx": "95dca86efcac",
+    "src/pages/crossword/create/CreatePage.tsx": "ec78d9ac6126",
+    "src/pages/crossword/create/texts.ts": "b753fce1685a"
+  },
+  "src/pages/crossword/aboutFigures.tsx#PublishFig": {
+    "src/pages/crossword/create/CreatePage.tsx": "ec78d9ac6126",
+    "src/pages/crossword/components/PuzzleGalleryCard.tsx": "65b121683381",
+    "src/pages/crossword/create/texts.ts": "b753fce1685a"
+  },
+  "src/pages/crossword/aboutFigures.tsx#MineFig": {
+    "src/pages/crossword/MyPuzzlesPage.tsx": "12f1b8491594"
+  },
+  "src/pages/crossword/aboutFigures.tsx#TransferFig": {
+    "src/pages/crossword/MyPuzzlesPage.tsx": "12f1b8491594"
+  }
+}
