@@ -1,0 +1,39 @@
+// 道具の説明のページの器（/hi-tension/about・/hai-to-diamond/about・/arigato-beat/about・/crossword/about）。
+// 形は先に作った The Ballad・HELLO! VIDEO の説明のページと同じ。見た目の定義は src/pages/news/style.ts。
+import { useEffect, type CSSProperties, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { s } from "../pages/news/style";
+import { PlayCountSection } from "./PlayCount";
+
+// 薄い字は、地の色との濃さの差が 4.5:1 を超える #585f6c にする
+const SUB = "#585f6c";
+// 押せる高さを 44px にする（字の見た目は変えず、上下の余白だけ広げる）
+const back: CSSProperties = { ...s.back, color: SUB, padding: "11px 0", margin: "-11px 0 calc(1.5rem - 11px)" };
+const footLink: CSSProperties = { ...s.link, display: "inline-block", padding: "10px 0" };
+
+/** tool は状態表（src/data/play-count.json）の道具の名前。name は道具の名前、path は道具の住所 */
+export default function AboutPage({ tool, name, path, children }: { tool: string; name: string; path: string; children: ReactNode }) {
+  useEffect(() => {
+    document.title = `${name}について | hop-up-tools`;
+  }, [name]);
+  return (
+    <div style={{ background: "#f8f9fa", minHeight: "100vh" }}><main style={s.wrap}>
+      <Link to={path} style={back}><span aria-hidden="true">← </span>{name}へ</Link>
+      <h1 style={s.header}>{name}について</h1>
+
+      {children}
+
+      <PlayCountSection tool={tool} />
+
+      <h2 style={s.h2}>関連するページ</h2>
+      <ul style={{ paddingLeft: "1.25rem", margin: "0 0 2rem" }}>
+        <li><Link to={path} style={footLink}>{name}を開く</Link></li>
+        <li><Link to="/" style={footLink}>hop-up-tools のトップ</Link></li>
+      </ul>
+
+      <p style={{ ...s.note, color: SUB, marginTop: "2.5rem" }}>
+        非公式のファンツールです。株式会社アップフロントグループとは関係がありません。
+      </p>
+    </main></div>
+  );
+}

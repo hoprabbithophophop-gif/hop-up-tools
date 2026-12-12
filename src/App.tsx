@@ -17,7 +17,9 @@ const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[
   // 説明のページ（AdSense の中身の手当て・見本の1枚）
   { path: "/the-ballad/about", load: () => import("./pages/the-ballad/TheBalladAboutPage") },
   { path: "/hi-tension", load: () => import("./pages/hi-tension/HiTensionPage") },
+  { path: "/hi-tension/about", load: () => import("./pages/hi-tension/HiTensionAboutPage") },
   { path: "/hai-to-diamond", load: () => import("./pages/hai-to-diamond/HaiToDiamondPage") },
+  { path: "/hai-to-diamond/about", load: () => import("./pages/hai-to-diamond/HaiToDiamondAboutPage") },
   // シェアのリンクに乗る色と構図の札つきの住所。ページは同じ物を出す（札は看板の絵と入口の最初の色に使う）
   { path: "/hai-to-diamond/:member/:comp", load: () => import("./pages/hai-to-diamond/HaiToDiamondPage") },
   { path: "/hi-tension/author", load: () => import("./pages/hi-tension/HiTensionAuthorPage") },
@@ -25,10 +27,12 @@ const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[
   { path: "/arigato-beat/beat", load: () => import("./pages/hi-tension/ArigatoBeatTapPage") },
   { path: "/arigato-beat/call", load: () => import("./pages/hi-tension/ArigatoBeatCallPage") },
   { path: "/arigato-beat", load: () => import("./pages/hi-tension/ArigatoBeatQuizPage") },
+  { path: "/arigato-beat/about", load: () => import("./pages/hi-tension/ArigatoBeatAboutPage") },
   { path: "/crossword", load: () => import("./pages/crossword/GalleryPage") },
   { path: "/crossword/list", load: () => import("./pages/crossword/GalleryPage") },
   { path: "/crossword/create", load: () => import("./pages/crossword/CrosswordPage") },
   { path: "/crossword/mine", load: () => import("./pages/crossword/MyPuzzlesPage") },
+  { path: "/crossword/about", load: () => import("./pages/crossword/CrosswordAboutPage") },
   // 遊ばれた後の問題のヒントだけを差し替える（Hop 決定 2026-10-19。/crossword/:id より先に当てる）
   { path: "/crossword/hints/:id", load: () => import("./pages/crossword/HintsEditPage") },
   // 解く側の練習問題（棚に入れずコードの中に持つ。/crossword/:id より先に当てる）

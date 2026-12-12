@@ -1,0 +1,726 @@
+{
+  "_readme": "YouTube の公式の再生回数についての状態表（元は1つだけ。説明ページはここから文を作る）。書き方と決まりは src/data/playCount.ts。証拠の行がずれたら npm run verify:play-count が知らせる。判定を変える時は、再生の始まり方をプログラムで確かめ直して checkedAt も直す",
+  "checkedAt": "2026-12-12",
+  "newsId": "2026-09-11-play-count",
+  "tools": [
+    {
+      "id": "hello-video",
+      "name": "HELLO! VIDEO",
+      "path": "/youtube",
+      "features": [
+        {
+          "id": "preview",
+          "label": "チャプターの試し見",
+          "start": "チャプターの名前か「全編再生」を押すと、その場の小さな画面で自動で始まります。",
+          "item": "チャプターの名前か「全編再生」を押して、小さな画面で見る試し見",
+          "verdict": "site",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/features/youtube/components/VideoChapterSheet.tsx",
+              "line": 85,
+              "text": "&autoplay=1&rel=0"
+            },
+            {
+              "file": "src/features/youtube/components/VideoChapterSheet.tsx",
+              "line": 264,
+              "text": "src={buildPreviewSrc(previewItem)}"
+            }
+          ],
+          "note": "埋め込みの指定（autoplay=1）で始まる。ブラウザが自動の再生を止めた時の動きは未確認で、判定には入れていない"
+        },
+        {
+          "id": "play-all",
+          "label": "「すべて再生」",
+          "start": "押すと、キューの先頭がこのサイトの側からの命令で始まります。",
+          "item": "「すべて再生」を押して始まる1本目",
+          "verdict": "site",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/features/youtube/components/PlayView.tsx",
+              "line": 183,
+              "text": "jumpTo(0);"
+            },
+            {
+              "file": "src/features/youtube/components/PlayView.tsx",
+              "line": 184,
+              "text": "playChapter(item.videoId, item.startSeconds, item.endSeconds);"
+            },
+            {
+              "file": "src/features/videos/hooks/useYouTubePlayer.ts",
+              "line": 146,
+              "text": "player.loadVideoById(params)"
+            }
+          ]
+        },
+        {
+          "id": "continue",
+          "label": "続けて流れる2本目から後",
+          "start": "前のチャプターが終わると、次のチャプターがこのサイトの側からの命令で始まります。",
+          "item": "続けて流れる2本目から後",
+          "verdict": "site",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/features/videos/context/ChapterPlaylistContext.tsx",
+              "line": 98,
+              "text": "playChapter(item.videoId, item.startSeconds, item.endSeconds);"
+            },
+            {
+              "file": "src/features/videos/hooks/useYouTubePlayer.ts",
+              "line": 146,
+              "text": "player.loadVideoById(params)"
+            },
+            {
+              "file": "src/features/videos/hooks/useYouTubePlayer.ts",
+              "line": 133,
+              "text": "player.playVideo();"
+            }
+          ],
+          "note": "同じ動画の中の次のチャプターは頭出し（seekTo）と再生命令、別の動画は読み込みと同時の再生"
+        },
+        {
+          "id": "controls",
+          "label": "PLAYLIST の行と再生の操作",
+          "start": "行を押した時と、再生・前・次のボタンを押した時も、このサイトの側からの命令で始まります。",
+          "item": "PLAYLIST の行や、再生・前・次のボタンを押して始まる再生",
+          "verdict": "site",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/features/youtube/components/PlayView.tsx",
+              "line": 256,
+              "text": "jumpTo(idx);"
+            },
+            {
+              "file": "src/features/youtube/components/PlayControls.tsx",
+              "line": 59,
+              "text": "jumpTo(0);"
+            },
+            {
+              "file": "src/features/youtube/components/PlayControls.tsx",
+              "line": 61,
+              "text": "resume();"
+            },
+            {
+              "file": "src/features/youtube/components/PlayControls.tsx",
+              "line": 92,
+              "text": "onClick={playNext}"
+            },
+            {
+              "file": "src/features/videos/hooks/useYouTubePlayer.ts",
+              "line": 287,
+              "text": "playerRef.current?.playVideo();"
+            },
+            {
+              "file": "src/features/youtube/components/TrimPanel.tsx",
+              "line": 95,
+              "text": "playChapter(current.videoId, previewStart, current.endSeconds);"
+            }
+          ],
+          "note": "始まりと終わりの時刻を直した時の確かめの再生（TrimPanel）も同じ"
+        },
+        {
+          "id": "shared-queue",
+          "label": "共有されたキュー",
+          "start": "URL を開いただけでは始まりません。「すべて再生」か「置き換えて再生」を押すと、このサイトの側からの命令で始まります。",
+          "item": "共有された URL のキューを「すべて再生」か「置き換えて再生」で始めた再生（URL を開いただけでは始まらない）",
+          "verdict": "site",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/pages/youtube/YouTubePage.tsx",
+              "line": 119,
+              "text": "setPendingSharedItems(items);"
+            },
+            {
+              "file": "src/pages/youtube/YouTubePage.tsx",
+              "line": 122,
+              "text": "appendItems(items);"
+            },
+            {
+              "file": "src/pages/youtube/YouTubePage.tsx",
+              "line": 156,
+              "text": "startPlaylist(pendingSharedItems);"
+            }
+          ]
+        },
+        {
+          "id": "open-youtube",
+          "label": "「YouTubeで開く」",
+          "start": "YouTube の画面を別に開きます。",
+          "verdict": "outside",
+          "onPage": false,
+          "evidence": [
+            {
+              "file": "src/features/youtube/components/VideoChapterSheet.tsx",
+              "line": 365,
+              "text": "if (url) window.open(url, '_blank', 'noopener');"
+            },
+            {
+              "file": "src/features/youtube/components/VideoChapterSheet.tsx",
+              "line": 6,
+              "text": "return `https://youtu.be/${videoId}?t="
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "the-ballad",
+      "name": "The Balladデータベース",
+      "path": "/the-ballad",
+      "features": [
+        {
+          "id": "play",
+          "label": "曲の行の再生ボタン",
+          "start": "押すと、曲の頭からこのサイトの側からの命令で始まります。",
+          "item": "曲の行の再生ボタンを押して始まる映像",
+          "verdict": "site",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/pages/the-ballad/TheBalladPage.tsx",
+              "line": 47,
+              "text": "playerRef.current?.loadVideo(v.videoId, {"
+            },
+            {
+              "file": "src/pages/the-ballad/components/YouTubePlayer.tsx",
+              "line": 263,
+              "text": "p.loadVideoById?.({"
+            },
+            {
+              "file": "src/pages/the-ballad/components/YouTubePlayer.tsx",
+              "line": 183,
+              "text": "playerRef.current?.seekTo(want, true)"
+            }
+          ]
+        },
+        {
+          "id": "compare",
+          "label": "「聴き比べ」",
+          "start": "最初の歌唱も、別の歌唱に切り替えた時も、このサイトの側からの命令で始まります。",
+          "item": "「聴き比べ」の映像と、別の歌唱への切り替え",
+          "verdict": "site",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/pages/the-ballad/components/SongView.tsx",
+              "line": 147,
+              "text": "playerRef.current?.loadVideo(all[0].videoId"
+            },
+            {
+              "file": "src/pages/the-ballad/components/CompareView.tsx",
+              "line": 99,
+              "text": "p?.loadVideo(to.videoId"
+            },
+            {
+              "file": "src/pages/the-ballad/components/CompareView.tsx",
+              "line": 84,
+              "text": "p.seekTo(Math.max(0, anchorOf(v) - SEEK_LEAD));"
+            }
+          ],
+          "note": "曲の終わりで曲の頭へ戻す繰り返し（seekTo）もサイトの側"
+        },
+        {
+          "id": "omake",
+          "label": "Omake の映像",
+          "start": "映像の行を押すと、このサイトの側からの命令で始まります。",
+          "item": "Omake の映像",
+          "verdict": "site",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/pages/the-ballad/components/OmakeView.tsx",
+              "line": 55,
+              "text": "onClick={() => onPlay(omakeVideo(e))}"
+            },
+            {
+              "file": "src/pages/the-ballad/components/OmakeView.tsx",
+              "line": 79,
+              "text": "onClick={() => onPlay(chusenVideo(e))}"
+            },
+            {
+              "file": "src/pages/the-ballad/components/YouTubePlayer.tsx",
+              "line": 263,
+              "text": "p.loadVideoById?.({"
+            }
+          ]
+        },
+        {
+          "id": "quiz",
+          "label": "クイズ「どの公演のふるさと？」",
+          "start": "問題の映像も、その繰り返しも、間違えた問題の見返しも、このサイトの側からの命令で始まります。",
+          "item": "クイズ「どの公演のふるさと？」の映像と、その繰り返し・見返し",
+          "verdict": "site",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/pages/the-ballad/components/FurusatoQuiz.tsx",
+              "line": 202,
+              "text": "playerRef.current?.loadVideo(q.correct.videoId"
+            },
+            {
+              "file": "src/pages/the-ballad/components/FurusatoQuiz.tsx",
+              "line": 209,
+              "text": "playerRef.current?.loadVideo(q.correct.videoId"
+            },
+            {
+              "file": "src/pages/the-ballad/components/FurusatoQuiz.tsx",
+              "line": 360,
+              "text": "playerRef.current?.loadVideo(c.videoId"
+            },
+            {
+              "file": "src/pages/the-ballad/components/YouTubePlayer.tsx",
+              "line": 263,
+              "text": "p.loadVideoById?.({"
+            }
+          ]
+        },
+        {
+          "id": "share",
+          "label": "共有の URL",
+          "start": "YouTube の画面を別に開く URL です。",
+          "verdict": "outside",
+          "onPage": false,
+          "evidence": [
+            {
+              "file": "src/pages/the-ballad/components/ShareChip.tsx",
+              "line": 8,
+              "text": "https://youtu.be/${video.videoId}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hi-tension",
+      "name": "ハイ！テンションに手を挙げるツール",
+      "shortName": "ハイ！テンション",
+      "path": "/hi-tension",
+      "features": [
+        {
+          "id": "entry",
+          "label": "入口からの再生",
+          "start": "動画に元から付いている再生ボタンを押すと始まります。このサイトの側からは始めません。",
+          "item": "入口に出ている動画から始める再生",
+          "verdict": "native",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/pages/hi-tension/components/YouTubePlayer.tsx",
+              "line": 169,
+              "text": "autoplay: 0,"
+            },
+            {
+              "file": "src/pages/hi-tension/HiTensionPage.tsx",
+              "line": 1352,
+              "text": "playerApiRef.current?.cueVideo(videoId, eventVideoOptsRef.current);"
+            },
+            {
+              "file": "src/pages/hi-tension/HiTensionPage.tsx",
+              "line": 708,
+              "text": "if (screenRef.current === \"select\" && !startedRef.current) { beginSessionRef.current(); return; }"
+            },
+            {
+              "file": "src/pages/hi-tension/HiTensionPage.tsx",
+              "line": 1254,
+              "text": "playerApiRef.current?.cueVideo(videoIdRef.current, eventVideoOptsRef.current);"
+            }
+          ],
+          "note": "スペシャル回の、途中の時刻から始める指定も、止まったまま置くだけ（cueVideoById）"
+        },
+        {
+          "id": "replay",
+          "label": "曲が終わった後のもう1回",
+          "start": "動画に元から付いているもう一度再生のボタンを押すと始まります。",
+          "item": "曲が終わった後に、動画に出る、もう一度再生するボタンから始める再生",
+          "verdict": "native",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/pages/hi-tension/HiTensionPage.tsx",
+              "line": 710,
+              "text": "if (screenRef.current === \"play\" && videoEndedRef.current) { beginSessionRef.current(); return; }"
+            }
+          ]
+        },
+        {
+          "id": "practice",
+          "label": "「振り練習」の画面",
+          "start": "「練習スタート」か「最初から」を押すと、このサイトの側からの命令で始まります。",
+          "item": "「振り練習」の「▶ 練習スタート」と「最初から」で始める再生",
+          "verdict": "site",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/pages/hi-tension/HiTensionPage.tsx",
+              "line": 1615,
+              "text": "onOpenAdvanced={() => navigate(\"/hi-tension/practice\")}"
+            },
+            {
+              "file": "src/pages/hi-tension/HiTensionPracticePage.tsx",
+              "line": 180,
+              "text": "    p.play();"
+            },
+            {
+              "file": "src/pages/hi-tension/HiTensionPracticePage.tsx",
+              "line": 185,
+              "text": "    p.seekTo(0);"
+            },
+            {
+              "file": "src/pages/hi-tension/HiTensionPracticePage.tsx",
+              "line": 186,
+              "text": "    p.play();"
+            },
+            {
+              "file": "src/pages/hi-tension/components/YouTubePlayer.tsx",
+              "line": 272,
+              "text": "          p.playVideo();"
+            }
+          ]
+        },
+        {
+          "id": "room",
+          "label": "合言葉の部屋（画面に入口は無い）",
+          "start": "待機室の動画も、2人で始める本編も、「やっぱりひとりで」も、このサイトの側からの命令で始まります。",
+          "verdict": "site",
+          "onPage": false,
+          "evidence": [
+            {
+              "file": "src/pages/hi-tension/HiTensionPage.tsx",
+              "line": 1056,
+              "text": "playerApiRef.current?.loadVideo(WARMUP_VIDEO_ID, { ...WARMUP_LOAD_OPTS, cover: true });"
+            },
+            {
+              "file": "src/pages/hi-tension/HiTensionPage.tsx",
+              "line": 1216,
+              "text": "playerApiRef.current?.loadVideo(WARMUP_VIDEO_ID, WARMUP_LOAD_OPTS);"
+            },
+            {
+              "file": "src/pages/hi-tension/HiTensionPage.tsx",
+              "line": 627,
+              "text": "player.loadVideo(WARMUP_VIDEO_ID, { startSeconds: targetPos"
+            },
+            {
+              "file": "src/pages/hi-tension/HiTensionPage.tsx",
+              "line": 791,
+              "text": "playerApiRef.current?.loadVideo(videoIdRef.current);"
+            },
+            {
+              "file": "src/pages/hi-tension/HiTensionPage.tsx",
+              "line": 1175,
+              "text": "playerApiRef.current?.loadVideo(videoIdRef.current, eventVideoOptsRef.current);"
+            },
+            {
+              "file": "src/pages/hi-tension/HiTensionPage.tsx",
+              "line": 582,
+              "text": "player.play(); // 待ちで止めていたら再生に戻す"
+            },
+            {
+              "file": "src/pages/hi-tension/components/YouTubePlayer.tsx",
+              "line": 338,
+              "text": "(p as unknown as { loadVideoById?"
+            }
+          ],
+          "note": "/hi-tension?s=room の住所を直接開いた時だけ行ける"
+        },
+        {
+          "id": "open-youtube",
+          "label": "動画の名前のリンク",
+          "start": "YouTube の画面を別に開きます。",
+          "verdict": "outside",
+          "onPage": false,
+          "evidence": [
+            {
+              "file": "src/pages/hi-tension/components/HiTensionEntry.tsx",
+              "line": 957,
+              "text": "href={`https://youtu.be/${v.id}`}"
+            },
+            {
+              "file": "src/pages/hi-tension/components/EndCard.tsx",
+              "line": 273,
+              "text": "href={`https://youtu.be/${videoId}`}"
+            }
+          ]
+        },
+        {
+          "id": "author",
+          "label": "振り付けの入力（開発用）",
+          "start": "動画に元から付いている再生ボタンを押すと始まります。",
+          "verdict": "native",
+          "onPage": false,
+          "evidence": [
+            {
+              "file": "src/pages/hi-tension/HiTensionAuthorPage.tsx",
+              "line": 297,
+              "text": "<YouTubePlayer ref={playerRef} videoId={VIDEO_ID}"
+            },
+            {
+              "file": "src/pages/hi-tension/components/YouTubePlayer.tsx",
+              "line": 169,
+              "text": "autoplay: 0,"
+            }
+          ],
+          "note": "/hi-tension/author。プログラムに再生の命令は無い"
+        }
+      ]
+    },
+    {
+      "id": "hai-to-diamond",
+      "name": "灰toダイヤモンドにダイヤモンドを投げるツール",
+      "shortName": "灰toダイヤモンド",
+      "path": "/hai-to-diamond",
+      "features": [
+        {
+          "id": "entry",
+          "label": "入口からの再生",
+          "start": "動画に元から付いている再生ボタンを押すと始まります。このサイトの側からは始めません。",
+          "item": "入口に出ている動画から始める再生",
+          "verdict": "native",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/pages/hi-tension/components/YouTubePlayer.tsx",
+              "line": 169,
+              "text": "autoplay: 0,"
+            },
+            {
+              "file": "src/pages/hai-to-diamond/HaiToDiamondPage.tsx",
+              "line": 631,
+              "text": "if (state === 1 && !startedRef.current) { beginSessionRef.current?.(); return; }"
+            },
+            {
+              "file": "src/pages/hai-to-diamond/HaiToDiamondPage.tsx",
+              "line": 696,
+              "text": "playerRef.current?.cueVideo(VIDEO_ID);"
+            },
+            {
+              "file": "src/pages/hai-to-diamond/DiamondEntry.tsx",
+              "line": 187,
+              "text": "\"動画の再生ボタンを押すと はじまります\""
+            }
+          ]
+        },
+        {
+          "id": "highlight",
+          "label": "「一番輝いた瞬間」の見返し",
+          "start": "時刻を押した時と、見返しの間に色を選び直した時に、このサイトの側からの命令でその場面から始まります。",
+          "item": "終わった後に「一番輝いた瞬間」の時刻を押して見返す再生",
+          "verdict": "site",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/pages/hai-to-diamond/HaiToDiamondPage.tsx",
+              "line": 712,
+              "text": "playerRef.current?.seekTo(start);"
+            },
+            {
+              "file": "src/pages/hai-to-diamond/HaiToDiamondPage.tsx",
+              "line": 713,
+              "text": "playerRef.current?.play();"
+            },
+            {
+              "file": "src/pages/hi-tension/components/YouTubePlayer.tsx",
+              "line": 272,
+              "text": "          p.playVideo();"
+            }
+          ]
+        },
+        {
+          "id": "open-youtube",
+          "label": "「YouTubeで開く」と「YouTube で見る」",
+          "start": "YouTube の画面を別に開きます。",
+          "verdict": "outside",
+          "onPage": false,
+          "evidence": [
+            {
+              "file": "src/pages/hai-to-diamond/HaiToDiamondPage.tsx",
+              "line": 973,
+              "text": "href={`https://youtu.be/${VIDEO_ID}`}"
+            },
+            {
+              "file": "src/pages/hai-to-diamond/HaiToDiamondPage.tsx",
+              "line": 860,
+              "text": "https://www.youtube.com/watch?v=${encodeURIComponent(openComment.videoId)}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arigato-beat",
+      "name": "ありがとビート",
+      "path": "/arigato-beat",
+      "features": [
+        {
+          "id": "play",
+          "label": "「レベル1」「レベル2」と「もう一回」",
+          "start": "押すと、曲の頭からこのサイトの側からの命令で始まります。",
+          "item": "「レベル1」「レベル2」と「もう一回」で始まる再生",
+          "verdict": "site",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/pages/hi-tension/ArigatoBeatQuizPage.tsx",
+              "line": 259,
+              "text": "playerRef.current?.loadVideo?.(vid, { startSeconds: 0 });"
+            },
+            {
+              "file": "src/pages/hi-tension/ArigatoBeatQuizPage.tsx",
+              "line": 266,
+              "text": "if (!switching) playerRef.current?.seekTo(0); playerRef.current?.play();"
+            },
+            {
+              "file": "src/pages/hi-tension/components/YouTubePlayer.tsx",
+              "line": 338,
+              "text": "(p as unknown as { loadVideoById?"
+            },
+            {
+              "file": "src/pages/hi-tension/components/YouTubePlayer.tsx",
+              "line": 272,
+              "text": "          p.playVideo();"
+            }
+          ],
+          "note": "始まるまで0.3秒ごとに最大8回、再生の命令を出し直す"
+        },
+        {
+          "id": "review",
+          "label": "「見返す」",
+          "start": "結果の画面で押すと、そのコールの少し前からこのサイトの側からの命令で始まります。",
+          "item": "結果の画面の「見返す」で始まる再生",
+          "verdict": "site",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/pages/hi-tension/ArigatoBeatQuizPage.tsx",
+              "line": 376,
+              "text": "playerRef.current?.loadVideo?.(LECTURE_VIDEO, { startSeconds: s });"
+            },
+            {
+              "file": "src/pages/hi-tension/ArigatoBeatQuizPage.tsx",
+              "line": 379,
+              "text": "playerRef.current?.seekTo?.(s); playerRef.current?.play?.();"
+            }
+          ]
+        },
+        {
+          "id": "dev-beat",
+          "label": "採譜の画面（開発用）",
+          "start": "画面のボタンや時刻を押すと、このサイトの側からの命令で始まります。",
+          "verdict": "site",
+          "onPage": false,
+          "evidence": [
+            {
+              "file": "src/pages/hi-tension/ArigatoBeatTapPage.tsx",
+              "line": 349,
+              "text": "playerRef.current?.seekTo(t); playerRef.current?.play();"
+            },
+            {
+              "file": "src/pages/hi-tension/ArigatoBeatTapPage.tsx",
+              "line": 356,
+              "text": "p.play(); setPlaying(true);"
+            }
+          ],
+          "note": "/arigato-beat/beat"
+        },
+        {
+          "id": "dev-call",
+          "label": "コール練習の画面（開発用）",
+          "start": "画面のボタンを押すと、このサイトの側からの命令で始まります。",
+          "verdict": "site",
+          "onPage": false,
+          "evidence": [
+            {
+              "file": "src/pages/hi-tension/ArigatoBeatCallPage.tsx",
+              "line": 90,
+              "text": "playerRef.current?.seekTo(0); playerRef.current?.play();"
+            },
+            {
+              "file": "src/pages/hi-tension/ArigatoBeatCallPage.tsx",
+              "line": 88,
+              "text": "p.play(); setPlaying(true);"
+            }
+          ],
+          "note": "/arigato-beat/call"
+        }
+      ]
+    },
+    {
+      "id": "crossword",
+      "name": "クロスワード",
+      "path": "/crossword",
+      "features": [
+        {
+          "id": "hint-solve",
+          "label": "解く時のヒントの動画",
+          "start": "動画に元から付いている再生ボタンを押すと始まります。このサイトの側からは始めません。",
+          "item": "解く時に見るヒントの動画",
+          "verdict": "native",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/pages/crossword/components/HintView.tsx",
+              "line": 47,
+              "text": "playerVars: { autoplay: 0, controls: 1, rel: 0, playsinline: 1, start:"
+            }
+          ],
+          "note": "ヒントを見る窓（PuzzleCloseupModal）とヒントの一覧（HintList）で同じ部品を使う。始まりの時刻は指定するが、再生の命令は無い"
+        },
+        {
+          "id": "hint-make",
+          "label": "作る時のヒントの動画",
+          "start": "動画に元から付いている再生ボタンを押すと始まります。始まりの時刻を直すと、止まったままその位置に移ります。",
+          "item": "作る時に確かめるヒントの動画",
+          "verdict": "native",
+          "onPage": true,
+          "evidence": [
+            {
+              "file": "src/pages/crossword/components/HintPlayer.tsx",
+              "line": 73,
+              "text": "playerVars: { autoplay: 0, controls: 1, rel: 0, modestbranding: 1, playsinline: 1, start:"
+            },
+            {
+              "file": "src/pages/crossword/components/HintPlayer.tsx",
+              "line": 106,
+              "text": "p.seekTo(startSec, true);"
+            },
+            {
+              "file": "src/pages/crossword/components/HintPlayer.tsx",
+              "line": 107,
+              "text": "p.cueVideoById?.({ videoId, startSeconds: startSec });"
+            }
+          ],
+          "note": "再生中か一時停止中に時刻を直した時だけ、頭出し（seekTo）をする"
+        }
+      ]
+    }
+  ],
+  "noVideo": [
+    {
+      "name": "トップページ",
+      "path": "/"
+    },
+    {
+      "name": "FC 締切リマインダー",
+      "path": "/fc-ticket"
+    },
+    {
+      "name": "推し転",
+      "path": "/oshiten/"
+    },
+    {
+      "name": "お知らせ",
+      "path": "/news"
+    },
+    {
+      "name": "プライバシーポリシー",
+      "path": "/privacy"
+    },
+    {
+      "name": "利用規約",
+      "path": "/terms"
+    }
+  ]
+}

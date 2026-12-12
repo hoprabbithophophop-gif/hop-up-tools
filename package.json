@@ -12,6 +12,7 @@
     "test:e2e": "playwright test",
     "test:e2e:update": "playwright test --update-snapshots",
     "gas:push": "node scripts/gas-push.mjs",
+    "verify:play-count": "node scripts/verify/play-count/check-evidence.mjs",
     "verify:hai-to-diamond": "node scripts/verify/hai-to-diamond/verify-all.mjs"
   },
   "dependencies": {

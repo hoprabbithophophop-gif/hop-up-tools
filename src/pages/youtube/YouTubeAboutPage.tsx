@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
+import { PlayCountHere, PlayCountSection } from "../../components/PlayCount";
 import { s } from "../news/style";
 
 // HELLO! VIDEO の説明のページ（/youtube/about）。
@@ -49,11 +50,13 @@ export default function YouTubeAboutPage() {
       <p style={s.p}>
         チャプターの名前を押すと、その場の小さな画面で試しに見られます。行の右の＋を押すとキューに入り、もう一度押すと外れます。その動画のチャプターをまとめて入れたい時は、一覧の下の「すべてをキューに追加」を使います。一部をもう入れてある時は、このボタンが「残り○件を追加」に変わります。
       </p>
+      <PlayCountHere tool="hello-video" ids={["preview"]} lead="この試し見は、" />
 
       <h2 style={s.h2}>続けて再生する</h2>
       <p style={s.p}>
         画面の下の PLAYLIST を開くと、キューに入れたチャプターが並んでいます。「すべて再生」を押すと、上から順に続けて再生します。並び順は入れ替えられます。パソコンでは、行にマウスを乗せると右端に↑↓×のボタンが出て、↑↓で1つずつ動かし、×でキューから外せます。
       </p>
+      <PlayCountHere tool="hello-video" ids={["play-all", "continue", "controls"]} lead="「すべて再生」で始まる1本目も、続けて流れる2本目から後も、行や再生のボタンを押して始めた時も、" />
       <p style={s.p}>
         再生中は、再生の操作の下の「開始」「終了」の欄で、始まりと終わりの時刻を直せます。始めたい所で「開始をここに」、終えたい所で「終了をここに」を押すと、その位置が入ります。
       </p>
@@ -62,6 +65,7 @@ export default function YouTubeAboutPage() {
       <p style={s.p}>
         キューは、PLAYLIST の一覧の下の「共有」から URL にして送れます。入るのは先頭から30件までで、「タイトル（省略可）」の欄に50字までの題名を付けられます。URL は7日間有効で、開かれるたびに期限が延びます。共有したキューの中身はサーバーに保存し、期限が切れたものは消えます。
       </p>
+      <PlayCountHere tool="hello-video" ids={["shared-queue"]} lead="受け取った人が URL を開くと、キューが入った画面が開き、「すべて再生」か「置き換えて再生」を押すまで始まりません。押した後は、" />
       <p style={s.p}>
         チャプターの行の右にある共有のアイコンからは、チャプター1つだけを送れます。始まりの時刻を直すこともでき、「URLをコピー」「YouTubeで開く」「𝕏」から選べます。端末によっては「その他...」も出ます。こちらは YouTube の動画をその時刻から開く URL で、サーバーには何も残りません。
       </p>
@@ -75,6 +79,8 @@ export default function YouTubeAboutPage() {
       <p style={s.p}>
         HELLO! VIDEO で流れる映像は、YouTube の再生画面をそのまま埋め込んだものです。このサイトは映像を持っていません。
       </p>
+
+      <PlayCountSection tool="hello-video" />
 
       <h2 style={s.h2}>関連するページ</h2>
       <ul style={{ paddingLeft: "1.25rem", margin: "0 0 2rem" }}>

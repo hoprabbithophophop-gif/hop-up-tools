@@ -10,7 +10,7 @@
  */
 
 import { parseCardTag, respondWithCard } from '../_shared/haiToDiamondCard';
-import { notFound } from '../_shared/pageShell';
+import { notFound, ownPage } from '../_shared/pageShell';
 
 interface Env {
   ASSETS: { fetch(req: Request): Promise<Response> };
@@ -22,6 +22,11 @@ export async function onRequest(context: {
   params: { path?: string | string[] };
 }): Promise<Response> {
   const { request, env, params } = context;
+  // /hai-to-diamond/about（説明のページ）は、その入口のファイルをそのまま返す
+  if (Array.isArray(params.path) && params.path.filter((s) => s !== '').length === 1) {
+    const own = await ownPage(env.ASSETS, new URL(request.url));
+    if (own) return own;
+  }
   // 画面が灰toダイヤモンドになるのは、札なしと「色/構図」の2段の時だけ（src/App.tsx の ROUTES）。
   // ほかの段の数は画面が「ページが見つかりません」なので、番号も 404 で返す（2026-12-12）
   const segs = Array.isArray(params.path) ? params.path.filter((s) => s !== '') : [];
