@@ -8,8 +8,8 @@
 import raw from "./play-count.json";
 import { findNews } from "../pages/news/news";
 
-/** native: 動画に元から付いている再生ボタンで始まる / site: サイトの側からの命令で始まる / outside: YouTube の画面を別に開く（判定の対象外） */
-export type FeatureVerdict = "native" | "site" | "outside";
+/** native: 動画に元から付いている再生ボタンで始まる / site: サイトの側からの命令で始まる / outside: YouTube の画面を別に開く（判定の対象外） / unverified: 公式の条件に当たるか確かめられていない（説明ページには出さない） */
+export type FeatureVerdict = "native" | "site" | "outside" | "unverified";
 export type ToolVerdict = "native" | "site" | "mixed";
 
 export interface PlayCountFeature {

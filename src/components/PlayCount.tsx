@@ -8,7 +8,7 @@ import { findPlayCountTool, onPageFeatures, playCountNews, PLAY_COUNT, toolVerdi
 export function PlayCountHere({ tool, ids, lead }: { tool: string; ids: string[]; lead: string }) {
   const features = findPlayCountTool(tool).features.filter((f) => ids.includes(f.id));
   const verdict = features[0]?.verdict;
-  if (features.length !== ids.length || features.some((f) => f.verdict !== verdict) || verdict === "outside") {
+  if (features.length !== ids.length || features.some((f) => f.verdict !== verdict) || (verdict !== "native" && verdict !== "site")) {
     throw new Error(`状態表の判定がそろっていません: ${tool} ${ids.join(",")}`);
   }
   return (

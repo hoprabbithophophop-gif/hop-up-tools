@@ -335,16 +335,16 @@
           "id": "replay",
           "label": "曲が終わった後のもう1回",
           "start": "動画に元から付いているもう一度再生のボタンを押すと始まります。",
-          "item": "曲が終わった後に、動画に出る、もう一度再生するボタンから始める再生",
-          "verdict": "native",
-          "onPage": true,
+          "verdict": "unverified",
+          "onPage": false,
           "evidence": [
             {
               "file": "src/pages/hi-tension/HiTensionPage.tsx",
               "line": 710,
               "text": "if (screenRef.current === \"play\" && videoEndedRef.current) { beginSessionRef.current(); return; }"
             }
-          ]
+          ],
+          "note": "もう一度再生のボタンが、公式の注記の言う native play button に当たるかは、公式の説明書に書かれていない。説明ページには書かない"
         },
         {
           "id": "practice",

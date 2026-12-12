@@ -1,6 +1,6 @@
 // 状態表（src/data/play-count.json）の「始まり方」を、画面を実際に動かして確かめる。
 // YouTube の部品は、命令を書き留めるだけのにせ物に差し替える（本物の公式動画は1回も再生しない）。データベースもにせ物を返す。
-// 使い方: node scripts/verify/play-count/check-start.mjs
+// 使い方: node scripts/verify/play-count/check-start.mjs [--only=<場面の名前の一部>] [--crossword=<住所>/crossword/<番号>]
 //   「人が動画の再生ボタンを押した」は、にせの部品に「再生中」の合図を出させて代わりにする。
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -54,6 +54,7 @@ async function open(path, { queue, base = ORIGIN, supabase = false } = {}) {
       const body = u.includes("get_and_extend_playlist") ? [SHARE] : u.includes("youtube_videos") ? (one ? ROW : [ROW]) : [];
       return r.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-range": "0-0/1" }, contentType: "application/json", body: JSON.stringify(body) });
     }
+    if (u.startsWith(base + "/api/") && base !== ORIGIN) return r.fulfill({ status: 503, body: "" });   // 公開中の受付係には何も送らない（遊ばれた回数を増やさない）
     if (supabase && u.includes(".supabase.co/rest/") && r.request().method() !== "DELETE" && r.request().method() !== "PATCH") return r.continue();
     if (u.startsWith(base) || u.startsWith("data:") || u.startsWith("blob:")) return r.continue();
     return r.abort();
@@ -67,7 +68,9 @@ async function open(path, { queue, base = ORIGIN, supabase = false } = {}) {
   return { page, ctx, embeds, cmds, started, clear: () => page.evaluate(() => { (window.__cmd ?? []).length = 0; }), wait: (ms = 900) => page.waitForTimeout(ms) };
 }
 /** name の操作をした時に、サイトの側からの再生の命令が出る（site）／出ない（native）か */
+const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
 async function scene(name, path, opt, want, act) {
+  if (only && !name.includes(only)) return;
   const x = await open(path, opt);
   try {
     const before = await x.started();
@@ -112,9 +115,14 @@ const cw = process.argv.find((a) => a.startsWith("--crossword="))?.slice(12);
 if (cw) {
   const u = new URL(cw);
   await scene("クロスワード 解く時のヒント", u.pathname, { base: u.origin, supabase: true }, "native", async (x) => {
-    for (const t of ["閉じる", "スキップ", "わかった", "OK"]) await x.page.getByRole("button", { name: t }).first().click({ timeout: 800 }).catch(() => {});
-    await x.page.locator("#cell-0-0, [id^='cell-']").first().click({ timeout: 5000 }).catch(() => {});
-    await x.page.getByRole("button", { name: /ヒント/ }).first().click(); await x.wait(2500);
+    await button(x.page, "始める！").click(); await x.wait();
+    const cells = x.page.locator("[id^='cell-']");
+    for (let i = 0; i < await cells.count(); i += 3) {   // 動画のヒントが付いたカギに当たるまで、マスを順に開く
+      await cells.nth(i).click({ timeout: 3000 }).catch(() => {});
+      await x.page.locator("button:visible", { hasText: /ヒント/ }).first().click({ timeout: 3000 }).catch(() => {}); await x.wait(1200);
+      if (await x.page.evaluate(() => (window.__players ?? []).length)) break;
+      await x.page.keyboard.press("Escape"); await x.wait(400);
+    }
     say(await x.page.evaluate(() => window.__players.length) > 0, "クロスワード: ヒントの動画の部品が置かれた"); await nativePlay(x.page); await x.wait();
   });
 } else console.log("--  クロスワード: --crossword= が無いので見ていない");
