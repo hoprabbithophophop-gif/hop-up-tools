@@ -14,7 +14,7 @@ export function PlayCountHere({ tool, ids, lead }: { tool: string; ids: string[]
   return (
     <p style={s.p}>
       {lead}
-      {verdict === "site" ? "このサイトの側から始める再生で、" : "動画に元から付いている再生ボタンで始まり、"}
+      {verdict === "site" ? "このサイトの側から始まります。この始まり方の再生は、" : "動画に元から付いている再生ボタンで始まります。公式の再生回数については、"}
       {VERDICT_TEXT[verdict]}
     </p>
   );
@@ -35,21 +35,21 @@ export function PlayCountSection({ tool: id }: { tool: string }) {
       <h2 style={s.h2}>公式の再生回数について</h2>
       <p style={s.p}>YouTube は、<a href={news.evidence.sourceUrl} target="_blank" rel="noopener noreferrer" style={s.link}>開発者向けの説明書</a>に、公式の再生回数についての次の注記を載せています。</p>
       <p style={quote}>{news.evidence.translation}</p>
-      {verdict === "mixed" && <p style={s.p}>{tool.shortName ?? tool.name}の再生は、{VERDICT_TEXT.mixed}</p>}
+      {verdict === "mixed" && <p style={s.p}>{tool.shortName ?? tool.name}の再生の始まり方は、{VERDICT_TEXT.mixed}</p>}
       {verdict !== "site" && (
         <>
-          <p style={s.p}>次の再生は、動画に元から付いている再生ボタンで始まります。{VERDICT_TEXT.native}</p>
+          <p style={s.p}>次の再生は、動画に元から付いている再生ボタンで始まります。公式の再生回数については、{VERDICT_TEXT.native}</p>
           {list("native")}
         </>
       )}
       {verdict !== "native" && (
         <>
-          <p style={s.p}>次の再生は、このサイトの側から始めているので、{VERDICT_TEXT.site}</p>
+          <p style={s.p}>次の再生は、このサイトの側から始まります。この始まり方の再生は、{VERDICT_TEXT.site}</p>
           {list("site")}
         </>
       )}
       <p style={s.p}>
-        {formatDate(PLAY_COUNT.checkedAt)}に、このサイトのプログラムで再生の始まり方を確かめた内容です。経緯はお知らせ「<Link to={news.path} style={s.link}>{news.title}</Link>」に書いています。
+        始まり方は、{formatDate(PLAY_COUNT.checkedAt)}に、このサイトのプログラムで確かめました。再生回数についてのこれまでの経緯は、お知らせ「<Link to={news.path} style={s.link}>{news.title}</Link>」に書いています。
       </p>
     </>
   );

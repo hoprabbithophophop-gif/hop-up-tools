@@ -27,7 +27,7 @@
               "text": "src={buildPreviewSrc(previewItem)}"
             }
           ],
-          "note": "埋め込みの指定（autoplay=1）で始まる。ブラウザが自動の再生を止めた時の動きは未確認で、判定には入れていない"
+          "note": "埋め込みの指定（autoplay=1）で始まる。ブラウザが自動の再生を止めた時は、人が動画の再生ボタンを押して始める事になる。止まる事があるかは実機で確かめていない。だから説明ページは、機能でなく「この始まり方の再生は」と書く"
         },
         {
           "id": "play-all",
@@ -57,7 +57,7 @@
         {
           "id": "continue",
           "label": "続けて流れる2本目から後",
-          "start": "前のチャプターが終わると、次のチャプターがこのサイトの側からの命令で始まります。",
+          "start": "前のチャプターが終わった時、再生中の行をキューから外した時、リピートで先頭に戻った時に、次のチャプターがこのサイトの側からの命令で始まります。",
           "item": "続けて流れる2本目から後",
           "verdict": "site",
           "onPage": true,
@@ -76,6 +76,16 @@
               "file": "src/features/videos/hooks/useYouTubePlayer.ts",
               "line": 133,
               "text": "player.playVideo();"
+            },
+            {
+              "file": "src/features/videos/hooks/useChapterPlaylist.ts",
+              "line": 98,
+              "text": "newIsPlaying = newCurrentIndex !== null;"
+            },
+            {
+              "file": "src/features/videos/hooks/useChapterPlaylist.ts",
+              "line": 117,
+              "text": "return { ...state, currentIndex: 0, isPlaying: true };"
             }
           ],
           "note": "同じ動画の中の次のチャプターは頭出し（seekTo）と再生命令、別の動画は読み込みと同時の再生"
@@ -124,8 +134,8 @@
         {
           "id": "shared-queue",
           "label": "共有されたキュー",
-          "start": "URL を開いただけでは始まりません。「すべて再生」か「置き換えて再生」を押すと、このサイトの側からの命令で始まります。",
-          "item": "共有された URL のキューを「すべて再生」か「置き換えて再生」で始めた再生（URL を開いただけでは始まらない）",
+          "start": "URL を開いただけでは始まりません。キューが空の時は中身が入り、「すべて再生」・行・再生のボタンで始まります。もう何か入っている時は「置き換えて再生」で始まるか、末尾に足します。どれもこのサイトの側からの命令です。",
+          "item": "共有された URL から届いたキューの再生（URL を開いただけでは始まらない）",
           "verdict": "site",
           "onPage": true,
           "evidence": [
@@ -164,6 +174,21 @@
               "text": "return `https://youtu.be/${videoId}?t="
             }
           ]
+        },
+        {
+          "id": "replay",
+          "label": "終わった後に、動画に元から付いているボタンで見直す",
+          "start": "動画に元から付いているもう一度再生のボタンを押すと始まります。",
+          "verdict": "unverified",
+          "onPage": false,
+          "evidence": [
+            {
+              "file": "src/features/youtube/components/VideoChapterSheet.tsx",
+              "line": 264,
+              "text": "src={buildPreviewSrc(previewItem)}"
+            }
+          ],
+          "note": "もう一度再生のボタンが、公式の注記の言う native play button に当たるかは、公式の説明書に書かれていない。説明ページには書かない。試し見の小さな画面の場合。大きい画面は未確認"
         }
       ]
     },
@@ -291,6 +316,21 @@
               "text": "https://youtu.be/${video.videoId}"
             }
           ]
+        },
+        {
+          "id": "replay",
+          "label": "終わった後に、動画に元から付いているボタンで見直す",
+          "start": "動画に元から付いているもう一度再生のボタンを押すと始まります。",
+          "verdict": "unverified",
+          "onPage": false,
+          "evidence": [
+            {
+              "file": "src/pages/the-ballad/components/YouTubePlayer.tsx",
+              "line": 263,
+              "text": "p.loadVideoById?.({"
+            }
+          ],
+          "note": "もう一度再生のボタンが、公式の注記の言う native play button に当たるかは、公式の説明書に書かれていない。説明ページには書かない。押せる画面になっているかも未確認"
         }
       ]
     },
@@ -304,7 +344,7 @@
           "id": "entry",
           "label": "入口からの再生",
           "start": "動画に元から付いている再生ボタンを押すと始まります。このサイトの側からは始めません。",
-          "item": "入口に出ている動画から始める再生",
+          "item": "最初の画面に出ている動画から始める再生",
           "verdict": "native",
           "onPage": true,
           "evidence": [
@@ -477,7 +517,7 @@
           "id": "entry",
           "label": "入口からの再生",
           "start": "動画に元から付いている再生ボタンを押すと始まります。このサイトの側からは始めません。",
-          "item": "入口に出ている動画から始める再生",
+          "item": "最初の画面に出ている動画から始める再生",
           "verdict": "native",
           "onPage": true,
           "evidence": [
@@ -546,6 +586,21 @@
               "text": "https://www.youtube.com/watch?v=${encodeURIComponent(openComment.videoId)}"
             }
           ]
+        },
+        {
+          "id": "replay",
+          "label": "終わった後に、動画に元から付いているボタンで見直す",
+          "start": "動画に元から付いているもう一度再生のボタンを押すと始まります。",
+          "verdict": "unverified",
+          "onPage": false,
+          "evidence": [
+            {
+              "file": "src/pages/hai-to-diamond/HaiToDiamondPage.tsx",
+              "line": 632,
+              "text": "if (state === 1) { setEnded(false); setPlayingBoth(true); setPausedBoth(false); }"
+            }
+          ],
+          "note": "もう一度再生のボタンが、公式の注記の言う native play button に当たるかは、公式の説明書に書かれていない。説明ページには書かない"
         }
       ]
     },
@@ -692,7 +747,22 @@
               "text": "p.cueVideoById?.({ videoId, startSeconds: startSec });"
             }
           ],
-          "note": "再生中か一時停止中に時刻を直した時だけ、頭出し（seekTo）をする"
+          "note": "読み込み中・再生中・一時停止中に時刻を直した時だけ、頭出し（seekTo）をする。止まっている時は止まったまま置き直す（cueVideoById）"
+        },
+        {
+          "id": "replay",
+          "label": "終わった後に、動画に元から付いているボタンで見直す",
+          "start": "動画に元から付いているもう一度再生のボタンを押すと始まります。",
+          "verdict": "unverified",
+          "onPage": false,
+          "evidence": [
+            {
+              "file": "src/pages/crossword/components/HintView.tsx",
+              "line": 47,
+              "text": "playerVars: { autoplay: 0, controls: 1, rel: 0, playsinline: 1, start:"
+            }
+          ],
+          "note": "もう一度再生のボタンが、公式の注記の言う native play button に当たるかは、公式の説明書に書かれていない。説明ページには書かない"
         }
       ]
     }

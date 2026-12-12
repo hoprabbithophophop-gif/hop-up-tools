@@ -1,0 +1,33 @@
+{
+  "checkedAt": "2026-12-12",
+  "calls": {
+    "src/features/videos/context/ChapterPlaylistContext.tsx": 5,
+    "src/features/videos/hooks/useYouTubePlayer.ts": 5,
+    "src/features/youtube/components/PlayControls.tsx": 2,
+    "src/features/youtube/components/PlayView.tsx": 3,
+    "src/features/youtube/components/QueueList.tsx": 1,
+    "src/features/youtube/components/TrimPanel.tsx": 1,
+    "src/features/youtube/components/VideoChapterSheet.tsx": 2,
+    "src/pages/crossword/components/HintPlayer.tsx": 3,
+    "src/pages/crossword/components/HintView.tsx": 1,
+    "src/pages/hai-to-diamond/HaiToDiamondPage.tsx": 3,
+    "src/pages/hi-tension/ArigatoBeatCallPage.tsx": 3,
+    "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": 6,
+    "src/pages/hi-tension/ArigatoBeatTapPage.tsx": 7,
+    "src/pages/hi-tension/components/YouTubePlayer.tsx": 16,
+    "src/pages/hi-tension/HiTensionPage.tsx": 12,
+    "src/pages/hi-tension/HiTensionPracticePage.tsx": 3,
+    "src/pages/the-ballad/components/CompareView.tsx": 2,
+    "src/pages/the-ballad/components/FurusatoQuiz.tsx": 3,
+    "src/pages/the-ballad/components/MemberView.tsx": 2,
+    "src/pages/the-ballad/components/MineView.tsx": 2,
+    "src/pages/the-ballad/components/ShowView.tsx": 1,
+    "src/pages/the-ballad/components/SongView.tsx": 3,
+    "src/pages/the-ballad/components/VideoChips.tsx": 1,
+    "src/pages/the-ballad/components/YouTubePlayer.tsx": 13,
+    "src/pages/the-ballad/TheBalladPage.tsx": 6,
+    "src/pages/youtube/YouTubePage.tsx": 1,
+    "src/utils/demoRecorder.ts": 1,
+    "public/oshiten/game.js": 5
+  }
+}

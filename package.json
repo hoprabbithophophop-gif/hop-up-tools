@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && cp src/data/news.json dist/news.json && node scripts/prerender/apply.mjs",
+    "build": "node scripts/verify/play-count/check-evidence.mjs --warn && tsc -b && vite build && cp src/data/news.json dist/news.json && node scripts/prerender/apply.mjs",
     "prerender:snapshot": "node scripts/prerender/snapshot.mjs",
     "prerender:check": "node scripts/prerender/snapshot.mjs --check",
     "preview": "vite preview",
@@ -13,6 +13,7 @@
     "test:e2e:update": "playwright test --update-snapshots",
     "gas:push": "node scripts/gas-push.mjs",
     "verify:play-count": "node scripts/verify/play-count/check-evidence.mjs",
+    "verify:play-start": "node scripts/verify/play-count/check-start.mjs",
     "verify:hai-to-diamond": "node scripts/verify/hai-to-diamond/verify-all.mjs"
   },
   "dependencies": {
