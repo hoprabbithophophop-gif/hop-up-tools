@@ -1,5 +1,5 @@
 /* 説明のページの、操作を示す線画の図。字は rem につなげ、文字を大きくする設定で一緒に大きくなる（狭い画面でだけ上限をかける） */
-.fg { margin: 0.2rem 0 1.6rem; }
+.fg { margin: 0.2rem 0 1.6rem; break-inside: avoid; }
 .fg-cap { font-size: 0.8125rem; line-height: 1.6; color: #585f6c; margin: 0 0 0.4rem; }
 .fg-pic {
   font-size: min(0.8125rem, 5vw); line-height: 1.45; color: #191c1d; background: #fff;
@@ -72,9 +72,12 @@
 .fg-one { flex-wrap: nowrap; }
 .fg-one > :first-child { flex: 1 1 0; }
 .fg-one > :last-child { flex: none; }
+/* 左右の並びに意味がある欄は、幅が足りなくても折り返さない */
+.fg-keep { flex-wrap: nowrap; gap: 0.3em; }
+.fg-row.fg-keep > .fg-chart { min-width: 0; }
 .fg-pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.6em; align-items: center; }
 /* 本文の番号は文字と同じ並べ方にする（箱にすると、番号と次の字の間で行が変わってしまう） */
-.fg-n[data-text-n] { display: inline; padding: 0.2em 0.45em; white-space: nowrap; margin-left: 0.15em; }
+.fg-n[data-text-n] { display: inline; padding: 0.1em 0.45em; white-space: nowrap; margin-left: 0.15em; }
 /* 説明のページの戻るリンク。マウスを乗せると黒くなる（docs/DESIGN.md） */
 .about-back { color: #585f6c; }
 .about-back:hover { color: #000; }

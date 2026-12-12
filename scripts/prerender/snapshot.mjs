@@ -79,7 +79,9 @@ function extract() {
         const href = el.getAttribute("href");
         return href ? `<a href="${esc(href)}">${inner.trim()}</a>` : inner;
       }
-      return `<${tag}>${inner.trim()}</${tag}>`;
+      // 見出しの目印（id）は残す。プログラムが動かない時も、ページの中の案内（#play-count）で飛べるように
+      const id = /^h\d$/.test(tag) && el.id ? ` id="${esc(el.id)}"` : "";
+      return `<${tag}${id}>${inner.trim()}</${tag}>`;
     }
     // ほかの入れ物は外す。かたまりの物（div など）は、中身を1つの段に入れて区切りを残す
     const block = /^(block|flex|grid|list-item|table)/.test(getComputedStyle(el).display);

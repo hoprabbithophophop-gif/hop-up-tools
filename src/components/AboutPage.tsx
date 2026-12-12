@@ -13,15 +13,21 @@ const footLink: CSSProperties = { ...s.link, display: "inline-block", padding: "
 
 const SITE_TITLE = "hop-up-tools | ハロプロファン向けツール集";
 
-/** reload は、道具の画面へ移る時にページごと読み直すか（/youtube だけ。広告の読み込みを持ち込まないため。functions/_shared/stripAds.ts）。tool は状態表（src/data/play-count.json）の道具の名前。name は道具の名前、path は道具の住所。unofficial を false にすると、最後の非公式の一文を出さない（クロスワードのページだけ。Hop 決定 2026-10-03・docs/DESIGN.md） */
+/** reload は、道具の画面へ移る時にページごと読み直すか（/youtube だけ。広告の読み込みを持ち込まないため。functions/_shared/stripAds.ts）。tool は状態表（src/data/play-count.json）の道具の名前。name は道具の名前、path は道具の住所。unofficial を false にすると、最後の非公式の一文と、公式サイトへのリンクを出さない（クロスワードのページだけ。Hop 決定 2026-10-03・docs/DESIGN.md） */
 export default function AboutPage({ tool, name, path, unofficial = true, reload = false, children }: { tool: string; name: string; path: string; unofficial?: boolean; reload?: boolean; children: ReactNode }) {
   const label = /[A-Za-z]$/.test(name) ? `${name} ` : name;
   useEffect(() => {
     document.title = `${label}について | hop-up-tools`;
     return () => { document.title = SITE_TITLE; };   // 題名を持たない画面へ移った時に、このページの題名が残らないように
   }, [label]);
+  // 「#play-count」の付いた住所を直接開いた時・開き直した時は、本文が描かれて先頭に戻された後に、その段落へ動かす
+  useEffect(() => {
+    if (window.location.hash !== "#play-count") return;
+    const t = setTimeout(() => document.getElementById("play-count")?.scrollIntoView(), 300);
+    return () => clearTimeout(t);
+  }, []);
   return (
-    <div style={{ background: "#f8f9fa", minHeight: "100vh" }}><main style={s.wrap}>
+    <div style={{ background: "#f8f9fa", minHeight: "100vh" }}><main style={{ ...s.wrap, overflowWrap: "anywhere" }}>
       <Link to={path} reloadDocument={reload} className="about-back" style={back}><span aria-hidden="true">← </span>{label}へ</Link>
       <h1 style={s.header}>{label}について</h1>
 
@@ -33,10 +39,10 @@ export default function AboutPage({ tool, name, path, unofficial = true, reload 
       <ul style={{ listStyle: "disc", paddingLeft: "1.25rem", margin: "0 0 0.8rem" }}>
         <li><Link to={path} reloadDocument={reload} style={footLink}>{label}を開く</Link></li>
         <li><Link to="/" style={footLink}>hop-up-tools のトップ</Link></li>
-        <li><a href="https://www.helloproject.com/" target="_blank" rel="noopener noreferrer" style={footLink}>ハロー！プロジェクトの公式サイト</a></li>
+        {unofficial && <li><a href="https://www.helloproject.com/" target="_blank" rel="noopener noreferrer" style={footLink}>ハロー！プロジェクトの公式サイト</a></li>}
       </ul>
       <p style={s.p}>
-        うまく動かない時や要望は、トップページの一番下の「お問い合わせ」から送れます。使っている端末と、起きた日時も書いてください。
+        うまく動かない時の連絡や要望は、トップページの一番下の「お問い合わせ」から送れます。うまく動かない時は、使っている端末と起きた日時も書いてください。
       </p>
 
       {unofficial && <p style={{ ...s.note, color: SUB, marginTop: "2.5rem" }}>

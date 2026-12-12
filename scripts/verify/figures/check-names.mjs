@@ -60,7 +60,7 @@ const FIGS = {
 };
 
 // 一般の言葉・仮の数・印だけの物・データベースから来る言葉。道具のプログラムには無くてよい
-const GENERAL = new Set(JSON.parse(readFileSync(join(import.meta.dirname, "general-words.json"), "utf8")));
+let GENERAL;
 const code = (f) => readFileSync(join(ROOT, f), "utf8").split(/\r?\n/).filter((l) => !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(l)).join("\n");
 const flat = (s) => s.replace(/[\s　▶→←↓↑▾⚠−＋‹›？?]/g, "").toLowerCase();
 const squash = (s) => flat(s.replace(/<[^>]*>/g, ""));
@@ -70,6 +70,7 @@ const ng = [], now = {};
 let count = 0;
 
 try {
+  GENERAL = new Set(JSON.parse(readFileSync(join(import.meta.dirname, "general-words.json"), "utf8")));
   for (const [file, figs] of Object.entries(FIGS)) {
     const src = code(file);
     const heads = [...src.matchAll(/^(?:export )?const (\w+)/gm)].map((m) => ({ name: m[1], at: m.index }));

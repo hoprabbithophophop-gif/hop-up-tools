@@ -87,14 +87,14 @@ export default function TheBalladAboutPage() {
       </p>
 
       <h2 style={s.h2}>使い方</h2>
-      <p style={s.p}>画面の上の5つのタブで、探し方を切り替えます。</p>
+      <p style={s.p}>画面の上の5つのタブで、見る物を切り替えます。</p>
       <TabsFig />
       <ul style={{ listStyle: "disc", paddingLeft: "1.25rem", margin: "0 0 0.8rem" }}>
         <li><N n={1} /><strong>Songs</strong> … 曲名や原曲のアーティストから探せます。同じ曲が何回歌われたかも分かります。</li>
         <li><N n={2} /><strong>Members</strong> … メンバーごとに、歌った曲が並びます。</li>
         <li><N n={3} /><strong>Shows</strong> … 公演ごとに、歌われた曲が、歌われた順に並びます。</li>
-        <li><N n={4} /><strong>Mine</strong> … 行った公演に印を付けて、聴いた曲を振り返れます。</li>
-        <li><N n={5} /><strong>Omake</strong> … Summer COVERS の映像などと、クイズがあります。</li>
+        <li><N n={4} /><strong>Mine</strong> … 自分が行った公演で聴いた曲が並びます。</li>
+        <li><N n={5} /><strong>Omake</strong> … Summer COVERS などの映像と、クイズがあります。</li>
       </ul>
 
       <h2 style={s.h2}>映像を見る</h2>
@@ -103,7 +103,7 @@ export default function TheBalladAboutPage() {
       </p>
       <SongFig />
       <p style={s.p}>
-        メンバーの欄には、「ハロ！ステ」の映像も出ます。1曲あたり3〜6分の歌唱を、曲の頭から見られます。夏は中野の7月12日と8月23日、八王子の9月5日、秋は日本武道館の10月12日の公演から、あわせて{n.halo}の歌唱があります。
+        メンバーの欄には、「ハロ！ステ」の映像も出ます。1曲あたり3〜6分の歌唱を、曲の頭から見られます。夏の公演は7月12日と8月23日の中野、9月5日の八王子、秋の公演は10月12日の日本武道館で、あわせて{n.halo}の歌唱があります。
       </p>
       <PlayCountHere tool="the-ballad" ids={["play"]} lead="どちらの映像も、" more />
       <p style={s.p}>
@@ -142,7 +142,7 @@ export default function TheBalladAboutPage() {
         <li style={stat}><span>歌われた回数（全公演の合計）</span><span style={statNum}>{n.solo}回</span></li>
         <li style={stat}><span>映像で曲の頭から見られる所</span><span style={statNum}>{n.scenes}か所</span></li>
       </ul>
-      <p style={s.p}>歌われた回数が多かった5曲は次のとおりです。</p>
+      <p style={s.p}>歌われた回数が多かった5曲は次のとおりです。全員で歌った「ふるさと」は、この節の数に入れていません。</p>
       <ul style={{ paddingLeft: "1.25rem", margin: "0 0 0.8rem", listStyle: "disc" }}>
         {n.topSolo.map((t) => (
           <li key={t.song + t.artist}>{t.count}回　{t.song}（{t.artist}）</li>
@@ -151,7 +151,7 @@ export default function TheBalladAboutPage() {
 
       <h2 style={s.h2}>データの出どころ</h2>
       <p style={s.p}>
-        公演ごとの曲と歌った人は、ファンの有志がまとめたセットリスト（歌われた曲を順に並べた一覧）をもとにしています。映像は、ハロプロの公式 YouTube で公開されているものを、そのまま埋め込んで再生しています。このサイトは映像を持っていません。
+        公演ごとの曲と歌った人は、ファンの有志がまとめたセットリストをもとにしています。映像は、ハロプロの公式 YouTube で公開されているものを、そのまま埋め込んで再生しています。このサイトは映像を持っていません。
       </p>
     </AboutPage>
   );

@@ -41,12 +41,12 @@ export const PlaylistFig = () => (
 );
 
 export const SortFig = () => (
-  <Fig cap="PLAYLIST の行を動かす時・外す時" alt="3つの行が並ぶ。1つ目はパソコンでマウスを乗せた時で、行の右端に、図の12の上向きの矢印・下向きの矢印・×が出る。2つ目はスマートフォンで図の13の右へ払った時で、行の左に上向きと下向きの矢印が出る。3つ目は図の14の左へ払った時で、行の右に「削除」が出る。">
+  <Fig cap="PLAYLIST の行を動かす時・外す時" alt="3つの行が並ぶ。1つ目はパソコンでマウスを乗せた時で、行の右端に、図の12の上向きの矢印・下向きの矢印・×が出る。2つ目はスマートフォンで図の13の右へスワイプした時で、行の左に上向きと下向きの矢印が出る。3つ目は図の14の左へスワイプした時で、行の右に「削除」が出る。">
     <Txt c="dim">パソコンでマウスを乗せた時</Txt>
     <Row c="between"><Txt>チャプターの名前</Txt><Txt n={12} c="nw"><Ico i="up" /><Ico i="down" /><Ico i="close" /></Txt></Row>
-    <Row c="line"><Txt n={13} c="dim">スマートフォンで右へ払った時</Txt></Row>
+    <Row c="line"><Txt n={13} c="dim">スマートフォンで右へスワイプした時</Txt></Row>
     <Row><Btn><Ico i="up" /><Ico i="down" /></Btn><Txt>チャプターの名前</Txt></Row>
-    <Row c="line"><Txt n={14} c="dim">スマートフォンで左へ払った時</Txt></Row>
+    <Row c="line"><Txt n={14} c="dim">スマートフォンで左へスワイプした時</Txt></Row>
     <Row c="between"><Txt>チャプターの名前</Txt><Btn>削除</Btn></Row>
   </Fig>
 );

@@ -7,7 +7,7 @@ import "./fig.css";
 
 /** 本文の番号 */
 // 見える数字は読ませず、「（図の3）」をひと続きの字で置く（3回に分けて読まれないように）。後ろの見えない字は、番号と次の字の間で行を変えないための物
-export const N = ({ n }: { n: number }) => <><span className="fg-n" data-text-n={n}><span aria-hidden="true">{n}</span><span className="fg-sr">{`（図の${n}）`}</span></span>{"\u2060"}</>;
+export const N = ({ n }: { n: number }) => <><span className="fg-n" data-text-n={n}><span aria-hidden="true">{n}</span><span className="fg-sr">{`（図の${n}）`}</span></span><span aria-hidden="true">{"\u2060"}</span></>;
 /** 図の中の番号 */
 export const Mark = ({ n }: { n: number }) => <span className="fg-n" data-pic-n={n}>{n}</span>;
 

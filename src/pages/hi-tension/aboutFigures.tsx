@@ -68,13 +68,13 @@ const Charts = () => (
   <Col>
     <Row c="center"><Txt n={12}>みんなの盛り上がり</Txt></Row><Wave />
     <Row c="center"><Txt n={13}>リズム</Txt></Row>
-    <div className="fg-box"><Row><Txt c="nw">はやい</Txt><Rhythm /><Txt c="nw">おそい</Txt></Row></div>
+    <div className="fg-box"><Row c="keep"><Txt c="nw">はやい</Txt><Rhythm /><Txt c="nw">おそい</Txt></Row></div>
   </Col>
 );
 export const EndFig = () => (
   <Fig cap="曲が終わった後の画面（縦の画面）" alt="上から、動画、図の10の「あなたのハイ！」の数、図の11の「歴代累計」の数、図の12の「みんなの盛り上がり」のグラフ、図の13の「リズム」の欄、「最初に戻る」、図の14の「𝕏 でシェアする」の順に並ぶ。"
     land={{ cap: "曲が終わった後の画面（横の画面）", alt: "左に図の10の「あなたのハイ！」と図の11の「歴代累計」の数、中央に動画と図の12の「みんなの盛り上がり」のグラフと図の13の「リズム」の欄、右に「最初に戻る」と図の14の「𝕏 でシェアする」が並ぶ。", children: (
-      <Row><Mine /><Col c="grow"><Video /><Charts /></Col><Col><Btn>最初に戻る</Btn><Btn n={14}>𝕏 でシェアする</Btn></Col></Row>
+      <Row c="snug"><Mine /><Col c="grow"><Video /><Charts /></Col><Col><Btn>最初に戻る</Btn><Btn n={14}>𝕏 でシェアする</Btn></Col></Row>
     ) }}>
     <Video />
     <Mine />
@@ -94,9 +94,10 @@ const Practice = () => (
       <span /><span className="fg-dim">前/下</span><span />
     </div>
     <Row c="between"><Row><Txt n={19}>速さ</Txt><Btn>0.5x</Btn><Btn>0.75x</Btn><Btn>1x</Btn></Row><Btn n={17}>最初から</Btn></Row>
+    <Row><Txt>タイミング微調整</Txt><Btn>-50ms</Btn><Btn>+50ms</Btn></Row>
   </Box>
 );
-const pracAlt = "押すと「振り練習」の画面が開く。上に映像を選ぶボタン、その下の動画の所に図の16の「練習スタート」、さらに下に図の18の9つに区切ったマス目がある。一番下に、図の19の「速さ」の0.5x・0.75x・1xと、図の17の「最初から」が並ぶ。";
+const pracAlt = "押すと「振り練習」の画面が開く。上に映像を選ぶボタン、その下の動画の所に図の16の「練習スタート」、さらに下に図の18の9つに区切ったマス目がある。その下に、図の19の「速さ」の0.5x・0.75x・1xと、図の17の「最初から」が並び、一番下に「タイミング微調整」の-50msと+50msがある。";
 export const PracticeFig = () => (
   <Fig cap="最初の画面の下の指のマークと、押すと開く「振り練習」の画面" alt={`最初の画面の一番下に公式動画のリンクが横に並び、その右に図の15の指のマークがある。${pracAlt}`}
     land={{ cap: "最初の画面の右の指のマークと、押すと開く「振り練習」の画面", alt: `最初の画面の右に公式動画のリンクが縦に並び、その下に図の15の指のマークがある。${pracAlt}`, children: (

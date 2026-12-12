@@ -33,6 +33,12 @@ for (const t of PAGES) for (const [w, h] of SIZES) for (const zoom of [1, 2]) {
     const text = [...document.querySelectorAll("[data-text-n]")].map((e) => +e.dataset.textN);
     const s = (a) => [...a].sort((x, y) => x - y).join();
     if (s(pic) !== s(text)) ng.push(`番号が合わない 図[${s(pic)}] 本文[${s(text)}]`);
+    // 左右の並びに意味がある欄（fg-keep）が、折り返して上下になっていないか
+    for (const e of document.querySelectorAll(".fg-keep")) {
+      if (!e.offsetParent) continue;
+      const b = [...e.children].map((x) => x.getBoundingClientRect());
+      if (b.some((x, i) => i && x.left < b[i - 1].right - 1)) ng.push("左右に並ぶ欄が折り返している");
+    }
     if (text.join() !== text.map((_, i) => i + 1).join()) ng.push(`番号が本文に出る順になっていない [${text.join()}]`);
     // 本文の番号と図の間に、別の図が挟まっていないか。番号だけが行の終わりに取り残されていないか
     for (const e of document.querySelectorAll("[data-text-n]")) {
