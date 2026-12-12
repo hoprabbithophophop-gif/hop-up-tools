@@ -27,8 +27,8 @@ export function PlayCountSection({ tool: id }: { tool: string }) {
   const verdict = toolVerdict(tool);
   const news = playCountNews();
   const list = (v: "native" | "site") => (
-    <ul style={{ paddingLeft: "1.25rem", margin: "0 0 0.75rem" }}>
-      {onPageFeatures(tool, v).map((f) => <li key={f.id}>{f.item}</li>)}
+    <ul style={{ listStyle: "disc", paddingLeft: "1.25rem", margin: "0 0 0.75rem" }}>
+      {onPageFeatures(tool, v).map((f) => <li key={f.id} style={{ marginBottom: "0.3rem" }}>{f.item}</li>)}
     </ul>
   );
   return (
