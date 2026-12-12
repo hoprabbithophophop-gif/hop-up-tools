@@ -13,18 +13,25 @@ const footLink: CSSProperties = { ...s.link, display: "inline-block", padding: "
 
 const SITE_TITLE = "hop-up-tools | ハロプロファン向けツール集";
 
-/** reload は、道具の画面へ移る時にページごと読み直すか（/youtube だけ。広告の読み込みを持ち込まないため。functions/_shared/stripAds.ts）。tool は状態表（src/data/play-count.json）の道具の名前。name は道具の名前、path は道具の住所。unofficial を false にすると、最後の非公式の一文と、公式サイトへのリンクを出さない（クロスワードのページだけ。Hop 決定 2026-10-03・docs/DESIGN.md） */
+/** reload は、道具の画面へ移る時にページごと読み直すか（/youtube だけ。広告の読み込みを持ち込まないため。functions/_shared/stripAds.ts）。tool は状態表（src/data/play-count.json）の道具の名前。name は道具の名前、path は道具の住所。unofficial を false にすると、最後の非公式の一文と、公式サイトへのリンクを出さない（クロスワードのページだけ。一文を出さないのは Hop 決定 2026-10-03・docs/DESIGN.md、リンクを出さないのは CC の判断 2026-12-13・docs/decisions.md） */
 export default function AboutPage({ tool, name, path, unofficial = true, reload = false, children }: { tool: string; name: string; path: string; unofficial?: boolean; reload?: boolean; children: ReactNode }) {
   const label = /[A-Za-z]$/.test(name) ? `${name} ` : name;
   useEffect(() => {
     document.title = `${label}について | hop-up-tools`;
     return () => { document.title = SITE_TITLE; };   // 題名を持たない画面へ移った時に、このページの題名が残らないように
   }, [label]);
-  // 「#play-count」の付いた住所を直接開いた時・開き直した時は、本文が描かれて先頭に戻された後に、その段落へ動かす
+  // 「#play-count」の付いた住所を直接開いた時・開き直した時は、本文が描かれて先頭に戻された後に、その段落へ動かす。キーボードの位置も見出しへ移す。先に人が触った時は動かさない
   useEffect(() => {
     if (window.location.hash !== "#play-count") return;
-    const t = setTimeout(() => document.getElementById("play-count")?.scrollIntoView(), 300);
-    return () => clearTimeout(t);
+    const t = setTimeout(() => {
+      const h = document.getElementById("play-count");
+      h?.scrollIntoView();
+      h?.focus({ preventScroll: true });
+    }, 300);
+    const stop = () => clearTimeout(t);
+    const signs = ["wheel", "touchstart", "pointerdown", "keydown"];
+    signs.forEach((e) => window.addEventListener(e, stop, { once: true, passive: true }));
+    return () => { stop(); signs.forEach((e) => window.removeEventListener(e, stop)); };
   }, []);
   return (
     <div style={{ background: "#f8f9fa", minHeight: "100vh" }}><main style={{ ...s.wrap, overflowWrap: "anywhere" }}>

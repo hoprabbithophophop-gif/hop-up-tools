@@ -132,17 +132,17 @@ export default function TheBalladAboutPage() {
       <PlayCountHere tool="the-ballad" ids={["compare", "omake", "quiz"]} lead="「聴き比べ」・Omake の映像・クイズの映像も、" />
 
       <h2 style={s.h2}>数字で見る The Ballad</h2>
-      <p style={s.p}>このデータベースに入れた秋の公演で、メンバーが歌い継いだ曲の数字です。</p>
+      <p style={s.p}>このデータベースに入れた秋の公演で、メンバーが歌い継いだ曲の数字です。「ふるさと」のように全員で歌った曲は入れていません。</p>
       <ul style={{ listStyle: "none", padding: 0, margin: "0 0 1rem" }}>
         <li style={stat}><span>公演</span><span style={statNum}>{n.shows}公演</span></li>
-        <li style={stat}><span>会場</span><span style={{ ...statNum, whiteSpace: "normal" }}><span style={{ whiteSpace: "nowrap" }}>{n.venues}会場</span><wbr /><span style={{ whiteSpace: "nowrap" }}>（{n.prefs}都道府県）</span></span></li>
+        <li style={stat}><span>会場</span><span style={{ ...statNum, whiteSpace: "normal" }}><span style={{ whiteSpace: "nowrap" }}>{n.venues}会場</span><wbr /><span style={{ display: "inline-block" }}>（{n.prefs}都道府県）</span></span></li>
         <li style={stat}><span>歌ったメンバー</span><span style={statNum}>{n.soloMembers}人</span></li>
         <li style={stat}><span>歌われた曲（重複なし）</span><span style={statNum}>{n.soloSongCount}曲</span></li>
         <li style={stat}><span>原曲のアーティスト</span><span style={statNum}>{n.artists}組</span></li>
         <li style={stat}><span>歌われた回数（全公演の合計）</span><span style={statNum}>{n.solo}回</span></li>
         <li style={stat}><span>映像で曲の頭から見られる所</span><span style={statNum}>{n.scenes}か所</span></li>
       </ul>
-      <p style={s.p}>歌われた回数が多かった5曲は次のとおりです。全員で歌った「ふるさと」は、この節の数に入れていません。</p>
+      <p style={s.p}>歌われた回数が多かった5曲は次のとおりです。</p>
       <ul style={{ paddingLeft: "1.25rem", margin: "0 0 0.8rem", listStyle: "disc" }}>
         {n.topSolo.map((t) => (
           <li key={t.song + t.artist}>{t.count}回　{t.song}（{t.artist}）</li>

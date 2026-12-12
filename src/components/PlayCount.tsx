@@ -33,7 +33,7 @@ export function PlayCountSection({ tool: id }: { tool: string }) {
   );
   return (
     <>
-      <h2 id="play-count" style={s.h2}>公式の再生回数について</h2>
+      <h2 id="play-count" tabIndex={-1} style={{ ...s.h2, outline: "none" }}>公式の再生回数について</h2>
       <p style={s.p}>YouTube は、<a href={news.evidence.sourceUrl} target="_blank" rel="noopener noreferrer" style={s.link}>開発者向けの説明書</a>に、公式の再生回数についての次の注記を載せています（日本語の訳は、このサイトによるものです）。</p>
       <p style={quote}>{news.evidence.translation}</p>
       {verdict === "mixed" && <p style={s.p}>{tool.shortName ?? tool.name}の再生の始まり方は、{VERDICT_TEXT.mixed}</p>}

@@ -9,8 +9,9 @@ const LABEL_COLOR = "#585f6c";
 const SPEED = 0.6;
 const STD = "cubic-bezier(.4,0,.2,1)";
 
-// 独自の演出を持つページには出さない（出入りのどちらかが該当すれば従来のフェード）
-const EXCLUDED = /^\/(hi-tension|arigato-beat|hai-to-diamond)(\/|$)/;
+// 独自の演出を持つページには出さない（出入りのどちらかが該当すれば従来のフェード）。
+// 説明のページ（/about）には独自の演出が無いので、ほかの説明のページと同じに出す（出さないと、押してから0.5秒ほど何も起きない）
+const EXCLUDED = /^\/(hi-tension|arigato-beat|hai-to-diamond)(?!\/about\/?$)(\/|$)/;
 export function isWaveExcluded(pathname: string): boolean {
   return EXCLUDED.test(pathname);
 }

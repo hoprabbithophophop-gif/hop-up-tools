@@ -63,7 +63,7 @@ export const SettingsFig = () => (
 );
 
 const Mine = () => <Col><Row c="center"><Txt n={10}>あなたのハイ！</Txt></Row><Row c="center"><Txt c="big">12</Txt></Row><Row c="center"><Txt n={11}>歴代累計</Txt></Row><Row c="center"><Txt c="big">3456</Txt></Row></Col>;
-const Rhythm = () => <svg className="fg-chart" style={{ height: "1.5em" }} viewBox="0 0 100 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M50 1v18" /><circle cx="28" cy="10" r="1.500" /><circle cx="46" cy="10" r="1.500" /><circle cx="70" cy="10" r="1.500" /></svg>;
+const Rhythm = () => <svg className="fg-chart" style={{ height: "1.5em" }} viewBox="22 0 56 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M50 1v18" /><circle cx="28" cy="10" r="2" /><circle cx="44" cy="10" r="2" /><circle cx="70" cy="10" r="2" /></svg>;
 const Charts = () => (
   <Col>
     <Row c="center"><Txt n={12}>みんなの盛り上がり</Txt></Row><Wave />
