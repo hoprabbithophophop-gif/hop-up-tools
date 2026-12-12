@@ -9,6 +9,7 @@
  * 個数は看板に出さない（Hop決定 2026-09-20）。
  */
 
+import { pageShell } from './pageShell';
 import { buildMetaTags } from './ogp';
 
 /** 看板の絵がある色。src/pages/hai-to-diamond/members.ts の DIAMOND_COLOR_ORDER と同じ14個。
@@ -56,13 +57,12 @@ interface Env {
   ASSETS: { fetch(req: Request): Promise<Response> };
 }
 
-/** index.html の <head> に OGP のメタタグを差し込んで返す。
+/** このページの入口のファイル（hai-to-diamond.html）の <head> に OGP のメタタグを差し込んで返す。
  *  public/_redirects は受付係のいる住所には効かないので、ページの中身もここで返す */
 export async function respondWithCard(request: Request, env: Env, tag: CardTag | null): Promise<Response> {
   const url = new URL(request.url);
-  const indexRes = await env.ASSETS.fetch(
-    new Request(new URL('/index.html', url.origin).toString())
-  );
+  // 色と構図の札つきの住所（/hai-to-diamond/<色>/<構図>）は同じページなので、無ければ /hai-to-diamond の入口を使う
+  const indexRes = await pageShell(env.ASSETS, url, '/hai-to-diamond');
 
   const { canonicalUrl, image } = cardUrls(url.origin, tag);
   const metaHtml = buildMetaTags({

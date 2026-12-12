@@ -1,7 +1,7 @@
 /**
  * Cloudflare Pages Function: /news/<記事のid>
  *
- * index.html の <head> に、そのお知らせ1件ぶんのカード用メタタグを差し込んで返す。
+ * そのお知らせの入口のファイル（news/<番号>.html）の <head> に、そのお知らせ1件ぶんのカード用メタタグを差し込んで返す。
  * SNSにURLを貼った時に、サイト共通の文言ではなく記事の題名が出るようにするもの。
  *
  * 出るのは題名だけにしてある。本文の書き出しを添えると、
@@ -19,6 +19,7 @@
  *    素通ししないと画像の代わりにページのHTMLが返り、絵が壊れる（2026-09-11 に一度やった）。
  */
 
+import { pageShell } from '../_shared/pageShell';
 import { buildMetaTags } from '../_shared/ogp';
 
 interface Env {
@@ -45,9 +46,8 @@ export async function onRequest(context: {
   // 拡張子が付いていれば画像などのファイル。本来のファイルをそのまま返す
   if (!id || id.includes('.')) return env.ASSETS.fetch(request);
 
-  const indexRes = await env.ASSETS.fetch(
-    new Request(new URL('/index.html', url.origin).toString())
-  );
+  // お知らせ1件ごとの入口のファイル（news/<番号>.html）。組み立ての時に記事の文字を入れて作ってある
+  const indexRes = await pageShell(env.ASSETS, url);
 
   try {
     const res = await env.ASSETS.fetch(
@@ -57,7 +57,8 @@ export async function onRequest(context: {
 
     const all = (await res.json()) as NewsItem[];
     const item = all.find((n) => n.id === id);
-    if (!item) return indexRes;
+    // 無いお知らせは「無い」と返す（番号 404）。見た目は今までと同じで、画面はお知らせのページが「見つからない」と出す
+    if (!item) return new Response(indexRes.body, { status: 404, headers: indexRes.headers });
 
     const metaHtml = buildMetaTags({
       canonicalUrl: `${url.origin}/news/${id}`,

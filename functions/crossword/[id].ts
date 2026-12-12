@@ -1,12 +1,12 @@
 /**
  * Cloudflare Pages Function: /crossword/<8字の問題番号>
  *
- * 問題が読めて隠されていなければ、index.html の <head> に、その問題の題名とシェア画像のカード用メタタグを差し込んで返す。
+ * 問題が読めて隠されていなければ、入口のファイル（_shared/pageShell.ts）の <head> に、その問題の題名とシェア画像のカード用メタタグを差し込んで返す。
  * 手本は functions/hai-to-diamond/[[path]].ts・functions/_shared/haiToDiamondCard.ts・functions/news/[id].ts。
  *
- * /crossword/list・形の合わない番号・隠された問題・無い問題・読み込みの失敗は、何も差し込まずに index.html を返す。
- * どの場合も番号は 200。404 を返さない（受付係のある住所は Pages の既定の SPA の動きに乗らないので、
- * ここで index.html を返さないとページが開けなくなる。public/_redirects の頭の説明を参照）。
+ * /crossword/list などの決まった住所は、それぞれの入口のファイルをそのまま返す。
+ * 形の合わない番号・棚が0件と答えた番号（無い問題・隠された問題）は、番号 404 で文字の入っていない入口を返す（2026-12-12）。
+ * 読み込みの失敗・時間切れは、何も差し込まずに入口のファイルを 200 で返す（実在の問題を 404 にしないため）。
  *
  * 問題は公開用の鍵（anon）で読む。RLS が隠された問題を返さないので、「無い」と「隠された」は同じ扱いになる。
  * 画像の住所は保存の受付係が置く場所。置けていなかった・通報で消された問題は、先に HEAD で確かめて、無ければ絵の無い札にする。
@@ -16,6 +16,7 @@
  * 番号と同じ8字の形でも、画面の決まった住所（/crossword/tutorial）は問題ではないので問い合わせない。
  */
 
+import { notFound, ownPage, pageShell } from '../_shared/pageShell';
 import { buildMetaTags } from '../_shared/ogp';
 import { ogpPublicUrl } from '../_shared/crosswordOgp';
 
@@ -50,10 +51,15 @@ export async function onRequest(context: {
   const { request, env, params } = context;
   const url = new URL(request.url);
 
-  const indexRes = await env.ASSETS.fetch(new Request(new URL('/index.html', url.origin).toString()));
+  // /crossword/list・create・mine・tutorial は、それぞれの入口のファイルをそのまま返す
+  const own = await ownPage(env.ASSETS, url);
+  if (own) return own;
 
+  // 問題の番号の住所は、文字の入っていない入口を返す（画面はブラウザの中で問題を読んで組み立てる）
+  const indexRes = await pageShell(env.ASSETS, url);
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
-  if (!id || !ID_RE.test(id) || RESERVED.has(id)) return indexRes;
+  // 番号の形でない住所は、問題が無いと確かに言えるので「無い」と返す（画面は今までどおり「この問題は見つかりません」）
+  if (!id || !ID_RE.test(id) || RESERVED.has(id)) return notFound(env.ASSETS, url, '/app-shell');
   if (!env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) return indexRes;
 
   const controller = new AbortController();
@@ -72,6 +78,8 @@ export async function onRequest(context: {
     );
     if (!res.ok) return indexRes;
     const rows = (await res.json()) as { title?: unknown }[];
+    // 棚が「0件」と答えた時だけ「無い」と返す（隠された問題も同じ扱い）。時間切れ・失敗の時は 200 のまま（実在の問題を 404 にしないため）
+    if (Array.isArray(rows) && rows.length === 0) return notFound(env.ASSETS, url, '/app-shell');
     const title = rows[0]?.title;
     if (typeof title !== 'string' || title === '') return indexRes;
 

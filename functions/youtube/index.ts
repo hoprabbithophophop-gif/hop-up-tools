@@ -2,10 +2,11 @@
  * Cloudflare Pages Function: /youtube
  *
  * ?p= パラメータがある場合に Supabase からプレイリストを取得し、
- * index.html の <head> に OGP / Twitter Card メタタグを注入して返す。
+ * このページの入口のファイル（youtube.html）の <head> に OGP / Twitter Card メタタグを注入して返す。
  * og:image は YouTube のサムネイルそのもの（i.ytimg.com）を指す。こちらで切り抜いたり配ったりしない（2026-09-28）。
  */
 
+import { pageShell } from '../_shared/pageShell';
 import { fetchOgpData, buildMetaTags } from '../_shared/ogp';
 import { withoutAds } from '../_shared/stripAds';
 
@@ -25,7 +26,7 @@ export async function onRequest(context: {
 
   // 広告の読み込みを外した写しを返す（理由は _shared/stripAds.ts）。下の3つの戻り道すべてがこの写しを使う
   const indexRes = await withoutAds(
-    await env.ASSETS.fetch(new Request(new URL('/index.html', url.origin).toString()))
+    await pageShell(env.ASSETS, url)
   );
 
   if (!playlistId || !env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) {
