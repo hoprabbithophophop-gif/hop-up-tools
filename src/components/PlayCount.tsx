@@ -14,7 +14,7 @@ export function PlayCountHere({ tool, ids, lead }: { tool: string; ids: string[]
   return (
     <p style={s.p}>
       {lead}
-      {verdict === "site" ? "このサイトの側から始まります。この始まり方の再生は、" : "動画に元から付いている再生ボタンで始まります。公式の再生回数については、"}
+      {verdict === "site" ? "このサイトの側から始まります。この始まり方の再生は、" : "元から付いている再生ボタンで始まります。公式の再生回数については、"}
       {VERDICT_TEXT[verdict]}
     </p>
   );
