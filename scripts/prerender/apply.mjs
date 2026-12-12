@@ -80,7 +80,7 @@ const SHOW_WITHOUT_JS = `<noscript><style>#${BOX_ID}{display:block!important}</s
 
 function page(snap) {
   if (!snap || !snap.html) return base;
-  let html = base.replace(EMPTY_ROOT, `<div id="root"><div id="${BOX_ID}" style="display:none">${snap.html}</div></div>`);
+  let html = base.replace(EMPTY_ROOT, () => `<div id="root"><div id="${BOX_ID}" style="display:none">${snap.html}</div></div>`);
   html = html.replace("</head>", `    ${SHOW_WITHOUT_JS}\n  </head>`);
   // 題名（<title>）は変えない。公開中の文言に当たるため、差し替えるかは Hop が決める（2026-12-12）
   return html;

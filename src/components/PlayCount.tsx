@@ -14,7 +14,7 @@ export function PlayCountHere({ tool, ids, lead, more }: { tool: string; ids: st
   return (
     <p style={s.p}>
       {lead}
-      {verdict === "site" ? "動画に元から付いている再生ボタンではなく、このサイトからの命令で始まります。この始まり方の再生は、" : "動画に元から付いている再生ボタンで始まります。公式の再生回数については、"}
+      {verdict === "site" ? "動画に元から付いている再生ボタンではなく、このサイトからの命令で始まります。この始まり方の YouTube の再生は、" : "動画に元から付いている再生ボタンで始まります。公式の再生回数については、"}
       {VERDICT_TEXT[verdict]}
       {more && <>{verdict === "site" ? "理由" : "条件"}は、このページの「<a href="#play-count" style={s.link}>公式の再生回数について</a>」に書いています。</>}
     </p>
@@ -28,15 +28,15 @@ export function PlayCountSection({ tool: id }: { tool: string }) {
   const news = playCountNews();
   const list = (v: "native" | "site") => (
     <ul style={{ listStyle: "disc", paddingLeft: "1.25rem", margin: "0 0 0.75rem" }}>
-      {onPageFeatures(tool, v).map((f) => <li key={f.id} style={{ marginBottom: "0.3rem" }}>{f.item}</li>)}
+      {onPageFeatures(tool, v).map((f) => <li key={f.id} style={{ marginBottom: "0.4rem" }}>{f.item}</li>)}
     </ul>
   );
   return (
     <>
       <h2 id="play-count" style={s.h2}>公式の再生回数について</h2>
-      <p style={s.p}>YouTube は、<a href={news.evidence.sourceUrl} target="_blank" rel="noopener noreferrer" style={s.link}>開発者向けの説明書</a>に、公式の再生回数についての次の注記を載せています。</p>
+      <p style={s.p}>YouTube は、<a href={news.evidence.sourceUrl} target="_blank" rel="noopener noreferrer" style={s.link}>開発者向けの説明書</a>に、公式の再生回数についての次の注記を載せています（日本語の訳は、このサイトによるものです）。</p>
       <p style={quote}>{news.evidence.translation}</p>
-      {verdict === "mixed" && <p style={s.p}>{tool.shortName ?? tool.name}の再生の始まり方は2通りあり、{VERDICT_TEXT.mixed}</p>}
+      {verdict === "mixed" && <p style={s.p}>{tool.shortName ?? tool.name}の再生の始まり方は、{VERDICT_TEXT.mixed}</p>}
       {verdict !== "site" && (
         <>
           <p style={s.p}>次の再生は、動画に元から付いている再生ボタンで始まります。公式の再生回数については、{VERDICT_TEXT.native}</p>

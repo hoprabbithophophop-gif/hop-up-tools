@@ -1,11 +1,12 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { SHOWS, SETLIST, VIDEO_LINKS, findVideo, haloVideos } from "@/data/the-ballad";
 import haloRaw from "@/data/the-ballad/halostation.json";
 import furusatoRaw from "@/data/the-ballad/furusato.json";
 import omakeRaw from "@/data/the-ballad/omake.json";
 import omakeChusenRaw from "@/data/the-ballad/omakeChusen.json";
-import { PlayCountHere, PlayCountSection } from "../../components/PlayCount";
+import AboutPage from "../../components/AboutPage";
+import { PlayCountHere } from "../../components/PlayCount";
 import { N } from "../../components/Fig";
 import { CompareFig, MineFig, QuizFig, ReportFig, SongFig, TabsFig } from "./aboutFigures";
 import { s } from "../news/style";
@@ -29,19 +30,10 @@ function countBy<T>(items: T[], key: (item: T) => string): [string, number][] {
 }
 
 // 数字の行。読み上げで「7項目の一覧」と伝わるよう ul/li にする。狭い幅で字を大きくした時は、数字を次の行へ落とす（横にはみ出さない）
-const stat: React.CSSProperties = { display: "flex", flexWrap: "wrap", justifyContent: "space-between", columnGap: "1rem", padding: "0.45rem 0", borderBottom: "1px solid #eceeef" };
-// 薄い字は、地の色との濃さの差が 4.5:1 を超える #585f6c（サイトにある色。6.1:1）にする。お知らせと共通の #777 / #9a9ea1 は届かないため、このページだけ上書きする
-const SUB = "#585f6c";
-// 押せる高さを 44px にする（字の見た目は変えず、上下の余白だけ広げる）
-const back: React.CSSProperties = { ...s.back, color: SUB, padding: "11px 0", margin: "-11px 0 calc(1.5rem - 11px)" };
-const footLink: React.CSSProperties = { ...s.link, display: "inline-block", padding: "10px 0" };
+const stat: React.CSSProperties = { display: "flex", flexWrap: "wrap", justifyContent: "space-between", columnGap: "1rem", padding: "0.4rem 0.6rem", marginBottom: "0.2rem", background: "#fff" };
 const statNum: React.CSSProperties = { fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
 
 export default function TheBalladAboutPage() {
-  useEffect(() => {
-    document.title = "The Balladデータベースについて | hop-up-tools";
-  }, []);
-
   const n = useMemo(() => {
     const solo = SETLIST.filter((e) => !isEnsemble(e.member));
     const soloSongs = countBy(solo, (e) => `${e.songCore}\u0000${e.artist}`);
@@ -73,13 +65,9 @@ export default function TheBalladAboutPage() {
   }, []);
 
   return (
-    <div style={{ background: "#f8f9fa", minHeight: "100vh" }}><main style={s.wrap}>
-      <Link to="/the-ballad" style={back}><span aria-hidden="true">← </span>The Balladデータベースへ</Link>
-      <h1 style={s.header}>The Balladデータベースについて</h1>
-
+    <AboutPage tool="the-ballad" name="The Balladデータベース" path="/the-ballad">
       <p style={s.p}>
-        The Balladデータベースでは、2020年の秋に開かれた「Hello! Project 2020 〜The Ballad〜」で歌われた曲を、曲・メンバー・公演のどれからでも探せます。
-        秋の公演でメンバーが歌い継いだ{n.soloSongCount}曲のうち{n.soloSongsWithVideo}曲は、ハロプロの公式 YouTube の映像で見られます。
+        The Balladデータベースでは、2020年の秋に開かれた「Hello! Project 2020 〜The Ballad〜」で歌われた曲を、曲・メンバー・公演のどれからでも探せます。秋の公演でメンバーが歌い継いだ{n.soloSongCount}曲のうち{n.soloSongsWithVideo}曲は、ハロプロの公式 YouTube の映像で見られます。
       </p>
 
       <h2 style={s.h2}>The Ballad とは</h2>
@@ -90,21 +78,58 @@ export default function TheBalladAboutPage() {
         秋の公演のうち、12月2日の日本武道館はこのデータベースに入れていません。この日はユニットやグループがハロプロの曲を歌う内容で、ほかのアーティストの曲を歌い継ぐ公演ではありませんでした。
       </p>
       <p style={s.p}>
-        同じ年の夏には「Hello! Project 2020 Summer COVERS 〜The Ballad〜」が開かれました。夏の公演は、このデータベースの公演の一覧には入っていませんが、歌唱の一部は、下に書く「ハロ！ステ」の映像で見られます。Summer COVERS で披露された曲の一部は、スタジオで録った映像をハロプロの公式 YouTube が公開していて、データベースの画面の上にある Omake ボタンから見られます。
+        同じ年の夏には「Hello! Project 2020 Summer COVERS 〜The Ballad〜」が開かれました。夏の公演は、このデータベースの公演の一覧には入っていませんが、歌唱の一部は、ハロプロの公式 YouTube チャンネル「ハロ！ステ」の映像で見られます。Summer COVERS で披露された曲の一部は、スタジオで録った映像をハロプロの公式 YouTube が公開していて、データベースの画面の上の Omake から見られます。
       </p>
 
       <h2 style={s.h2}>作った理由</h2>
       <p style={s.p}>
-        ハロプロの公式 YouTube の1つ、アップフロントチャンネルには、秋の公演の一部を抜き出したダイジェスト映像が{n.videos}本あります。1本には1公演分、または同じ日の2公演分の曲が入っていて、曲ごとに歌うメンバーが変わるので、どの映像に誰のどの曲が入っているかは、開いて見るまで分かりません。そこでこのデータベースでは、映像の中の1曲1曲を整理して、見たい場面へまっすぐ行けるようにしました。
+        ハロプロの公式 YouTube の1つ、<a href="https://www.youtube.com/channel/UCjXGuJZhvCwBSl7dwUJDJdg" target="_blank" rel="noopener noreferrer" style={s.link}>アップフロントチャンネル</a>には、秋の公演の一部を抜き出したダイジェスト映像が{n.videos}本あります。1本には1公演分、または同じ日の2公演分の曲が入っていて、曲ごとに歌うメンバーが変わるので、どの映像に誰のどの曲が入っているかは、開いて見るまで分かりません。そこでこのデータベースでは、映像の中の1曲1曲を整理して、見たい場面へまっすぐ行けるようにしました。
       </p>
 
-      <h2 style={s.h2}>見られる映像</h2>
-      <ul style={{ paddingLeft: "1.25rem", margin: "0 0 0.75rem" }}>
-        <li><strong>ダイジェスト映像</strong> … Songs で曲を開き、歌ったメンバーの欄を開いて<N n={3} />「▶ 公式映像」を押すと、その曲の頭から再生できます。</li>
-        <li><strong>ハロ！ステ</strong> … 1曲あたり3〜6分の歌唱を、曲の頭から見られます。夏の7月12日 中野・8月23日 中野・9月5日 八王子と、秋の10月12日 日本武道館の、あわせて{n.halo}の歌唱があります。Songs で<N n={1} />曲を開くと、<N n={2} />歌ったメンバーの欄に出ます。</li>
+      <h2 style={s.h2}>使い方</h2>
+      <p style={s.p}>画面の上の5つのタブで、探し方を切り替えます。</p>
+      <TabsFig />
+      <ul style={{ listStyle: "disc", paddingLeft: "1.25rem", margin: "0 0 0.8rem" }}>
+        <li><N n={1} /><strong>Songs</strong> … 曲名や原曲のアーティストから探せます。同じ曲が何回歌われたかも分かります。</li>
+        <li><N n={2} /><strong>Members</strong> … メンバーごとに、歌った曲が並びます。</li>
+        <li><N n={3} /><strong>Shows</strong> … 公演ごとに、歌われた曲が、歌われた順に並びます。</li>
+        <li><N n={4} /><strong>Mine</strong> … 行った公演に印を付けて、聴いた曲を振り返れます。</li>
+        <li><N n={5} /><strong>Omake</strong> … Summer COVERS の映像などと、クイズがあります。</li>
       </ul>
+
+      <h2 style={s.h2}>映像を見る</h2>
+      <p style={s.p}>
+        Songs で<N n={6} />曲を開くと、歌ったメンバーが並びます。<N n={7} />メンバーの欄を開いて<N n={8} />「▶ 公式映像」を押すと、ダイジェスト映像を、その曲の頭から再生できます。
+      </p>
       <SongFig />
+      <p style={s.p}>
+        メンバーの欄には、「ハロ！ステ」の映像も出ます。1曲あたり3〜6分の歌唱を、曲の頭から見られます。夏は中野の7月12日と8月23日、八王子の9月5日、秋は日本武道館の10月12日の公演から、あわせて{n.halo}の歌唱があります。
+      </p>
       <PlayCountHere tool="the-ballad" ids={["play"]} lead="どちらの映像も、" more />
+      <p style={s.p}>
+        曲を開いた所にある<N n={9} />「聴き比べ」を押すと、同じ曲の歌唱が並びます。<N n={10} />別の行を押すと、その公演の歌唱に切り替わります。
+      </p>
+      <CompareFig />
+      <p style={s.p}>
+        再生が始まった所が曲の頭とずれていた時は、映像の下の<N n={11} />「⚠ 再生がおかしい」から知らせてください。選んだ症状・書いた説明・動画の情報・ブラウザの種類が、名前なしでサーバーに送られます。詳しくは<Link to="/privacy" style={s.link}>プライバシーポリシー</Link>に書いています。
+      </p>
+      <ReportFig />
+
+      <h2 style={s.h2}>行った公演を振り返る</h2>
+      <p style={s.p}>
+        Mine で、行った公演に<N n={12} />印を付けると、それらの公演で聴いた曲をまとめて振り返れます。印はこの端末の中にだけ残り、ログインは要りません。
+      </p>
+      <MineFig />
+
+      <h2 style={s.h2}>Omake の映像とクイズ</h2>
+      <p style={s.p}>
+        Omake には、Summer COVERS のスタジオ映像{n.studio}本と、歌う順番を決める「歌唱順抽選会」の舞台裏の映像{n.chusen}本があります。
+      </p>
+      <p style={s.p}>
+        クイズ<N n={13} />「どの公演のふるさと？」は、{n.shows}公演のうち{n.furusato}公演で全員が歌ったモーニング娘。の曲「ふるさと」を使います。「スタート」を押すと、ダイジェストに入っている{n.furusatoClips}公演分の映像から出題され、どの公演かを<N n={14} />3択で当てます。
+      </p>
+      <QuizFig />
+      <PlayCountHere tool="the-ballad" ids={["compare", "omake", "quiz"]} lead="「聴き比べ」・Omake の映像・クイズの映像も、" />
 
       <h2 style={s.h2}>数字で見る The Ballad</h2>
       <p style={s.p}>このデータベースに入れた秋の公演で、メンバーが歌い継いだ曲の数字です。</p>
@@ -117,45 +142,17 @@ export default function TheBalladAboutPage() {
         <li style={stat}><span>歌われた回数（全公演の合計）</span><span style={statNum}>{n.solo}回</span></li>
         <li style={stat}><span>映像で曲の頭から見られる所</span><span style={statNum}>{n.scenes}か所</span></li>
       </ul>
-      <p style={s.p}>その中で、歌われた回数が多かった5曲は次のとおりです。</p>
-      <ul style={{ paddingLeft: "1.25rem", margin: "0 0 0.75rem", listStyle: "disc" }}>
+      <p style={s.p}>歌われた回数が多かった5曲は次のとおりです。</p>
+      <ul style={{ paddingLeft: "1.25rem", margin: "0 0 0.8rem", listStyle: "disc" }}>
         {n.topSolo.map((t) => (
           <li key={t.song + t.artist}>{t.count}回　{t.song}（{t.artist}）</li>
         ))}
       </ul>
 
-      <h2 style={s.h2}>使い方</h2>
-      <TabsFig />
-      <ul style={{ paddingLeft: "1.25rem", margin: "0 0 0.75rem" }}>
-        <li><N n={4} /><strong>Songs</strong> … 曲名や原曲のアーティストから探せます。同じ曲が何回歌われたかが分かり、<N n={9} />「聴き比べ」で<N n={10} />別の公演の歌唱に切り替えながら聴けます。<CompareFig /></li>
-        <li><N n={5} /><strong>Members</strong> … メンバーごとに、歌った曲が並びます。</li>
-        <li><N n={6} /><strong>Shows</strong> … 公演ごとに、歌われた曲が、歌われた順に並びます。</li>
-        <li><N n={7} /><strong>Mine</strong> … 行った公演に<N n={11} />印を付けると、それらの公演で聴いた曲をまとめて振り返れます。印はこの端末の中にだけ残り、ログインは要りません。<MineFig /></li>
-        <li><N n={8} /><strong>Omake</strong> … Summer COVERS のスタジオ映像{n.studio}本と、歌唱順抽選会の舞台裏の映像{n.chusen}本があります。クイズ<N n={12} />「どの公演のふるさと？」は、{n.shows}公演のうち{n.furusato}公演で全員が歌った「ふるさと」を使い、ダイジェストに入っている{n.furusatoClips}公演分の映像から、どの公演かを<N n={13} />3択で当てます。<QuizFig /></li>
-      </ul>
-      <PlayCountHere tool="the-ballad" ids={["compare", "omake", "quiz"]} lead="「聴き比べ」・Omake の映像・クイズの映像も、" />
-      <p style={s.p}>
-        再生が始まった所が曲の頭とずれていた時は、映像の下の<N n={14} />「⚠ 再生がおかしい」から知らせてください。
-      </p>
-      <ReportFig />
-
       <h2 style={s.h2}>データの出どころ</h2>
       <p style={s.p}>
-        公演ごとの曲と歌った人は、ファンの有志がまとめたセットリストの表をもとにしています。
-        映像は、ハロプロの公式 YouTube で公開されているものを、そのまま埋め込んで再生しています。このサイトは映像を持っていません。
+        公演ごとの曲と歌った人は、ファンの有志がまとめたセットリスト（歌われた曲を順に並べた一覧）をもとにしています。映像は、ハロプロの公式 YouTube で公開されているものを、そのまま埋め込んで再生しています。このサイトは映像を持っていません。
       </p>
-
-      <PlayCountSection tool="the-ballad" />
-
-      <h2 style={s.h2}>関連するページ</h2>
-      <ul style={{ paddingLeft: "1.25rem", margin: "0 0 2rem" }}>
-        <li><Link to="/the-ballad" style={footLink}>The Balladデータベースを開く</Link></li>
-        <li><Link to="/" style={footLink}>hop-up-tools のトップ</Link></li>
-      </ul>
-
-      <p style={{ ...s.note, color: SUB, marginTop: "2.5rem" }}>
-        非公式のファンツールです。株式会社アップフロントグループとは関係がありません。
-      </p>
-    </main></div>
+    </AboutPage>
   );
 }

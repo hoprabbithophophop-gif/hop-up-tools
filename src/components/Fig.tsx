@@ -6,19 +6,19 @@ import type { ReactNode } from "react";
 import "./fig.css";
 
 /** 本文の番号 */
-export const N = ({ n }: { n: number }) => <span className="fg-n" data-text-n={n}><span className="fg-sr">（図の</span>{n}<span className="fg-sr">）</span></span>;
+// 見える数字は読ませず、「（図の3）」をひと続きの字で置く（3回に分けて読まれないように）。後ろの見えない字は、番号と次の字の間で行を変えないための物
+export const N = ({ n }: { n: number }) => <><span className="fg-n" data-text-n={n}><span aria-hidden="true">{n}</span><span className="fg-sr">{`（図の${n}）`}</span></span>{"\u2060"}</>;
 /** 図の中の番号 */
 export const Mark = ({ n }: { n: number }) => <span className="fg-n" data-pic-n={n}>{n}</span>;
 
 type Pic = { cap: string; alt: string; children: ReactNode };
-/** 図1枚。alt は読み上げ用の説明文。land は、横向きの画面で並びが変わる道具だけに渡す */
+/** 図1枚。alt は読み上げ用の説明文（題のすぐ後に読まれるので、題と同じ言葉では始めない）。land は、横向きの画面で並びが変わる道具だけに渡す */
 export function Fig({ cap, alt, children, land }: Pic & { land?: Pic }) {
   return (
     <figure className={land ? "fg fg-two" : "fg"}>
-      <figcaption className="fg-cap fg-port">{cap}</figcaption>
-      <div className="fg-pic fg-port" role="img" aria-label={alt}>{children}</div>
-      {land && <div className="fg-cap fg-land">{land.cap}</div>}
-      {land && <div className="fg-pic fg-land" role="img" aria-label={land.alt}>{land.children}</div>}
+      <figcaption className="fg-cap"><span className="fg-port">{cap}</span>{land && <span className="fg-land">{land.cap}</span>}</figcaption>
+      <div className="fg-pic fg-port" role="img" aria-label={alt}><div className="fg-in" aria-hidden="true">{children}</div></div>
+      {land && <div className="fg-pic fg-land" role="img" aria-label={land.alt}><div className="fg-in" aria-hidden="true">{land.children}</div></div>}
     </figure>
   );
 }

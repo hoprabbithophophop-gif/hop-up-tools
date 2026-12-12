@@ -56,11 +56,12 @@ function extract() {
     return true;
   };
   const walk = (node) => {
-    if (node.nodeType === 3) return esc(node.nodeValue.replace(/\s+/g, " "));
+    if (node.nodeType === 3) return esc(node.nodeValue.replace(/\u2060/g, "").replace(/\s+/g, " "));
     if (node.nodeType !== 1) return "";
     const el = node;
     if (DROP.has(el.tagName) || !shown(el)) return "";
     // 説明のページの線画の図は、枠の中の短い字の代わりに、読み上げ用の説明文を写す
+    if (el.dataset.textN) return `（図の${esc(el.dataset.textN)}）`;
     if (el.classList.contains("fg-pic")) return `<p>${esc(el.getAttribute("aria-label"))}</p>`;
     // 読み込みを待つ間だけ出る字は写さない（データを止めて写すので、実際より長く出ている）
     if (WAITING.test(el.textContent.trim()) && !el.querySelector("a, h1, h2, h3")) return "";
@@ -143,7 +144,8 @@ async function main() {
       result[route] = await page.evaluate(extract);
       await ctx.close();
       // 動画がつながらなかった時の失敗の画面は写さない（2026-12-12 に灰toダイヤモンドで写ってしまった）。3回までやり直し、だめなら失敗で終わる
-      if (/読み込めませんでした|もう一度お試しください/.test(result[route].html)) {
+      // 説明のページは、図の番号が1つも写らない時も失敗とみなす（状態表の食い違いなどで画面がエラーになった時に、エラーの字を本文にしないため）
+      if (/読み込めませんでした|もう一度お試しください|予期しないエラー/.test(result[route].html) || (route.endsWith("/about") && !result[route].html.includes("（図の1）"))) {
         tries[route] = (tries[route] ?? 0) + 1;
         if (tries[route] >= 3) throw new Error(`${route}: 失敗の画面しか写せない。通信を確かめて、もう一度回す（記録は書き換えていない）`);
         console.log(`${route}  失敗の画面だったので、後で写し直す`); queue.push(route); continue;

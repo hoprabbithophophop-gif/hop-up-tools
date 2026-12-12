@@ -12,18 +12,14 @@ import { findNews } from "../pages/news/news";
 export type FeatureVerdict = "native" | "site" | "outside" | "unverified";
 export type ToolVerdict = "native" | "site" | "mixed";
 
+// label・start・evidence・note は検査と作業のための欄で、見る人に配る物には入らない（vite.config.ts で落とす）。画面の部品からは使わない
 export interface PlayCountFeature {
   id: string;
-  label: string;
-  /** 始まり方（状態表の欄） */
-  start: string;
   /** 説明ページの一覧に出す短い言い方。onPage の物だけ持つ */
   item?: string;
   verdict: FeatureVerdict;
   /** 説明ページに出すか。画面に入口の無い機能・開発用の画面・YouTube を別に開くだけの物は出さない */
   onPage: boolean;
-  evidence: { file: string; line: number; text: string }[];
-  note?: string;
 }
 export interface PlayCountTool {
   id: string;

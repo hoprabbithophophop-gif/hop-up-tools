@@ -68,13 +68,15 @@ let bad = 0;
 for (const [path, want, text] of [...REAL, ...MISSING]) {
   const res = await fetch(base + path, { redirect: "manual", headers: { "User-Agent": "hop-up-tools-check" } });
   const body = await res.text();
+  // 説明のページは、本文の番号が「（図の1）」の形で切れずに入っているかも見る（2026-12-13 に、番号が3行に割れて写っていた）
+  const split = path.endsWith("/about") && res.status === 200 && (!body.includes("（図の1）") || /（図の\s*</.test(body));
   // 最初から入っている本文の箱（無ければ本文全体）の中を見る
   const box = body.match(/<div id="prerendered"[^>]*>([\s\S]*?)<\/div><\/div>\s*<script/);
   const has = !text || (box ? box[1] : body).includes(text);
-  const ok = res.status === want && has;
+  const ok = res.status === want && has && !split;
   if (!ok) bad++;
   const loc = res.headers.get("location");
-  console.log(`${ok ? "OK " : "NG "} ${res.status}${loc ? ` → ${loc}` : ""}  ${path}  ${text ? (has ? `本文「${text}」あり` : `本文「${text}」なし`) : ""}  ${res.headers.get("content-type") || ""}`);
+  console.log(`${ok ? "OK " : "NG "} ${res.status}${loc ? ` → ${loc}` : ""}  ${path}  ${text ? (has ? `本文「${text}」あり` : `本文「${text}」なし`) : ""}${split ? "  番号が切れている" : ""}  ${res.headers.get("content-type") || ""}`);
 }
 // 決まりを置いていない物・合否を付けない形は、今の動きを書き出すだけ
 console.log("\n（合否なし・今の動きの書き出し）");

@@ -1,6 +1,6 @@
 // 説明のページ6枚の図を確かめる（読むだけ。保存や送信はしない。動画・広告の通信は止める）。
 // 使い方: npm run verify:figures -- <住所> [画面写しの置き場]
-//  1. 図の番号と本文の番号が、過不足なく1つずつ対応している。番号は1からの通し
+//  1. 図の番号と本文の番号が、過不足なく1つずつ対応している。番号は本文に出る順で、図との間に別の図が挟まらず、行の終わりに取り残されない
 //  2. 読み上げ用の説明文に、その図の番号が全部出てくる。名前の無い図が無い
 //  3. 幅 320・375・横向きのスマートフォン・1280 と、文字2倍で、字が枠からはみ出さない・重ならない・小さすぎない。ページが横に動かない
 import { createRequire } from "node:module";
@@ -33,7 +33,20 @@ for (const t of PAGES) for (const [w, h] of SIZES) for (const zoom of [1, 2]) {
     const text = [...document.querySelectorAll("[data-text-n]")].map((e) => +e.dataset.textN);
     const s = (a) => [...a].sort((x, y) => x - y).join();
     if (s(pic) !== s(text)) ng.push(`番号が合わない 図[${s(pic)}] 本文[${s(text)}]`);
-    if (s(text) !== text.map((_, i) => i + 1).join()) ng.push("番号が1からの通しでない");
+    if (text.join() !== text.map((_, i) => i + 1).join()) ng.push(`番号が本文に出る順になっていない [${text.join()}]`);
+    // 本文の番号と図の間に、別の図が挟まっていないか。番号だけが行の終わりに取り残されていないか
+    for (const e of document.querySelectorAll("[data-text-n]")) {
+      const n = e.dataset.textN, mine = pics.findIndex((x) => x.querySelector(`[data-pic-n="${n}"]`));
+      const before = pics.filter((x) => x.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING).length;   // この番号より前にある図の数
+      if (mine >= 0 && mine !== before && mine !== before - 1) ng.push(`番号${n}と図の間に別の図がある`);
+      const w = document.createTreeWalker(e.closest("p, li"), NodeFilter.SHOW_TEXT);
+      w.currentNode = e.lastElementChild.lastChild;
+      let t = w.nextNode(); while (t && !t.nodeValue.replace(/[\u2060\s]/g, "")) t = w.nextNode();
+      if (t) {
+        const at = t.nodeValue.search(/[^\u2060\s]/), g = document.createRange(); g.setStart(t, at); g.setEnd(t, at + 1);
+        if (g.getBoundingClientRect().top > e.getBoundingClientRect().bottom) ng.push(`番号${n}が行の終わりに取り残されている`);
+      }
+    }
     let small = 99;
     for (const x of pics) {
       const alt = x.getAttribute("aria-label") || "";

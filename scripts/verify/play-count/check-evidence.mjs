@@ -3,7 +3,7 @@
 // 使い方: npm run verify:play-count        … 見るだけ。食い違いがあれば失敗で終わる
 //         npm run verify:play-count -- --fix … 行番号だけがずれている物を直す（判定は直さない）
 //         npm run verify:play-count -- --accept … 始まり方を確かめ直した後に、再生の命令の数を控え直す
-import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -12,10 +12,13 @@ const TABLE = "src/data/play-count.json";
 const table = JSON.parse(readFileSync(join(ROOT, TABLE), "utf8"));
 const fix = process.argv.includes("--fix");
 const ng = [];
+// 組み立ての中（--warn）では、検査そのものが転んでも組み立てを止めない
+if (process.argv.includes("--warn")) process.on("uncaughtException", (e) => { console.warn(`[play-count] 検査そのものが動かなかった: ${e.message}`); process.exit(0); });
 let moved = 0, seen = 0;
 
 for (const t of table.tools) for (const f of t.features) for (const e of f.evidence) {
   seen++;
+  if (!existsSync(join(ROOT, e.file))) { ng.push(`${t.id}/${f.id}: 証拠のファイルが無い ${e.file} → 移した先を確かめて状態表を直す`); continue; }
   const lines = read(e.file);
   if (lines[e.line - 1]?.includes(e.text)) continue;
   const hits = lines.flatMap((l, i) => (l.includes(e.text) ? [i + 1] : []));
