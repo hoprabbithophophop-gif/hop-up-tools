@@ -37,9 +37,20 @@ export default function AboutPage({ tool, name, path, unofficial = true, reload 
   useEffect(() => {
     const root = document.documentElement;
     const portrait = window.matchMedia("screen and (orientation: portrait), screen and (max-width: 645px), screen and (min-height: 540.02px) and (max-width: 859px)"), low = window.matchMedia("screen and (max-height: 540px)");
+    const gone = new AbortController();
     let timer = 0;
     const readAll = () => document.querySelectorAll<HTMLImageElement>(".sh-pic img").forEach((i) => { if (i.loading !== "eager" && i.offsetParent) i.loading = "eager"; });
-    const later = () => { clearTimeout(timer); timer = window.setTimeout(readAll, 3000); };
+    // 先読みは1枚ずつ。まとめて読むと、遅い回線で、押した先の画面や送った先の写しが待たされる
+    const readNext = () => {
+      const i = [...document.querySelectorAll<HTMLImageElement>(".sh-pic img")].find((x) => x.loading !== "eager" && x.offsetParent);
+      if (!i) return;
+      i.loading = "eager";
+      if (i.complete) { timer = window.setTimeout(readNext, 0); return; }
+      const go = () => { clearTimeout(timer); timer = window.setTimeout(readNext, 50); };
+      i.addEventListener("load", go, { once: true, signal: gone.signal });
+      i.addEventListener("error", go, { once: true, signal: gone.signal });
+    };
+    const later = () => { clearTimeout(timer); timer = window.setTimeout(readNext, 3000); };
     const note = () => {
       if (window.matchMedia("print").matches) return;
       root.dataset.shot = portrait.matches ? "p" : low.matches ? "l" : "d";
@@ -51,6 +62,7 @@ export default function AboutPage({ tool, name, path, unofficial = true, reload 
     portrait.addEventListener("change", note);
     low.addEventListener("change", note);
     return () => {
+      gone.abort();
       clearTimeout(timer);
       delete root.dataset.shot;
       window.removeEventListener("load", later);

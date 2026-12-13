@@ -6,7 +6,7 @@
 import "./shot.css";
 
 export type View = "p" | "l" | "d";
-export type ShotData = Partial<Record<View, { w: number; h: number; marks: { n: number; label?: string; box: number[]; tag: number[] }[] }>>;
+export type ShotData = Partial<Record<View, { w: number; h: number; src?: string; marks: { n: number; label?: string; box: number[]; tag: number[] }[] }>>;
 const SEEN: Record<View, string> = { p: "（スマートフォンの縦の画面）", l: "（スマートフォンの横の画面）", d: "（パソコンの画面）" };
 
 /** 本文の番号 */
@@ -19,12 +19,12 @@ export function Shot({ tool, id, data, cap, alt }: { tool: string; id: string; d
   return (
     <figure className={`shot ${views.map((v) => `has-${v}`).join(" ")}`}>
       {views.map((v) => {
-        const { w, h, marks } = data[v]!;
+        const { w, h, src, marks } = data[v]!;   // src は、中身が同じ別の図の写し（同じ絵を2度読ませないため。scripts/figures/same.mjs が付ける）
         return (
           <div key={v} className={`sh sh-${v}`} style={v === "d" && h / w > 0.7 ? { maxWidth: w } : undefined}>
             <figcaption className="sh-cap">{cap}<span className="sh-view">{SEEN[v]}</span></figcaption>
             <div className="sh-pic" role="img" aria-label={typeof alt === "string" ? alt : alt[v]} style={{ aspectRatio: `${w} / ${h}` }}>
-              <img src={`/about/${tool}/${id}-${v}.webp`} width={w} height={h} alt="" loading="lazy" decoding="async" />
+              <img src={`/about/${tool}/${src ?? `${id}-${v}`}.webp`} width={w} height={h} alt="" loading="lazy" decoding="async" />
               {marks.map((m) => <span key={`b${m.n}`} className="sh-box" aria-hidden="true" style={{ left: `${m.box[0]}%`, top: `${m.box[1]}%`, width: `${m.box[2]}%`, height: `${m.box[3]}%` }} />)}
               {marks.map((m) => <span key={m.n} className="sh-tag" aria-hidden="true" data-pic-n={m.n} style={{ left: `${m.tag[0]}%`, top: `${m.tag[1]}%` }}><b>{m.n}</b>{m.label && <span>{m.label}</span>}</span>)}
             </div>

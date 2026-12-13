@@ -13,6 +13,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { markSame } from "./same.mjs";
 import { spawnSync } from "node:child_process";
 import { VIEWS, open, close } from "./lib.mjs";
 
@@ -119,6 +120,6 @@ for (const [id, s] of Object.entries(shots)) {
     try { await take(id, s, view); } catch (e) { bad++; console.log(`NG ${tool}/${id}-${view}: ${String(e).split("\n").slice(0, 2).join(" ")}`); }
   }
 }
-if (!real) writeFileSync(DATA, JSON.stringify(data, null, 1) + "\n");
+if (!real) { writeFileSync(DATA, JSON.stringify(data, null, 1) + "\n"); markSame(tool); }
 await close();
 process.exit(bad ? 1 : 0);
