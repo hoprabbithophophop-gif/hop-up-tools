@@ -11,6 +11,9 @@ const { color: _c, ...backBase } = s.back;
 const back: CSSProperties = { ...backBase, padding: "11px 0", margin: "-11px 0 calc(1.5rem - 11px)" };
 const footLink: CSSProperties = { ...s.link, display: "inline-block", padding: "10px 0" };
 
+// 写しの中の動画の題名を、本物のまま出している道具（Hop 2026-12-14）。scripts/figures/lib.mjs の TITLED と同じ3つ
+const TITLED = new Set(["hi-tension", "hai-to-diamond", "arigato-beat"]);
+
 const SITE_TITLE = "hop-up-tools | ハロプロファン向けツール集";
 
 /** reload は、道具の画面へ移る時にページごと読み直すか（/youtube だけ。広告の読み込みを持ち込まないため。functions/_shared/stripAds.ts）。tool は状態表（src/data/play-count.json）の道具の名前。name は道具の名前、path は道具の住所。unofficial を false にすると、最後の非公式の一文と、公式サイトへのリンクを出さない（クロスワードのページだけ。一文を出さないのは Hop 決定 2026-10-03・docs/DESIGN.md、リンクを出さないのは CC の判断 2026-12-13・docs/decisions.md） */
@@ -91,7 +94,7 @@ export default function AboutPage({ tool, name, path, unofficial = true, reload 
       </p>
 
       <p style={{ ...s.note, color: SUB, marginTop: "2.5rem" }}>
-        このページの図は実際の画面の写しです。YouTube の動画の絵と題名、コメントや問題を投稿した人の名前などは、見本に差し替えています。
+        このページの図は実際の画面の写しです。YouTube の動画の絵{TITLED.has(tool) ? "" : "と題名"}、コメントや問題を投稿した人の名前などは、見本に差し替えています。
       </p>
       {unofficial && <p style={{ ...s.note, color: SUB, marginTop: "0.4rem" }}>
         非公式のファンツールです。株式会社アップフロントグループとは関係がありません。

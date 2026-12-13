@@ -3,12 +3,14 @@
 //   open(path, { view, real, storage, mock, embed, now })  本番の画面を開く
 //     view  p=縦のスマートフォン 375×812 / l=横のスマートフォン 812×375 / d=パソコン 1280×800
 //     real  true なら差し替えをしない（ずれを測る時だけ使う。写しは外に出さない）
-//     embed "real"=再生前の本物の YouTube の枠を出し、中の絵と題名だけ差し替える / "fake"=再生中や再生後の画面を出すための代わりの部品
+//     embed "real"=再生前の本物の YouTube の枠を出し、中の絵だけ差し替える（動画の題名は、1つの動画で遊ぶ道具 TITLED では本物のまま、ほかでは見本の字にする） / "fake"=再生中や再生後の画面を出すための代わりの部品
 //     mock  (url, json) => json  データベースの返事を書き換える（YouTube の題名・みんなが作った問題の名前を見本の字にする）。null を返すとそのまま
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 export const PROD = process.env.SHOT_BASE || "https://hop-up-tools.pages.dev";
+// 決まった動画で遊ぶ道具。写しでも動画の題名は本物のまま出す（Hop 2026-12-14「題名を戻して」）
+const TITLED = /^\/(hi-tension|hai-to-diamond|arigato-beat)(\/|$)/;
 export const VIEWS = { p: { width: 375, height: 812 }, l: { width: 812, height: 375 }, d: { width: 1280, height: 800 } };
 
 // スマートフォンの写しは iPhone と名乗って開く（動画の大きさや横向きの案内を、名乗りで変えている道具があるため）
@@ -126,7 +128,7 @@ export async function open(path, { view = "p", real = false, storage, mock, embe
   await page.goto(PROD + path, { waitUntil: "domcontentloaded" });
   await wait(page, settle);
   await page.evaluate(() => document.fonts.ready.then(() => 1));
-  if (embed === "real" && !real) await embedTitles(page);
+  if (embed === "real" && !real && !TITLED.test(path)) await embedTitles(page);
   return page;
 }
 

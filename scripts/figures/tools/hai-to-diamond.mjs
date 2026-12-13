@@ -1,7 +1,7 @@
 // 灰toダイヤモンドの説明のページの図の撮り方（形は ../capture.mjs の頭）
 // 横のスマートフォンでは、どの画面の代わりにも「縦画面にして」の案内だけが出るので、横の写しは案内の図（landscape）だけにある。
-// 流れるコメントの本文と書いた人、動画の題名は見本の字に替える。曲の終わりの見せ場（鏡が散る所）は写さない。
-import { wait, player, btn, embedTitles } from "../lib.mjs";
+// 流れるコメントの本文と書いた人は見本の字に替える。動画の題名は本物のまま（Hop 2026-12-14）。曲の終わりの見せ場（鏡が散る所）は写さない。
+import { wait, player, btn } from "../lib.mjs";
 
 const PATH = "/hai-to-diamond", BASE = "コメントの本文が、ここに入ります。";
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -16,21 +16,8 @@ const ready = async (open, o = {}) => {
   const page = await openAs(open, o);
   await page.getByText("動画の再生ボタンを押すと").first().waitFor({ timeout: 90000 });
   await wait(page, 4000);
-  if (o.embed !== "fake") await embedTitles(page);
   return page;
 };
-// 動画の下に出る題名は YouTube の物なので、同じ所で折り返す、同じ幅の見本の字にする
-const credit = (page) => page.evaluate(() => {
-  const e = document.querySelector("[data-testid=diamond-video-credit]");
-  if (!e) return;
-  const t = [...e.childNodes].at(-1), r = document.createRange(), h = e.offsetHeight;
-  r.selectNodeContents(t);
-  const say = "動画の題名がここに入ります。".repeat(5);
-  let at = 0;
-  // 1行の中では折り返さないように、字の間に見えない字（U+2060）を挟む
-  t.nodeValue = [...r.getClientRects()].map((b) => { const n = Math.max(2, Math.floor(b.width / 12)); at += n; return [...say.slice(at - n, at)].join("\u2060"); }).join(" ");
-  if (e.offsetHeight !== h) document.title = "題名の行数が変わった";
-});
 const until = (page, t) => page.waitForFunction((t) => window.__players.at(-1).t >= t, t, { timeout: 240000, polling: 100 });
 const tap = async (page, i) => { await page.locator("[data-diamond-page][data-front='1'] button").nth(i).click({ timeout: 3000 }).catch(() => {}); };
 // 再生中の画面を、秒 to まで進める。💎はときどき押す
@@ -44,7 +31,6 @@ const play = async (open, to, speed = 4, o = {}) => {
   await player(page, "run", 1);
   await until(page, to);
   await wait(page, 500);
-  await credit(page);
   return page;
 };
 // 字そのものの範囲を囲む（字の入れ物が画面いっぱいに広い時）
@@ -93,7 +79,7 @@ export const shots = {
       let best = 0, len = 0;
       for (let i = 0; i < await items.count(); i++) { const n = (await items.nth(i).innerText()).length; if (n > len) { len = n; best = i; } }
       await items.nth(best).dispatchEvent("click");
-      await wait(p); await credit(p);
+      await wait(p);
       return p;
     },
     marks: [{ n: 7, label: "元のコメントへ", at: (p) => p.getByText("YouTube で見る") }],

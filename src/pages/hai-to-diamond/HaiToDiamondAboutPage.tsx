@@ -6,7 +6,7 @@ import shots from "../../data/about-shots/hai-to-diamond.json";
 import { s } from "../news/style";
 
 // 灰toダイヤモンドの説明のページ（/hai-to-diamond/about）。
-// 広告が出るページなので、YouTube から取った動画の題名は書かない（HELLO! VIDEO の説明のページと同じ決まり）。
+// 本文には動画の題名を書かない。写しの中の題名は、本番の画面のまま出す（Hop 2026-12-14「題名を戻して」）。
 // 図は本番の画面の写し。撮り方は scripts/figures/tools/hai-to-diamond.mjs
 export default function HaiToDiamondAboutPage() {
   return (
