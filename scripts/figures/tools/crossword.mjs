@@ -1,7 +1,7 @@
 // クロスワードの説明のページの図の撮り方（形は ../capture.mjs の頭）
 // みんなが作った問題の題名・作った人の名前・カギ・答え・ランキングの名前・ヒントは写さず、ここにある見本に替える。
 // 始める・答え合わせ・ランキングに載せる などの受付（/api/…）には送らず、見本の返事を返す
-import { wait, btn, embedTitles } from "../lib.mjs";
+import { wait, btn, embedTitles, sideways } from "../lib.mjs";
 
 const ID = "mihon001"; // 見本の問題の番号（本物の棚には無い）
 const VIDEO = "acQZk0gb8SA"; // 作る画面の見本の行に最初から付いている動画
@@ -80,7 +80,9 @@ const press = async (c) => { const p = await solve(c); await p.locator("li", { h
 const sheet = async (c) => { const p = await make(c, true); await p.locator("[data-word-list] button", { hasText: "ゴリラ" }).first().click(); await wait(p, 5000); await embedTitles(p); await p.mouse.move(3, 300); return p; };
 const key = (p, s) => p.locator("button:visible", { hasText: new RegExp(`^${s}$`) });
 
+// 横のスマートフォンでは、どの画面の代わりにも案内だけが出るので、横の写しは案内の図（landscape）だけ撮る（一番下で、ほかの図から横を外す）
 export const shots = {
+  landscape: sideways("/crossword"),
   gallery: {
     open: async (c) => { const p = await list(c); if (c.view === "l") await scroll(p, 66); return p; },
     marks: [
@@ -199,3 +201,4 @@ export const shots = {
 };
 // 札を置く所を向きごとに変える時は side に { p, l, d } と書く。共通の道具は1つの向きに1つの side しか受け取らないので、向きごとの印に分ける
 for (const s of Object.values(shots)) s.marks = s.marks.flatMap((m) => (typeof m.side === "object" ? ["p", "l", "d"].map((v) => ({ ...m, side: m.side[v], views: [v] })) : [m]));
+for (const [id, s] of Object.entries(shots)) if (id !== "landscape") s.views = ["p", "d"];

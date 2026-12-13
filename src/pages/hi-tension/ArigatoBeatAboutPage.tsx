@@ -17,7 +17,7 @@ export default function ArigatoBeatAboutPage() {
 
       <h2 style={s.h2}>レベルを選ぶ</h2>
       <p style={s.p}>
-        最初の画面で<span style={together}><N n={1} />「レ</span>ベル1」か<span style={together}><N n={2} />「レ</span>ベル2」を押すと、動画が始まります。横向きのスマートフォンでは「レベル1」「レベル2」のボタンが画面の外に出るので、縦の画面で使います。パソコンでは、窓の幅を高さと同じくらいに狭めて使います。
+        最初の画面で<span style={together}><N n={1} />「レ</span>ベル1」か<span style={together}><N n={2} />「レ</span>ベル2」を押すと、動画が始まります。
       </p>
       <p style={s.p}>
         「レベル1」は「コールを見ながら」の練習です。コールの入れ方を教えるレクチャー動画が流れ、画面を流れるバーにコールの文字が出ます。
@@ -27,6 +27,10 @@ export default function ArigatoBeatAboutPage() {
       </p>
       <Shot tool="arigato-beat" id="level" data={shots["level"]} cap="最初の画面" alt="上に動画があり、その下に使い方の短い説明と、図の1の「レベル1 コールを見ながら」、図の2の「レベル2 答えなしで思い出す」のボタンが縦に並ぶ。" />
       <PlayCountHere tool="arigato-beat" ids={["play"]} lead="どちらのレベルの動画も、結果の画面の「もう一回」で始まる時を含めて、" more />
+      <p style={s.p}>
+        スマートフォンは縦の画面で使います。横にすると、縦に戻すよう案内が出ます。
+      </p>
+      <Shot tool="arigato-beat" id="landscape" data={shots.landscape} cap="スマートフォンを横にした時の画面" alt="道具の画面は消え、真ん中に「スマホを縦に持つと遊べます」の文字だけが出る。" />
 
       <h2 style={s.h2}>コールを押す</h2>
       <p style={s.p}>

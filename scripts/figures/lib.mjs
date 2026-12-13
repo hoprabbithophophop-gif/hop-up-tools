@@ -156,4 +156,10 @@ export const player = (page, what, v) => page.evaluate(([what, v]) => {
   if (what === "run") { clearInterval(window.__run); window.__run = setInterval(() => { if (q.s === 1) q.t += 0.05 * v; }, 50); }
   if (what === "stop") clearInterval(window.__run);
 }, [what, v]);
+/** スマートフォンを横にした時の案内（src/components/PortraitOnly.tsx）の図。番号は付けない */
+export const sideways = (path) => ({
+  views: ["l"],
+  open: async ({ open }) => { const p = await open(path, { embed: "fake", settle: 1500 }); await p.getByTestId("portrait-only").waitFor({ timeout: 30000 }); await wait(p, 500); return p; },
+  marks: [],
+});
 export const btn = (page, name) => page.locator("button:visible, a:visible", { hasText: name }).first();

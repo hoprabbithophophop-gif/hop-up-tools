@@ -11,13 +11,20 @@ const { color: _c, ...backBase } = s.back;
 const back: CSSProperties = { ...backBase, padding: "11px 0", margin: "-11px 0 calc(1.5rem - 11px)" };
 const footLink: CSSProperties = { ...s.link, display: "inline-block", padding: "10px 0" };
 
-// 写しの中の動画の題名を、本物のまま出している道具（Hop 2026-12-14）。scripts/figures/lib.mjs の TITLED と同じ3つ
-const TITLED = new Set(["hi-tension", "hai-to-diamond", "arigato-beat"]);
+// その道具の写しで、見本に差し替えてある物（Hop 2026-12-14「そうしてください」）。動画の題名は、決まった動画で遊ぶ3つ（scripts/figures/lib.mjs の TITLED）では本物のまま
+const SAMPLES: Record<string, string> = {
+  "hello-video": "YouTube の動画の絵・題名・チャプターの名前",
+  "the-ballad": "YouTube の動画の絵と題名",
+  "hi-tension": "YouTube の動画の絵",
+  "arigato-beat": "YouTube の動画の絵",
+  "hai-to-diamond": "YouTube の動画の絵と、コメントの本文や書いた人の名前",
+  crossword: "YouTube の動画の絵と題名、問題の中身、作った人の名前やランキングの名前",
+};
 
 const SITE_TITLE = "hop-up-tools | ハロプロファン向けツール集";
 
-/** reload は、道具の画面へ移る時にページごと読み直すか（/youtube だけ。広告の読み込みを持ち込まないため。functions/_shared/stripAds.ts）。tool は状態表（src/data/play-count.json）の道具の名前。name は道具の名前、path は道具の住所。unofficial を false にすると、最後の非公式の一文と、公式サイトへのリンクを出さない（クロスワードのページだけ。一文を出さないのは Hop 決定 2026-10-03・docs/DESIGN.md、リンクを出さないのは CC の判断 2026-12-13・docs/decisions.md） */
-export default function AboutPage({ tool, name, path, unofficial = true, reload = false, children }: { tool: string; name: string; path: string; unofficial?: boolean; reload?: boolean; children: ReactNode }) {
+/** reload は、道具の画面へ移る時にページごと読み直すか（/youtube だけ。広告の読み込みを持ち込まないため。functions/_shared/stripAds.ts）。tool は状態表（src/data/play-count.json）の道具の名前。name は道具の名前、path は道具の住所。justInCase は、ハロプロに限らない道具（クロスワード）だけに付ける。公式サイトへのリンクを出さず、最後の非公式の一文を「念の為書いておきますが」で始める（Hop 2026-12-14・docs/decisions.md） */
+export default function AboutPage({ tool, name, path, justInCase = false, reload = false, children }: { tool: string; name: string; path: string; justInCase?: boolean; reload?: boolean; children: ReactNode }) {
   const label = /[A-Za-z]$/.test(name) ? `${name} ` : name;
   useEffect(() => {
     document.title = `${label}について | hop-up-tools`;
@@ -87,18 +94,18 @@ export default function AboutPage({ tool, name, path, unofficial = true, reload 
       <ul style={{ listStyle: "disc", paddingLeft: "1.25rem", margin: "0 0 0.8rem" }}>
         <li><Link to={path} reloadDocument={reload} style={footLink}>{label}を開く</Link></li>
         <li><Link to="/" style={footLink}>hop-up-tools のトップ</Link></li>
-        {unofficial && <li><a href="https://www.helloproject.com/" target="_blank" rel="noopener noreferrer" style={footLink}>ハロー！プロジェクトの公式サイト</a></li>}
+        {!justInCase && <li><a href="https://www.helloproject.com/" target="_blank" rel="noopener noreferrer" style={footLink}>ハロー！プロジェクトの公式サイト</a></li>}
       </ul>
       <p style={s.p}>
         うまく動かない時の連絡や要望は、トップページの一番下の「お問い合わせ」から送れます。うまく動かない時は、使っている端末と起きた日時も書いてください。
       </p>
 
       <p style={{ ...s.note, color: SUB, marginTop: "2.5rem" }}>
-        このページの図は実際の画面の写しです。YouTube の動画の絵{TITLED.has(tool) ? "" : "と題名"}、コメントや問題を投稿した人の名前などは、見本に差し替えています。
+        このページの図は実際の画面の写しです。{SAMPLES[tool]}は、見本に差し替えています。
       </p>
-      {unofficial && <p style={{ ...s.note, color: SUB, marginTop: "0.4rem" }}>
-        非公式のファンツールです。株式会社アップフロントグループとは関係がありません。
-      </p>}
+      <p style={{ ...s.note, color: SUB, marginTop: "0.4rem" }}>
+        {justInCase && "念の為書いておきますが"}非公式のファンツールです。株式会社アップフロントグループとは関係がありません。
+      </p>
     </main></div>
   );
 }

@@ -1,5 +1,5 @@
 // ハイ！テンションの説明のページの図の撮り方（形は ../capture.mjs の頭）
-import { wait, btn, player } from "../lib.mjs";
+import { wait, btn, player, sideways } from "../lib.mjs";
 
 // 絵の中の場所（マス目のマスなど、部品になっていない所）を囲む時に使う
 const area = (f) => ({ first: () => ({ boundingBox: f }) });
@@ -140,6 +140,7 @@ export const shots = {
     open: ({ open }) => open("/hi-tension"),
     marks: [{ n: 17, label: "振り練習を開く", at: "[aria-label='上級編へ']" }],
   },
+  landscape: sideways("/hi-tension/practice"),
   practice: {
     views: ["p", "d"],
     open: ({ open }) => open("/hi-tension/practice"),
@@ -150,7 +151,7 @@ export const shots = {
       { n: 21, label: "指でなぞる所", side: "is", at: pad },
       { n: 22, label: "再生を遅くする", side: "ts", at: (p) => ["0.5x", "0.75x", "1x"].map((t) => p.getByRole("button", { name: t, exact: true })) },
       { n: 23, label: "曲の頭に戻る", side: "te", at: (p) => btn(p, "最初から") },
-      { n: 24, label: "ずれを直す", side: "r", at: (p) => [btn(p, "-50ms"), p.getByText("0ms", { exact: true })] },
+      { n: 24, label: "ずれを直す", side: "r", padR: 8, gap: 6, at: (p) => [btn(p, "-50ms"), p.getByText("0ms", { exact: true })] },
     ],
   },
   "practice-a": {

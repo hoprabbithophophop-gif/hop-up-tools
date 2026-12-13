@@ -64,11 +64,11 @@
  },
  "hi-tension": {
   "src/pages/hi-tension/ArigatoBeatCallPage.tsx": "b795bb3348f4",
-  "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "98b4ffe286e7",
+  "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "2cffc78152ab",
   "src/pages/hi-tension/ArigatoBeatTapPage.tsx": "786ae78f5f36",
   "src/pages/hi-tension/HiTensionAuthorPage.tsx": "671b56ee3b17",
   "src/pages/hi-tension/HiTensionPage.tsx": "681ce90a72a5",
-  "src/pages/hi-tension/HiTensionPracticePage.tsx": "8a12b224cd62",
+  "src/pages/hi-tension/HiTensionPracticePage.tsx": "98c88492302f",
   "src/pages/hi-tension/ReadyCheck.tsx": "a71a08074926",
   "src/pages/hi-tension/RoomMenu.tsx": "f36bbb95aa7c",
   "src/pages/hi-tension/WaitingRoom.tsx": "ec611731f030",
@@ -102,7 +102,7 @@
   "src/pages/hi-tension/useHiTensionRealtime.ts": "74f2ef750d26"
  },
  "arigato-beat": {
-  "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "98b4ffe286e7"
+  "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "2cffc78152ab"
  },
  "hai-to-diamond": {
   "src/pages/hai-to-diamond/DiamondCanvas.tsx": "05fe84d5a22c",
@@ -130,7 +130,7 @@
   "src/pages/hai-to-diamond/replay.ts": "ed51370e235a"
  },
  "crossword": {
-  "src/pages/crossword/CrosswordPage.tsx": "591d6e2097ab",
+  "src/pages/crossword/CrosswordPage.tsx": "9518ecf09983",
   "src/pages/crossword/GalleryPage.tsx": "a0f0164db130",
   "src/pages/crossword/HintsEditPage.tsx": "641c387b2776",
   "src/pages/crossword/MyPuzzlesPage.tsx": "12f1b8491594",

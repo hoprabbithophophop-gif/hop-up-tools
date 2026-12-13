@@ -87,6 +87,10 @@ export default function TheBalladAboutPage() {
         <li><N n={4} /><strong>Mine</strong> … 自分が行った公演で聴いた曲が並びます。全員で歌った曲は入りません。</li>
         <li><N n={5} /><strong>Omake</strong> … Summer COVERS などの映像と、クイズがあります。</li>
       </ul>
+      <p style={s.p}>
+        スマートフォンは縦の画面で使います。横にすると、縦に戻すよう案内が出ます。
+      </p>
+      <Shot tool="the-ballad" id="landscape" data={shots.landscape} cap="スマートフォンを横にした時の画面" alt="道具の画面は消え、真ん中に「スマホを縦に持つと使えます」の文字だけが出る。" />
 
       <h2 style={s.h2}>映像を見る</h2>
       <p style={s.p}>
@@ -98,11 +102,11 @@ export default function TheBalladAboutPage() {
       </p>
       <PlayCountHere tool="the-ballad" ids={["play"]} lead="どちらの映像も、" more />
       <p style={s.p}>
-        「聴き比べ」を押すと、ダイジェスト映像のある歌唱が並びます。「ハロ！ステ」の映像は入りません。<N n={10} />別の行を押すと、その公演の歌唱に切り替わります。横向きのスマートフォンでは一覧が画面の外に出るので、縦向きで使います。
+        「聴き比べ」を押すと、ダイジェスト映像のある歌唱が並びます。「ハロ！ステ」の映像は入りません。<N n={10} />別の行を押すと、その公演の歌唱に切り替わります。
       </p>
       <Shot tool="the-ballad" id="compare" data={shots["compare"]} cap="「聴き比べ」を押した後の画面" alt="上に映像、その下に再生中のメンバーの名前と公演の日がある。「タップで再生 / 切り替え」の下に歌唱の一覧が並び、一番上の行に「再生中」と出ている。その下の別の行が図の10で、押すと切り替わる。" />
       <p style={s.p}>
-        再生が始まった所が曲の頭とずれていた時は、映像の下の<span style={together}><N n={11} />「⚠</span> 再生がおかしい」から知らせてください。「聴き比べ」の画面では、一覧の下の「⚠ 再生がおかしい時はこちら」を押します。横向きのスマートフォンではどちらのボタンも画面の外に出るので、縦向きで押します。選んだ症状・書いた説明・動画の情報・ブラウザの種類が、名前なしでサーバーに送られます。詳しくは<Link to="/privacy" style={s.link}>プライバシーポリシー</Link>に書いています。
+        再生が始まった所が曲の頭とずれていた時は、映像の下の<span style={together}><N n={11} />「⚠</span> 再生がおかしい」から知らせてください。「聴き比べ」の画面では、一覧の下の「⚠ 再生がおかしい時はこちら」を押します。選んだ症状・書いた説明・動画の情報・ブラウザの種類が、名前なしでサーバーに送られます。詳しくは<Link to="/privacy" style={s.link}>プライバシーポリシー</Link>に書いています。
       </p>
       <Shot tool="the-ballad" id="report" data={shots["report"]} cap="「▶ 公式映像」を押した後の画面" alt="上にメンバーの名前・曲名・公演の日と会場、右上に閉じる×、その下に映像がある。映像の右下に、図の11の「再生がおかしい」のボタンがある。" />
 
@@ -123,7 +127,7 @@ export default function TheBalladAboutPage() {
       <p style={s.p}>
         「スタート」を押すと、ダイジェストに入っている{n.furusatoClips}公演分の映像から出題され、どの公演かを<N n={14} />3択で当てます。
       </p>
-      <Shot tool="the-ballad" id="quiz" data={shots["quiz"]} cap="「スタート」を押した後の画面" alt={{ p: quizAlt, l: "上に映像がある。映像の下を下へスクロールすると、図の14の答えの候補の公演が、日と会場付きで1つずつ出る。", d: quizAlt }} />
+      <Shot tool="the-ballad" id="quiz" data={shots["quiz"]} cap="「スタート」を押した後の画面" alt={{ p: quizAlt, d: quizAlt }} />
       <PlayCountHere tool="the-ballad" ids={["compare", "omake", "quiz"]} lead="「聴き比べ」・Omake の映像・クイズの映像も、" />
 
       <h2 style={s.h2}>数字で見る The Ballad</h2>

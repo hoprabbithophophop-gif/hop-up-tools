@@ -1,8 +1,8 @@
 // ありがとビートの説明のページの図の撮り方（形は ../capture.mjs の頭）
-// 横のスマートフォンは撮らない: 動画が画面の幅いっぱいに広がり、ボタンが画面の外に出て、スクロールでも届かない。
-// パソコンは 800×800 にする: 横長の窓では動画が大きくなって選択肢のボタンが画面の外に出る。本文の「窓の幅を高さと同じくらいに狭めて使います。」と同じ形。
+// 横のスマートフォンでは、どの画面の代わりにも「縦に持つと遊べます」の案内だけが出るので、横の写しは案内の図（landscape）だけにある。
+// パソコンは 800×800 にする: 横長の窓では動画が大きくなって選択肢のボタンが画面の外に出る。窓の幅を高さと同じくらいに狭めた形。
 import { readFileSync } from "node:fs";
-import { wait, btn, player } from "../lib.mjs";
+import { wait, btn, player, sideways } from "../lib.mjs";
 
 const size = { d: { width: 800, height: 800 } };
 const views = ["p", "d"];
@@ -67,6 +67,7 @@ const freeze = (page) => page.evaluate(() => { window.requestAnimationFrame = ()
 const both = (mark, p, d) => [{ ...mark, ...p, views: ["p"] }, { ...mark, ...d, views: ["d"] }];
 
 export const shots = {
+  landscape: sideways("/arigato-beat"),
   level: {
     views, size,
     open: ({ open }) => open("/arigato-beat"),

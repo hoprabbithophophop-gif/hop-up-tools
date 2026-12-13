@@ -1,6 +1,6 @@
 // The Balladデータベースの説明のページの図の撮り方（形は ../capture.mjs の頭）
 // 再生中の画面は embed: "fake"（代わりの部品）で出す。本物の動画は再生しない
-import { wait, btn } from "../lib.mjs";
+import { wait, btn, sideways } from "../lib.mjs";
 
 const PATH = "/the-ballad";
 /** 囲む物が画面の上から y の所に来るまで、ページを送る（指で送った時と同じ） */
@@ -20,7 +20,9 @@ const openQuiz = async (p) => { await tab(p, "Omake").click(); await wait(p, 600
 const quizRow = (p) => p.locator("main button", { hasText: "どの公演のふるさと" }).last();
 const choices = (p) => p.locator("button:visible", { hasText: /^\d+\/\d+\(/ });
 
+// 横のスマートフォンでは、どの画面の代わりにも案内だけが出るので、横の写しは案内の図（landscape）だけ撮る（一番下で、ほかの図から横を外す）
 export const shots = {
+  landscape: sideways("/the-ballad"),
   tabs: {
     open: async ({ open, view }) => { const p = await open(PATH); if (view === "l") await scrollTo(p, tab(p, "Songs"), 200); return p; },
     // 札を置く所は向きで変える（横とパソコンは左右と下が空いている。縦は検索の欄の下の端に掛ける）
@@ -71,3 +73,4 @@ export const shots = {
     marks: [{ n: 14, label: "公演を選ぶ", at: async (p, view) => (view === "l" ? choices(p).first() : choices(p).all()) }],
   },
 };
+for (const [id, s] of Object.entries(shots)) if (id !== "landscape") s.views = ["p", "d"];

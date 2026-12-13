@@ -6,7 +6,7 @@
 //   export const shots = { 図の名前: { views: ["p","l","d"], open: async (ctx) => page, marks: [{ n, label, at, side }], clip, masks } }
 //     open   ctx = { view, real, open(path, 選択) }。開いて、撮る状態まで動かした page を返す
 //     marks  n=本文の番号 / label=短い説明 / at=囲む物（CSS の選び方の文字列、または (page, view) => Locator や Locator の配列）
-//            side=札を置く所（ts t te bs b be r l、囲みの中は is ie ibs ibe i。省くと、画面の字を一番隠さない所を選ぶ） / views=その向きにだけ出す時 / pad=囲みの余白
+//            side=札を置く所（ts t te bs b be r l、囲みの中は is ie ibs ibe i。省くと、画面の字を一番隠さない所を選ぶ） / views=その向きにだけ出す時 / pad=囲みの余白 / padR=囲みの右だけの余白 / gap=囲みと札のすき間
 //     clip   (page, view) => [上, 下] か null（画面の一部だけ見せる時。左右は切らない）
 //     size   { d: { width: 1280, height: 900 } } のように、その向きの画面の大きさを変える時（800 では画面の外に出て見えない物がある時だけ）
 //     masks  (page, view) => Locator の配列。差し替えた字や動く物（ずれを測る時に、絵の比較から外す所）
@@ -65,7 +65,7 @@ const READ = () => {
 
 /** 札を置く所の候補。囲みの外の8か所と、中の5か所 */
 function places(b, w, h, V) {
-  const g = 2, mid = b.x + b.w / 2 - w / 2, right = b.x + b.w - w, up = b.y - h - g, down = b.y + b.h + g, half = b.y + b.h / 2 - h / 2;
+  const g = b.gap ?? 2, mid = b.x + b.w / 2 - w / 2, right = b.x + b.w - w, up = b.y - h - g, down = b.y + b.h + g, half = b.y + b.h / 2 - h / 2;
   return [["ts", b.x, up], ["t", mid, up], ["te", right, up], ["bs", b.x, down], ["b", mid, down], ["be", right, down], ["r", b.x + b.w + g, half], ["l", b.x - w - g, half],
     ["is", b.x + g, b.y + g], ["ie", right - g, b.y + g], ["ibs", b.x + g, b.y + b.h - h - g], ["ibe", right - g, b.y + b.h - h - g], ["i", mid, half]]
     .map(([side, x, y]) => ({ side, x: Math.min(Math.max(1, x), V.width - w - 1), y, w, h, off: y < 0 || y + h > V.H || (side === "r" && x + w > V.width) || (side === "l" && x < 0) }));
@@ -85,7 +85,7 @@ async function take(id, s, view) {
       if (!b) { console.log(`NG ${tool}/${id}-${view}: 番号${m.n}の囲む物が見つからない`); bad++; continue; }
       if (b.y - top > H - 4 || b.y + b.h - top < 4) { console.log(`NG ${tool}/${id}-${view}: 番号${m.n}の囲む物が写しの外にある（上から ${Math.round(b.y)}）`); bad++; continue; }
       const pad = m.pad ?? 3, x = Math.max(2, b.x - pad), y = Math.max(2, b.y - top - pad);
-      boxes.push({ ...m, x, y, w: Math.min(V.width - 2, b.x + b.w + pad) - x, h: Math.min(H - 2, b.y - top + b.h + pad) - y });
+      boxes.push({ ...m, x, y, w: Math.min(V.width - 2, b.x + b.w + (m.padR ?? pad)) - x, h: Math.min(H - 2, b.y - top + b.h + pad) - y });
     }
     const rects = (await page.evaluate(READ)).map((r) => ({ ...r, y: r.y - top }));
     const f = V.width * FONT[view], put = [], marks = [];

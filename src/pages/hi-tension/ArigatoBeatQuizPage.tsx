@@ -12,6 +12,7 @@
 //     「レクチャーで答えを見る」リンク（コールレクチャー動画の数小節前へ）。
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import YouTubePlayer, { type YouTubePlayerApi } from "./components/YouTubePlayer";
+import { SIDEWAYS_EVENT } from "../../components/PortraitOnly";
 import { ARIGATO_BEAT_CALLS, ARIGATO_BEAT_VIDEO, ARIGATO_BEAT_BPM, ARIGATO_BEAT_SECTIONS } from "./arigatoBeatCalls";
 import { accentColor, accentRgb } from "../../lib/accentColor";
 
@@ -166,6 +167,12 @@ export default function ArigatoBeatQuizPage() {
   }, [calls]);
 
   const playerRef = useRef<YouTubePlayerApi>(null);
+  // 横にされて画面が隠れた時は動画を止める（components/PortraitOnly.tsx）
+  useEffect(() => {
+    const pause = () => playerRef.current?.pause();
+    window.addEventListener(SIDEWAYS_EVENT, pause);
+    return () => window.removeEventListener(SIDEWAYS_EVENT, pause);
+  }, []);
   const loadedVideoRef = useRef(data.current.videoId); // 今プレイヤーに載ってる動画（レクチャー確認で切り替わる）
   const [phase, setPhase] = useState<"ready" | "playing" | "result">("ready");
   const [activeIdx, setActiveIdx] = useState(-1);

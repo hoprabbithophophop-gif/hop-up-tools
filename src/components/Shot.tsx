@@ -14,7 +14,7 @@ const SEEN: Record<View, string> = { p: "（スマートフォンの縦の画面
 export const N = ({ n }: { n: number }) => <><span className="fg-n" data-text-n={n}><span aria-hidden="true">{n}</span><span className="fg-sr">{`（図の${n}）`}</span></span><span aria-hidden="true">{"⁠"}</span></>;
 
 /** 図1枚。tool と id は写しの置き場（public/about/<tool>/<id>-<向き>.webp）。alt は読み上げ用の説明文（題のすぐ後に読まれるので、題と同じ言葉では始めない）。向きで並びが変わる時は、向きごとに渡す */
-export function Shot({ tool, id, data, cap, alt }: { tool: string; id: string; data: ShotData; cap: string; alt: string | Record<View, string> }) {
+export function Shot({ tool, id, data, cap, alt }: { tool: string; id: string; data: ShotData; cap: string; alt: string | Partial<Record<View, string>> }) {
   const views = (["p", "l", "d"] as const).filter((v) => data[v]);
   return (
     <figure className={`shot ${views.map((v) => `has-${v}`).join(" ")}`}>

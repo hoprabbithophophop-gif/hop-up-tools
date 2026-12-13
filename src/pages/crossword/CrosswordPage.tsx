@@ -7,6 +7,7 @@ import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from "re
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import ContactModal from "@/components/ContactModal";
+import { SIDEWAYS_EVENT } from "@/components/PortraitOnly";
 import { usePageReady } from "../../lib/pageReady";
 import { buildGrid } from "../../lib/crossword/engine";
 import type { PuzzleData, PlacedItem } from "../../lib/crossword/types";
@@ -1151,11 +1152,15 @@ export default function CrosswordPage({ trial }: { trial?: TrialPlay } = {}) {
       if (document.visibilityState === "hidden") pauseBoard({ beacon: true });
     };
     const onPageHide = () => pauseBoard({ beacon: true });
+    // スマートフォンを横にされて盤が隠れた時も止める（見えない間のタイムを数えない）
+    const onSideways = () => pauseBoard();
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", onPageHide);
+    window.addEventListener(SIDEWAYS_EVENT, onSideways);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener(SIDEWAYS_EVENT, onSideways);
     };
   }, [gamePhase, isCleared]); // eslint-disable-line react-hooks/exhaustive-deps
 
