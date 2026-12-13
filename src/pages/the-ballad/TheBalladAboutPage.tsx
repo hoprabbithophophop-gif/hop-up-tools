@@ -23,13 +23,7 @@ const isEnsemble = (member: string) => member.startsWith("全員");
 // "9/19(土)" → "9月19日"
 const jpDate = (d: string) => d.replace(/^(\d+)\/(\d+).*$/, "$1月$2日");
 
-function countBy<T>(items: T[], key: (item: T) => string): [string, number][] {
-  const m = new Map<string, number>();
-  for (const it of items) m.set(key(it), (m.get(key(it)) ?? 0) + 1);
-  return [...m.entries()].sort((a, b) => b[1] - a[1]);
-}
-
-// 数字の行。読み上げで「7項目の一覧」と伝わるよう ul/li にする。狭い幅で字を大きくした時は、数字を次の行へ落とす（横にはみ出さない）
+// 数字の行。読み上げで「6項目の一覧」と伝わるよう ul/li にする。狭い幅で字を大きくした時は、数字を次の行へ落とす（横にはみ出さない）
 const stat: React.CSSProperties = { display: "flex", flexWrap: "wrap", justifyContent: "space-between", columnGap: "1rem", padding: "0.4rem 0.6rem", marginBottom: "0.2rem", background: "#fff" };
 const statNum: React.CSSProperties = { fontWeight: 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
 
@@ -40,7 +34,6 @@ const quizAlt = "上に映像、その下に「Q 1 / 10」がある。その下�
 export default function TheBalladAboutPage() {
   const n = useMemo(() => {
     const solo = SETLIST.filter((e) => !isEnsemble(e.member));
-    const soloSongs = countBy(solo, (e) => `${e.songCore}\u0000${e.artist}`);
     return {
       shows: SHOWS.length,
       first: jpDate(SHOWS[0]?.date ?? ""),
@@ -50,19 +43,13 @@ export default function TheBalladAboutPage() {
       solo: solo.length,
       ensemble: SETLIST.length - solo.length,
       all: SETLIST.length,
-      soloSongCount: soloSongs.length,
+      soloSongCount: new Set(solo.map((e) => `${e.songCore}\u0000${e.artist}`)).size,
       soloSongsWithVideo: new Set(
         solo.filter((e) => findVideo(e.showNo, e.member, e.songCore) || haloVideos(e.member, e.songCore).length > 0).map((e) => `${e.songCore}\u0000${e.artist}`)
       ).size,
       soloMembers: new Set(solo.flatMap((e) => e.member.split(" × "))).size,
       artists: new Set(solo.map((e) => e.artist)).size,
       videos: new Set(VIDEO_LINKS.map((v) => v.videoId)).size,
-      // 昼と夜の2公演で1本の映像は、同じ所が2公演に付いているので、1か所と数える
-      scenes: new Set(VIDEO_LINKS.filter((v) => !isEnsemble(v.member)).map((v) => `${v.videoId}|${v.startSec}`)).size,
-      topSolo: soloSongs.slice(0, 5).map(([k, c]) => {
-        const [song, artist] = k.split("\u0000");
-        return { song, artist, count: c };
-      }),
       halo: (haloRaw as unknown[]).length,
       furusatoClips: (furusatoRaw as unknown[]).length,
       furusato: new Set(SETLIST.filter((e) => isEnsemble(e.member) && e.songCore === "ふるさと").map((e) => e.showNo)).size,
@@ -148,13 +135,6 @@ export default function TheBalladAboutPage() {
         <li style={stat}><span>歌われた曲（重複なし）</span><span style={statNum}>{n.soloSongCount}曲</span></li>
         <li style={stat}><span>原曲のアーティスト</span><span style={statNum}>{n.artists}組</span></li>
         <li style={stat}><span>歌われた回数（全公演の合計）</span><span style={statNum}>{n.solo}回</span></li>
-        <li style={stat}><span>ダイジェスト映像で見られる所</span><span style={statNum}>{n.scenes}か所</span></li>
-      </ul>
-      <p style={s.p}>歌われた回数が多かった5曲は次のとおりです。</p>
-      <ul style={{ paddingLeft: "1.25rem", margin: "0 0 0.8rem", listStyle: "disc" }}>
-        {n.topSolo.map((t) => (
-          <li key={t.song + t.artist}>{t.count}回　{t.song}（{t.artist}）</li>
-        ))}
       </ul>
 
       <h2 style={s.h2}>データの出どころ</h2>
