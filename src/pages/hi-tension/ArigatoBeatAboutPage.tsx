@@ -17,7 +17,7 @@ export default function ArigatoBeatAboutPage() {
 
       <h2 style={s.h2}>レベルを選ぶ</h2>
       <p style={s.p}>
-        最初の画面で<span style={together}><N n={1} />「レ</span>ベル1」か<span style={together}><N n={2} />「レ</span>ベル2」を押すと、動画が始まります。スマートフォンでは縦の画面で使います。パソコンでは、窓の幅を高さと同じくらいに狭めて使います。
+        最初の画面で<span style={together}><N n={1} />「レ</span>ベル1」か<span style={together}><N n={2} />「レ</span>ベル2」を押すと、動画が始まります。横向きのスマートフォンでは「レベル1」「レベル2」のボタンが画面の外に出るので、縦の画面で使います。パソコンでは、窓の幅を高さと同じくらいに狭めて使います。
       </p>
       <p style={s.p}>
         「レベル1」は「コールを見ながら」の練習です。コールの入れ方を教えるレクチャー動画が流れ、画面を流れるバーにコールの文字が出ます。

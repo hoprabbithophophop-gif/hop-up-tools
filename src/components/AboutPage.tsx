@@ -50,7 +50,7 @@ export default function AboutPage({ tool, name, path, unofficial = true, reload 
       i.addEventListener("load", go, { once: true, signal: gone.signal });
       i.addEventListener("error", go, { once: true, signal: gone.signal });
     };
-    const later = () => { clearTimeout(timer); timer = window.setTimeout(readNext, 3000); };
+    const later = () => { clearTimeout(timer); timer = window.setTimeout(readNext, 500); };
     const note = () => {
       if (window.matchMedia("print").matches) return;
       root.dataset.shot = portrait.matches ? "p" : low.matches ? "l" : "d";
@@ -91,7 +91,7 @@ export default function AboutPage({ tool, name, path, unofficial = true, reload 
       </p>
 
       <p style={{ ...s.note, color: SUB, marginTop: "2.5rem" }}>
-        このページの図は実際の画面の写しです。YouTube の動画の絵と題名、投稿した人の名前などは、見本に差し替えています。
+        このページの図は実際の画面の写しです。YouTube の動画の絵と題名、コメントや問題を投稿した人の名前などは、見本に差し替えています。
       </p>
       {unofficial && <p style={{ ...s.note, color: SUB, marginTop: "0.4rem" }}>
         非公式のファンツールです。株式会社アップフロントグループとは関係がありません。
