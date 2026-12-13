@@ -160,7 +160,7 @@ export const shots = {
     open: ({ open }) => open("/youtube?p=sample", { mock: sample(), embed: "fake", storage: { "hop-yt-queue": QUEUE } }),
     marks: [
       ...per(21, (p) => btn(p, "置き換えて再生"), { p: ["入れ替え", "is"], ld: ["今のキューと入れ替え", "r"] }),
-      ...per(22, (p) => btn(p, "あとで聴く"), { p: ["残す", "is"], ld: ["今のキューを残す", "r"] }),
+      ...per(22, (p) => btn(p, "あとで聴く"), { p: ["足す", "is"], ld: ["後ろに足す", "r"] }),
       ...per(23, (p) => btn(p, "キャンセル"), { p: ["何もしない", "bs"], ld: ["何もしない", "r"] }),
     ],
   },
@@ -179,7 +179,7 @@ export const shots = {
     },
     marks: [
       ...per(25, (p) => modal(p).locator("input"), { p: ["始まりを直す", "ie", (p) => modal(p).locator("input").locator("../..")], ld: ["始まりを直す", "l"] }),
-      ...per(26, (p) => btn(p, "URLをコピー"), { p: ["写し取る", "is"], ld: ["URL を写し取る", "r"] }),
+      ...per(26, (p) => btn(p, "URLをコピー"), { p: ["コピー", "is"], ld: ["コピーする", "r"] }),
       ...per(27, (p) => btn(p, "YouTubeで開く"), { p: ["途中から", "is"], ld: ["その時刻から開く", "r"] }),
       ...per(28, (p) => btn(p, "𝕏"), { p: ["X に投稿", "bs"], l: ["X に投稿", "l"], d: ["X に投稿", "r"] }),
     ],

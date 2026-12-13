@@ -79,7 +79,7 @@ export default function TheBalladAboutPage() {
 
       <h2 style={s.h2}>The Ballad とは</h2>
       <p style={s.p}>
-        このデータベースが扱う The Ballad は、2020年{n.first}から{n.last}まで開かれた秋の公演です。メンバーがほかのアーティストの曲を歌い継ぎ、出演メンバーと曲は公演によって違いました。
+        このデータベースが扱う The Ballad は、2020年{n.first}から{n.last}まで開かれた秋の公演です。メンバーがほかのアーティストの曲を歌い継ぎ、出演メンバーと曲は公演によって違いました。12月2日の日本武道館は、このデータベースに入れていません。
       </p>
       <p style={s.p}>
         同じ年の夏には「Hello! Project 2020 Summer COVERS 〜The Ballad〜」が開かれました。夏の公演は、このデータベースの公演の一覧には入っていませんが、歌唱の一部は、ハロプロの公式 YouTube チャンネル「ハロ！ステ」の映像で見られます。Summer COVERS で披露された曲の一部は、スタジオで録った映像をハロプロの公式 YouTube が公開していて、データベースの画面の上の Omake から見られます。
@@ -103,7 +103,7 @@ export default function TheBalladAboutPage() {
 
       <h2 style={s.h2}>映像を見る</h2>
       <p style={s.p}>
-        Songs で<N n={6} />曲を開くと、歌ったメンバーが並びます。ダイジェスト映像が2本以上ある曲には、<span style={together}><N n={7} />「聴</span>き比べ」のボタンも出ます。<N n={8} />メンバーの欄を開いて<span style={together}><N n={9} />「▶</span> 公式映像」を押すと、ダイジェスト映像を、その曲の箇所から再生できます。Members でメンバーと曲を開いた所にも、同じボタンが出ます。
+        Songs で<N n={6} />曲を開くと、歌ったメンバーが並びます。ダイジェスト映像が2本以上ある曲には、<span style={together}><N n={7} />「聴</span>き比べ」のボタンも出ます。<N n={8} />メンバーの欄を開いて<span style={together}><N n={9} />「▶</span> 公式映像」を押すと、ダイジェスト映像を、その曲の箇所から再生できます。Members・Shows・Mine で曲が出る所にも、映像があれば同じボタンが出ます。
       </p>
       <Shot tool="the-ballad" id="song" data={shots["song"]} cap="Songs で曲を開き、メンバーの欄も開いた画面" alt="図の6の曲の行の下に、図の7の「聴き比べ」のボタンと、図の8の歌ったメンバーの行がある。メンバーの行の下には公演の日と会場が並び、映像のある公演には図の9の「公式映像」のボタンが付いている。" />
       <p style={s.p}>
@@ -113,9 +113,9 @@ export default function TheBalladAboutPage() {
       <p style={s.p}>
         「聴き比べ」を押すと、ダイジェスト映像のある歌唱が並びます。「ハロ！ステ」の映像は入りません。<N n={10} />別の行を押すと、その公演の歌唱に切り替わります。横向きのスマートフォンでは一覧が画面の外に出るので、縦向きで使います。
       </p>
-      <Shot tool="the-ballad" id="compare" data={shots["compare"]} cap="「聴き比べ」を押した後の画面" alt="上に映像、その下に再生中のメンバーの名前と公演の日がある。「タップで再生 / 切り替え」の下に歌唱の一覧が並び、一番上の行に「再生中」と出ている。図の10は、その下の別の行。" />
+      <Shot tool="the-ballad" id="compare" data={shots["compare"]} cap="「聴き比べ」を押した後の画面" alt="上に映像、その下に再生中のメンバーの名前と公演の日がある。「タップで再生 / 切り替え」の下に歌唱の一覧が並び、一番上の行に「再生中」と出ている。その下の別の行が図の10で、押すと切り替わる。" />
       <p style={s.p}>
-        再生が始まった所が曲の頭とずれていた時は、映像の下の<span style={together}><N n={11} />「⚠</span> 再生がおかしい」から知らせてください。横向きのスマートフォンではこのボタンが画面の外に出るので、縦向きで押します。選んだ症状・書いた説明・動画の情報・ブラウザの種類が、名前なしでサーバーに送られます。詳しくは<Link to="/privacy" style={s.link}>プライバシーポリシー</Link>に書いています。
+        再生が始まった所が曲の頭とずれていた時は、映像の下の<span style={together}><N n={11} />「⚠</span> 再生がおかしい」から知らせてください。「聴き比べ」の画面では、一覧の下の「⚠ 再生がおかしい時はこちら」を押します。横向きのスマートフォンではどちらのボタンも画面の外に出るので、縦向きで押します。選んだ症状・書いた説明・動画の情報・ブラウザの種類が、名前なしでサーバーに送られます。詳しくは<Link to="/privacy" style={s.link}>プライバシーポリシー</Link>に書いています。
       </p>
       <Shot tool="the-ballad" id="report" data={shots["report"]} cap="「▶ 公式映像」を押した後の画面" alt="上にメンバーの名前・曲名・公演の日と会場、右上に閉じる×、その下に映像がある。映像の右下に、図の11の「再生がおかしい」のボタンがある。" />
 
@@ -136,7 +136,7 @@ export default function TheBalladAboutPage() {
       <p style={s.p}>
         「スタート」を押すと、ダイジェストに入っている{n.furusatoClips}公演分の映像から出題され、どの公演かを<N n={14} />3択で当てます。
       </p>
-      <Shot tool="the-ballad" id="quiz" data={shots["quiz"]} cap="「スタート」を押した後の画面" alt={{ p: quizAlt, l: "上に映像がある。映像の下を上へ送ると、図の14の答えの候補の公演が、日と会場付きで1つずつ出る。", d: quizAlt }} />
+      <Shot tool="the-ballad" id="quiz" data={shots["quiz"]} cap="「スタート」を押した後の画面" alt={{ p: quizAlt, l: "上に映像がある。映像の下を下へスクロールすると、図の14の答えの候補の公演が、日と会場付きで1つずつ出る。", d: quizAlt }} />
       <PlayCountHere tool="the-ballad" ids={["compare", "omake", "quiz"]} lead="「聴き比べ」・Omake の映像・クイズの映像も、" />
 
       <h2 style={s.h2}>数字で見る The Ballad</h2>

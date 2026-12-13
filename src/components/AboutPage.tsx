@@ -33,6 +33,32 @@ export default function AboutPage({ tool, name, path, unofficial = true, reload 
     signs.forEach((e) => window.addEventListener(e, stop, { once: true, passive: true }));
     return () => { stop(); signs.forEach((e) => window.removeEventListener(e, stop)); };
   }, []);
+  // 印刷のための用意。今出している写しの向きを覚え（shot.css の印刷の決まりで使う）、開き終わったら、まだ読んでいない写しも手の空いた時に読んでおく（印刷を始めてからでは間に合わず、白く抜けるため）
+  useEffect(() => {
+    const root = document.documentElement;
+    const portrait = window.matchMedia("screen and (orientation: portrait), screen and (max-width: 645px), screen and (min-height: 540.02px) and (max-width: 859px)"), low = window.matchMedia("screen and (max-height: 540px)");
+    let timer = 0;
+    const readAll = () => document.querySelectorAll<HTMLImageElement>(".sh-pic img").forEach((i) => { if (i.loading !== "eager" && i.offsetParent) i.loading = "eager"; });
+    const later = () => { clearTimeout(timer); timer = window.setTimeout(readAll, 3000); };
+    const note = () => {
+      if (window.matchMedia("print").matches) return;
+      root.dataset.shot = portrait.matches ? "p" : low.matches ? "l" : "d";
+      if (document.readyState === "complete") later();
+    };
+    note();
+    window.addEventListener("load", later);
+    window.addEventListener("beforeprint", readAll);
+    portrait.addEventListener("change", note);
+    low.addEventListener("change", note);
+    return () => {
+      clearTimeout(timer);
+      delete root.dataset.shot;
+      window.removeEventListener("load", later);
+      window.removeEventListener("beforeprint", readAll);
+      portrait.removeEventListener("change", note);
+      low.removeEventListener("change", note);
+    };
+  }, []);
   return (
     <div style={{ background: "#f8f9fa", minHeight: "100vh" }}><main style={{ ...s.wrap, overflowWrap: "anywhere" }}>
       <Link to={path} reloadDocument={reload} className="about-back" style={back}><span aria-hidden="true">← </span>{label}へ</Link>
@@ -52,7 +78,10 @@ export default function AboutPage({ tool, name, path, unofficial = true, reload 
         うまく動かない時の連絡や要望は、トップページの一番下の「お問い合わせ」から送れます。うまく動かない時は、使っている端末と起きた日時も書いてください。
       </p>
 
-      {unofficial && <p style={{ ...s.note, color: SUB, marginTop: "2.5rem" }}>
+      <p style={{ ...s.note, color: SUB, marginTop: "2.5rem" }}>
+        このページの図は実際の画面の写しです。YouTube の動画の絵と題名、投稿した人の名前などは、見本に差し替えています。
+      </p>
+      {unofficial && <p style={{ ...s.note, color: SUB, marginTop: "0.4rem" }}>
         非公式のファンツールです。株式会社アップフロントグループとは関係がありません。
       </p>}
     </main></div>

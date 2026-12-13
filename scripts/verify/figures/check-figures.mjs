@@ -2,7 +2,7 @@
 // 使い方: npm run verify:figures -- <住所> [画面写しの置き場]
 //  1. 図の番号と本文の番号が、過不足なく1つずつ対応している。番号は本文に出る順で、図との間に別の図が挟まらず、行の終わりに取り残されない
 //  2. 読み上げ用の説明文に、その図の番号が全部出てくる。名前の無い図が無い
-//  3. 幅 320・375・横向きのスマートフォン・1280 と、文字2倍で、札が写しからはみ出さない・札どうしが重ならない・ほかの番号の囲みを隠さない・字が小さすぎない。ページが横に動かない
+//  3. 幅 320・375・横向きのスマートフォン2種・小さい窓2種・1280 と、文字2倍で、札が写しからはみ出さない・札どうしが重ならない・ほかの番号の囲みを隠さない・字が小さすぎない。ページが横に動かない
 //  4. 写しが1つの図に1枚だけ、つぶれずに出ている（縦横の割合が元の絵と同じ）
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
@@ -12,7 +12,7 @@ const [BASE, OUT] = process.argv.slice(2).map((s) => s?.replace(/\/$/, ""));
 if (!BASE) { console.error("住所を渡してください"); process.exit(2); }
 if (OUT) mkdirSync(OUT, { recursive: true });
 const PAGES = process.env.ONLY ? process.env.ONLY.split(",") : ["youtube", "the-ballad", "hi-tension", "arigato-beat", "hai-to-diamond", "crossword"];
-const SIZES = [[320, 700], [375, 812], [812, 375], [1280, 900]];
+const SIZES = [[320, 700], [375, 812], [568, 320], [812, 375], [700, 560], [800, 600], [1280, 900]];
 const MIN_PX = 10;
 const b = await chromium.launch();
 let bad = 0;

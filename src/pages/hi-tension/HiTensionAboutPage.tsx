@@ -1,16 +1,18 @@
+import { Link } from "react-router-dom";
 import AboutPage from "../../components/AboutPage";
 import { PlayCountHere } from "../../components/PlayCount";
 import { N, Shot } from "../../components/Shot";
 import shots from "../../data/about-shots/hi-tension.json";
 import { s } from "../news/style";
 
-// 設定の板は、縦の画面では1枚、パソコンでは2枚、横の画面では1段ずつ5枚に分かれる。出す条件は components/shot.css と同じ
+// 設定の写しは、縦の画面では1枚、パソコンでは2枚、横の画面では1段ずつ5枚に分かれる。出す条件は components/shot.css と同じ
 const ONLY = `.hi-only-p, .hi-only-l, .hi-only-d { display: none; }
-@media (orientation: portrait) { .hi-only-p { display: block; } }
-@media (orientation: landscape) and (max-height: 540px) { .hi-only-l { display: block; } }
-@media (orientation: landscape) and (min-height: 540.02px) { .hi-only-d { display: block; } }`;
+@media screen and (orientation: portrait), screen and (max-width: 645px), screen and (min-height: 540.02px) and (max-width: 859px) { .hi-only-p { display: block; } }
+@media screen and (orientation: landscape) and (max-height: 540px) and (min-width: 645.02px) { .hi-only-l { display: block; } }
+@media screen and (orientation: landscape) and (min-height: 540.02px) and (min-width: 859.02px) { .hi-only-d { display: block; } }
+@media print { [data-shot="p"] .hi-only-p, [data-shot="l"] .hi-only-l, [data-shot="d"] .hi-only-d { display: block; } }`;
 const Set = ({ id, alt }: { id: "settings-p" | "settings-d1" | "settings-d2" | "settings-l1" | "settings-l2" | "settings-l3" | "settings-l4" | "settings-l5"; alt: string }) => (
-  <div className={`hi-only-${id[9]}`}><Shot tool="hi-tension" id={id} data={shots[id]} cap="歯車のマークを押すと開く設定" alt={alt} /></div>
+  <div className={`hi-only-${id[9]}`}><Shot tool="hi-tension" id={id} data={shots[id]} cap={/-(d2|l[2-5])$/.test(id) ? "設定を下へスクロールした画面" : "歯車のマークを押すと開く設定"} alt={alt} /></div>
 );
 
 // ハイ！テンションの説明のページ（/hi-tension/about）。画面に入口の無い部屋（?s=room）と開発用の画面は書かない。
@@ -54,33 +56,33 @@ export default function HiTensionAboutPage() {
         l: "右上の隅に図の6の歯車のマークがある。",
         d: "右上の隅に図の6の歯車のマークがある。",
       }} />
-      <Set id="settings-p" alt="動画の下に板が開く。上から、図の7の「映像」、図の8の「かるくする」、図の9の「群衆の✋」、図の10の「盛り上がりタイムライン」、図の11の「動き」の順に並ぶ。" />
-      <Set id="settings-d1" alt="動画の下に板が開く。上から、図の7の「映像」にLIVE映像・MV・Stage Practice、その下に図の8の「かるくする」と「標準」のボタンが並ぶ。" />
-      <Set id="settings-l1" alt="動画の下に板が開く。図の7の「映像」に、LIVE映像・MV・Stage Practiceのボタンが並ぶ。" />
+      <Set id="settings-p" alt="動画の下に設定が開く。上から、図の7の「映像」、図の8の「かるくする」、図の9の「群衆の✋」、図の10の「盛り上がりタイムライン」、図の11の「動き」の順に並ぶ。" />
+      <Set id="settings-d1" alt="動画の下に設定が開く。上から、図の7の「映像」にLIVE映像・MV・Stage Practice、その下に図の8の「かるくする」と「標準」のボタンが並ぶ。" />
+      <Set id="settings-l1" alt="動画の下に設定が開く。図の7の「映像」に、LIVE映像・MV・Stage Practiceのボタンが並ぶ。" />
       <p style={s.p}>
         <N n={7} />「映像」では「LIVE映像」「MV」と、練習の映像の「Stage Practice」の3本を切り替えられます。みんなの手の記録は、映像ごとに分かれています。
       </p>
-      <Set id="settings-l2" alt="板の中を上に送った所。図の8の「かるくする」と「標準」のボタンが並ぶ。" />
+      <Set id="settings-l2" alt="設定を下へスクロールすると、図の8の「かるくする」と「標準」のボタンが並ぶ。" />
       <p style={s.p}>
         動作が重い時は<N n={8} />「かるくする」を押します。その下の3つの設定が、まとめて「控えめ」「非表示」「減らす」に変わります。「標準」を押すと、3つとも元に戻ります。
       </p>
-      <Set id="settings-d2" alt="板の中を上に送った所。上から、図の9の「群衆の✋」、図の10の「盛り上がりタイムライン」、図の11の「動き」の順に並ぶ。" />
-      <Set id="settings-l3" alt="板の中をさらに上に送った所。図の9の「群衆の✋」に、満員・控えめ・自分だけのボタンが並ぶ。" />
+      <Set id="settings-d2" alt="設定を下へスクロールすると、上から、図の9の「群衆の✋」、図の10の「盛り上がりタイムライン」、図の11の「動き」の順に並ぶ。" />
+      <Set id="settings-l3" alt="設定をさらに下へスクロールすると出る所で、図の9の「群衆の✋」に、満員・控えめ・自分だけのボタンが並ぶ。" />
       <p style={s.p}>
         <N n={9} />「群衆の✋」では、ほかの人の手の量を「満員」「控えめ」「自分だけ」から選べます。
       </p>
-      <Set id="settings-l4" alt="板の中をさらに上に送った所。図の10の「盛り上がりタイムライン」に、表示・非表示のボタンが並ぶ。" />
+      <Set id="settings-l4" alt="設定をさらに下へスクロールすると出る所で、図の10の「盛り上がりタイムライン」に、表示・非表示のボタンが並ぶ。" />
       <p style={s.p}>
         <N n={10} />「盛り上がりタイムライン」を「非表示」にすると、再生中の動画の下のグラフと、曲が終わった後の「みんなの盛り上がり」のグラフが出なくなります。
       </p>
-      <Set id="settings-l5" alt="板の中をさらに上に送った所。図の11の「動き」に、通常・減らすのボタンが並ぶ。" />
+      <Set id="settings-l5" alt="設定をさらに下へスクロールすると出る所で、図の11の「動き」に、通常・減らすのボタンが並ぶ。" />
       <p style={s.p}>
         <N n={11} />「動き」を「減らす」にすると、手は跳ねずにその場に出て消えます。後ろの照明の明るさも変わらなくなり、最初の画面の「動画再生でスタート」の点滅も止まります。
       </p>
 
       <h2 style={s.h2}>曲が終わった後</h2>
       <p style={s.p}>
-        最後まで再生すると、自分が挙げた数の<N n={12} />「あなたのハイ！」と、<N n={13} />「歴代累計」が出ます。「歴代累計」は、その映像の普段の回でこれまでに挙がった手の数に、今回の分を足した数です。
+        最後まで再生すると、自分が挙げた数の<N n={12} />「あなたのハイ！」と、<N n={13} />「歴代累計」が出ます。「歴代累計」は、その映像でこれまでに挙がった手の数に、今回の分を足した数です。メンバーの誕生日などに開くスペシャル回の手は入りません。
       </p>
       <Shot tool="hi-tension" id="end" data={shots.end} cap="曲が終わった後" alt={{
         p: "上から、動画、図の12の「あなたのハイ！」の数、図の13の「歴代累計」の数、図の14の「みんなの盛り上がり」のグラフ、図の15の「リズム」の欄、「最初に戻る」、図の16の「𝕏 でシェアする」の順に並ぶ。",
@@ -128,12 +130,12 @@ export default function HiTensionAboutPage() {
         メンバーの誕生日に合わせて、スペシャル回を開くことがあります。当日は、ページを開くと初めからスペシャル回になります。設定の一番下の手のマーク（✋）を押すと、普段の回に戻れます。当日を過ぎた後も参加できる回には、設定の一番下に並ぶ絵文字から入れます。
       </p>
       <p style={s.p}>
-        スペシャル回では色がその回の主役のメンバーカラーに決まり、手の記録も普段とは分けて集めます。終わった後の「歴代累計」は出ません。
+        スペシャル回では映像を選べません。色もその回の主役のメンバーカラーに決まり、手の記録も普段とは分けて集めます。終わった後の「歴代累計」は出ません。
       </p>
 
       <h2 style={s.h2}>記録とログイン</h2>
       <p style={s.p}>
-        ログインは要りません。曲が終わると、手を挙げた時刻・選んだ色のメンバー・映像・スペシャル回かどうかを、個人と結びつかない識別番号と一緒にサーバーへ送ります。「中断して戻る」で途中でやめた回と、一度も押さなかった回は送りません。
+        ログインは要りません。曲が終わると、手を挙げた時刻・選んだ色のメンバー・映像・スペシャル回かどうかを、個人と結びつかない識別番号と一緒にサーバーへ送ります。「中断して戻る」で途中でやめた回と、一度も押さなかった回は送りません。詳しくは<Link to="/privacy" style={s.link}>プライバシーポリシー</Link>に書いています。
       </p>
       <p style={s.p}>
         選んだ色・識別番号と、映像を除く設定は、使っている端末の中に残ります。振り練習の結果はサーバーへ送らず、端末にも残しません。「タイミング微調整」で直した値だけが、端末の中に残ります。

@@ -84,7 +84,7 @@ export const shots = {
   gallery: {
     open: async (c) => { const p = await list(c); if (c.view === "l") await scroll(p, 66); return p; },
     marks: [
-      { n: 1, label: "順番", at: "select[aria-label='並び替え']", side: "l", views: ["p"] },
+      { n: 1, label: "並び順", at: "select[aria-label='並び替え']", side: "l", views: ["p"] },
       { n: 1, label: "並び順", at: "select[aria-label='並び替え']", side: "te", views: ["l", "d"] },
       { n: 2, label: "作った人で探す", at: "input[aria-label='作った人の名前で検索']", side: "ts" },
       { n: 3, label: "グループ", at: (p) => p.locator("label select"), side: { p: "r", l: "bs", d: "bs" } },
@@ -122,7 +122,7 @@ export const shots = {
       const p = await solve(c, { [`crossword_progress_${ID}`]: { userAnswers: answers, elapsedSeconds: 80, reveals: 0, savedAt: Date.now(), play: { token: "00000000-0000-4000-8000-000000000001", localStart: Date.now() - 80000 } } });
       await p.locator("li", { hasText: WORDS[9][4] }).click(); await wait(p, 1200);
       await key(p, "テ").click();
-      await p.getByText("載せない").waitFor({ timeout: 20000 }); await wait(p, 1500);
+      await p.getByText("載せない").waitFor({ timeout: 20000 }); await p.getByText("読み込み中…").waitFor({ state: "detached", timeout: 20000 }); await wait(p, 1500);
       return p;
     },
     marks: [

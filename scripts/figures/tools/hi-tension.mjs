@@ -145,7 +145,7 @@ export const shots = {
     open: ({ open }) => open("/hi-tension/practice"),
     marks: [
       { n: 18, label: "動画を切り替える", at: (p) => ["LIVE映像", "MV", "Stage Practice"].map((t) => btn(p, t)) },
-      { n: 19, label: "押すと始まる", at: (p) => p.getByText("▶ 練習スタート") },
+      { n: 19, label: "押すと始まる", side: "l", at: (p) => p.getByText("▶ 練習スタート") },
       { n: 20, label: "動きの順番", at: numbers },
       { n: 21, label: "指でなぞる所", side: "is", at: pad },
       { n: 22, label: "再生を遅くする", side: "ts", at: (p) => ["0.5x", "0.75x", "1x"].map((t) => p.getByRole("button", { name: t, exact: true })) },

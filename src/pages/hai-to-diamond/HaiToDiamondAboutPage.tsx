@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import AboutPage from "../../components/AboutPage";
 import { PlayCountHere } from "../../components/PlayCount";
 import { N, Shot } from "../../components/Shot";
@@ -23,7 +24,7 @@ export default function HaiToDiamondAboutPage() {
       <p style={s.p}>
         <N n={2} />💎を押すと、その色の💎が1つ飛びます。<N n={3} />左右に動かすとほかの色が出てきて、色は曲の途中で何度でも替えられます。動画の上の<N n={4} />「あなたの💎」は、その回に飛ばした数です。一時停止している間は、押しても飛びません。
       </p>
-      <Shot tool="hai-to-diamond" id="play" data={shots.play} cap="再生中の画面" alt="一番上に、図の4の「あなたの💎」の数がある。その下に動画があり、動画の裏にミラーボールが見えている。画面の一番下に色ちがいの💎が横に並ぶ。図の2は選んでいる色の💎、図の3は左右に動かせる💎の並び。" />
+      <Shot tool="hai-to-diamond" id="play" data={shots.play} cap="再生中の画面" alt="一番上に、図の4の「あなたの💎」の数がある。その下に動画があり、動画の裏にミラーボールが見えている。画面の一番下に色ちがいの💎が横に並ぶ。図の2は選んでいる色の💎、図の3は左右に動かせる💎の並びを指す。" />
       <p style={s.p}>
         スマートフォンでは縦の画面で使います。横にすると動画が止まり、<N n={5} />縦に戻すよう案内が出ます。
       </p>
@@ -70,11 +71,11 @@ export default function HaiToDiamondAboutPage() {
       <p style={s.p}>
         設定の下の方に、<N n={17} />「色の並び」があります。💎の並べ方の設定です。「ユニットごと」では、💎が4つの列に分かれ、見えている列のどの色もすぐ押せます。「一列」では全部の色が1列につながり、真ん中に来た💎を押すと飛びます。
       </p>
-      <Shot tool="hai-to-diamond" id="settings-color" data={shots["settings-color"]} cap="設定を下へ送った画面" alt="設定の一番下のほうに、図の17の「色の並び」のユニットごと・一列と、「閉じる」「お問い合わせ」がある。" />
+      <Shot tool="hai-to-diamond" id="settings-color" data={shots["settings-color"]} cap="設定を下へスクロールした画面" alt="設定の一番下のほうに、図の17の「色の並び」のユニットごと・一列と、「閉じる」「お問い合わせ」がある。" />
 
       <h2 style={s.h2}>記録とログイン</h2>
       <p style={s.p}>
-        ログインは要りません。曲が終わると、💎を押した時刻・色のメンバー・動画を、個人と結びつかない識別番号と一緒にサーバーへ送って保存します。途中でやめた回と、一度も押さなかった回は送りません。
+        ログインは要りません。曲が終わると、💎を押した時刻・色のメンバー・動画を、個人と結びつかない識別番号と一緒にサーバーへ送って保存します。途中でやめた回と、一度も押さなかった回は送りません。詳しくは<Link to="/privacy" style={s.link}>プライバシーポリシー</Link>に書いています。
       </p>
       <p style={s.p}>
         最後に使った色・設定・識別番号は、使っている端末の中に残ります。
