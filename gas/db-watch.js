@@ -32,8 +32,22 @@ var DBWATCH_STATE_PROP = 'DBWATCH_STATE';
 var DBWATCH_RESTART_COOLDOWN_MS = 30 * 60 * 1000;
 var DBWATCH_RETRY_WAIT_MS = 30 * 1000;
 
-/** エントリポイント（10分ごとのトリガー） */
+/** エントリポイント（10分ごとのトリガー）。見張りを終えてから、計器（db-gauge.js）を1行残す。計器が倒れても見張りには響かせない */
 function DBWATCHmain() {
+  var probe = null;
+  try {
+    probe = dbwatchRun_();
+  } finally {
+    try {
+      dbGaugeRecord_(probe);
+    } catch (e) {
+      Logger.log('[DBGAUGE] 書けなかった: ' + String(e && e.message || e).slice(0, 200));
+    }
+  }
+}
+
+/** 見張りの本体。問い合わせの結果を返す */
+function dbwatchRun_() {
   var props = PropertiesService.getScriptProperties();
   var supabaseUrl = props.getProperty('SUPABASE_URL');
   var supabaseKey = props.getProperty('SUPABASE_SERVICE_KEY');
@@ -61,7 +75,7 @@ function DBWATCHmain() {
       dbwatchWriteState_(props, state);
     }
     Logger.log('[DBWATCH] ok ' + probe.ms + 'ms');
-    return;
+    return probe;
   }
 
   // 2回とも返らない＝止まっている
@@ -88,6 +102,7 @@ function DBWATCHmain() {
       (action.restarted ? '' : '手で直すなら: Supabase 管理画面 → 左下の歯車（Project Settings）→ General → Restart project\n'));
   }
   Logger.log('[DBWATCH] down: ' + probe.detail + ' / ' + action.detail);
+  return probe;
 }
 
 /** 棚へ軽い問い合わせ（読むだけ。書かない）。ok と所要時間と失敗の中身を返す */
