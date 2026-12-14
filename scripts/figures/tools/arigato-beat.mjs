@@ -1,10 +1,9 @@
 // ありがとビートの説明のページの図の撮り方（形は ../capture.mjs の頭）
 // 横のスマートフォンでは、どの画面の代わりにも「縦に持つと遊べます」の案内だけが出るので、横の写しは案内の図（landscape）だけにある。
-// パソコンは 800×800 にする: 横長の窓では動画が大きくなって選択肢のボタンが画面の外に出る。窓の幅を高さと同じくらいに狭めた形。
+// パソコンは、スマートフォンと同じ縦の画面が真ん中に出る（2026-12-14 Hop 決定）。
 import { readFileSync } from "node:fs";
 import { wait, btn, player, sideways } from "../lib.mjs";
 
-const size = { d: { width: 800, height: 800 } };
 const views = ["p", "d"];
 
 // 正しいコールと時刻（画面のプログラムが持っているデータ）。かっこの付いた物は押さない
@@ -69,7 +68,7 @@ const both = (mark, p, d) => [{ ...mark, ...p, views: ["p"] }, { ...mark, ...d, 
 export const shots = {
   landscape: sideways("/arigato-beat", 3, "動画も止まる"),
   level: {
-    views, size,
+    views,
     open: ({ open }) => open("/arigato-beat"),
     marks: [
       ...both({ n: 1, label: "レクチャー動画で練習", at: (p) => btn(p, "レベル1") }, { side: "ibe" }, { side: "r" }),
@@ -77,7 +76,7 @@ export const shots = {
     ],
   },
   play: {
-    views, size,
+    views,
     open: async ({ open }) => {
       const page = await open("/arigato-beat", { embed: "fake" });
       await begin(page, 2);
@@ -96,7 +95,7 @@ export const shots = {
     ],
   },
   result: {
-    views, size, open: played,
+    views, open: played,
     marks: [
       { n: 8, label: "合った数", at: (p) => p.getByText("正解タイミング").locator("..") },
       ...both({ n: 9, label: "曲の場面", at: (p) => p.getByText(/^イントロ（/) }, { side: "ie" }, {}),
@@ -104,7 +103,7 @@ export const shots = {
     ],
   },
   "result-end": {
-    views, size,
+    views,
     open: async (c) => { const page = await played(c); await scroller(page).evaluate((e) => e.scrollTo(0, e.scrollHeight)); await wait(page, 400); return page; },
     marks: [
       ...both({ n: 11, at: (p) => btn(p, "もう一回") }, { label: "頭から", side: "r" }, { label: "最初からやり直す", side: "r" }),
@@ -112,7 +111,7 @@ export const shots = {
     ],
   },
   review: {
-    views, size,
+    views,
     open: async (c) => {
       const page = await played(c);
       await btn(page, "見返す").click();

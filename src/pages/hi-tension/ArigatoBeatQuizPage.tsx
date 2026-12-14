@@ -424,7 +424,9 @@ export default function ArigatoBeatQuizPage() {
   const verdictColor: Record<Verdict, string> = { perfect: "#36d399", good: "#7cc4ff", wrong: "#ff6b8a", notap: "#888" };
 
   return (
-    <div style={{ height: "100dvh", overflow: "hidden", background: ARENA_BG, color: "#eef1f5", display: "flex", flexDirection: "column", fontFamily: "Inter, system-ui, sans-serif", padding: "10px 14px", boxSizing: "border-box" }}>
+    <div className="ab-col" style={{ height: "100dvh", overflow: "hidden", background: ARENA_BG, color: "#eef1f5", display: "flex", flexDirection: "column", fontFamily: "Inter, system-ui, sans-serif", padding: "10px 14px", boxSizing: "border-box" }}>
+      {/* 横長の窓では、横用の並びを作らず、スマートフォンと同じ縦の画面を真ん中に出す（推し転と同じ480px。低い窓では下へ送れる。2026-12-14 Hop 決定） */}
+      <style>{`@media (orientation: landscape) { .ab-col { max-width: 480px; min-height: 502px; margin: 0 auto; } .ab-ready { justify-content: safe center !important; } .ab-col::before { content: ""; position: fixed; inset: 0; z-index: -1; background: #07080c; } }`}</style>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "0 0 auto" }}>
         <h1 style={{ fontSize: 15, fontWeight: 800, margin: 0 }}>コール練習クイズ</h1>
         {phase === "playing" && <button style={{ ...btn, marginLeft: "auto", padding: "5px 12px", fontSize: 12 }} onClick={stop}>やめる</button>}
@@ -458,7 +460,7 @@ export default function ArigatoBeatQuizPage() {
 
       {/* ===== ready（レベル選択）===== */}
       {phase === "ready" && (
-        <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, textAlign: "center", padding: "8px 0" }}>
+        <div className="ab-ready" style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, textAlign: "center", padding: "8px 0" }}>
           <p style={{ fontSize: 14, color: "#cbd2dc", maxWidth: 360, lineHeight: 1.8, margin: 0 }}>
             正しいコールを正しいタイミングでタップ！<br />
             バーよりも、コールの頭の一文字目にタイミングを合わせてみよう！<br />
