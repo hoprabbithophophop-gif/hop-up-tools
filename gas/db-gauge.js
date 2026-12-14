@@ -8,15 +8,17 @@
  * 読めなかった回も、HTTP の番号だけの行を必ず書く（行が無い＝見張りそのものが動いていない、と分けるため）。
  * 返事の本文と鍵は、ログにもシートにも書かない。
  *
- * 使うスクリプトプロパティ（全部既存）: SUPABASE_URL / SUPABASE_SERVICE_KEY / SUPABASE_ACCESS_TOKEN / SHEET_ID
+ * 使うスクリプトプロパティ: SUPABASE_URL / SUPABASE_SERVICE_KEY / SUPABASE_ACCESS_TOKEN / SHEET_ID（既存）と DBGAUGE_FAILS（この台本が自分で書く）
  *
  * 罠:
  * - 指標の pswpin・pswpout とディスクの量は、機械が起きてからの累計。10分の量は前の行との引き算で出す。再起動で 0 に戻る
  * - pswpin・pswpout の単位はバイトでなくページ（1ページ 4096 バイトとして計算）
  * - 新しい種類の GAS の部品を足すと権限の承認が要り、承認まで全部のトリガーが止まる。ここでは既に使っている部品だけを使う
  *   （部品の名前は注釈にも書かない。注釈の中の物も権限を求めることがある、と公式の説明にあるため）
- * - トリガーの持ち時間は、同じ台本の全部の仕事で1日90分。通信は待ち時間を決めないと6分待つので、必ず timeoutSeconds を付ける。
+ * - トリガーの持ち時間は、同じ Google アカウントの全部の台本を合わせて1日90分。通信は待ち時間を決めないと6分待つので、計器の通信には timeoutSeconds を付ける。
  *   続けて届かない時は1時間に1回、権限が無いと断られた時は、計器は1時間に1回、アクセスの記録は1日に1回だけ試す
+ * - 2026-12-14 の最初の回で、計器は無料枠のまま読めた。アクセスの記録は 403（合言葉に読む権限が無い）。
+ *   代わりに、計器の中にある「データの窓口が通行証を確かめた回数」の累計の差を、窓口に来た回数として使う
  * - 計器の口は、公式の料金表では無料枠に「含まれない」とある（公式のブログでは「全部のプロジェクトで使える」）。読めなくなっても不思議はない
  */
 
@@ -25,33 +27,49 @@ var DBGAUGE_NAMES_SHEET = '棚の計器_項目';
 var DBGAUGE_PAGE_BYTES = 4096;
 var DBGAUGE_MAX_ROWS = 20000; // 約4か月分。超えたら古い方から外す
 var DBGAUGE_LOG_LAG_MS = 60 * 1000; // アクセスの記録が届くまでの待ち
-var DBGAUGE_FAILS_PROP = 'DBGAUGE_FAILS'; // 続けて書けなかった回数。この台本が自分で書く
+var DBGAUGE_FAILS_PROP = 'DBGAUGE_FAILS'; // 続けて書けなかった回数と、最後に始めた時刻
 var DBGAUGE_TIMEOUT_S = 15;
 var DBGAUGE_LATE_MS = 60 * 1000; // 見張りがここまで長引いた回は、通信をせずに行だけ書く
 
+// 来た回数の手がかりになる累計。1つ目を「窓口に来た回数」に使い、残りは突き合わせ用にそのまま残す
+var DBGAUGE_VISITS = ['pgrst_jwt_cache_requests_total', 'supabase_usage_metrics_user_queries_total', 'pg_stat_database_xact_commit_total', 'postgresql_restarts_total'];
+var DBGAUGE_DISKS_COL = 'ディスクごとの累計[読みB,書きB,読み回数,書き回数]';
+var DBGAUGE_VISITS_COL = '来た回数の手がかりの累計';
+
 var DBGAUGE_HEADER = [
   '時刻', '前の行からの分', '床置きの量MB', '床置きへ出したMB', '床置きから戻したMB',
-  'ディスク読みMB', 'ディスク書きMB', 'ディスクの回数', '空いている机MB',
+  'ディスク読みMB', 'ディスク書きMB', 'ディスクの回数', '空いている机MB', '窓口に来た回数',
   'アクセス件数(時刻の1分前まで)', 'うち自動確認', 'うち写しの控え室', 'うち失敗(500番台)',
   '印', '棚の返事ms', '計器の返事', '計器ms', '計器の文字数', 'アクセス記録の返事', 'アクセス記録ms',
-  '書く直前までのms', '記録時刻(数)', 'アクセスの区切り(数)', '累計pswpin', '累計pswpout', '起動時刻(数)', 'ディスクごとの累計[読みB,書きB,読み回数,書き回数]',
+  '書く直前までのms', '記録時刻(数)', 'アクセスの区切り(数)', '累計pswpin', '累計pswpout', '起動時刻(数)', DBGAUGE_DISKS_COL, DBGAUGE_VISITS_COL,
 ];
 
-/** DBWATCHmain から呼ぶ入口。計器が倒れても外へは出さない。3回続けて書けなければ1通だけ知らせる */
+/**
+ * DBWATCHmain から呼ぶ入口。計器が倒れても外へは出さない。
+ * 始める前に1つ数え、書けたら 0 に戻す（6分で打ち切られた回は後始末が動かないので、先に数えておかないと分からない）。
+ * 3回続けて書けなければ1通だけ知らせ、その後は1時間に1回だけ試す
+ */
 function dbGaugeRun_(probe, startedAt) {
   var props = PropertiesService.getScriptProperties();
-  try {
-    dbGaugeRecord_(probe, startedAt);
-    if (Number(props.getProperty(DBGAUGE_FAILS_PROP) || 0)) props.setProperty(DBGAUGE_FAILS_PROP, '0');
-  } catch (e) {
-    Logger.log('[DBGAUGE] 書けなかった: ' + String(e && e.message || e).slice(0, 200));
-    var fails = Number(props.getProperty(DBGAUGE_FAILS_PROP) || 0) + 1;
-    props.setProperty(DBGAUGE_FAILS_PROP, String(fails));
-    if (fails === 3) {
+  var f = dbGaugeJson_(props.getProperty(DBGAUGE_FAILS_PROP));
+  var fails = Number(f.n) || 0;
+  var now = Date.now();
+  var save = function (n, at, told) { props.setProperty(DBGAUGE_FAILS_PROP, JSON.stringify({ n: n, at: at, told: told })); };
+  if (fails >= 3) {
+    if (!f.told) {
+      save(fails, f.at, true);
       dbwatchNotify_('[hop-up-tools] 倉庫の計器が書けなくなっています',
         '倉庫（Supabase）の床置きとディスクの量を残す計器が、3回続けてスプレッドシートに書けませんでした。\n' +
-        'サイトと、倉庫が止まった時の見張りは、今までどおり動いています。急ぎではありません。\n');
+        '倉庫が止まった時の見張りは、計器とは別に動いています。この後は1時間に1回だけ試します。急ぎではありません。\n');
     }
+    if (now - f.at < 55 * 60 * 1000) return;
+  }
+  save(fails + 1, now, !!f.told);
+  try {
+    dbGaugeRecord_(probe, startedAt);
+    save(0, now, false);
+  } catch (e) {
+    Logger.log('[DBGAUGE] 書けなかった: ' + String(e && e.message || e).slice(0, 200));
   }
 }
 
@@ -69,7 +87,13 @@ function dbGaugeRecord_(probe, startedAt) {
     Utilities.sleep(5000);
     ss = SpreadsheetApp.openById(sheetId);
   }
-  var sheet = ss.getSheetByName(DBGAUGE_SHEET) || ss.insertSheet(DBGAUGE_SHEET);
+  var sheet = ss.getSheetByName(DBGAUGE_SHEET);
+  // 列の並びを変えた版が来たら、前のタブは名前を変えて残し、新しいタブに書き始める（黙って列がずれるのを防ぐ）
+  if (sheet && dbGaugeOtherShape_(sheet)) {
+    sheet.setName(DBGAUGE_SHEET + '_' + Utilities.formatDate(new Date(now), 'Asia/Tokyo', 'yyyyMMdd-HHmmss') + 'まで');
+    sheet = null;
+  }
+  if (!sheet) sheet = ss.insertSheet(DBGAUGE_SHEET);
   // 用意が途中で倒れても次の回で続きができるように、毎回確かめる（新しいシートは26列しか無い）
   var lack = DBGAUGE_HEADER.length - sheet.getMaxColumns();
   if (lack > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), lack);
@@ -102,6 +126,14 @@ function dbGaugeRecord_(probe, startedAt) {
   Logger.log('[DBGAUGE] 計器 ' + metrics.code + ' / アクセス記録 ' + access.code);
 }
 
+/** 1行目が、今の版と違う並びの見出しか（見出しがまだ無いタブは、違う並びとは見ない） */
+function dbGaugeOtherShape_(sheet) {
+  var w = Math.min(sheet.getMaxColumns(), DBGAUGE_HEADER.length);
+  var head = sheet.getRange(1, 1, 1, w).getValues()[0];
+  if (head[0] !== DBGAUGE_HEADER[0]) return false;
+  return w < DBGAUGE_HEADER.length || head.join('|') !== DBGAUGE_HEADER.join('|');
+}
+
 /** 前の行から、引き算に使う累計と、アクセスを数え終えた時刻を取る。失敗した行は飛ばして、値のある行までさかのぼる */
 function dbGaugePrevious_(sheet) {
   var last = sheet.getLastRow();
@@ -118,12 +150,12 @@ function dbGaugePrevious_(sheet) {
     if (dbGaugeTried_(v[c['アクセス記録の返事']])) out.accessTries.push({ at: at, code: String(v[c['アクセス記録の返事']]) });
     if (out.at === null && v[c['記録時刻(数)']]) out.at = Number(v[c['記録時刻(数)']]);
     if (out.accessTo === null && v[c['アクセスの区切り(数)']]) out.accessTo = Number(v[c['アクセスの区切り(数)']]);
-    var disks = v[c[DBGAUGE_HEADER[DBGAUGE_HEADER.length - 1]]];
+    var disks = v[c[DBGAUGE_DISKS_COL]];
     if (out.sample === null && (disks || v[c['累計pswpin']] !== '')) {
       out.sampleAt = at;
       out.sample = {
         pswpin: dbGaugeNum_(v[c['累計pswpin']]), pswpout: dbGaugeNum_(v[c['累計pswpout']]),
-        boot: dbGaugeNum_(v[c['起動時刻(数)']]), disks: dbGaugeJson_(disks),
+        boot: dbGaugeNum_(v[c['起動時刻(数)']]), disks: dbGaugeJson_(disks), visits: dbGaugeJson_(v[c[DBGAUGE_VISITS_COL]]),
       };
     }
   }
@@ -176,6 +208,7 @@ function dbGaugeParse_(text) {
   var names = {};
   var one = {};
   var disks = {};
+  var visits = {};
   var ONE = {
     node_memory_SwapTotal_bytes: 1, node_memory_SwapFree_bytes: 1, node_memory_MemAvailable_bytes: 1,
     node_vmstat_pswpin: 1, node_vmstat_pswpout: 1, node_boot_time_seconds: 1,
@@ -190,6 +223,7 @@ function dbGaugeParse_(text) {
     if (!m) continue;
     names[m[1]] = (names[m[1]] || 0) + 1;
     if (ONE[m[1]]) one[m[1]] = Number(m[3]);
+    if (DBGAUGE_VISITS.indexOf(m[1]) >= 0 && isFinite(m[3])) visits[m[1]] = (visits[m[1]] || 0) + Number(m[3]);
     if (DISK[m[1]] !== undefined) {
       var d = /[{,]device="([^"]*)"/.exec(m[2] || '');
       var dev = d ? d[1] : '?';
@@ -210,7 +244,7 @@ function dbGaugeParse_(text) {
       swapUsed: total !== null && free !== null ? total - free : null,
       memAvailable: num('node_memory_MemAvailable_bytes'),
       pswpin: num('node_vmstat_pswpin'), pswpout: num('node_vmstat_pswpout'), boot: num('node_boot_time_seconds'),
-      disks: disks,
+      disks: disks, visits: visits,
     },
   };
 }
@@ -294,6 +328,7 @@ function dbGaugeRow_(now, probe, metrics, access, prev, spent) {
   var s = metrics.sample;
   var p = prev.sample;
   var diff = ['', '', '', '', ''];
+  var came = '';
   if (s && p) {
     var has = function (k) { return s[k] !== null && p[k] !== null; };
     var disk = dbGaugeDiskDiff_(s.disks, p.disks);
@@ -306,6 +341,11 @@ function dbGaugeRow_(now, probe, metrics, access, prev, spent) {
       if (has('pswpin')) diff[1] = mb((s.pswpin - p.pswpin) * DBGAUGE_PAGE_BYTES);
       if (disk.sum) { diff[2] = mb(disk.sum[0]); diff[3] = mb(disk.sum[1]); diff[4] = disk.sum[2]; }
       if (disk.changed) marks.push('ディスクの台が変わった（前にも有った台だけの量）');
+      var V = DBGAUGE_VISITS[0];
+      if (isFinite(s.visits[V]) && isFinite(p.visits[V])) {
+        if (s.visits[V] >= p.visits[V]) came = s.visits[V] - p.visits[V];
+        else marks.push('窓口が起き直した（来た回数は出せない）');
+      }
       // 読めなかった回をはさむと、差は何回分かをまとめた量になる
       if (prev.sampleAt !== prev.at) marks.push('差は' + Math.round((now - prev.sampleAt) / 60000) + '分間の量');
     }
@@ -313,11 +353,12 @@ function dbGaugeRow_(now, probe, metrics, access, prev, spent) {
   var val = function (v) { return v === null || v === undefined ? '' : v; };
   return [
     Utilities.formatDate(new Date(now), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss'), gap,
-    s && s.swapUsed !== null ? mb(s.swapUsed) : '', diff[0], diff[1], diff[2], diff[3], diff[4], s && s.memAvailable !== null ? mb(s.memAvailable) : '',
+    s && s.swapUsed !== null ? mb(s.swapUsed) : '', diff[0], diff[1], diff[2], diff[3], diff[4], s && s.memAvailable !== null ? mb(s.memAvailable) : '', came,
     access.total, access.auto, access.stock, access.failed,
     marks.join('・'), probe ? probe.ms : '', metrics.code, metrics.ms, metrics.size, access.code, access.ms,
     spent, now, access.total === '' ? '' : access.to,
     s ? val(s.pswpin) : '', s ? val(s.pswpout) : '', s ? val(s.boot) : '', s && Object.keys(s.disks).length ? JSON.stringify(s.disks) : '',
+    s && Object.keys(s.visits).length ? JSON.stringify(s.visits) : '',
   ];
 }
 

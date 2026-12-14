@@ -10,7 +10,7 @@ import vm from "node:vm";
 const here = dirname(fileURLToPath(import.meta.url));
 const KEY = "sb_secret_TSUKURIMONO", TOKEN = "sbp_TSUKURIMONO";
 
-function prom({ free = 600, pin = 10, pout = 20, rd = 1000, wr = 2000, boot = 1.79e9 } = {}) {
+function prom({ free = 600, pin = 10, pout = 20, rd = 1000, wr = 2000, boot = 1.79e9, came = 700 } = {}) {
   return `# HELP node_memory_SwapTotal_bytes x
 # TYPE node_memory_SwapTotal_bytes gauge
 node_memory_SwapTotal_bytes{supabase_project_ref="abc",service_type="db"} 1.073741824e+09
@@ -27,6 +27,8 @@ node_disk_reads_completed_total{device="nvme0n1"} 5
 node_disk_reads_completed_total{device="nvme1n1"} 5
 node_disk_writes_completed_total{device="nvme0n1"} 7
 node_disk_writes_completed_total{device="nvme1n1"} 7
+pgrst_jwt_cache_requests_total{service_type="postgrest"} ${came}
+pg_stat_database_xact_commit_total{supabase_project_ref="abc"} 90
 `;
 }
 
@@ -36,7 +38,7 @@ function makeSheet(name) {
   return Object.assign(s, {
     getMaxRows: () => s.rows, getMaxColumns: () => s.cols,
     insertColumnsAfter: (_, n) => { s.cols += n; }, insertRowsAfter: (_, n) => { s.rows += n; },
-    getLastRow: () => s.cells.length, setFrozenRows: () => {},
+    getLastRow: () => s.cells.length, setName: (n) => { const w = s.home; delete w.sheets[s.name]; s.name = n; w.sheets[n] = s; }, setFrozenRows: () => {},
     deleteRows: (at, n) => { s.cells.splice(at - 1, n); s.rows -= n; },
     insertRowBefore: () => { s.cells.unshift([]); s.rows += 1; },
     getRange: (r, c, h = 1, w = 1) => {
@@ -56,7 +58,7 @@ function makeSheet(name) {
 
 function world(reply, { now = Date.UTC(2026, 11, 14, 8, 4, 27) } = {}) {
   const w = { now, logs: [], calls: [], mails: [], sheets: {}, sheetFail: 0, flushFail: 0, props: { SUPABASE_URL: "https://abc.supabase.co", SUPABASE_SERVICE_KEY: KEY, SUPABASE_ACCESS_TOKEN: TOKEN, SHEET_ID: "sheet" } };
-  const ss = { getSheetByName: (n) => w.sheets[n] ?? null, insertSheet: (n) => (w.sheets[n] = makeSheet(n)) };
+  const ss = { getSheetByName: (n) => w.sheets[n] ?? null, insertSheet: (n) => { if (w.sheets[n]) throw new Error('同じ名前のタブ'); w.sheets[n] = makeSheet(n); w.sheets[n].home = w; return w.sheets[n]; } };
   class FakeDate extends Date { constructor(...a) { super(...(a.length ? a : [w.now])); } static now() { return w.now; } }
   const box = {
     Date: FakeDate, Logger: { log: (m) => w.logs.push(String(m)) },
@@ -83,7 +85,7 @@ test("1行目は量だけ、2行目から差が出る。ディスクは台ごと
   w.run();
   let r = w.row();
   assert.equal(r["床置きの量MB"], 424); assert.equal(r["ディスク読みMB"], ""); assert.equal(r["印"], "");
-  assert.equal(w.sheets["棚の計器_項目"].cells.length, 11);
+  assert.equal(w.sheets["棚の計器_項目"].cells.length, 13);
   w.now += 600e3; w.run(); r = w.row();
   assert.equal(r["床置きの量MB"], 524); assert.equal(r["床置きへ出したMB"], 2); assert.equal(r["床置きから戻したMB"], 1);
   assert.equal(r["ディスク読みMB"], 2); assert.equal(r["ディスク書きMB"], 4); assert.equal(r["アクセス件数(時刻の1分前まで)"], 12); assert.equal(r["印"], "");
@@ -208,7 +210,7 @@ test("論理の台と区画は合計に入れず、ディスクごとの累計�
   const w = world(route(() => [200, prom() + 'node_disk_read_bytes_total{device="dm-0"} 99999\nnode_disk_read_bytes_total{device="nvme0n1p1"} 99999\n'], logsOk));
   w.run();
   w.now += 600e3; w.run();
-  assert.equal(w.row()["ディスク読みMB"], 0); assert.match(w.sheets["棚の計器"].cells.at(-1).at(-1), /"dm-0":\[99999/);
+  assert.equal(w.row()["ディスク読みMB"], 0); assert.match(w.row()["ディスクごとの累計[読みB,書きB,読み回数,書き回数]"], /"dm-0":\[99999/);
 });
 
 test("棚が止まっている間はアクセスの記録も取りに行かず、戻ったら続きからまとめて数える", () => {
@@ -243,10 +245,29 @@ test("アクセスの返事が数でない時は書かず、区切りも進め�
   w.now += 600e3; w.run(); assert.equal(w.row()["アクセス件数(時刻の1分前まで)"], 5);
 });
 
-test("3回続けて書けない時だけ1通知らせ、直ったら数え直す", () => {
+test("3回続けて書けない時だけ1通知らせ、1時間に1回に減らし、直ったら元に戻る", () => {
   const w = world(route(() => [200, prom()], logsOk));
-  for (let i = 0; i < 6; i++) { w.sheetFail = 2; w.run(); w.now += 600e3; }
-  assert.equal(w.mails.length, 1); w.sheetFail = 0; w.run(); assert.equal(w.props.DBGAUGE_FAILS, "0"); assert.equal(w.count(), 1);
+  let tries = 0; const org = w.box.SpreadsheetApp.openById;
+  w.box.SpreadsheetApp.openById = () => { tries++; throw new Error("不調"); };
+  for (let i = 0; i < 144; i++) { w.now = Date.UTC(2026, 11, 14, 8, 4, 27) + i * 600e3; w.run(); }
+  assert.equal(w.mails.length, 1); assert.ok(tries <= 2 * 28, String(tries));
+  w.box.SpreadsheetApp.openById = org; w.now += 3600e3; w.run(); w.now += 600e3; w.run();
+  assert.equal(w.count(), 2); assert.equal(JSON.parse(w.props.DBGAUGE_FAILS).n, 0); assert.equal(w.mails.length, 1);
+});
+
+test("6分で打ち切られた回も数えられ、続けば休みに入って1通届く", () => {
+  const w = world(route(() => [200, prom()], logsOk));
+  // 打ち切りは後始末を動かさずに終わるので、始めに残した数だけがある状態を作る
+  w.props.DBGAUGE_FAILS = JSON.stringify({ n: 3, at: w.now - 600e3, told: false });
+  w.run(); w.now += 600e3; w.run();
+  assert.equal(w.mails.length, 1); assert.equal(w.sheets["棚の計器"], undefined);
+  w.now += 3000e3; w.run(); assert.equal(w.count(), 1);
+});
+
+test("計器を始める前に、失敗の数を先に1つ増やしている", () => {
+  const w = world(route(() => [200, prom()], logsOk)); let seen;
+  const org = w.box.SpreadsheetApp.openById; w.box.SpreadsheetApp.openById = () => { seen = w.props.DBGAUGE_FAILS; return org(); };
+  w.run(); assert.equal(JSON.parse(seen).n, 1);
 });
 
 test("見出しの書き込みだけ倒れた後も、次の回で見出しが1行目に入る", () => {
@@ -258,4 +279,29 @@ test("見出しの書き込みだけ倒れた後も、次の回で見出しが1�
 test("列の数と見出しの数が合う", () => {
   const w = world(route(() => [200, prom()], logsOk)); w.run();
   const s = w.sheets["棚の計器"]; assert.equal(s.cells[0].length, s.cells[1].length); assert.ok(s.cells[1].every((v) => v !== undefined && !Number.isNaN(v)));
+});
+
+test("窓口に来た回数は累計の差。窓口だけ起き直した時は空にして印を付ける", () => {
+  const came = [700, 742, 5, 9]; let n = 0;
+  const w = world(route(() => [200, prom({ came: came[n++] })], () => [403, ""]));
+  for (let i = 0; i < 4; i++) { w.run(); w.now += 600e3; }
+  assert.deepEqual([0, 1, 2, 3].map((i) => w.row(i)["窓口に来た回数"]), ["", 42, "", 4]);
+  assert.match(w.row(2)["印"], /窓口が起き直した/); assert.equal(w.row(2)["ディスク読みMB"], 0); assert.equal(w.row(3)["印"], "");
+});
+
+test("前の版の並びのタブは名前を変えて残り、新しいタブに書き始める。二度目は変えない", () => {
+  const w = world(route(() => [200, prom()], logsOk));
+  const old = w.box.SpreadsheetApp.openById().insertSheet("棚の計器");
+  old.cols = 27; old.cells = [["時刻", "前の行からの分", "昔の列"], ["2026/12/14 17:24:30", "", 448.4]];
+  w.run(); w.now += 600e3; w.run();
+  const names = Object.keys(w.sheets); const kept = names.filter((n) => /^棚の計器_\d{4}.*まで$/.test(n));
+  assert.equal(kept.length, 1); assert.equal(w.sheets[kept[0]].cells[1][2], 448.4); assert.equal(w.count(), 2);
+});
+
+test("前のタブの名前を変えた直後に倒れても、次の回で新しいタブができる", () => {
+  const w = world(route(() => [200, prom()], logsOk)); const ss = w.box.SpreadsheetApp.openById();
+  const old = ss.insertSheet("棚の計器"); old.cols = 27; old.cells = [["時刻", "昔の列"], ["x", 1]];
+  const org = ss.insertSheet; ss.insertSheet = () => { throw new Error("不調"); };
+  w.run(); ss.insertSheet = org; w.now += 600e3; w.run();
+  assert.equal(w.count(), 1);
 });
