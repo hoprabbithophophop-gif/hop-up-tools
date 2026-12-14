@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { guardDb } from '../_dbStock.mjs';
 
 const BASE = process.argv[2] || 'http://localhost:5199';
 const WANT = process.argv[3] || 'v.dev';
@@ -13,6 +14,7 @@ const OUT = path.join(OUT_ROOT, 'entry-check');
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+await guardDb(page.context());
 const errs = [];
 page.on('pageerror', (e) => errs.push(String(e)));
 await page.goto(BASE + '/hai-to-diamond', { waitUntil: 'load' });

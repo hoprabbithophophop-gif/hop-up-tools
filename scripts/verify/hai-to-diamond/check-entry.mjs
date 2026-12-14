@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { guardDb } from '../_dbStock.mjs';
 
 const BASE = process.argv[2] || 'https://feature-hai-to-diamond.hop-up-tools.pages.dev';
 const OUT_ROOT = process.env.VERIFY_OUT || path.join(os.tmpdir(), 'hai-to-diamond-verify');
@@ -13,6 +14,7 @@ mkdirSync(OUT, { recursive: true });
 const tag = BASE.includes('feature-') ? 'preview' : 'prod';
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+await guardDb(ctx);
 const page = await ctx.newPage();
 const errs = [];
 page.on('pageerror', (e) => errs.push(String(e)));
