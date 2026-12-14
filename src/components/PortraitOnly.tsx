@@ -24,7 +24,7 @@ export default function PortraitOnly({ text, children }: { text: string; childre
   const [sideways, setSideways] = useState(isSideways);
   const wasRef = useRef(false);
   // 縦で見ていた位置。横にすると画面の幅が変わって位置がずれるので、縦の間に覚えておいて戻す
-  const seen = useRef({ w: 0, y: 0, el: null as HTMLElement | null });
+  const seen = useRef({ y: 0, el: null as HTMLElement | null });
 
   useEffect(() => {
     const mq = window.matchMedia(SIDEWAYS), update = () => setSideways(isSideways());
@@ -46,19 +46,15 @@ export default function PortraitOnly({ text, children }: { text: string; childre
   useEffect(() => {
     if (sideways) return;
     const s = seen.current;
-    s.w = window.innerWidth;
-    // 幅が変わった後に届く送りの知らせは、向きを変えたことによるずれなので覚えない
-    const onScroll = () => { if (window.innerWidth === s.w) s.y = window.scrollY; };
+    // 横になった後に届く送りの知らせは、向きを変えたことによるずれなので覚えない
+    const onScroll = () => { if (!isSideways()) s.y = window.scrollY; };
     const onFocus = (e: FocusEvent) => { s.el = e.target instanceof HTMLElement ? e.target : null; };
     const onBlur = (e: FocusEvent) => { if (!isSideways() && !e.relatedTarget && document.hasFocus()) s.el = null; };
-    const onResize = () => { if (!isSideways()) { s.w = window.innerWidth; s.y = window.scrollY; } };
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onResize);
     document.addEventListener("focusin", onFocus);
     document.addEventListener("focusout", onBlur);
     return () => {
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onResize);
       document.removeEventListener("focusin", onFocus);
       document.removeEventListener("focusout", onBlur);
     };
@@ -69,39 +65,45 @@ export default function PortraitOnly({ text, children }: { text: string; childre
       wasRef.current = true;
       window.dispatchEvent(new Event(PAUSE_PLAYERS_EVENT));
       window.dispatchEvent(new Event(SIDEWAYS_EVENT));
+      // 隠れた欄に字が入ったり消えたりしないように、キーボードの位置を外す（Safari は隠しても欄に残る）
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       // 案内の間は、見えない画面にキーを渡さない（Esc で、隠れている窓が閉じないように）
-      const stop = (e: KeyboardEvent) => e.stopImmediatePropagation();
+      const stop = (e: KeyboardEvent) => {
+        e.stopImmediatePropagation();
+        if (e.key === "Backspace") e.preventDefault();   // 前のページへ戻る端末がある
+      };
       window.addEventListener("keydown", stop, true);
       return () => window.removeEventListener("keydown", stop, true);
     }
     if (!wasRef.current) return;
     wasRef.current = false;
-    const { w, y, el } = seen.current;
-    if (el?.isConnected) el.focus({ preventScroll: true });
+    const { y, el } = seen.current;
     // 見せる所を自分で決める画面（クロスワードの「再開」）は、合図を受け取って preventDefault する
     const place = () => {
-      if (window.dispatchEvent(new Event(UPRIGHT_EVENT, { cancelable: true })) && window.innerWidth === w) window.scrollTo({ top: y, behavior: "instant" });
+      if (!window.dispatchEvent(new Event(UPRIGHT_EVENT, { cancelable: true }))) return;
+      // 見え方をゆっくり変える部品は、戻した直後はまだ隠れていて位置を受け取れないので、毎回当て直す
+      if (el?.isConnected && document.activeElement !== el) el.focus({ preventScroll: true });
+      window.scrollTo({ top: y, behavior: "instant" });
     };
     place();
-    // 並べ直しが済んでから、もう一度合わせる。その間に人が触ったら動かさない
+    // 並べ直しの後と、ページの長さが変わる動き（約0.3秒）の後に、もう一度合わせる。その間に人が触ったら動かさない
     const done = new AbortController();
     for (const t of ["touchstart", "pointerdown", "wheel", "keydown"]) window.addEventListener(t, () => done.abort(), { capture: true, passive: true, signal: done.signal });
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (done.signal.aborted) return;
-      done.abort();
-      place();
-    }));
-    return () => done.abort();
+    const again = () => { if (!done.signal.aborted) place(); };
+    requestAnimationFrame(() => requestAnimationFrame(again));
+    const last = window.setTimeout(() => { again(); done.abort(); }, 450);
+    return () => { clearTimeout(last); done.abort(); };
   }, [sideways]);
 
   return (
     <>
       <div style={{ display: "contents", visibility: sideways ? "hidden" : undefined }}>{children}</div>
-      {sideways && (
-        <div role="status" data-testid="portrait-only" style={{ position: "fixed", inset: 0, zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 1.5rem", textAlign: "center", touchAction: "none", background: "#1c1828", color: "#fff", fontSize: 16, fontWeight: 800 }}>
+      {/* 読み上げの箱は先に置いておき、横にした時に文だけ入れる（箱ごと足すと読まれないことがあるため） */}
+      <div role="status">{sideways && (
+        <div data-testid="portrait-only" style={{ position: "fixed", inset: 0, zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 1.5rem", textAlign: "center", touchAction: "none", background: "#1c1828", color: "#fff", fontSize: 16, fontWeight: 800 }}>
           {text}
         </div>
-      )}
+      )}</div>
     </>
   );
 }

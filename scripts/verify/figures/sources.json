@@ -61,7 +61,7 @@
   "src/data/the-ballad/shows.json": "8ae29ae9956a",
   "src/data/the-ballad/videoLinks.json": "9f58271342c3",
   "src/data/the-ballad/videoLinksManual.json": "3037565a2582",
-  "src/components/PortraitOnly.tsx": "c391fb1aa959"
+  "src/components/PortraitOnly.tsx": "b509a1dea106"
  },
  "hi-tension": {
   "src/pages/hi-tension/ArigatoBeatCallPage.tsx": "b795bb3348f4",
@@ -101,11 +101,11 @@
   "src/pages/hi-tension/rhythm.ts": "d91901e009fd",
   "src/pages/hi-tension/storage.ts": "1356430efb2b",
   "src/pages/hi-tension/useHiTensionRealtime.ts": "74f2ef750d26",
-  "src/components/PortraitOnly.tsx": "c391fb1aa959"
+  "src/components/PortraitOnly.tsx": "b509a1dea106"
  },
  "arigato-beat": {
   "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "0d45607d7e67",
-  "src/components/PortraitOnly.tsx": "c391fb1aa959"
+  "src/components/PortraitOnly.tsx": "b509a1dea106"
  },
  "hai-to-diamond": {
   "src/pages/hai-to-diamond/DiamondCanvas.tsx": "05fe84d5a22c",
@@ -133,7 +133,7 @@
   "src/pages/hai-to-diamond/replay.ts": "ed51370e235a"
  },
  "crossword": {
-  "src/pages/crossword/CrosswordPage.tsx": "0ce0dc6d6313",
+  "src/pages/crossword/CrosswordPage.tsx": "6b8f4c60541c",
   "src/pages/crossword/GalleryPage.tsx": "a0f0164db130",
   "src/pages/crossword/HintsEditPage.tsx": "641c387b2776",
   "src/pages/crossword/MyPuzzlesPage.tsx": "12f1b8491594",
@@ -169,6 +169,6 @@
   "src/pages/crossword/create/texts.ts": "b753fce1685a",
   "src/pages/crossword/loadFail.tsx": "c93f2c71da01",
   "src/pages/crossword/style.ts": "a665a2bc402f",
-  "src/components/PortraitOnly.tsx": "c391fb1aa959"
+  "src/components/PortraitOnly.tsx": "b509a1dea106"
  }
 }

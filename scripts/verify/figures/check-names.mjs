@@ -99,7 +99,7 @@ try {
   const old = existsSync(SEEN) ? JSON.parse(readFileSync(SEEN, "utf8")) : {};
   for (const [k, v] of Object.entries(now)) {
     const changed = Object.keys(v).filter((f) => old[k]?.[f] !== v[f]);
-    if (changed.length) ng.push(`${k.replace("#", " の ")}: 元の画面が変わった ${changed.join("・")} → 図と見比べ、合っていたら --accept で控え直す`);
+    if (changed.length) ng.push(`${k.replace("#", " の ")}: 元の画面が変わった ${changed.join("・")}`);
   }
 } catch (e) { ng.push(`検査そのものが動かなかった: ${e.message}`); }
 

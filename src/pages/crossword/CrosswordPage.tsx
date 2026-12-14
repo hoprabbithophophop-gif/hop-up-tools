@@ -702,11 +702,13 @@ export default function CrosswordPage({ trial }: { trial?: TrialPlay } = {}) {
 
   // スマートフォンを横にされている間は始めず、縦に戻ったら始める（盤が見えないままタイムを進めない）
   const [uprights, setUprights] = useState(0);
+  const waitUprightRef = useRef(false);
   useEffect(() => {
     const onUpright = (e: Event) => {
-      setUprights((n) => n + 1);
+      if (waitUprightRef.current) { waitUprightRef.current = false; setUprights((n) => n + 1); }
       const b = resumeButtonRef.current;
-      if (!pausedRef.current || !b) return;
+      // 遊び方や通報の窓が開いている時は、窓の中の元の位置のままにする
+      if (!pausedRef.current || !b || document.querySelector('[role="dialog"]')) return;
       // 幕がかかっている時は、読みかけの位置ではなく「再開」を見せる
       e.preventDefault();
       b.focus({ preventScroll: true });
@@ -718,7 +720,8 @@ export default function CrosswordPage({ trial }: { trial?: TrialPlay } = {}) {
 
   // 初回ヘルプ表示判定 + タイマー自動開始（遊び方を読んだことがあれば、問題が出たらすぐ始める）
   useEffect(() => {
-    if (isPlayerMode && playerPuzzle && !isHiddenSideways()) {
+    if (isHiddenSideways()) { waitUprightRef.current = true; return; }
+    if (isPlayerMode && playerPuzzle) {
       // 解き終えた問題を開き直した時は、窓も出さず回も始めない（解けた画面がそのまま出ている）
       if (gamePhase === "cleared") return;
       // 練習問題と作る画面の「試す」は遊び方の窓を出さずに始める（タイムは出さないが、一時停止の動きは同じ。端末の時計だけで測る）

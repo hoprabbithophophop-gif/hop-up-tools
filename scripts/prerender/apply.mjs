@@ -78,10 +78,35 @@ else console.warn("[prerender] prerender/snapshots.json が無いので、文字
 
 const SHOW_WITHOUT_JS = `<noscript><style>#${BOX_ID}{display:block!important}</style></noscript>`;
 
-function page(snap) {
+// 説明のページは、一番上の図をページを開いた瞬間に読み始める（遅い回線で、図が出るまで8秒ほどかかっていたため。2026-12-14）。
+// 幅と向きの決まりは src/components/shot.css の「出す写しを1枚だけ選ぶ」と同じにする（違うと、使わない写しまで読んでしまう）。
+// The Ballad は、最初の画面で一番大きいのが文章なので入れない。
+const FIRST_SHOT = { youtube: "home", "hi-tension": "entry", "arigato-beat": "level", "hai-to-diamond": "entry", crossword: "gallery" };
+const VIEW_MEDIA = {
+  p: "(orientation: portrait), (max-width: 645px), (min-height: 540.02px) and (max-width: 859px)",
+  l: "(orientation: landscape) and (max-height: 540px) and (min-width: 645.02px)",
+  d: "(orientation: landscape) and (min-height: 540.02px) and (min-width: 859.02px)",
+};
+function firstShot(route) {
+  const tool = route.match(/^\/([\w-]+)\/about$/)?.[1], id = FIRST_SHOT[tool];
+  if (!id) return "";
+  const data = JSON.parse(readFileSync(join(ROOT, "src", "data", "about-shots", `${tool}.json`), "utf8"))[id];
+  if (!data) fail(`${route} の一番上の図 ${id} が src/data/about-shots/${tool}.json にありません（FIRST_SHOT を今の図に合わせてください）`);
+  const media = { ...VIEW_MEDIA };
+  if (!data.l) { media.p += `, ${VIEW_MEDIA.l}`; delete media.l; }   // 横の写しが無い図は、横でも縦の写しが出る
+  return Object.entries(media).map(([v, m]) => {
+    const src = `/about/${tool}/${data[v]?.src ?? `${id}-${v}`}.webp`;
+    if (!existsSync(join(DIST, src))) fail(`${route} の一番上の図の写しがありません: ${src}`);
+    return `    <link rel="preload" as="image" type="image/webp" fetchpriority="high" media="${m}" href="${src}" />\n`;
+  }).join("");
+}
+
+function page(snap, route = "") {
   if (!snap || !snap.html) return base;
   let html = base.replace(EMPTY_ROOT, () => `<div id="root"><div id="${BOX_ID}" style="display:none">${snap.html}</div></div>`);
   html = html.replace("</head>", `    ${SHOW_WITHOUT_JS}\n  </head>`);
+  const first = firstShot(route);
+  if (first) html = html.replace('    <link rel="preconnect"', () => `${first}    <link rel="preconnect"`);
   // 題名（<title>）は変えない。公開中の文言に当たるため、差し替えるかは Hop が決める（2026-12-12）
   return html;
 }
@@ -98,7 +123,7 @@ const noText = [];
 // "/"（index.html）は最後に書く（ほかのページの元にする base を先に読み終えておくため）
 for (const route of [...routes.filter((r) => r !== "/"), "/"]) {
   if (!snapshots[route]?.html) noText.push(route);
-  write(fileForRoute(route), page(snapshots[route]));
+  write(fileForRoute(route), page(snapshots[route], route));
 }
 write("404.html", page(snapshots[NOT_FOUND_KEY]));
 write("app-shell.html", base);
