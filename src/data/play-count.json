@@ -619,12 +619,12 @@
           "evidence": [
             {
               "file": "src/pages/hi-tension/ArigatoBeatQuizPage.tsx",
-              "line": 267,
+              "line": 278,
               "text": "playerRef.current?.loadVideo?.(vid, { startSeconds: 0 });"
             },
             {
               "file": "src/pages/hi-tension/ArigatoBeatQuizPage.tsx",
-              "line": 274,
+              "line": 285,
               "text": "if (!switching) playerRef.current?.seekTo(0); playerRef.current?.play();"
             },
             {
@@ -650,12 +650,12 @@
           "evidence": [
             {
               "file": "src/pages/hi-tension/ArigatoBeatQuizPage.tsx",
-              "line": 384,
+              "line": 395,
               "text": "playerRef.current?.loadVideo?.(LECTURE_VIDEO, { startSeconds: s });"
             },
             {
               "file": "src/pages/hi-tension/ArigatoBeatQuizPage.tsx",
-              "line": 387,
+              "line": 398,
               "text": "playerRef.current?.seekTo?.(s); playerRef.current?.play?.();"
             }
           ]

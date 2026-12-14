@@ -65,7 +65,7 @@
  },
  "hi-tension": {
   "src/pages/hi-tension/ArigatoBeatCallPage.tsx": "b795bb3348f4",
-  "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "75b9e35d3cb8",
+  "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "e630cd52a8c6",
   "src/pages/hi-tension/ArigatoBeatTapPage.tsx": "786ae78f5f36",
   "src/pages/hi-tension/HiTensionAuthorPage.tsx": "671b56ee3b17",
   "src/pages/hi-tension/HiTensionPage.tsx": "681ce90a72a5",
@@ -104,7 +104,7 @@
   "src/components/PortraitOnly.tsx": "b509a1dea106"
  },
  "arigato-beat": {
-  "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "75b9e35d3cb8",
+  "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "e630cd52a8c6",
   "src/components/PortraitOnly.tsx": "b509a1dea106"
  },
  "hai-to-diamond": {
