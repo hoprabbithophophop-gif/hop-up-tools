@@ -12,7 +12,7 @@ export default function HaiToDiamondAboutPage() {
   return (
     <AboutPage tool="hai-to-diamond" name="灰toダイヤモンド" path="/hai-to-diamond">
       <p style={s.p}>
-        灰toダイヤモンドは、ハロプロのグループ BEYOOOOONDS の曲「灰toダイヤモンド」のライブ映像を見ながら、メンバーカラーの💎を押して、動画の裏のミラーボールへ飛ばす道具です。前に遊んだ人の💎も、その人が押したのと同じ、曲の中の時刻に飛んできます。
+        灰toダイヤモンドは、ハロプロのグループ BEYOOOOONDS の曲「灰toダイヤモンド」のライブ映像を見ながら、メンバーカラーの💎を押して、動画の裏のミラーボールへ飛ばす道具です。前に遊んだ人の💎も、曲の中でその人が押したのと同じタイミングで飛んできます。
       </p>
 
       <h2 style={s.h2}>遊び方</h2>
