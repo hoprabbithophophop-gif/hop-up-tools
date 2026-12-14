@@ -34,14 +34,15 @@ var DBWATCH_RETRY_WAIT_MS = 30 * 1000;
 
 /** エントリポイント（10分ごとのトリガー）。見張りを終えてから、計器（db-gauge.js）を1行残す。計器が倒れても見張りには響かせない */
 function DBWATCHmain() {
+  var startedAt = Date.now();
   var probe = null;
   try {
     probe = dbwatchRun_();
   } finally {
     try {
-      dbGaugeRecord_(probe);
+      dbGaugeRun_(probe, startedAt);
     } catch (e) {
-      Logger.log('[DBGAUGE] 書けなかった: ' + String(e && e.message || e).slice(0, 200));
+      Logger.log('[DBGAUGE] 知らせも送れなかった: ' + String(e && e.message || e).slice(0, 200));
     }
   }
 }
