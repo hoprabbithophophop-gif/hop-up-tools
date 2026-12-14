@@ -7,6 +7,7 @@ import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from "re
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import ContactModal from "@/components/ContactModal";
+import { SIDEWAYS_EVENT, UPRIGHT_EVENT, isHiddenSideways } from "@/lib/sideways";
 import { usePageReady } from "../../lib/pageReady";
 import { buildGrid } from "../../lib/crossword/engine";
 import type { PuzzleData, PlacedItem } from "../../lib/crossword/types";
@@ -699,8 +700,27 @@ export default function CrosswordPage({ trial }: { trial?: TrialPlay } = {}) {
     return () => window.removeEventListener("online", retry);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // スマートフォンを横にされている間は始めず、縦に戻ったら始める（盤が見えないままタイムを進めない）
+  const [uprights, setUprights] = useState(0);
+  const waitUprightRef = useRef(false);
+  useEffect(() => {
+    const onUpright = (e: Event) => {
+      if (waitUprightRef.current) { waitUprightRef.current = false; setUprights((n) => n + 1); }
+      const b = resumeButtonRef.current;
+      // 遊び方や通報の窓が開いている時は、窓の中の元の位置のままにする
+      if (!pausedRef.current || !b || document.querySelector('[role="dialog"]')) return;
+      // 幕がかかっている時は、読みかけの位置ではなく「再開」を見せる
+      e.preventDefault();
+      b.focus({ preventScroll: true });
+      b.scrollIntoView({ block: "center", behavior: "instant" });
+    };
+    window.addEventListener(UPRIGHT_EVENT, onUpright);
+    return () => window.removeEventListener(UPRIGHT_EVENT, onUpright);
+  }, []);
+
   // 初回ヘルプ表示判定 + タイマー自動開始（遊び方を読んだことがあれば、問題が出たらすぐ始める）
   useEffect(() => {
+    if (isHiddenSideways()) { waitUprightRef.current = true; return; }
     if (isPlayerMode && playerPuzzle) {
       // 解き終えた問題を開き直した時は、窓も出さず回も始めない（解けた画面がそのまま出ている）
       if (gamePhase === "cleared") return;
@@ -718,7 +738,7 @@ export default function CrosswordPage({ trial }: { trial?: TrialPlay } = {}) {
         beginTiming();
       }
     }
-  }, [isPlayerMode, playerPuzzle, gamePhase, resumeAsk, isRulesQuiz]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isPlayerMode, playerPuzzle, gamePhase, resumeAsk, isRulesQuiz, uprights]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 最初から: 入れた字を消して、新しい回として始める
   const handleResumeRestart = () => {
@@ -889,14 +909,22 @@ export default function CrosswordPage({ trial }: { trial?: TrialPlay } = {}) {
     try {
       const r = await resumePlay(token);
       if (seq !== timingSeqRef.current) return;
+      // 返事を待つ間に横にされていたら、幕をかけたまま閉じ直す
+      if (isHiddenSideways()) {
+        setTiming({ activeMs: r.activeMs, openedAt: null });
+        pausePlay(token).catch((e) => console.warn("Failed to pause play:", e));
+        return;
+      }
       setTiming({ activeMs: r.activeMs, openedAt: Date.now() });
       setPaused(false);
     } catch (err) {
       console.warn("Failed to resume play:", err);
       if (err instanceof PlayError && err.reason === "no_play") {
         // 回の記録が片付いていた。幕は外し、次に受付係を使う時に新しい回として始め直す（withPlay）
-        setTiming({ activeMs: activeMsNow(), openedAt: Date.now() });
-        setPaused(false);
+        if (!isHiddenSideways()) {
+          setTiming({ activeMs: activeMsNow(), openedAt: Date.now() });
+          setPaused(false);
+        }
       } else {
         toast.error(playErrorOf(err));
       }
@@ -1151,11 +1179,17 @@ export default function CrosswordPage({ trial }: { trial?: TrialPlay } = {}) {
       if (document.visibilityState === "hidden") pauseBoard({ beacon: true });
     };
     const onPageHide = () => pauseBoard({ beacon: true });
+    // スマートフォンを横にされて盤が隠れた時も止める（見えない間のタイムを数えない）
+    // 練習問題はタイムを出さないので止めない（案内の裏に「再開」が隠れて進めなくなる）
+    const onSideways = () => { if (!isTutorial) pauseBoard(); };
+    if (isHiddenSideways()) onSideways();
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", onPageHide);
+    window.addEventListener(SIDEWAYS_EVENT, onSideways);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener(SIDEWAYS_EVENT, onSideways);
     };
   }, [gamePhase, isCleared]); // eslint-disable-line react-hooks/exhaustive-deps
 

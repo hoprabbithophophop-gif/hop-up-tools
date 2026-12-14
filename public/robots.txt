@@ -1,0 +1,6 @@
+# 見回りの機械への札。全ページを見てよい。裏方の受付（/api/）だけは見なくてよい。
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://hop-up-tools.pages.dev/sitemap.xml

@@ -3,6 +3,7 @@
 // 読み込み方は features/videos/hooks/useYouTubePlayer.ts・the-ballad/components/YouTubePlayer.tsx に合わせた
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { PAUSE_PLAYERS_EVENT } from "../../../lib/pageWave";
+import { isHiddenSideways } from "../../../lib/sideways";
 import { C } from "../style";
 
 export interface HintPlayerApi {
@@ -73,6 +74,7 @@ export const HintPlayer = forwardRef<HintPlayerApi, Props>(function HintPlayer({
         playerVars: { autoplay: 0, controls: 1, rel: 0, modestbranding: 1, playsinline: 1, start: Math.max(0, Math.floor(startRef.current)) },
         events: {
           onReady: () => { if (mounted) readyRef.current = true; },
+          onStateChange: (e: { data: number }) => { if ((e.data === 1 || e.data === 3) && isHiddenSideways()) playerRef.current?.pauseVideo?.(); },
           onError: (e: { data: number }) => { if (mounted && UNAVAILABLE_CODES.has(e.data)) unavailableRef.current?.(); },
         },
       });

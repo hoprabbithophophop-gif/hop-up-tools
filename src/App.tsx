@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, useLocation, useNavigationType, matchRout
 import TeloppOverlay from "./components/TeloppOverlay";
 import { pageDataReady } from "./lib/pageReady";
 import ErrorBoundary from "./components/ErrorBoundary";
+import PortraitOnly, { sidewaysNote } from "./components/PortraitOnly";
 import { WAVE_COLOR, coverScreen, guardPlayers, hasEmbeddedPlayer, holdUntilReady, iconFontReady, isWaveExcluded, prefersReducedMotion, revealScreen, showAreaAfterWave, supportsWave } from "./lib/pageWave";
 
 // ルートごとにコード分割（初期バンドルサイズを削減して LCP を改善）。
@@ -12,9 +13,14 @@ const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[
   { path: "/fc-ticket", load: () => import("./pages/fc-ticket/FcTicketPage") },
   { path: "/youtube", load: () => import("./pages/youtube/YouTubePage") },
   { path: "/youtube/pickup", load: () => import("./pages/youtube/YouTubePickupPage") },
+  { path: "/youtube/about", load: () => import("./pages/youtube/YouTubeAboutPage") },
   { path: "/the-ballad", load: () => import("./pages/the-ballad/TheBalladPage") },
+  // 説明のページ（AdSense の中身の手当て・見本の1枚）
+  { path: "/the-ballad/about", load: () => import("./pages/the-ballad/TheBalladAboutPage") },
   { path: "/hi-tension", load: () => import("./pages/hi-tension/HiTensionPage") },
+  { path: "/hi-tension/about", load: () => import("./pages/hi-tension/HiTensionAboutPage") },
   { path: "/hai-to-diamond", load: () => import("./pages/hai-to-diamond/HaiToDiamondPage") },
+  { path: "/hai-to-diamond/about", load: () => import("./pages/hai-to-diamond/HaiToDiamondAboutPage") },
   // シェアのリンクに乗る色と構図の札つきの住所。ページは同じ物を出す（札は看板の絵と入口の最初の色に使う）
   { path: "/hai-to-diamond/:member/:comp", load: () => import("./pages/hai-to-diamond/HaiToDiamondPage") },
   { path: "/hi-tension/author", load: () => import("./pages/hi-tension/HiTensionAuthorPage") },
@@ -22,10 +28,12 @@ const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[
   { path: "/arigato-beat/beat", load: () => import("./pages/hi-tension/ArigatoBeatTapPage") },
   { path: "/arigato-beat/call", load: () => import("./pages/hi-tension/ArigatoBeatCallPage") },
   { path: "/arigato-beat", load: () => import("./pages/hi-tension/ArigatoBeatQuizPage") },
+  { path: "/arigato-beat/about", load: () => import("./pages/hi-tension/ArigatoBeatAboutPage") },
   { path: "/crossword", load: () => import("./pages/crossword/GalleryPage") },
   { path: "/crossword/list", load: () => import("./pages/crossword/GalleryPage") },
   { path: "/crossword/create", load: () => import("./pages/crossword/CrosswordPage") },
   { path: "/crossword/mine", load: () => import("./pages/crossword/MyPuzzlesPage") },
+  { path: "/crossword/about", load: () => import("./pages/crossword/CrosswordAboutPage") },
   // 遊ばれた後の問題のヒントだけを差し替える（Hop 決定 2026-10-19。/crossword/:id より先に当てる）
   { path: "/crossword/hints/:id", load: () => import("./pages/crossword/HintsEditPage") },
   // 解く側の練習問題（棚に入れずコードの中に持つ。/crossword/:id より先に当てる）
@@ -40,6 +48,10 @@ const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[
   { path: "*", load: () => import("./pages/NotFoundPage") },
 ];
 const PAGES = ROUTES.map((r) => ({ ...r, Page: lazy(r.load) }));
+
+// スマートフォンでは縦の画面だけで使う道具。横にすると案内だけを出す（Hop 2026-12-14）。説明のページは横でも読めるので入れない。
+// ハイ！テンションの本編は、横の画面の並びを作ってあるので入れない（横で使えないのは振り練習だけ）
+// どの道具に何と出すかは components/PortraitOnly.tsx の sidewaysNote
 
 function preloadPage(pathname: string): Promise<unknown> {
   const hit = matchRoutes(ROUTES.map((r, i) => ({ path: r.path, id: String(i) })), pathname);
@@ -156,9 +168,10 @@ function AnimatedRoutes() {
         <Suspense fallback={null}>
           <div key={shown.pathname} className={fade ? "page-fade-in" : undefined}>
             <Routes location={shown}>
-              {PAGES.map(({ path, Page }) => (
-                <Route key={path} path={path} element={<Page />} />
-              ))}
+              {PAGES.map(({ path, Page }) => {
+                const note = sidewaysNote(path);
+                return <Route key={path} path={path} element={note ? <PortraitOnly text={note}><Page /></PortraitOnly> : <Page />} />;
+              })}
             </Routes>
           </div>
           <MountSignal onMount={onPageMount} />

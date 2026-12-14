@@ -56,10 +56,13 @@ function extract() {
     return true;
   };
   const walk = (node) => {
-    if (node.nodeType === 3) return esc(node.nodeValue.replace(/\s+/g, " "));
+    if (node.nodeType === 3) return esc(node.nodeValue.replace(/\u2060/g, "").replace(/\s+/g, " "));
     if (node.nodeType !== 1) return "";
     const el = node;
     if (DROP.has(el.tagName) || !shown(el)) return "";
+    // 説明のページの図（画面の写し）は、上に重ねた短い字の代わりに、読み上げ用の説明文を写す
+    if (el.dataset.textN) return `（図の${esc(el.dataset.textN)}）`;
+    if (el.classList.contains("sh-pic")) return `<p>${esc(el.getAttribute("aria-label"))}</p>`;
     // 読み込みを待つ間だけ出る字は写さない（データを止めて写すので、実際より長く出ている）
     if (WAITING.test(el.textContent.trim()) && !el.querySelector("a, h1, h2, h3")) return "";
     let inner = "";
@@ -76,7 +79,9 @@ function extract() {
         const href = el.getAttribute("href");
         return href ? `<a href="${esc(href)}">${inner.trim()}</a>` : inner;
       }
-      return `<${tag}>${inner.trim()}</${tag}>`;
+      // 見出しの目印（id）は残す。プログラムが動かない時も、ページの中の案内（#play-count）で飛べるように
+      const id = /^h\d$/.test(tag) && el.id ? ` id="${esc(el.id)}"` : "";
+      return `<${tag}${id}>${inner.trim()}</${tag}>`;
     }
     // ほかの入れ物は外す。かたまりの物（div など）は、中身を1つの段に入れて区切りを残す
     const block = /^(block|flex|grid|list-item|table)/.test(getComputedStyle(el).display);
@@ -111,7 +116,8 @@ async function main() {
     console.log(`写し取る時の時刻: ${new Date(CAPTURE_TIME).toISOString()}`);
     const browser = await chromium.launch();
     const result = { [SOURCE_HASH_KEY]: sourceHash() };
-    for (const route of routesToCapture()) {
+    const queue = routesToCapture(), tries = {};
+    for (const route of queue) {
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce", locale: "ja-JP" });
       // このサイト以外への通信は止める（データベース・YouTube・広告・字の形など）。
       // データの問い合わせ（fetch・xhr）は、断るとエラーの画面が写るので、返事をしないまま待たせる（データが届く前の画面が写る）。
@@ -139,6 +145,13 @@ async function main() {
       await page.waitForTimeout(1000);
       result[route] = await page.evaluate(extract);
       await ctx.close();
+      // 動画がつながらなかった時の失敗の画面は写さない（2026-12-12 に灰toダイヤモンドで写ってしまった）。3回までやり直し、だめなら失敗で終わる
+      // 説明のページは、図の番号が1つも写らない時も失敗とみなす（状態表の食い違いなどで画面がエラーになった時に、エラーの字を本文にしないため）
+      if (/読み込めませんでした|もう一度お試しください|予期しないエラー/.test(result[route].html) || (route.endsWith("/about") && !result[route].html.includes("（図の1）"))) {
+        tries[route] = (tries[route] ?? 0) + 1;
+        if (tries[route] >= 3) throw new Error(`${route}: 失敗の画面しか写せない。通信を確かめて、もう一度回す（記録は書き換えていない）`);
+        console.log(`${route}  失敗の画面だったので、後で写し直す`); queue.push(route); continue;
+      }
       console.log(`${route}  ${result[route].html.length}字  「${result[route].title}」`);
     }
     await browser.close();
