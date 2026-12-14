@@ -140,7 +140,7 @@ export const shots = {
     open: ({ open }) => open("/hi-tension"),
     marks: [{ n: 17, label: "振り練習を開く", at: "[aria-label='上級編へ']" }],
   },
-  landscape: sideways("/hi-tension/practice"),
+  landscape: sideways("/hi-tension/practice", 28, "動画も止まる"),
   practice: {
     views: ["p", "d"],
     open: ({ open }) => open("/hi-tension/practice"),

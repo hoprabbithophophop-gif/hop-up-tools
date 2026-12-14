@@ -13,6 +13,9 @@
 .sh-d { width: min(1100px, 100vw - 56px); --f: max(1.25cqw, 10px); }
 .sh-l, .sh-d { margin-left: 50%; transform: translateX(-50%); }
 
+/* 横にした時の案内の写し。縦の画面で見ると横長の写しが小さくなるので、番号と札の字だけ、ほかの図と同じくらいにする */
+@media (orientation: portrait) and (max-width: 600px) { .sh-note .sh-l { --f: max(3.8cqw, 11px); } }
+
 /* 出す写しを1枚だけ選ぶ。その向きの写しが無い図は、ある物を出す。横長でも幅が足りない窓では、横とパソコンの写しは縮みすぎて札の字が10pxを切るので、縦の写しを出す。同じ条件が HiTensionAboutPage.tsx と AboutPage.tsx にもある */
 @media screen and (orientation: portrait), screen and (max-width: 645px), screen and (min-height: 540.02px) and (max-width: 859px) {
   .has-p .sh-p, .has-l:not(.has-p) .sh-l, .has-d:not(.has-p):not(.has-l) .sh-d { display: block; }

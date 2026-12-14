@@ -1,6 +1,6 @@
 {
   "_readme": "YouTube の公式の再生回数についての状態表（元は1つだけ。説明ページはここから文を作る）。書き方と決まりは src/data/playCount.ts。証拠の行がずれたら npm run verify:play-count が知らせる。判定を変える時は、再生の始まり方をプログラムで確かめ直して checkedAt も直す",
-  "checkedAt": "2026-12-12",
+  "checkedAt": "2026-12-14",
   "newsId": "2026-09-11-play-count",
   "tools": [
     {
@@ -212,12 +212,12 @@
             },
             {
               "file": "src/pages/the-ballad/components/YouTubePlayer.tsx",
-              "line": 263,
-              "text": "p.loadVideoById?.({"
+              "line": 276,
+              "text": "else p.loadVideoById?.(args);"
             },
             {
               "file": "src/pages/the-ballad/components/YouTubePlayer.tsx",
-              "line": 183,
+              "line": 189,
               "text": "playerRef.current?.seekTo(want, true)"
             }
           ]
@@ -268,8 +268,8 @@
             },
             {
               "file": "src/pages/the-ballad/components/YouTubePlayer.tsx",
-              "line": 263,
-              "text": "p.loadVideoById?.({"
+              "line": 276,
+              "text": "else p.loadVideoById?.(args);"
             }
           ]
         },
@@ -298,8 +298,8 @@
             },
             {
               "file": "src/pages/the-ballad/components/YouTubePlayer.tsx",
-              "line": 263,
-              "text": "p.loadVideoById?.({"
+              "line": 276,
+              "text": "else p.loadVideoById?.(args);"
             }
           ]
         },
@@ -326,8 +326,8 @@
           "evidence": [
             {
               "file": "src/pages/the-ballad/components/YouTubePlayer.tsx",
-              "line": 263,
-              "text": "p.loadVideoById?.({"
+              "line": 276,
+              "text": "else p.loadVideoById?.(args);"
             }
           ],
           "note": "もう一度再生のボタンが、公式の注記の言う native play button に当たるかは、公式の説明書に書かれていない。説明ページには書かない。押せる画面になっているかも未確認"
@@ -350,7 +350,7 @@
           "evidence": [
             {
               "file": "src/pages/hi-tension/components/YouTubePlayer.tsx",
-              "line": 169,
+              "line": 181,
               "text": "autoplay: 0,"
             },
             {
@@ -416,7 +416,7 @@
             },
             {
               "file": "src/pages/hi-tension/components/YouTubePlayer.tsx",
-              "line": 272,
+              "line": 287,
               "text": "          p.playVideo();"
             }
           ]
@@ -460,7 +460,7 @@
             },
             {
               "file": "src/pages/hi-tension/components/YouTubePlayer.tsx",
-              "line": 338,
+              "line": 354,
               "text": "(p as unknown as { loadVideoById?"
             }
           ],
@@ -499,7 +499,7 @@
             },
             {
               "file": "src/pages/hi-tension/components/YouTubePlayer.tsx",
-              "line": 169,
+              "line": 181,
               "text": "autoplay: 0,"
             }
           ],
@@ -523,7 +523,7 @@
           "evidence": [
             {
               "file": "src/pages/hi-tension/components/YouTubePlayer.tsx",
-              "line": 169,
+              "line": 181,
               "text": "autoplay: 0,"
             },
             {
@@ -563,7 +563,7 @@
             },
             {
               "file": "src/pages/hi-tension/components/YouTubePlayer.tsx",
-              "line": 272,
+              "line": 287,
               "text": "          p.playVideo();"
             }
           ]
@@ -619,22 +619,22 @@
           "evidence": [
             {
               "file": "src/pages/hi-tension/ArigatoBeatQuizPage.tsx",
-              "line": 259,
+              "line": 267,
               "text": "playerRef.current?.loadVideo?.(vid, { startSeconds: 0 });"
             },
             {
               "file": "src/pages/hi-tension/ArigatoBeatQuizPage.tsx",
-              "line": 266,
+              "line": 274,
               "text": "if (!switching) playerRef.current?.seekTo(0); playerRef.current?.play();"
             },
             {
               "file": "src/pages/hi-tension/components/YouTubePlayer.tsx",
-              "line": 338,
+              "line": 354,
               "text": "(p as unknown as { loadVideoById?"
             },
             {
               "file": "src/pages/hi-tension/components/YouTubePlayer.tsx",
-              "line": 272,
+              "line": 287,
               "text": "          p.playVideo();"
             }
           ],
@@ -650,12 +650,12 @@
           "evidence": [
             {
               "file": "src/pages/hi-tension/ArigatoBeatQuizPage.tsx",
-              "line": 376,
+              "line": 384,
               "text": "playerRef.current?.loadVideo?.(LECTURE_VIDEO, { startSeconds: s });"
             },
             {
               "file": "src/pages/hi-tension/ArigatoBeatQuizPage.tsx",
-              "line": 379,
+              "line": 387,
               "text": "playerRef.current?.seekTo?.(s); playerRef.current?.play?.();"
             }
           ]
@@ -717,7 +717,7 @@
           "evidence": [
             {
               "file": "src/pages/crossword/components/HintView.tsx",
-              "line": 47,
+              "line": 48,
               "text": "playerVars: { autoplay: 0, controls: 1, rel: 0, playsinline: 1, start:"
             }
           ],
@@ -733,17 +733,17 @@
           "evidence": [
             {
               "file": "src/pages/crossword/components/HintPlayer.tsx",
-              "line": 73,
+              "line": 74,
               "text": "playerVars: { autoplay: 0, controls: 1, rel: 0, modestbranding: 1, playsinline: 1, start:"
             },
             {
               "file": "src/pages/crossword/components/HintPlayer.tsx",
-              "line": 106,
+              "line": 108,
               "text": "p.seekTo(startSec, true);"
             },
             {
               "file": "src/pages/crossword/components/HintPlayer.tsx",
-              "line": 107,
+              "line": 109,
               "text": "p.cueVideoById?.({ videoId, startSeconds: startSec });"
             }
           ],
@@ -758,7 +758,7 @@
           "evidence": [
             {
               "file": "src/pages/crossword/components/HintView.tsx",
-              "line": 47,
+              "line": 48,
               "text": "playerVars: { autoplay: 0, controls: 1, rel: 0, playsinline: 1, start:"
             }
           ],

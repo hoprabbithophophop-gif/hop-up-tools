@@ -67,7 +67,7 @@ const freeze = (page) => page.evaluate(() => { window.requestAnimationFrame = ()
 const both = (mark, p, d) => [{ ...mark, ...p, views: ["p"] }, { ...mark, ...d, views: ["d"] }];
 
 export const shots = {
-  landscape: sideways("/arigato-beat"),
+  landscape: sideways("/arigato-beat", 3, "動画も止まる"),
   level: {
     views, size,
     open: ({ open }) => open("/arigato-beat"),
@@ -89,26 +89,26 @@ export const shots = {
       return page;
     },
     marks: [
-      { n: 3, label: "流れてくるコール", at: (p) => p.getByText("？", { exact: true }) },
-      { n: 4, label: "中央の縦線", at: "div[style*='left: 50%'][style*='width: 2px']" },
-      { n: 5, label: "正しいコールを押す", at: "div[style*='repeat(3']" },
-      { n: 6, label: "レベルを選ぶ画面へ", at: (p) => btn(p, "やめる") },
+      { n: 4, label: "流れてくるコール", at: (p) => p.getByText("？", { exact: true }) },
+      { n: 5, label: "中央の縦線", at: "div[style*='left: 50%'][style*='width: 2px']" },
+      { n: 6, label: "正しいコールを押す", at: "div[style*='repeat(3']" },
+      { n: 7, label: "レベルを選ぶ画面へ", at: (p) => btn(p, "やめる") },
     ],
   },
   result: {
     views, size, open: played,
     marks: [
-      { n: 7, label: "合った数", at: (p) => p.getByText("正解タイミング").locator("..") },
-      ...both({ n: 8, label: "曲の場面", at: (p) => p.getByText(/^イントロ（/) }, { side: "ie" }, {}),
-      { n: 9, label: "成績を切り替える", at: (p) => p.getByRole("button", { name: /^レベル1$/ }).locator("..").locator("button").all() },
+      { n: 8, label: "合った数", at: (p) => p.getByText("正解タイミング").locator("..") },
+      ...both({ n: 9, label: "曲の場面", at: (p) => p.getByText(/^イントロ（/) }, { side: "ie" }, {}),
+      { n: 10, label: "成績を切り替える", at: (p) => p.getByRole("button", { name: /^レベル1$/ }).locator("..").locator("button").all() },
     ],
   },
   "result-end": {
     views, size,
     open: async (c) => { const page = await played(c); await scroller(page).evaluate((e) => e.scrollTo(0, e.scrollHeight)); await wait(page, 400); return page; },
     marks: [
-      ...both({ n: 10, at: (p) => btn(p, "もう一回") }, { label: "頭から", side: "r" }, { label: "最初からやり直す", side: "r" }),
-      ...both({ n: 11, at: (p) => btn(p, "シェアする") }, { label: "投稿へ", side: "r" }, { label: "X の投稿画面を開く", side: "r" }),
+      ...both({ n: 11, at: (p) => btn(p, "もう一回") }, { label: "頭から", side: "r" }, { label: "最初からやり直す", side: "r" }),
+      ...both({ n: 12, at: (p) => btn(p, "シェアする") }, { label: "投稿へ", side: "r" }, { label: "X の投稿画面を開く", side: "r" }),
     ],
   },
   review: {
@@ -125,8 +125,8 @@ export const shots = {
       return page;
     },
     marks: [
-      { n: 12, label: "動画で見返す", at: (p) => btn(p, "見返す") },
-      { n: 13, label: "拍を数える数字", side: "is", at: (p) => p.getByText("7", { exact: true }).locator("..") },
+      { n: 13, label: "動画で見返す", at: (p) => btn(p, "見返す") },
+      { n: 14, label: "拍を数える数字", side: "is", at: (p) => p.getByText("7", { exact: true }).locator("..") },
     ],
   },
 };

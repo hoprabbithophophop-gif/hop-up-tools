@@ -28,40 +28,40 @@ export default function ArigatoBeatAboutPage() {
       <Shot tool="arigato-beat" id="level" data={shots["level"]} cap="最初の画面" alt="上に動画があり、その下に使い方の短い説明と、図の1の「レベル1 コールを見ながら」、図の2の「レベル2 答えなしで思い出す」のボタンが縦に並ぶ。" />
       <PlayCountHere tool="arigato-beat" ids={["play"]} lead="どちらのレベルの動画も、結果の画面の「もう一回」で始まる時を含めて、" more />
       <p style={s.p}>
-        スマートフォンは縦の画面で使います。横にすると、縦に戻すよう案内が出ます。
+        スマートフォンでは縦の画面で使います。横にすると動画が止まり、<N n={3} />「スマホを縦に持つと遊べます」と出ます。縦に戻すと、動画の再生ボタンで続きから再生できます。
       </p>
-      <Shot tool="arigato-beat" id="landscape" data={shots.landscape} cap="スマートフォンを横にした時の画面" alt="道具の画面は消え、真ん中に「スマホを縦に持つと遊べます」の文字だけが出る。" />
+      <div className="sh-note"><Shot tool="arigato-beat" id="landscape" data={shots.landscape} cap="スマートフォンを横にした時の画面" alt="道具の画面は消え、真ん中に図の3の「スマホを縦に持つと遊べます」の文字だけが出る。" /></div>
 
       <h2 style={s.h2}>コールを押す</h2>
       <p style={s.p}>
-        動画の下では、<span style={together}><N n={3} />コー</span>ルを表すバーが右から左へ流れます。バーが<span style={together}><N n={4} />中央</span>の縦線に近づくと、バーの下に<span style={together}><N n={5} />選択</span>肢のボタンが出ます。「オイ！」と「Fu」が答えになる所ではこの2つから、ほかのコールでは3つから、正しいものを選びます。
+        動画の下では、<span style={together}><N n={4} />コー</span>ルを表すバーが右から左へ流れます。バーが<span style={together}><N n={5} />中央</span>の縦線に近づくと、バーの下に<span style={together}><N n={6} />選択</span>肢のボタンが出ます。「オイ！」と「Fu」が答えになる所ではこの2つから、ほかのコールでは3つから、正しいものを選びます。
       </p>
       <p style={s.p}>
-        押すのは、コールの1文字目を言うタイミングで、バーの左の端が縦線に来た時です。ボタンはその少し前から出ます。早く押しすぎた時は判定されないので、もう一度押せます。途中で終わる時は<span style={together}><N n={6} />「や</span>める」を押すと、レベルを選ぶ画面に戻ります。
+        押すのは、コールの1文字目を言うタイミングで、バーの左の端が縦線に来た時です。ボタンはその少し前から出ます。早く押しすぎた時は判定されないので、もう一度押せます。途中でやめたい時は<span style={together}><N n={7} />「や</span>める」を押すと、レベルを選ぶ画面に戻ります。
       </p>
-      <Shot tool="arigato-beat" id="play" data={shots["play"]} cap="レベル2の練習中の画面" alt="右上に図の6の「やめる」、その下に動画がある。動画の下の横長の帯を、図の3の「？」のバーが流れ、帯の真ん中に図の4の縦線が立つ。帯の下に、図の5の選択肢のボタンが3つ横に並ぶ。" />
+      <Shot tool="arigato-beat" id="play" data={shots["play"]} cap="レベル2の練習中の画面" alt="右上に図の7の「やめる」、その下に動画がある。動画の下の横長の帯を、図の4の「？」のバーが流れ、帯の真ん中に図の5の縦線が立つ。帯の下に、図の6の選択肢のボタンが3つ横に並ぶ。" />
       <p style={s.p}>
         判定は、コールもタイミングも合えば「PERFECT」か「GOOD」です。「GOOD」の横には、ずれた時間がミリ秒で出ます。違うコールを押すと「ちがうコール」、押さないまま過ぎると「押せてない」になります。「（かわいく）」のようにかっこの付いたバーは、押さなくてよい所で、判定にも入りません。
       </p>
 
       <h2 style={s.h2}>結果を見る</h2>
       <p style={s.p}>
-        最後のコールまで進むと、結果の画面に変わります。<span style={together}><N n={7} />「正</span>解タイミング」の下の数字は、「PERFECT」と「GOOD」を合わせた数です。その下に、「PERFECT」にならなかったコールが、イントロ・1番サビなど、<span style={together}><N n={8} />曲の</span>場面ごとに並びます。
+        最後のコールまで進むと、結果の画面に変わります。<span style={together}><N n={8} />「正</span>解タイミング」の下の数字は、「PERFECT」と「GOOD」を合わせた数です。その下に、「PERFECT」にならなかったコールが、イントロ・1番サビなど、<span style={together}><N n={9} />曲の</span>場面ごとに並びます。
       </p>
       <p style={s.p}>
-        両方のレベルを終えると、<span style={together}><N n={9} />「レ</span>ベル1」「レベル2」で成績を切り替えて見られます。
+        両方のレベルを終えると、<span style={together}><N n={10} />「レ</span>ベル1」「レベル2」で成績を切り替えて見られます。
       </p>
-      <Shot tool="arigato-beat" id="result" data={shots["result"]} cap="結果の画面" alt="動画の下に、図の9の「レベル1」「レベル2」の切り替え、図の7の「正解タイミング」の数、判定ごとの数が並ぶ。その下に、図の8の曲の場面の名前と、その場面のコールの一覧が続く。" />
+      <Shot tool="arigato-beat" id="result" data={shots["result"]} cap="結果の画面" alt="動画の下に、図の10の「レベル1」「レベル2」の切り替え、図の8の「正解タイミング」の数、判定ごとの数が並ぶ。その下に、図の9の曲の場面の名前と、その場面のコールの一覧が続く。" />
       <p style={s.p}>
-        コールの一覧の下の<span style={together}><N n={10} />「も</span>う一回」を押すと、同じレベルを最初からやり直します。<span style={together}><N n={11} />「𝕏</span> でシェアする」を押すと、結果の数字と、流れていた動画とこの道具の URL が入った X の投稿画面が開きます。
+        コールの一覧の下の<span style={together}><N n={11} />「も</span>う一回」を押すと、同じレベルを最初からやり直します。<span style={together}><N n={12} />「𝕏</span> でシェアする」を押すと、結果の数字と、流れていた動画とこの道具の URL が入った X の投稿画面が開きます。
       </p>
-      <Shot tool="arigato-beat" id="result-end" data={shots["result-end"]} cap="結果の画面の一番下" alt="コールの一覧の下に、図の10の「もう一回」、「レベル選択へ戻る」、図の11の「𝕏 でシェアする」のボタンが縦に並ぶ。" />
+      <Shot tool="arigato-beat" id="result-end" data={shots["result-end"]} cap="結果の画面の一番下" alt="コールの一覧の下に、図の11の「もう一回」、「レベル選択へ戻る」、図の12の「𝕏 でシェアする」のボタンが縦に並ぶ。" />
 
       <h2 style={s.h2}>できなかった所を見返す</h2>
       <p style={s.p}>
-        結果の画面に並んだコールの<span style={together}><N n={12} />「見</span>返す」を押すと、レクチャー動画がそのコールの2小節前から流れます。動画の下には、拍を数える<span style={together}><N n={13} />「5</span>」「6」「7」「8」の数字が順に出て、続けてコールの文字が出ます。コールの文字の出る時刻が動画とずれている時は、「−1拍」「−½」「+½」「+1拍」のボタンで直せます。
+        結果の画面に並んだコールの<span style={together}><N n={13} />「見</span>返す」を押すと、レクチャー動画がそのコールの2小節前から流れます。動画の下には、拍を数える<span style={together}><N n={14} />「5</span>」「6」「7」「8」の数字が順に出て、続けてコールの文字が出ます。コールの文字の出る時刻が動画とずれている時は、ボタンで直せます。文字が動画より早く出る時は「+½」「+1拍」、遅く出る時は「−½」「−1拍」を押します。
       </p>
-      <Shot tool="arigato-beat" id="review" data={shots["review"]} cap="「見返す」を押した後の画面" alt="動画の下に、曲の場面とコールの文字と「閉じる」が並び、その下の欄に図の13の数字「7」が出ている。さらに下に、結果のコールの一覧が続き、コールごとに図の12の「見返す」のボタンが付く。" />
+      <Shot tool="arigato-beat" id="review" data={shots["review"]} cap="「見返す」を押した後の画面" alt="動画の下に、曲の場面とコールの文字と「閉じる」が並び、その下の欄に図の14の数字「7」が出ている。さらに下に、結果のコールの一覧が続き、コールごとに図の13の「見返す」のボタンが付く。" />
       <PlayCountHere tool="arigato-beat" ids={["review"]} lead="見返しの動画も、" />
 
       <h2 style={s.h2}>記録とログイン</h2>
@@ -71,7 +71,7 @@ export default function ArigatoBeatAboutPage() {
 
       <h2 style={s.h2}>映像の出どころ</h2>
       <p style={s.p}>
-        流れる映像は、YouTube の再生画面をそのまま埋め込んだものです。
+        映像は、<a href="https://www.youtube.com/channel/UCE5GP4BHm2EJx4xyxBVSLlg" target="_blank" rel="noopener noreferrer" style={s.link}>BEYOOOOONDS の公式 YouTube チャンネル</a>の動画を、YouTube の再生画面のまま埋め込んだものです。
       </p>
     </AboutPage>
   );

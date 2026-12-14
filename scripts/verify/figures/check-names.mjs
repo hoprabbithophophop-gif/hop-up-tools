@@ -1,9 +1,9 @@
+// 前の線画の図（aboutFigures.tsx）のための検査。今の図（画面の写し）は check-sources.mjs が見る。
 // 説明のページの図に描いたボタンの名前が、道具の画面のプログラムに今もあるかを見る。元の画面のファイルが変わった図も名指しで知らせる。
 // 組み立て（npm run build）の頭でも毎回回る（知らせるだけで、組み立ては止めない）。
 // 使い方: npm run verify:figure-names             … 見るだけ。食い違いがあれば失敗で終わる
-//         npm run verify:figure-names -- --accept … 図と道具の画面を見比べて合っていると確かめた後に、元の画面の控えを取り直す
 // 拾えない物: 文字もファイルも変わらずに、動きだけが変わった時（データの中身で並びが変わる時など）。
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
@@ -95,7 +95,7 @@ try {
       now[`${file}#${fig}`] = Object.fromEntries(files.map((f) => [f, createHash("sha256").update(code(f)).digest("hex").slice(0, 12)]));
     }
   }
-  if (process.argv.includes("--accept")) writeFileSync(SEEN, JSON.stringify(now, null, 2) + "\n");
+  // 控え（sources.json）は、今の図の検査 check-sources.mjs が使っている。ここからは書き換えない
   const old = existsSync(SEEN) ? JSON.parse(readFileSync(SEEN, "utf8")) : {};
   for (const [k, v] of Object.entries(now)) {
     const changed = Object.keys(v).filter((f) => old[k]?.[f] !== v[f]);

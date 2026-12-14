@@ -82,7 +82,7 @@ const key = (p, s) => p.locator("button:visible", { hasText: new RegExp(`^${s}$`
 
 // 横のスマートフォンでは、どの画面の代わりにも案内だけが出るので、横の写しは案内の図（landscape）だけ撮る（一番下で、ほかの図から横を外す）
 export const shots = {
-  landscape: sideways("/crossword"),
+  landscape: sideways("/crossword", 7, "タイムも止まる"),
   gallery: {
     open: async (c) => { const p = await list(c); if (c.view === "l") await scroll(p, 66); return p; },
     marks: [
@@ -98,23 +98,23 @@ export const shots = {
   board: {
     open: (c) => solve(c),
     marks: [
-      { n: 7, label: "遊び方", at: "button[aria-label='遊び方']" },
-      { n: 8, label: "マス", at: "[data-board-box]" },
+      { n: 8, label: "遊び方", at: "button[aria-label='遊び方']" },
+      { n: 9, label: "マス", at: "[data-board-box]" },
     ],
   },
   clues: {
     open: async (c) => { const p = await solve(c); await bring(p, "main li", c.view === "l" ? 150 : 300); return p; },
-    marks: [{ n: 9, label: "カギ", at: "main li", side: "te" }],
+    marks: [{ n: 10, label: "カギ", at: "main li", side: "te" }],
   },
   keypad: {
     open: async (c) => { const p = await press(c); if (c.view === "l") { await p.locator("button:visible", { hasText: "決定" }).first().scrollIntoViewIfNeeded(); await wait(p, 600); } return p; },
-    marks: [{ n: 10, label: "文字盤", at: (p) => [key(p, "ワ"), key(p, "ー"), key(p, "オ")] }],
+    marks: [{ n: 11, label: "文字盤", at: (p) => [key(p, "ワ"), key(p, "ー"), key(p, "オ")] }],
   },
   hints: {
     open: async (c) => { const p = await press(c); await key(p, "ヒント").click(); await p.mouse.move(3, 300); await wait(p, 5000); await embedTitles(p); return p; },
     marks: [
-      { n: 11, label: "動画やリンク", at: (p) => key(p, "ヒント"), side: { p: "be", l: "l", d: "l" } },
-      { n: 12, label: "正しい字を入れる", at: (p) => key(p, "1文字見る"), side: "r" },
+      { n: 12, label: "動画やリンク", at: (p) => key(p, "ヒント"), side: { p: "be", l: "l", d: "l" } },
+      { n: 13, label: "正しい字を入れる", at: (p) => key(p, "1文字見る"), side: "r" },
     ],
   },
   name: {
@@ -128,41 +128,41 @@ export const shots = {
       return p;
     },
     marks: [
-      { n: 13, label: "名前欄", at: "[role=dialog] input", side: { p: "te", l: "r", d: "te" } },
-      { n: 14, label: "記録を載せる", at: (p) => key(p, "載せる") },
-      { n: 15, label: "記録は載らない", at: (p) => key(p, "載せない") },
+      { n: 14, label: "名前欄", at: "[role=dialog] input", side: { p: "te", l: "r", d: "te" } },
+      { n: 15, label: "記録を載せる", at: (p) => key(p, "載せる") },
+      { n: 16, label: "記録は載らない", at: (p) => key(p, "載せない") },
     ],
   },
   card: {
     open: async (c) => { const p = await list(c); await bring(p, "article", 60); return p; },
     clip: async (p) => { const b = await p.locator("article").first().boundingBox(); return [b.y - 12, b.y + b.height + 1]; },
-    marks: [{ n: 16, label: "記録を見る", at: (p) => p.locator("article a", { hasText: "ランキング" }) }],
+    marks: [{ n: 17, label: "記録を見る", at: (p) => p.locator("article a", { hasText: "ランキング" }) }],
   },
   ranking: {
     open: async (c) => { const p = await start(c, `/crossword/${ID}/ranking`); await p.getByText("ノーミス・ノーアシスト").waitFor({ timeout: 25000 }); await wait(p, 1500); return p; },
-    marks: [{ n: 17, label: "間違いなし・1文字見るなし", at: (p) => p.getByText("ノーミス・ノーアシスト"), side: { p: "bs", l: "r", d: "r" } }],
+    marks: [{ n: 18, label: "間違いなし・1文字見るなし", at: (p) => p.getByText("ノーミス・ノーアシスト"), side: { p: "bs", l: "r", d: "r" } }],
   },
   entry: {
     open: list,
     clip: async (p) => { const b = await p.locator("main > div").nth(1).boundingBox(); return [0, b.y + b.height + 12]; },
-    marks: [{ n: 18, label: "問題を作る画面へ", at: (p) => p.locator("main a", { hasText: "作る" }) }],
+    marks: [{ n: 19, label: "問題を作る画面へ", at: (p) => p.locator("main a", { hasText: "作る" }) }],
   },
   make: {
     open: async (c) => { const p = await make(c, true); if (c.view === "l") await bring(p, "textarea", 184); return p; },
     marks: [
-      { n: 19, label: "答えを【 】で囲む", at: "textarea", side: { p: "be", l: "te", d: "te" } },
-      { n: 20, label: "答えを動かす", at: "[data-mini-open]", side: "ibe" },
-      { n: 21, label: "公開前に解く", at: (p) => p.locator("[data-create-head] button", { hasText: "試す" }), side: { p: "be", l: "be", d: "r" } },
-      { n: 22, label: "題名を付ける画面へ", at: "[data-dock-share]", side: { p: "ts", l: "ibs", d: "ts" } },
+      { n: 20, label: "答えを【 】で囲む", at: "textarea", side: { p: "be", l: "te", d: "te" } },
+      { n: 21, label: "答えを動かす", at: "[data-mini-open]", side: "ibe" },
+      { n: 22, label: "公開前に解く", at: (p) => p.locator("[data-create-head] button", { hasText: "試す" }), side: { p: "be", l: "be", d: "r" } },
+      { n: 23, label: "題名を付ける画面へ", at: "[data-dock-share]", side: { p: "ts", l: "ibs", d: "ts" } },
     ],
   },
   clue: {
     open: sheet,
-    marks: [{ n: 23, label: "カギ", at: "[data-clue-input]", side: { p: "be", l: "te", d: "te" } }],
+    marks: [{ n: 24, label: "カギ", at: "[data-clue-input]", side: { p: "be", l: "te", d: "te" } }],
   },
   hint: {
     open: async (c) => { const p = await sheet(c); if (c.view === "l") await bring(p, "[data-hint-state]", 100, "[data-hint-sheet]"); return p; },
-    marks: [{ n: 24, label: "ヒント", at: (p) => [p.locator("[data-hint-kind]").locator(".."), p.locator("[data-hint-sheet] iframe")], side: "te" }],
+    marks: [{ n: 25, label: "ヒント", at: (p) => [p.locator("[data-hint-kind]").locator(".."), p.locator("[data-hint-sheet] iframe")], side: "te" }],
   },
   publish: {
     open: async (c) => {
@@ -175,27 +175,27 @@ export const shots = {
       return p;
     },
     marks: [
-      { n: 25, label: "題名", at: "[data-share-sheet] input", side: "te" },
-      { n: 26, label: "一覧に載る", at: "[data-save]", side: "ibs" },
+      { n: 26, label: "題名", at: "[data-share-sheet] input", side: "te" },
+      { n: 27, label: "一覧に載る", at: "[data-save]", side: "ibs" },
     ],
   },
   minelink: {
     open: async (c) => { const p = await make(c, true); if (c.view === "l") await bring(p, "[data-create-mine]", 230); return p; },
-    marks: [{ n: 27, label: "作った問題の一覧へ", at: "[data-create-mine]", side: "ts" }],
+    marks: [{ n: 28, label: "作った問題の一覧へ", at: "[data-create-mine]", side: "ts" }],
   },
   mine: {
     open: mine,
     marks: [
-      { n: 28, label: "答えもカギも変える", at: (p) => p.locator("a", { hasText: "組み直す" }) },
-      { n: 29, label: "ヒントだけ変える", at: (p) => p.locator("a", { hasText: "ヒントを直す" }) },
-      { n: 30, label: "元に戻せない", at: (p) => p.locator("li").nth(1).locator("button", { hasText: "消す" }) },
+      { n: 29, label: "答えもカギも変える", at: (p) => p.locator("a", { hasText: "組み直す" }) },
+      { n: 30, label: "ヒントだけ変える", at: (p) => p.locator("a", { hasText: "ヒントを直す" }) },
+      { n: 31, label: "元に戻せない", at: (p) => p.locator("li").nth(1).locator("button", { hasText: "消す" }) },
     ],
   },
   transfer: {
     open: async (c) => { const p = await mine(c); if (c.view === "l") await scroll(p, 260); return p; },
     marks: [
-      { n: 31, label: "作った端末で押す", at: (p) => btn(p, "合言葉を出す"), side: "r" },
-      { n: 32, label: "別の端末で入れる", at: "#transfer-input", side: { p: "bs", l: "bs", d: "bs" } },
+      { n: 32, label: "作った端末で押す", at: (p) => btn(p, "合言葉を出す"), side: "r" },
+      { n: 33, label: "別の端末で入れる", at: "#transfer-input", side: { p: "bs", l: "bs", d: "bs" } },
     ],
   },
 };

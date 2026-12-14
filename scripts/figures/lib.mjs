@@ -157,9 +157,18 @@ export const player = (page, what, v) => page.evaluate(([what, v]) => {
   if (what === "stop") clearInterval(window.__run);
 }, [what, v]);
 /** スマートフォンを横にした時の案内（src/components/PortraitOnly.tsx）の図。番号は付けない */
-export const sideways = (path) => ({
+export const textBox = (page, text) => ({ first: () => ({ boundingBox: () => page.evaluate((text) => {
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) if (w.currentNode.nodeValue.includes(text)) {
+    const r = document.createRange(); r.selectNodeContents(w.currentNode);
+    const b = r.getBoundingClientRect();
+    return { x: b.x, y: b.y, width: b.width, height: b.height };
+  }
+  return null;
+}, text) }) });
+export const sideways = (path, n, label) => ({
   views: ["l"],
   open: async ({ open }) => { const p = await open(path, { embed: "fake", settle: 1500 }); await p.getByTestId("portrait-only").waitFor({ timeout: 30000 }); await wait(p, 500); return p; },
-  marks: [],
+  marks: [{ n, label, side: "bs", pad: 14, gap: 12, at: (p) => textBox(p, "スマホを縦に") }],
 });
 export const btn = (page, name) => page.locator("button:visible, a:visible", { hasText: name }).first();

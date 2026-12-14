@@ -29,7 +29,7 @@ const statNum: React.CSSProperties = { fontWeight: 700, fontVariantNumeric: "tab
 
 // 番号と、すぐ後ろの「 の間で行を変えない
 const together: React.CSSProperties = { whiteSpace: "nowrap" };
-const quizAlt = "上に映像、その下に「Q 1 / 10」がある。その下に、図の14の答えの候補の公演が、日と会場と出演メンバー付きで並ぶ。";
+const quizAlt = "上に映像、その下に「Q 1 / 10」がある。その下に、図の15の答えの候補の公演が、日と会場と出演メンバー付きで並ぶ。";
 
 export default function TheBalladAboutPage() {
   const n = useMemo(() => {
@@ -88,44 +88,44 @@ export default function TheBalladAboutPage() {
         <li><N n={5} /><strong>Omake</strong> … Summer COVERS などの映像と、クイズがあります。</li>
       </ul>
       <p style={s.p}>
-        スマートフォンは縦の画面で使います。横にすると、縦に戻すよう案内が出ます。
+        スマートフォンでは縦の画面で使います。横にすると映像が止まり、<N n={6} />「スマホを縦に持つと使えます」と出ます。縦に戻すと、動画の再生ボタンで続きから再生できます。
       </p>
-      <Shot tool="the-ballad" id="landscape" data={shots.landscape} cap="スマートフォンを横にした時の画面" alt="道具の画面は消え、真ん中に「スマホを縦に持つと使えます」の文字だけが出る。" />
+      <div className="sh-note"><Shot tool="the-ballad" id="landscape" data={shots.landscape} cap="スマートフォンを横にした時の画面" alt="道具の画面は消え、真ん中に図の6の「スマホを縦に持つと使えます」の文字だけが出る。" /></div>
 
       <h2 style={s.h2}>映像を見る</h2>
       <p style={s.p}>
-        Songs で<N n={6} />曲を開くと、歌ったメンバーが並びます。ダイジェスト映像が2本以上ある曲には、<span style={together}><N n={7} />「聴</span>き比べ」のボタンも出ます。<N n={8} />メンバーの欄を開いて<span style={together}><N n={9} />「▶</span> 公式映像」を押すと、ダイジェスト映像を、その曲の箇所から再生できます。Members・Shows・Mine で曲が出る所にも、映像があれば同じボタンが出ます。
+        Songs で<N n={7} />曲を開くと、歌ったメンバーが並びます。ダイジェスト映像が2本以上ある曲には、<span style={together}><N n={8} />「聴</span>き比べ」のボタンも出ます。<N n={9} />メンバーの欄を開いて<span style={together}><N n={10} />「▶</span> 公式映像」を押すと、ダイジェスト映像を、その曲の箇所から再生できます。Members・Shows・Mine で曲が出る所にも、映像があれば同じボタンが出ます。
       </p>
-      <Shot tool="the-ballad" id="song" data={shots["song"]} cap="Songs で曲を開き、メンバーの欄も開いた画面" alt="図の6の曲の行の下に、図の7の「聴き比べ」のボタンと、図の8の歌ったメンバーの行がある。メンバーの行の下には公演の日と会場が並び、映像のある公演には図の9の「公式映像」のボタンが付いている。" />
+      <Shot tool="the-ballad" id="song" data={shots["song"]} cap="Songs で曲を開き、メンバーの欄も開いた画面" alt="図の7の曲の行の下に、図の8の「聴き比べ」のボタンと、図の9の歌ったメンバーの行がある。メンバーの行の下には公演の日と会場が並び、映像のある公演には図の10の「公式映像」のボタンが付いている。" />
       <p style={s.p}>
         メンバーの欄には、「ハロ！ステ」の映像も出ます。映像があるのは、夏の公演では7月12日と8月23日の中野、9月5日の八王子、秋の公演では10月12日の日本武道館で、あわせて{n.halo}の歌唱があります。
       </p>
       <PlayCountHere tool="the-ballad" ids={["play"]} lead="どちらの映像も、" more />
       <p style={s.p}>
-        「聴き比べ」を押すと、ダイジェスト映像のある歌唱が並びます。「ハロ！ステ」の映像は入りません。<N n={10} />別の行を押すと、その公演の歌唱に切り替わります。
+        「聴き比べ」を押すと、ダイジェスト映像のある歌唱が並びます。「ハロ！ステ」の映像は入りません。<N n={11} />別の行を押すと、その公演の歌唱に切り替わります。
       </p>
-      <Shot tool="the-ballad" id="compare" data={shots["compare"]} cap="「聴き比べ」を押した後の画面" alt="上に映像、その下に再生中のメンバーの名前と公演の日がある。「タップで再生 / 切り替え」の下に歌唱の一覧が並び、一番上の行に「再生中」と出ている。その下の別の行が図の10で、押すと切り替わる。" />
+      <Shot tool="the-ballad" id="compare" data={shots["compare"]} cap="「聴き比べ」を押した後の画面" alt="上に映像、その下に再生中のメンバーの名前と公演の日がある。「タップで再生 / 切り替え」の下に歌唱の一覧が並び、一番上の行に「再生中」と出ている。その下の別の行が図の11で、押すと切り替わる。" />
       <p style={s.p}>
-        再生が始まった所が曲の頭とずれていた時は、映像の下の<span style={together}><N n={11} />「⚠</span> 再生がおかしい」から知らせてください。「聴き比べ」の画面では、一覧の下の「⚠ 再生がおかしい時はこちら」を押します。選んだ症状・書いた説明・動画の情報・ブラウザの種類が、名前なしでサーバーに送られます。詳しくは<Link to="/privacy" style={s.link}>プライバシーポリシー</Link>に書いています。
+        再生が始まった所が曲の頭とずれていた時は、映像の下の<span style={together}><N n={12} />「⚠</span> 再生がおかしい」から知らせてください。「聴き比べ」の画面では、一覧の下の「⚠ 再生がおかしい時はこちら」を押します。選んだ症状・書いた説明・動画の情報・ブラウザの種類が、名前なしでサーバーに送られます。詳しくは<Link to="/privacy" style={s.link}>プライバシーポリシー</Link>に書いています。
       </p>
-      <Shot tool="the-ballad" id="report" data={shots["report"]} cap="「▶ 公式映像」を押した後の画面" alt="上にメンバーの名前・曲名・公演の日と会場、右上に閉じる×、その下に映像がある。映像の右下に、図の11の「再生がおかしい」のボタンがある。" />
+      <Shot tool="the-ballad" id="report" data={shots["report"]} cap="「▶ 公式映像」を押した後の画面" alt="上にメンバーの名前・曲名・公演の日と会場、右上に閉じる×、その下に映像がある。映像の右下に、図の12の「再生がおかしい」のボタンがある。" />
 
       <h2 style={s.h2}>行った公演を振り返る</h2>
       <p style={s.p}>
-        Mine で、行った公演に<N n={12} />印を付けます。「参戦した公演を選ぶ」の見出しを押して一覧を閉じると、それらの公演で聴いた曲がまとめて出ます。印はこの端末の中にだけ残り、ログインは要りません。
+        Mine で、行った公演に<N n={13} />印を付けます。一覧は「参戦した公演を選ぶ」の見出しを押すと開け閉めできます。閉じると、それらの公演で聴いた曲がまとめて出ます。印は使っている端末の中にだけ残り、ログインは要りません。
       </p>
-      <Shot tool="the-ballad" id="mine" data={shots["mine"]} cap="Mine で公演の一覧を開いた画面" alt="「参戦した公演を選ぶ」の下に、公演の日と会場と出演メンバーが縦に並ぶ。行の左に四角があり、図の12の行には印が付いている。" />
+      <Shot tool="the-ballad" id="mine" data={shots["mine"]} cap="Mine で公演の一覧を開いた画面" alt="「参戦した公演を選ぶ」の下に、公演の日と会場と出演メンバーが縦に並ぶ。行の左に四角があり、図の13の行には印が付いている。" />
 
       <h2 style={s.h2}>Omake の映像とクイズ</h2>
       <p style={s.p}>
         Omake には、Summer COVERS のスタジオ映像{n.studio}本と、歌う順番を決める「歌唱順抽選会」の舞台裏の映像{n.chusen}本があります。
       </p>
       <p style={s.p}>
-        一番下にあるクイズ<span style={together}><N n={13} />「ど</span>の公演のふるさと？」は、{n.shows}公演のうち{n.furusato}公演で歌われたモーニング娘。の曲「ふるさと」を使います。
+        一番下にあるクイズ<span style={together}><N n={14} />「ど</span>の公演のふるさと？」は、{n.shows}公演のうち{n.furusato}公演で歌われたモーニング娘。の曲「ふるさと」を使います。
       </p>
-      <Shot tool="the-ballad" id="omake" data={shots["omake"]} cap="Omake の一番下の画面" alt="歌唱順抽選会の映像の一覧の下に、図の13の「どの公演のふるさと？」がある。" />
+      <Shot tool="the-ballad" id="omake" data={shots["omake"]} cap="Omake の一番下の画面" alt="歌唱順抽選会の映像の一覧の下に、図の14の「どの公演のふるさと？」がある。" />
       <p style={s.p}>
-        「スタート」を押すと、ダイジェストに入っている{n.furusatoClips}公演分の映像から出題され、どの公演かを<N n={14} />3択で当てます。
+        「スタート」を押すと、ダイジェストに入っている{n.furusatoClips}公演分の映像から出題され、どの公演かを<N n={15} />3択で当てます。
       </p>
       <Shot tool="the-ballad" id="quiz" data={shots["quiz"]} cap="「スタート」を押した後の画面" alt={{ p: quizAlt, d: quizAlt }} />
       <PlayCountHere tool="the-ballad" ids={["compare", "omake", "quiz"]} lead="「聴き比べ」・Omake の映像・クイズの映像も、" />

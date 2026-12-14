@@ -1,7 +1,7 @@
 // 灰toダイヤモンドの説明のページの図の撮り方（形は ../capture.mjs の頭）
 // 横のスマートフォンでは、どの画面の代わりにも「縦画面にして」の案内だけが出るので、横の写しは案内の図（landscape）だけにある。
 // 流れるコメントの本文と書いた人は見本の字に替える。動画の題名は本物のまま（Hop 2026-12-14）。曲の終わりの見せ場（鏡が散る所）は写さない。
-import { wait, player, btn } from "../lib.mjs";
+import { wait, player, btn, textBox } from "../lib.mjs";
 
 const PATH = "/hai-to-diamond", BASE = "コメントの本文が、ここに入ります。";
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -34,15 +34,6 @@ const play = async (open, to, speed = 4, o = {}) => {
   return page;
 };
 // 字そのものの範囲を囲む（字の入れ物が画面いっぱいに広い時）
-const textBox = (page, text) => ({ first: () => ({ boundingBox: () => page.evaluate((text) => {
-  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  while (w.nextNode()) if (w.currentNode.nodeValue.includes(text)) {
-    const r = document.createRange(); r.selectNodeContents(w.currentNode);
-    const b = r.getBoundingClientRect();
-    return { x: b.x, y: b.y, width: b.width, height: b.height };
-  }
-  return null;
-}, text) }) });
 const ticker = "[data-testid=diamond-comment-ticker]";
 const settings = async (open) => { const p = await ready(open); await p.getByLabel("表示設定").click(); await wait(p); return p; };
 const group = (p, name) => p.getByRole("dialog").getByText(name, { exact: true }).locator("xpath=following-sibling::div[1]");
@@ -65,7 +56,7 @@ export const shots = {
   landscape: {
     views: ["l"],
     open: async ({ open }) => { const p = await openAs(open); await p.getByTestId("diamond-landscape-notice").waitFor({ timeout: 90000 }); await wait(p, 1000); return p; },
-    marks: [{ n: 5, label: "動画も止まる", side: "bs", at: (p) => textBox(p, "現状、横画面") }],
+    marks: [{ n: 5, label: "動画も止まる", side: "bs", pad: 14, gap: 12, at: (p) => textBox(p, "現状、横画面") }],
   },
   comments: {
     views: PD, open: ({ open }) => play(open, 100),

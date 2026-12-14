@@ -26,11 +26,9 @@ export default function HaiToDiamondAboutPage() {
       </p>
       <Shot tool="hai-to-diamond" id="play" data={shots.play} cap="再生中の画面" alt="一番上に、図の4の「あなたの💎」の数がある。その下に動画があり、動画の裏にミラーボールが見えている。画面の一番下に色ちがいの💎が横に並ぶ。図の2は選んでいる色の💎、図の3は左右に動かせる💎の並びを指す。" />
       <p style={s.p}>
-        スマートフォンでは縦の画面で使います。横にすると動画が止まり、<N n={5} />縦に戻すよう案内が出ます。
+        スマートフォンでは縦の画面で使います。横にすると動画が止まり、<N n={5} />縦に戻すよう案内が出ます。縦に戻すと、動画の再生ボタンで続きから再生できます。
       </p>
-      {/* 縦の画面で見ると横長の写しが小さくなるので、番号と札の字だけ、ほかの図と同じくらいにする */}
-      <style>{`@media (orientation: portrait) and (max-width: 600px) { .hai-wide .sh-l { --f: max(3.8cqw, 11px); } }`}</style>
-      <div className="hai-wide"><Shot tool="hai-to-diamond" id="landscape" data={shots.landscape} cap="スマートフォンを横にした時の画面" alt="動画や💎は消え、画面の真ん中に図の5の「現状、横画面での再生には対応しておりません。縦画面にしてお楽しみください。」の文字だけが出る。" /></div>
+      <div className="sh-note"><Shot tool="hai-to-diamond" id="landscape" data={shots.landscape} cap="スマートフォンを横にした時の画面" alt="動画や💎は消え、画面の真ん中に図の5の「現状、横画面での再生には対応しておりません。縦画面にしてお楽しみください。」の文字だけが出る。" /></div>
 
       <h2 style={s.h2}>ミラーボール</h2>
       <p style={s.p}>

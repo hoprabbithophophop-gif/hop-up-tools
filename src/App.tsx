@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, useLocation, useNavigationType, matchRout
 import TeloppOverlay from "./components/TeloppOverlay";
 import { pageDataReady } from "./lib/pageReady";
 import ErrorBoundary from "./components/ErrorBoundary";
-import PortraitOnly from "./components/PortraitOnly";
+import PortraitOnly, { sidewaysNote } from "./components/PortraitOnly";
 import { WAVE_COLOR, coverScreen, guardPlayers, hasEmbeddedPlayer, holdUntilReady, iconFontReady, isWaveExcluded, prefersReducedMotion, revealScreen, showAreaAfterWave, supportsWave } from "./lib/pageWave";
 
 // ルートごとにコード分割（初期バンドルサイズを削減して LCP を改善）。
@@ -51,12 +51,7 @@ const PAGES = ROUTES.map((r) => ({ ...r, Page: lazy(r.load) }));
 
 // スマートフォンでは縦の画面だけで使う道具。横にすると案内だけを出す（Hop 2026-12-14）。説明のページは横でも読めるので入れない。
 // ハイ！テンションの本編は、横の画面の並びを作ってあるので入れない（横で使えないのは振り練習だけ）
-const PLAY = "スマホを縦に持つと遊べます", USE = "スマホを縦に持つと使えます";
-const sidewaysNote = (path: string) =>
-  path.endsWith("/about") ? null
-  : path === "/the-ballad" ? USE
-  : path === "/arigato-beat" || path === "/hi-tension/practice" || path.startsWith("/crossword") ? PLAY
-  : null;
+// どの道具に何と出すかは components/PortraitOnly.tsx の sidewaysNote
 
 function preloadPage(pathname: string): Promise<unknown> {
   const hit = matchRoutes(ROUTES.map((r, i) => ({ path: r.path, id: String(i) })), pathname);

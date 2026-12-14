@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import LoadingDots from "./LoadingDots";
+import { SIDEWAYS_EVENT, isHiddenSideways } from "../../../lib/sideways";
 
 const CONTAINER_ID = "hi-tension-player";
 const POLL_MS = 100;
@@ -126,6 +127,17 @@ const YouTubePlayer = forwardRef<YouTubePlayerApi, Props>(function YouTubePlayer
     if (isReady) onReadyRef.current?.();
   }, [isReady]);
 
+  // スマートフォンを横にされて画面が隠れた時は止める。準備前に頼まれていた再生も取り消し、読み込みだけにする（lib/sideways.ts）
+  useEffect(() => {
+    const stop = () => {
+      wantPlayRef.current = false;
+      if (wantLoadRef.current) { wantCueRef.current = wantLoadRef.current; wantLoadRef.current = null; }
+      try { playerRef.current?.pauseVideo(); } catch { /* ignore */ }
+    };
+    window.addEventListener(SIDEWAYS_EVENT, stop);
+    return () => window.removeEventListener(SIDEWAYS_EVENT, stop);
+  }, []);
+
   useEffect(() => {
     let mounted = true;
 
@@ -216,6 +228,8 @@ const YouTubePlayer = forwardRef<YouTubePlayerApi, Props>(function YouTubePlayer
           onStateChange: (event) => {
             if (!mounted) return;
             const state = event.data;
+            // 画面が隠れている間に始まった再生は、その場で止める
+            if ((state === 1 || state === 3) && isHiddenSideways()) { try { playerRef.current?.pauseVideo(); } catch { /* ignore */ } }
             onPlayerStateChangeRef.current?.(state);
             if (state === 1 /* PLAYING */) {
               startPolling();
@@ -257,6 +271,7 @@ const YouTubePlayer = forwardRef<YouTubePlayerApi, Props>(function YouTubePlayer
 
   useImperativeHandle(ref, () => ({
     play() {
+      if (isHiddenSideways()) return;
       // 初回 play() でローディング最低表示タイマーを開始
       if (!startedRef.current) {
         startedRef.current = true;
@@ -281,7 +296,7 @@ const YouTubePlayer = forwardRef<YouTubePlayerApi, Props>(function YouTubePlayer
     },
     replay() {
       const p = playerRef.current;
-      if (!p) return;
+      if (!p || isHiddenSideways()) return;
       try {
         p.seekTo(0, true);
         p.playVideo();
@@ -318,6 +333,7 @@ const YouTubePlayer = forwardRef<YouTubePlayerApi, Props>(function YouTubePlayer
       try { (playerRef.current as unknown as { unMute?: () => void })?.unMute?.(); } catch { /* ignore */ }
     },
     loadVideo(id: string, opts?: { startSeconds?: number; endSeconds?: number; cover?: boolean }) {
+      if (isHiddenSideways()) { this.cueVideo(id, opts); return; }
       // 初回 play() 同様にローディング最小表示タイマーを開始
       if (!startedRef.current) {
         startedRef.current = true;

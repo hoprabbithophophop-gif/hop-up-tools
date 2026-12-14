@@ -7,7 +7,6 @@
 //       1画面固定レイアウト(スクロールなし)。公開しない隠しルート(/hi-tension/practice)。
 import { useEffect, useMemo, useRef, useState } from "react";
 import YouTubePlayer, { type YouTubePlayerApi } from "./components/YouTubePlayer";
-import { SIDEWAYS_EVENT } from "../../components/PortraitOnly";
 import { PATTERNS, PRACTICE_VIDEOS, OFFSET_MS, INTRO_TEXT } from "./patterns";
 import {
   TUNING, ChoreoJudge, buildTimeline, phraseLenMs, nextZone, zoneRect, stepText,
@@ -83,12 +82,6 @@ type Phase =
 
 export default function HiTensionPracticePage() {
   const playerRef = useRef<YouTubePlayerApi>(null);
-  // 横にされて画面が隠れた時は動画を止める（components/PortraitOnly.tsx）
-  useEffect(() => {
-    const pause = () => playerRef.current?.pause();
-    window.addEventListener(SIDEWAYS_EVENT, pause);
-    return () => window.removeEventListener(SIDEWAYS_EVENT, pause);
-  }, []);
   const padRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const userPtRef = useRef<{ x: number; y: number } | null>(null);

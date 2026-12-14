@@ -13,11 +13,11 @@ const SEEN = join(import.meta.dirname, "sources.json");
 // 道具 → 画面を作っているプログラムの置き場（中のファイルを全部見る）
 const TOOLS = {
   youtube: ["src/features/youtube", "src/features/videos", "src/pages/youtube"],
-  "the-ballad": ["src/pages/the-ballad", "src/data/the-ballad"],
-  "hi-tension": ["src/pages/hi-tension"],
-  "arigato-beat": ["src/pages/hi-tension/ArigatoBeatQuizPage.tsx"],
+  "the-ballad": ["src/pages/the-ballad", "src/data/the-ballad", "src/components/PortraitOnly.tsx"],
+  "hi-tension": ["src/pages/hi-tension", "src/components/PortraitOnly.tsx"],
+  "arigato-beat": ["src/pages/hi-tension/ArigatoBeatQuizPage.tsx", "src/components/PortraitOnly.tsx"],
   "hai-to-diamond": ["src/pages/hai-to-diamond"],
-  crossword: ["src/pages/crossword"],
+  crossword: ["src/pages/crossword", "src/components/PortraitOnly.tsx"],
 };
 const files = (p) => (/\.\w+$/.test(p) ? [p] : readdirSync(join(ROOT, p), { withFileTypes: true }).flatMap((e) => files(`${p}/${e.name}`)))
   .filter((f) => /\.(tsx?|css|json)$/.test(f) && !/About(Page|Figures)\.tsx$|aboutFigures\.tsx$|\.test\./.test(f)).sort();
