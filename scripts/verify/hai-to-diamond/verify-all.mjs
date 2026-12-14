@@ -31,7 +31,7 @@ function run(name, paperLine, cmd, args, opts = {}) {
   }
   const out = ((r.stdout || '') + (r.stderr || '')).trim().split(/\r?\n/).filter(Boolean);
   const ok = r.status === 0;
-  results.push({ name, paperLine, ok, sec: ((Date.now() - t0) / 1000).toFixed(1), tail: out.slice(-(opts.tail ?? 2)).join(' ｜ ') });
+  results.push({ name, paperLine, ok, sec: ((Date.now() - t0) / 1000).toFixed(1), tail: out.filter((l) => !l.startsWith('[hop-db-stock]') || l.includes('合格にしない')).slice(-(opts.tail ?? 2)).join(' ｜ ') });
   console.log(`${ok ? '合' : '否'} ${name}（${results.at(-1).sec}秒）`);
   if (!ok) console.log('   ' + out.slice(-8).join('\n   '));
   return ok;

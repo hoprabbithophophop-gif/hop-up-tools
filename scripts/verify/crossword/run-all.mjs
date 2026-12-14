@@ -70,6 +70,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { SCRIPT_DIR, ROOT, TMP_ROOT, TARGETS, puzzleLayout } from './_lib.mjs';
+import { db } from '../_dbStock.mjs';
 
 const results = [];
 const t00 = Date.now();
@@ -100,7 +101,7 @@ function run(name, args = []) {
       const okN = out.filter((l) => l.startsWith('OK ')).length;
       const ngLines = out.filter((l) => l.startsWith('NG ') && !/^NG \d+件/.test(l));
       const good = !timedOut && status === 0 && ngLines.length === 0 && okN > 0;
-      const last = timedOut ? '時間切れ（900秒）' : out.at(-1) || '(出力なし)';
+      const last = timedOut ? '時間切れ（900秒）' : out.find((l) => l.includes('合格にしない')) || out.findLast((l) => !l.startsWith('[hop-db-stock]')) || '(出力なし)';
       const sec = ((Date.now() - t0) / 1000).toFixed(0);
       results.push({ name, good, okN, ngN: ngLines.length, ngLines, last, code: status, sec });
       const lines = [`${good ? 'OK' : 'NG'} ${name}（OK ${okN} ／ NG ${ngLines.length} ／ 終了コード ${status} ／ ${sec}秒）`, ...out.map((l) => '   ' + l), ''];
@@ -113,9 +114,31 @@ function skip(name, why) {
   results.push({ name, skipped: true, last: why });
   console.log(`飛ばす ${name}: ${why}\n`);
 }
+// 本番の棚を読み書きする台本は1本ずつ流し、始める前に、控え室の台帳（10分で40件まで）に下の数だけ空きが出るまで待つ。
+// 数は 2026-12-14 に、受付係を手元で動かし作り物の棚につないで1本ずつ流し、台帳に付いた件数（写しは1つも無い状態から）。
+// 40 を超える台本は、台帳が空になってから始めても1本で超える。ここに無い新しい台本は NEED_NEW 件と見なす
+const NEED = {
+  'check-entry': 23, 'check-fixtures': 4, 'check-play-count': 38, 'check-resume': 29, 'check-auto-check': 53, 'check-reveal': 78,
+  'check-own-ranking': 57, 'check-ranking': 31, 'check-name-report': 18, 'check-owner-edit': 25, 'check-replay': 57, 'check-limits': 126,
+  'check-edge': 20, 'check-iphone': 20, // この2本は測っていない。行き先の /crossword/… を数枚開く分を、コードから多めに見た数
+};
+const NEED_NEW = 40;
+// 棚へ行かない台本（node だけ・手元のサーバーと作り物の棚だけ）。待たずに並べて流す
+const LOCAL = ['check-reporter-key', 'check-cells', 'check-suggest', 'check-build', 'check-pin', 'check-maru-mine', 'check-create-width', 'check-review-fixes', 'check-tutorial', 'check-a11y', 'check-bulk-entry', 'check-create-flow', 'check-real-score', 'check-stage1', 'check-review-1026'];
+let turn = Promise.resolve();
+function runInTurn(name, args) {
+  if (!db || LOCAL.includes(name)) return run(name, args);
+  const mine = turn.then(async () => {
+    const need = NEED[name] ?? NEED_NEW;
+    await db.waitRoom(need, (left) => console.log(`待つ ${name}: 本番の棚を ${need}件ほど読み書きするが、台帳の空きは ${left}件。空くまで待つ（長くて10分ほど）\n`));
+    await run(name, args);
+  });
+  turn = mine;
+  return mine;
+}
 // 1列を順に流す
 async function lane(items) {
-  for (const [name, args] of items) await run(name, args);
+  for (const [name, args] of items) await runInTurn(name, args);
 }
 
 // 総括の並び（列に関係なく、この順で出す）
@@ -150,8 +173,8 @@ await Promise.all([
 ]);
 
 // 本番に回を書く check-replay は1本だけで。上限を使い切る check-limits は最後に1本だけ
-await run('check-replay');
-await run('check-limits'); // 回を始める上限の連投 (b) は既定では飛ばす（台本が理由を1行出す）
+await runInTurn('check-replay');
+await runInTurn('check-limits'); // 回を始める上限の連投 (b) は既定では飛ばす（台本が理由を1行出す）
 results.push({ name: 'check-limits の (b) 回を始める連投', skipped: true, last: '回を始める上限（300/時）は同じ数え方の削除の上限（21回目で429）で確かめている。流すと1時間この回線から遊べなくなるため既定では飛ばす。流すなら node scripts/verify/crossword/check-limits.mjs --start-limit' });
 
 results.sort((a, b) => ORDER.indexOf(a.name) - ORDER.indexOf(b.name));

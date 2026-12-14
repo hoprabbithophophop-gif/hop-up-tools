@@ -8,6 +8,7 @@
 import { createRequire } from "node:module";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { guardDb } from "../_dbStock.mjs";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 
@@ -21,8 +22,11 @@ const WAITING = /^(Loading\.{3}|読み込み中[.…]*|準備に少し時間が�
 const browser = await chromium.launch();
 let bad = 0;
 const say = (ok, msg) => { if (!ok) bad++; console.log(`${ok ? "OK" : "NG"}  ${msg}`); };
-// 広告と計測は両方とも止める（出方が毎回違い、比べられないため）
-const blockNoise = (ctx) => ctx.route(/googlesyndication|doubleclick|adtrafficquality|cloudflareinsights/, (r) => r.abort());
+// 広告と計測は両方とも止める（出方が毎回違い、比べられないため）。倉庫の読み取りは手元の写しで返す
+const blockNoise = async (ctx) => {
+  await guardDb(ctx);
+  await ctx.route(/googlesyndication|doubleclick|adtrafficquality|cloudflareinsights/, (r) => r.abort());
+};
 
 async function settled(base, path, w) {
   const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, reducedMotion: "reduce" });

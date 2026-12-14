@@ -2,6 +2,8 @@
 // 使い方: node scripts/verify/prerender/check-http.mjs <サイトの住所> [問題番号]
 //   例: node scripts/verify/prerender/check-http.mjs https://feature-adsense-crawlable.hop-up-tools.pages.dev AbCdEfGh
 // 転送は追わない（末尾の / を付ける転送などが起きていないかも見るため）。
+import { payDb } from "../_dbStock.mjs";
+
 const base = (process.argv[2] || "").replace(/\/$/, "");
 const puzzle = process.argv[3];
 if (!base) { console.error("サイトの住所を渡してください"); process.exit(2); }
@@ -60,7 +62,7 @@ const MISSING = [
 
 let bad = 0;
 for (const [path, want, text] of [...REAL, ...MISSING]) {
-  const res = await fetch(base + path, { redirect: "manual", headers: { "User-Agent": "hop-up-tools-check" } });
+  const res = await payDb(base + path, () => fetch(base + path, { redirect: "manual", headers: { "User-Agent": "hop-up-tools-check" } }));
   const body = await res.text();
   // 最初から入っている本文の箱（無ければ本文全体）の中を見る
   const box = body.match(/<div id="prerendered"[^>]*>([\s\S]*?)<\/div><\/div>\s*<script/);
