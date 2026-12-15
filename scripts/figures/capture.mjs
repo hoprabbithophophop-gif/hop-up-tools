@@ -15,7 +15,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { markSame } from "./same.mjs";
 import { spawnSync } from "node:child_process";
-import { VIEWS, open, close } from "./lib.mjs";
+import { VIEWS, open, close, again } from "./lib.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = process.argv.slice(2);
@@ -104,6 +104,7 @@ async function take(id, s, view) {
     const masks = [];
     for (const l of (await s.masks?.(page, view)) ?? []) for (const x of await l.all()) { const b = await x.boundingBox(); if (b) masks.push([b.x, b.y - top, b.width, b.height].map(Math.round)); }
     writeFileSync(`${raw}.json`, JSON.stringify({ w: V.width, h: H, rects, masks }));
+    page.check();
     if (!real) {
       const r = spawnSync("python", ["-c", "import sys;from PIL import Image;Image.open(sys.argv[1]).convert('RGB').save(sys.argv[2],'WEBP',quality=82,method=6)", `${raw}.png`, join(IMG, `${id}-${view}.webp`)]);
       if (r.status) throw new Error(String(r.stderr));
@@ -117,7 +118,7 @@ for (const [id, s] of Object.entries(shots)) {
   if (only && only !== id) continue;
   for (const view of s.views ?? ["p", "l", "d"]) {
     if (onlyView && onlyView !== view) continue;
-    try { await take(id, s, view); } catch (e) { bad++; console.log(`NG ${tool}/${id}-${view}: ${String(e).split("\n").slice(0, 2).join(" ")}`); }
+    try { await again(() => take(id, s, view)); } catch (e) { bad++; console.log(`NG ${tool}/${id}-${view}: ${String(e).split("\n").slice(0, 2).join(" ")}`); }
   }
 }
 if (!real) { writeFileSync(DATA, JSON.stringify(data, null, 1) + "\n"); markSame(tool); }

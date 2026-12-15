@@ -5,8 +5,16 @@
 //     real  true なら差し替えをしない（ずれを測る時だけ使う。写しは外に出さない）
 //     embed "real"=再生前の本物の YouTube の枠を出し、中の絵だけ差し替える（動画の題名は、1つの動画で遊ぶ道具 TITLED では本物のまま、ほかでは見本の字にする） / "fake"=再生中や再生後の画面を出すための代わりの部品
 //     mock  (url, json) => json  データベースの返事を書き換える（YouTube の題名・みんなが作った問題の名前を見本の字にする）。null を返すとそのまま
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 const { chromium } = createRequire(import.meta.url)("playwright");
+// データベースと /api/ の読み取りは、手元の写しで返す（本番へ何度も読みに行かない）。部品はリポジトリの外にある
+const STOCK = join(homedir(), ".claude", "scripts", "hop-db-stock.mjs");
+if (!existsSync(STOCK)) throw new Error(`本番のデータベースを何度も読まないための部品が無いので止めた。${STOCK} を置いてから、もう一度動かす`);
+const { READ_RPC, answer, count, idle, isTarget, socket, steady, stock, stopped, toll, waitRoom } = await import(pathToFileURL(STOCK));
 
 export const PROD = process.env.SHOT_BASE || "https://hop-up-tools.pages.dev";
 // 決まった動画で遊ぶ道具。写しでも動画の題名は本物のまま出す（Hop 2026-12-14「題名を戻して」）
@@ -67,15 +75,27 @@ let browser;
 export const close = async () => { if (browser) await browser.close(); browser = undefined; };
 export const wait = (page, ms = 800) => page.waitForTimeout(ms);
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
-// データベースの関数のうち、読むだけの物。ここに無い物は止める（get_and_extend_playlist は期限を延ばす書き込みなので通さない）
-const READ_RPC = /\/rpc\/(hi_heatmap|hi_diamond_replay|crossword_is_hidden|get_server_time)$/;
 
-export async function open(path, { view = "p", real = false, storage, mock, embed = "real", now, settle = 5500, seed = 1, size } = {}) {
+/** 失敗した時、その間に、本番へ読みに行ける件数（10分で40件）の上限で返せなかった物か、古い写しで返した物があれば、空きができるまで待ってやり直す（2回まで） */
+export async function again(go) {
+  for (const need of [20, 40, 0]) {
+    const was = { ...count };
+    try { return await go(); } catch (e) {
+      if (!need || (count.full === was.full && count.old === was.old)) throw e;
+      await waitRoom(need, () => console.log("  本番へ読みに行ける件数の上限に達したので、空くまで待ってやり直す（長くて10分ほど）"));
+    }
+  }
+}
+
+export const open = (path, o) => again(() => openOnce(path, o));
+async function openOnce(path, { view = "p", real = false, storage, mock, embed = "real", now, settle = 5500, seed = 1, size } = {}) {
   // 写真だけを本物にして字は見本のままにする時は SAME_TEXT=1（絵の差し替えで位置が動かないかだけを測る）
   const plain = real && !process.env.SAME_TEXT;
   browser ??= await chromium.launch();
   const phone = view !== "d";
-  const ctx = await browser.newContext({ viewport: size ?? VIEWS[view], deviceScaleFactor: 2, isMobile: phone, hasTouch: phone, ...(phone && { userAgent: IPHONE }), locale: "ja-JP", timezoneId: "Asia/Tokyo" });
+  let ctx;
+  try {
+  ctx = await browser.newContext({ viewport: size ?? VIEWS[view], deviceScaleFactor: 2, isMobile: phone, hasTouch: phone, ...(phone && { userAgent: IPHONE }), locale: "ja-JP", timezoneId: "Asia/Tokyo" });
   const blocked = [];
   await ctx.route("**/*", async (r) => {
     const q = r.request(), u = new URL(q.url()), type = q.resourceType(), m = q.method();
@@ -95,26 +115,31 @@ export async function open(path, { view = "p", real = false, storage, mock, embe
         const out = mock && !plain ? mock(u, null) : null;
         if (out) return r.fulfill({ status: 200, headers: cors, json: out });
         blocked.push(`${m} ${u.pathname}`);
+        stopped();
         return r.abort();
       }
+      const far = isTarget(u); // 手元で動かしている受付（SHOT_BASE）の返事は、写しにしない
       if (mock && !plain && m !== "OPTIONS") {
-        const res = await r.fetch().catch(() => null);
-        if (!res) return r.abort();
+        const res = far ? await stock(q) : await r.fetch().catch(() => null);
+        if (!res || res.stopped) return r.abort();
+        const as = far ? { status: res.status, headers: res.headers } : { response: res };
         let body;
-        try { body = await res.json(); } catch { return r.fulfill({ response: res }); }
-        return r.fulfill({ response: res, json: mock(u, body) ?? body });
+        try { body = await res.json(); } catch { return r.fulfill(far ? { ...as, body: res.body } : as); }
+        return r.fulfill({ ...as, json: mock(u, body) ?? body });
       }
-      return r.continue();
+      return far ? answer(r) : r.continue();
     }
     // このサイトの受付へ送る物は通さない。見本の返事が要る時は mock(url, null) が返す
     if (!/^(GET|HEAD|OPTIONS)$/.test(m) && u.origin === new URL(PROD).origin) {
       const out = mock && !plain ? mock(u, null) : null;
       if (out) return r.fulfill({ status: 200, headers: cors, json: out });
       blocked.push(`${m} ${u.pathname}`);
+      stopped();
       return r.abort();
     }
-    return r.continue();
+    return toll(r); // 受付が中でデータベースを読むページ本体は、件数を付けてから通す。ほかはそのまま通る
   });
+  await socket(ctx);
   // 毎回同じ並びになるように、でたらめの数を固定する
   await ctx.addInitScript((a) => {
     if (/youtube/.test(location.hostname)) return;
@@ -122,14 +147,28 @@ export async function open(path, { view = "p", real = false, storage, mock, embe
     Math.random = () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646;
     for (const [k, v] of Object.entries(a.storage ?? {})) if (localStorage.getItem(k) === null) localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
   }, { seed, storage });
+  if (path.startsWith("/youtube")) await ctx.addInitScript(steady, seed); // 無作為に読む9件を毎回同じにする（上の固定だけでは順番がずれて、写しが効かない）
   const page = await ctx.newPage();
   page.blocked = blocked;
   if (now) await page.clock.setFixedTime(new Date(now));
-  await page.goto(PROD + path, { waitUntil: "domcontentloaded" });
+  const was = { ...count }, until = Date.now() + 120e3;
+  const check = () => {
+    const why = [count.full > was.full && "本番へ読みに行ける件数の上限に達した", count.bad > was.bad && "データベースか受付が失敗を返した", count.old > was.old && "期限の切れた写ししか無かった"].filter(Boolean);
+    if (why.length) throw new Error(`画面の中身が今の本番と違うおそれがあるので止めた（${why.join("・")}）。10分ほど待ってから、もう一度動かす`);
+  };
+  page.check = check; // 開いた後の操作で読んだ分も見る（撮った後に呼ぶ）
+  await page.goto(PROD + path, { waitUntil: "domcontentloaded" }).catch((e) => { check(); throw e; });
   await wait(page, settle);
+  // 写しが無い時は1件ずつ取りに行くので、届き終わるまで待つ（合わせて2分まで）
+  while (await idle(until - Date.now())) {
+    if (Date.now() > until) throw new Error("2分待ってもデータベースの読み取りが終わらないので止めた。少し待ってから、もう一度動かす");
+    await wait(page, settle);
+  }
+  check();
   await page.evaluate(() => document.fonts.ready.then(() => 1));
   if (embed === "real" && !real && !TITLED.test(path)) await embedTitles(page);
   return page;
+  } catch (e) { await ctx?.close().catch(() => {}); throw e; }
 }
 
 /** 本物の YouTube の枠の中の、動画の題名を見本の字にする（枠の形は変えない） */
