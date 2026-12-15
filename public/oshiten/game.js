@@ -506,7 +506,7 @@ function fit(){const app=$('#app'),w=app.clientWidth,h=app.clientHeight,ttr=docu
   const P=[TT?[Math.min(w-46,X(290)+58),Y(112),100]:[Math.min(w-46,X(215)+62),Y(52),108],/* 訳の題名は1段目が長いので 右上の人は 2段目の右へ */[Math.max(46,X(26)-54),Y(196),100],[Math.max(48,X(30)-58),Y(380),110],[Math.min(w-44,X(352)+52),Y(452),96],[Math.max(46,X(84)-56),Y(604),104]];
   [...document.querySelectorAll('#scat i')].forEach((el,k)=>{const p=P[k];if(!p)return;const ww=p[2]/s;el.style.width=ww+'px';el.style.height=ww*136/126+'px';el.style.left=((p[0]-w/2)/s+195-ww/2)+'px';el.style.top=((p[1]-T)/s)+'px'})}
 window.__placeScat=()=>fit();
-addEventListener('resize',fit);
+addEventListener('resize',fit);/* 書体が後から届いて 配信の1行の行数が変わった時も 題名の大きさを測り直す */if(window.ResizeObserver)new ResizeObserver(()=>{if($('#tnote').offsetHeight)fit()}).observe($('#tnote'));
 const TMS=2;// タイトルムービーの速さ（倍）
 function loop(now){if(t0===null)t0=now;const t=Math.min(END+60,(now-t0)/1000*TMS);render(t);if(t>=12.6&&!ended){ended=true;onEnd&&onEnd()}raf=requestAnimationFrame(loop)}
 return{play(cb){cancelAnimationFrame(raf);fit();t0=null;ended=false;onEnd=cb;if(matchMedia('(prefers-reduced-motion: reduce)').matches){render(END);ended=true;cb&&cb();return}raf=requestAnimationFrame(loop)},

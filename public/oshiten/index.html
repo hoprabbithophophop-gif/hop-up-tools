@@ -395,7 +395,9 @@ svg#fx{position:absolute;inset:0;overflow:visible;pointer-events:none}
 
 /* 【配信の1行 2026-12-15】最初の画面の一番下。1文ごとに折り返す（文の途中では、入りきらない時だけ折り返す） */
 #tnote{margin:0;padding:2px 8px 0;text-align:center;font-size:11.5px;font-weight:500;line-height:1.5;color:#5F5873}#tnote span{display:inline-block}
-html:lang(en) #tnote span+span,html:lang(ko) #tnote span+span,html:lang(th) #tnote span+span{margin-left:.35em}
+html:lang(en) #tnote span+span,html:lang(ko) #tnote span+span{margin-left:.35em}
+/* タイ語は句点が無く 文の切れ目が見えにくいので、文の間を広くして 3つ目の文は次の行に置く */
+html:lang(th) #tnote span+span{margin-left:1em}html:lang(th) #tnote span:last-child{display:block;margin-left:0}
 /* 【言語 2026-12-02】言語の切り替え：一番下の段（「タイトルをもう一度見る」の隣。Hop 決定。色を選ぶ→はじめる の流れを切らないため）。地球の印で 読めない言葉の画面でも見つけられるようにする。押すと推し転が描く小窓が上に開く */
 #lgbtn{position:relative;display:inline-flex;align-items:center;gap:4px}#lgbtn svg{flex:none;width:16px;height:16px}
 #lgbtn .v{display:inline-flex;align-items:center;gap:3px;text-decoration:underline}#lgbtn .v b{font-size:10px;text-decoration:none}
