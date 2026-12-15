@@ -9,6 +9,9 @@ window.__DICT = {
   'はじめる': 'Start',
   'タイトルをもう一度見る': 'Watch the opening again',
   '設定': 'Settings',
+  'ゲーム配信はご自由にどうぞ。': 'Feel free to stream this game.',
+  '教えてもらえたら見に行きます。': 'Let me know and I\'ll come watch.',
+  '二次配布はご遠慮ください。': 'Please don\'t redistribute the game itself.',
   // ---- 設定
   '設定の中身': 'Settings',
   '剥がしと動き': 'Line speed & motion',
