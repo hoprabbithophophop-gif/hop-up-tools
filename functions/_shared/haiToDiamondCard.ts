@@ -9,6 +9,7 @@
  * 個数は看板に出さない（Hop決定 2026-09-20）。
  */
 
+import { formalUrl } from './siteUrl';
 import { pageShell } from './pageShell';
 import { buildMetaTags } from './ogp';
 
@@ -64,7 +65,7 @@ export async function respondWithCard(request: Request, env: Env, tag: CardTag |
   // 色と構図の札つきの住所（/hai-to-diamond/<色>/<構図>）は同じページなので、無ければ /hai-to-diamond の入口を使う
   const indexRes = await pageShell(env.ASSETS, url, '/hai-to-diamond');
 
-  const { canonicalUrl, image } = cardUrls(url.origin, tag);
+  const { canonicalUrl, image } = cardUrls(formalUrl(url).origin, tag);
   const metaHtml = buildMetaTags({
     canonicalUrl,
     title: '灰toダイヤモンド #銀河to銀河届けよ | hop-up-tools',

@@ -5,6 +5,7 @@
  * 動的データ取得は不要なため、常に静的 OGP を注入する。
  */
 
+import { formalUrl } from '../_shared/siteUrl';
 import { pageShell } from '../_shared/pageShell';
 import { buildMetaTags } from '../_shared/ogp';
 
@@ -22,10 +23,10 @@ export async function onRequest(context: {
   const indexRes = await pageShell(env.ASSETS, url);
 
   const metaHtml = buildMetaTags({
-    canonicalUrl: `${url.origin}/hi-tension`,
+    canonicalUrl: `${formalUrl(url).origin}/hi-tension`,
     title: 'ハイ！テンション✋ Practice ver. | hop-up-tools',
     description: 'ハイ！テンションに合わせて✋を叩こう。ハロプロファン向け非公式ツール。',
-    image: `${url.origin}/ogp/hi-tension.png`,
+    image: `${formalUrl(url).origin}/ogp/hi-tension.png`,
   });
 
   // @ts-ignore

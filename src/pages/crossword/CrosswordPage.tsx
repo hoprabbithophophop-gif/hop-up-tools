@@ -3,6 +3,7 @@
 // 変えた所: 見た目（docs/DESIGN.md）、アイコン（Material Symbols）、動き（framer-motion を使わず同じ式で再現）、
 // 知らせ（react-hot-toast を使わず自前）、保存先（Supabase）、持ってこない物（広告・Cookie 同意・コード進行・計測・ランキング等）、
 // 足した物（ジャンル・タグ・ヒント・カタカナの ゛゜小）。
+import { shareOrigin } from "../../lib/siteUrl";
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -1876,7 +1877,7 @@ export default function CrosswordPage({ trial }: { trial?: TrialPlay } = {}) {
                     {puzzleId && !isTrial && (
                       <div>
                         <a
-                          href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`解けた！　${playerPuzzle.title}`)}&url=${encodeURIComponent(`${window.location.origin}/crossword/${puzzleId}`)}`}
+                          href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`解けた！　${playerPuzzle.title}`)}&url=${encodeURIComponent(`${shareOrigin()}/crossword/${puzzleId}`)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center justify-center gap-2 w-full py-3 bg-primary hover:bg-secondary text-white font-black font-mono transition-colors"

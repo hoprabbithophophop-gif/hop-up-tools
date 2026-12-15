@@ -5,6 +5,7 @@
  * OGP 注入エントリポイント。ロジックは /youtube (index.ts) と同一。
  */
 
+import { formalUrl } from '../_shared/siteUrl';
 import { pageShell } from '../_shared/pageShell';
 import { fetchOgpData, buildMetaTags } from '../_shared/ogp';
 import { withoutAds } from '../_shared/stripAds';
@@ -40,7 +41,7 @@ export async function onRequest(context: {
     const cardImageUrl = ogp.thumbnailUrl;
 
     const metaHtml = buildMetaTags({
-      canonicalUrl: url.toString(),
+      canonicalUrl: formalUrl(url).toString(),
       title: ogp.ogTitle,
       description: ogp.ogDescription,
       image: cardImageUrl,

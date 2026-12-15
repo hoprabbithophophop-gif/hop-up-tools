@@ -435,7 +435,7 @@ function ChapterPickupContent() {
       {/* フッター */}
       <div className={`fixed bottom-0 left-0 right-0 z-50 h-[20px] bg-black flex items-center justify-center${isFullscreen ? ' hidden' : ''}`}>
         <span className="text-white text-[0.6rem] font-thin tracking-wide">
-          ▶ YouTube · Unofficial Fan Tool · hop-up-tools.pages.dev
+          ▶ YouTube · Unofficial Fan Tool · hop-up.dev
         </span>
       </div>
     </div>

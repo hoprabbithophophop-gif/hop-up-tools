@@ -1,3 +1,4 @@
+import { shareOrigin } from '../../../lib/siteUrl';
 import { nanoid } from 'nanoid';
 import { getSupabase } from '../../../lib/supabase';
 import type { ChapterQueueItem } from '../types/playlist';
@@ -75,7 +76,7 @@ export async function createPlaylistShare(
 
   if (error) throw new Error('プレイリストの保存に失敗しました');
 
-  return `${window.location.origin}/youtube/pickup?p=${id}`;
+  return `${shareOrigin()}/youtube/pickup?p=${id}`;
 }
 
 /** 共有プレイリストを取得（アクセス時に自動で期限延長） */

@@ -21,11 +21,11 @@
   "src/features/videos/hooks/useChapterPlaylist.ts": "51063e531d59",
   "src/features/videos/hooks/useChapterSelection.ts": "cb8923cd9fb2",
   "src/features/videos/hooks/usePlayHistory.ts": "8a0efd557d1a",
-  "src/features/videos/hooks/usePlaylistShare.ts": "08a38b50c70b",
+  "src/features/videos/hooks/usePlaylistShare.ts": "fad95199c14e",
   "src/features/videos/hooks/useYouTubePlayer.ts": "cf749488baa8",
   "src/features/videos/types/playlist.ts": "1a43537b9bc9",
   "src/features/videos/utils/playlist-utils.ts": "c47fb2cab9f2",
-  "src/pages/youtube/YouTubePage.tsx": "bf136f7c7e7d",
+  "src/pages/youtube/YouTubePage.tsx": "562f1ad835ae",
   "src/pages/youtube/YouTubePickupPage.tsx": "3767a75cb2e4"
  },
  "the-ballad": {
@@ -34,7 +34,7 @@
   "src/pages/the-ballad/components/CompareModal.tsx": "083bc62080ea",
   "src/pages/the-ballad/components/CompareView.tsx": "bdf8aa9f0fee",
   "src/pages/the-ballad/components/Emph.tsx": "91d7d823e1a6",
-  "src/pages/the-ballad/components/FurusatoQuiz.tsx": "c01c0e3b1c56",
+  "src/pages/the-ballad/components/FurusatoQuiz.tsx": "addfbe2fc89f",
   "src/pages/the-ballad/components/MemberView.tsx": "3eb5fdef594b",
   "src/pages/the-ballad/components/MineView.tsx": "e97aa23b4752",
   "src/pages/the-ballad/components/OmakeView.tsx": "825389e8e47f",
@@ -65,11 +65,11 @@
  },
  "hi-tension": {
   "src/pages/hi-tension/ArigatoBeatCallPage.tsx": "b795bb3348f4",
-  "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "e630cd52a8c6",
+  "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "cf637c5d2547",
   "src/pages/hi-tension/ArigatoBeatTapPage.tsx": "786ae78f5f36",
   "src/pages/hi-tension/HiTensionAuthorPage.tsx": "671b56ee3b17",
   "src/pages/hi-tension/HiTensionPage.tsx": "681ce90a72a5",
-  "src/pages/hi-tension/HiTensionPracticePage.tsx": "8a12b224cd62",
+  "src/pages/hi-tension/HiTensionPracticePage.tsx": "374a63124164",
   "src/pages/hi-tension/ReadyCheck.tsx": "a71a08074926",
   "src/pages/hi-tension/RoomMenu.tsx": "f36bbb95aa7c",
   "src/pages/hi-tension/WaitingRoom.tsx": "ec611731f030",
@@ -79,7 +79,7 @@
   "src/pages/hi-tension/choreoA.ts": "e84fd8463f16",
   "src/pages/hi-tension/choreoB.ts": "3e37cc29450e",
   "src/pages/hi-tension/components/BouncyNumber.tsx": "fa183df78373",
-  "src/pages/hi-tension/components/EndCard.tsx": "48903189d919",
+  "src/pages/hi-tension/components/EndCard.tsx": "fa96df3c22fe",
   "src/pages/hi-tension/components/FaIcon.tsx": "18c956c2c86c",
   "src/pages/hi-tension/components/FpsMeter.tsx": "d22ffc1043e5",
   "src/pages/hi-tension/components/HandIcon.tsx": "b6df63803fe1",
@@ -94,7 +94,7 @@
   "src/pages/hi-tension/components/SettingsSheet.tsx": "478de0f3290f",
   "src/pages/hi-tension/components/YouTubePlayer.tsx": "98d9d1390b71",
   "src/pages/hi-tension/data.ts": "a304fafb891f",
-  "src/pages/hi-tension/events.ts": "740c7ec32caf",
+  "src/pages/hi-tension/events.ts": "add81b2d9c32",
   "src/pages/hi-tension/handTexture.ts": "d25d6b0abfff",
   "src/pages/hi-tension/patterns.ts": "a2ed1002db25",
   "src/pages/hi-tension/practiceEngine.ts": "8b45bdb82687",
@@ -104,7 +104,7 @@
   "src/components/PortraitOnly.tsx": "b509a1dea106"
  },
  "arigato-beat": {
-  "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "e630cd52a8c6",
+  "src/pages/hi-tension/ArigatoBeatQuizPage.tsx": "cf637c5d2547",
   "src/components/PortraitOnly.tsx": "b509a1dea106"
  },
  "hai-to-diamond": {
@@ -119,7 +119,7 @@
   "src/pages/hai-to-diamond/DiamondTapButton.tsx": "5f3983910505",
   "src/pages/hai-to-diamond/EntryGem.tsx": "8d84a2be4880",
   "src/pages/hai-to-diamond/FacetGem.tsx": "7ae9063df8a0",
-  "src/pages/hai-to-diamond/HaiToDiamondPage.tsx": "f8746b5017e6",
+  "src/pages/hai-to-diamond/HaiToDiamondPage.tsx": "95499986318a",
   "src/pages/hai-to-diamond/ballColors.ts": "16fc5f1effdc",
   "src/pages/hai-to-diamond/canvas/ball.ts": "68c2642bf9c2",
   "src/pages/hai-to-diamond/canvas/flight.ts": "81ae6aee5e1b",
@@ -133,7 +133,7 @@
   "src/pages/hai-to-diamond/replay.ts": "ed51370e235a"
  },
  "crossword": {
-  "src/pages/crossword/CrosswordPage.tsx": "6b8f4c60541c",
+  "src/pages/crossword/CrosswordPage.tsx": "4fe2b4105053",
   "src/pages/crossword/GalleryPage.tsx": "a0f0164db130",
   "src/pages/crossword/HintsEditPage.tsx": "641c387b2776",
   "src/pages/crossword/MyPuzzlesPage.tsx": "12f1b8491594",
@@ -165,7 +165,7 @@
   "src/pages/crossword/components/radioKeys.ts": "ef2085e542d0",
   "src/pages/crossword/components/ui.tsx": "cde38c058dff",
   "src/pages/crossword/components/useDialog.ts": "ef2c3f3cb99f",
-  "src/pages/crossword/create/CreatePage.tsx": "ec78d9ac6126",
+  "src/pages/crossword/create/CreatePage.tsx": "7811b40cde83",
   "src/pages/crossword/create/texts.ts": "b753fce1685a",
   "src/pages/crossword/loadFail.tsx": "c93f2c71da01",
   "src/pages/crossword/style.ts": "a665a2bc402f",

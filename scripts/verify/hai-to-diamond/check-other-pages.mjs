@@ -2,7 +2,7 @@
 // 使い方: `node scripts/verify/hai-to-diamond/check-other-pages.mjs [住所]`（省略時は本番）
 import { chromium } from 'playwright';
 import { guardDb } from '../_dbStock.mjs';
-const BASE = process.argv[2] || 'https://hop-up-tools.pages.dev';
+const BASE = process.argv[2] || 'https://hop-up.dev';
 const browser = await chromium.launch();
 let ng = 0;
 for (const p of ['/', '/hi-tension', '/youtube', '/fc-ticket', '/the-ballad', '/news/2026-09-11-play-count']) {

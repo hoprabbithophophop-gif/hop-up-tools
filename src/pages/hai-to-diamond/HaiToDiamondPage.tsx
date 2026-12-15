@@ -49,7 +49,7 @@ export const SUBTITLE_TAG = "#銀河to銀河届けよ";
  *  タグは公式のリリース用タグ1つ（Hop決定 2026-09-19）。まわりが公式タグに揃える流れになったため。
  *  以前は独自の #銀河to銀河届けよ を広がりの確認用に付けていたが、広がりは記録の端末数などで見られるので外した */
 export const SHARE_TAG = "#輝きなビヨちゃん";
-const SHARE_URL = "https://hop-up-tools.pages.dev/hai-to-diamond";
+const SHARE_URL = "https://hop-up.dev/hai-to-diamond";
 /** シェアのリンク。終了画面で選んでいる色と、くじ引きで当たった構図の番号を住所に乗せる。
  *  受付係（functions/hai-to-diamond/[[path]].ts）がこの札を読んで、その色の💎1個の絵を看板に出す。
  *  遊んだ人には何も選ばせない。構図の番号まで住所に入るので、X の側の控えとぶつからず番号ごとに別の看板になる（Hop決定 2026-09-20） */

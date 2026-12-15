@@ -16,6 +16,7 @@
 
 import { readJsonLimited } from "../_shared/bodyLimit";
 import { logBackground } from "../_shared/background";
+import { OLD_HOST, SITE_HOST } from "../_shared/siteUrl";
 import { OSHITEN_TR_IDS, OSHITEN_TR_LANGS } from "../_shared/oshitenTrIds";
 
 interface Env {
@@ -23,7 +24,8 @@ interface Env {
   SUPABASE_SECRET_KEY?: string;
 }
 
-const PROD_HOST = "hop-up-tools.pages.dev";
+/** 正式な住所と古い住所。どちらに届いた合図も同じ棚で数える */
+const PROD_HOSTS = new Set([SITE_HOST, OLD_HOST]);
 /** 数える物。絞る時はここから行を消す（画面が送ってきても数えなくなる） */
 // line・slow・calm・num＝結果の画面まで来た回のうち、設定をふつうから変えていた回（ひとこと入り／剥がしを下げた／動きを下げた／人数が300以外）。
 // 変えていたかどうかだけを数える。ひとことの中身や設定の数字は受け取らない
@@ -60,7 +62,7 @@ export async function onRequest(context: {
   const rate = body && typeof body.r === "number" ? body.r : 0;
   if (!(EVENTS.has(event) && RATES.has(rate)) && !isTrFlag(event, rate)) return done();
 
-  if (new URL(request.url).hostname !== PROD_HOST) return done();
+  if (!PROD_HOSTS.has(new URL(request.url).hostname)) return done();
   if (!env.VITE_SUPABASE_URL || !env.SUPABASE_SECRET_KEY) return done();
 
   context.waitUntil(

@@ -8,6 +8,8 @@
  * - 途中で転んだ時も、いつもの中身を返す（遊びの入口を落とさない）
  */
 
+import { formalUrl } from '../_shared/siteUrl';
+
 interface Ctx {
   request: Request;
   next: () => Promise<Response>;
@@ -35,7 +37,7 @@ const CARD: Record<string, { title: string; desc: string }> = {
 export async function onRequest(context: Ctx): Promise<Response> {
   const res = await context.next();
   try {
-    const url = new URL(context.request.url);
+    const url = formalUrl(new URL(context.request.url));
     const c = url.searchParams.get('c') || '';
     const card = Object.prototype.hasOwnProperty.call(CARD, c) ? CARD[c] : null;
     if (!card || !res.ok || !(res.headers.get('content-type') || '').includes('text/html')) return res;

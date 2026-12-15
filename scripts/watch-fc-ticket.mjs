@@ -4,7 +4,7 @@
 // 経緯: 2026-09-17、画面の取得が500件で切れて約1か月半バーが欠け、最後の5日は全部消えていたのに誰も気付けなかった。
 import { chromium } from '@playwright/test';
 
-const URL = process.env.FC_TICKET_URL || 'https://hop-up-tools.pages.dev/fc-ticket';
+const URL = process.env.FC_TICKET_URL || 'https://hop-up.dev/fc-ticket';
 const MIN_BARS = Number(process.env.FC_TICKET_MIN_BARS || 1);
 
 async function notify(text) {

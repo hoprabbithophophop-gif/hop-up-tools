@@ -13,7 +13,7 @@ const ROOT = path.resolve(SCRIPT_DIR, '..', '..', '..');
 const script = (name) => path.join(SCRIPT_DIR, name);
 
 const PREVIEW = process.env.PREVIEW || 'https://feature-hai-to-diamond.hop-up-tools.pages.dev';
-const PROD = process.env.PROD || 'https://hop-up-tools.pages.dev';
+const PROD = process.env.PROD || 'https://hop-up.dev';
 const PORT = 5199;
 const sha = execSync('git rev-parse --short=7 HEAD', { cwd: ROOT }).toString().trim();
 const results = [];

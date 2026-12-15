@@ -153,8 +153,9 @@ function doorsLine(dl: DeadlineRow): string {
   return "\n開場 " + fmt(new Date(dl.open_at)) + " / 開演 " + fmt(new Date(dl.deadline_at));
 }
 
-function settingsUrlFor(title: string): string {
-  return "https://hop-up-tools.pages.dev/fc-ticket?tab=subscribe&focus=" + encodeURIComponent(eventGroupKey(title));
+/** 設定は登録した住所の端末の記録に残っているので、登録した時の住所へ向ける。覚えていない古い注文票は、古い住所で登録した物 */
+function settingsUrlFor(title: string, site = "https://hop-up-tools.pages.dev"): string {
+  return site + "/fc-ticket?tab=subscribe&focus=" + encodeURIComponent(eventGroupKey(title));
 }
 
 /** dl 1件の開始・終了時刻。公演は「開演(開場があれば開場)〜2時間」、締切類は「締切の1時間前〜締切」。 */
@@ -264,7 +265,7 @@ export function assembleFromOrder(
       "\n" +
       dl.fc_news.detail_url +
       (dl.location && !geo ? "\n地図で探す: " + mapSearchUrl(dl.location) : "") +
-      "\n\n通知の変更: " + settingsUrlFor(dl.fc_news.title);
+      "\n\n通知の変更: " + settingsUrlFor(dl.fc_news.title, order.site);
     return [
       "BEGIN:VEVENT",
       `UID:${dl.id}@hop-up-tools`,

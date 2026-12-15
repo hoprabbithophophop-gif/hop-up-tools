@@ -3,4 +3,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://hop-up-tools.pages.dev/sitemap.xml
+Sitemap: https://hop-up.dev/sitemap.xml

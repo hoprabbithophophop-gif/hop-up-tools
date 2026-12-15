@@ -43,7 +43,7 @@ const CHANT_FU = "Fu";
 
 // X(旧Twitter)シェア。文面・タグ・URLは hop 指定（勝手に足さない）。本編EndCardと同じ Web Intent 方式
 // （ログイン/API不要・URLは &url= でなく本文に独立行で入れる）。ハッシュタグは #ありがとビートpractice のみ。
-const SHARE_URL = "https://hop-up-tools.pages.dev/arigato-beat";
+const SHARE_URL = "https://hop-up.dev/arigato-beat";
 export function buildArigatoShareText(ok: number, total: number, perfect: number, good: number, level: 1 | 2): string {
   // 案A: 遊んだレベルで流れてた動画を載せる（Lv1=レクチャー / Lv2=ステージ練習）
   const video = level === 1 ? LECTURE_VIDEO : ARIGATO_BEAT_VIDEO;

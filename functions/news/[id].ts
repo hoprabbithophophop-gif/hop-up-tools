@@ -19,6 +19,7 @@
  *    素通ししないと画像の代わりにページのHTMLが返り、絵が壊れる（2026-09-11 に一度やった）。
  */
 
+import { formalUrl } from '../_shared/siteUrl';
 import { pageShell } from '../_shared/pageShell';
 import { buildMetaTags } from '../_shared/ogp';
 
@@ -61,7 +62,7 @@ export async function onRequest(context: {
     if (!item) return new Response(indexRes.body, { status: 404, headers: indexRes.headers });
 
     const metaHtml = buildMetaTags({
-      canonicalUrl: `${url.origin}/news/${id}`,
+      canonicalUrl: `${formalUrl(url).origin}/news/${id}`,
       title: `お知らせ | ${item.title}`,
       description: SITE,
     });

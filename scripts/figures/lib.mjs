@@ -16,7 +16,7 @@ const STOCK = join(homedir(), ".claude", "scripts", "hop-db-stock.mjs");
 if (!existsSync(STOCK)) throw new Error(`本番のデータベースを何度も読まないための部品が無いので止めた。${STOCK} を置いてから、もう一度動かす`);
 const { READ_RPC, answer, count, idle, isTarget, socket, steady, stock, stopped, toll, waitRoom } = await import(pathToFileURL(STOCK));
 
-export const PROD = process.env.SHOT_BASE || "https://hop-up-tools.pages.dev";
+export const PROD = process.env.SHOT_BASE || "https://hop-up.dev";
 // 決まった動画で遊ぶ道具。写しでも動画の題名は本物のまま出す（Hop 2026-12-14「題名を戻して」）
 const TITLED = /^\/(hi-tension|hai-to-diamond|arigato-beat)(\/|$)/;
 export const VIEWS = { p: { width: 375, height: 812 }, l: { width: 812, height: 375 }, d: { width: 1280, height: 800 } };

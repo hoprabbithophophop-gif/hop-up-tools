@@ -6,6 +6,7 @@
  * og:image は YouTube のサムネイルそのもの（i.ytimg.com）を指す。こちらで切り抜いたり配ったりしない（2026-09-28）。
  */
 
+import { formalUrl } from '../_shared/siteUrl';
 import { pageShell } from '../_shared/pageShell';
 import { fetchOgpData, buildMetaTags } from '../_shared/ogp';
 import { withoutAds } from '../_shared/stripAds';
@@ -41,7 +42,7 @@ export async function onRequest(context: {
     const cardImageUrl = ogp.thumbnailUrl;
 
     const metaHtml = buildMetaTags({
-      canonicalUrl: url.toString(),
+      canonicalUrl: formalUrl(url).toString(),
       title: ogp.ogTitle,
       description: ogp.ogDescription,
       image: cardImageUrl,

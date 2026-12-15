@@ -11,11 +11,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const OUT_ROOT = process.env.VERIFY_OUT || path.join(os.tmpdir(), 'hai-to-diamond-verify');
 const TMP = path.join(OUT_ROOT, 'card-test');
 mkdirSync(TMP, { recursive: true });
-for (const n of ['ogp', 'haiToDiamondCard']) {
+for (const n of ['ogp', 'siteUrl', 'pageShell', 'haiToDiamondCard']) {
   let js = ts.transpileModule(readFileSync(path.join(ROOT, 'functions/_shared', `${n}.ts`), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  js = js.replace("from './ogp'", "from './ogp.mjs'");
+  js = js.replace(/from '\.\/(\w+)'/g, "from './$1.mjs'");
   writeFileSync(path.join(TMP, `${n}.mjs`), js);
 }
 const { parseCardTag, cardUrls, CARD_MEMBER_IDS, CARD_COMPS } = await import(pathToFileURL(path.join(TMP, 'haiToDiamondCard.mjs')).href);
@@ -25,7 +25,7 @@ const eq = (name, got, want) => {
   const g = JSON.stringify(got), w = JSON.stringify(want);
   if (g === w) ok++; else { ng++; console.log('✗', name, '\n   出た', g, '\n   欲しい', w); }
 };
-const O = 'https://hop-up-tools.pages.dev';
+const O = 'https://hop-up.dev';
 const BASE = { canonicalUrl: O + '/hai-to-diamond', image: O + '/ogp/hai-to-diamond.png' };
 
 // 正しい札

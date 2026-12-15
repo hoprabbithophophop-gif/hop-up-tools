@@ -105,6 +105,8 @@ Deno.serve(async (req) => {
   if (!validateOrder(order)) {
     return json({ error: "Invalid order format" }, 400);
   }
+  // どの住所の画面で登録したかを覚える（予定の「通知の変更」の行き先）。送られてきた値は使わず、正式な住所の時だけ付ける
+  order.site = req.headers.get("origin") === "https://hop-up.dev" ? "https://hop-up.dev" : undefined;
 
   // 最新の締切データを注文票のidぶんだけ読み直す（ここが「作り置き」→「作り直し」の要）。
   // fc_deadlines.id はUUIDなので、UUIDの形をしていないidは問い合わせ前に落とす。

@@ -42,7 +42,7 @@ interface Props {
 
 // X(旧Twitter)のシェア下書きを開く。文面・タグ・URLは hop 指定（勝手に足さない）。
 // API/ログイン不要の Web Intent。URL を独立行で出したいので &url= は使わず本文に含める。
-const SHARE_URL = "https://hop-up-tools.pages.dev/hi-tension";
+const SHARE_URL = "https://hop-up.dev/hi-tension";
 const MV_VIDEO_ID = "WU-IF-cLPCY";
 const ARENA_AT = Date.UTC(2026, 5, 16, 9, 0, 0); // 2026-06-16 18:00 JST 開演
 function arenaCountdownLine(): string {
