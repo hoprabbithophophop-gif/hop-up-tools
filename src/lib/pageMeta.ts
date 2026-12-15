@@ -4,10 +4,10 @@ import meta from "../data/page-meta.json";
 const pages: Record<string, { title: string }> = meta.pages;
 const sameAs: Record<string, string> = meta.sameAs;
 
-/** その住所の題名。表に無い住所は、サイト全体の題名 */
+/** その住所の題名。表に無い住所は、道具の中の画面（問題・作る・振り練習など）なら親の道具の題名、それ以外はサイト全体の題名 */
 export function titleFor(pathname: string): string {
   const p = pathname.replace(/\/+$/, "") || "/";
-  // シェアのリンクに乗る色と構図の札つきの住所（/hai-to-diamond/<色>/<構図>）は、同じページ
-  const key = /^\/hai-to-diamond\/[^/]+\/[^/]+$/.test(p) ? "/hai-to-diamond" : sameAs[p] ?? p;
-  return (Object.prototype.hasOwnProperty.call(pages, key) ? pages[key] : meta.default).title;
+  const own = sameAs[p] ?? p;
+  const key = Object.prototype.hasOwnProperty.call(pages, own) ? own : meta.tools.find((t) => p.startsWith(`${t}/`));
+  return (key ? pages[key] : meta.default).title;
 }

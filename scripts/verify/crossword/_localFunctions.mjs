@@ -198,6 +198,10 @@ export function installHtmlRewriter() {
           });
           continue;
         }
+        if (selector === 'title') {
+          html = html.replace(/(<title>)[^<]*/, (_, l) => { let v = ''; handler.element({ setInnerContent: (c) => { v = c; } }); return l + v; });
+          continue;
+        }
         if (selector !== 'head') continue;
         handler.element({ append: (c) => { html = html.replace('</head>', `${c}</head>`); } });
       }

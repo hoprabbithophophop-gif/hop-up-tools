@@ -111,14 +111,15 @@ const SITE_ORIGIN = readFileSync(join(ROOT, "src", "lib", "siteUrl.ts"), "utf8")
 if (!SITE_ORIGIN) fail("src/lib/siteUrl.ts の SITE_ORIGIN が見つかりません");
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** その住所の題名と説明文。表に無い住所（開発用の画面など）は null で、サイト全体の物のまま。canonical は、同じ画面が2つの住所で開く時の正式な方 */
+/** その住所の題名と説明文。表に無い住所は、道具の中の画面（作る・振り練習など）なら親の道具の題名と説明文で印なし、それ以外は null でサイト全体の物のまま。canonical は、同じ画面が2つの住所で開く時の正式な方 */
 function metaFor(route) {
   const key = META.sameAs[route] ?? route;
   if (META.pages[key]) return { ...META.pages[key], canonical: key };
-  // 表に足し忘れたお知らせは、記事の題名から作る
+  // 表に無いお知らせは、記事の題名だけを使う（説明文は共通の物のまま。Hop が見ていない文を自動で作らない）
   const item = news.find((n) => `/news/${n.id}` === key);
-  if (item) return { title: `${item.title} | お知らせ | hop-up-tools`, description: `hop-up-tools のお知らせ「${item.title}」です。`, canonical: key };
-  return null;
+  if (item) return { title: `${item.title} | お知らせ | hop-up-tools`, description: META.default.description, canonical: key };
+  const tool = META.tools.find((t) => route.startsWith(`${t}/`));
+  return tool ? { ...META.pages[tool], canonical: null } : null;
 }
 
 function withMeta(html, route) {
@@ -128,7 +129,7 @@ function withMeta(html, route) {
   if (!TITLE.test(html) || !DESC.test(html)) fail("dist/index.html に題名か説明文の行が見つかりません");
   return html
     .replace(TITLE, () => `<title>${esc(m.title)}</title>`)
-    .replace(DESC, () => `<meta name="description" content="${esc(m.description)}" />\n    <link rel="canonical" href="${SITE_ORIGIN}${m.canonical}" />`);
+    .replace(DESC, () => `<meta name="description" content="${esc(m.description)}" />${m.canonical ? `\n    <link rel="canonical" href="${SITE_ORIGIN}${m.canonical}" />` : ""}`);
 }
 
 function page(snap, route = "") {

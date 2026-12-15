@@ -6,7 +6,7 @@
   "pages": {
     "/": {
       "title": "hop-up-tools | ハロプロファン向けツール集",
-      "description": "ハロプロファン向けの非公式ツール集です。公演の締切をカレンダーに入れる、YouTube の動画を探して見る、曲に合わせて手を挙げる練習をする、クロスワードを解くなどの道具があります。"
+      "description": "ハロプロファン向けの非公式ツール集です。公演の締切をカレンダーに入れる「FC 締切リマインダー」、YouTube の動画を探して見る「HELLO! VIDEO」、曲に合わせて手を挙げる練習をする「ハイ！テンション」、みんなが作った問題を解く「クロスワード」などがあります。"
     },
     "/fc-ticket": {
       "title": "FC 締切リマインダー | hop-up-tools",
@@ -14,7 +14,7 @@
     },
     "/youtube": {
       "title": "HELLO! VIDEO | hop-up-tools",
-      "description": "HELLO! VIDEO は、YouTube に上がったハロプロの MV・ライブ・バラエティの動画を、グループ・メンバー・種類・年で探せる道具です。チャプターのある動画は、見たい曲だけを選んで続けて流せます。"
+      "description": "HELLO! VIDEO は、YouTube に上がったハロプロの MV・ライブ・バラエティの動画を、グループ・メンバー・種類・年で探せる非公式の道具です。チャプターのある動画は、見たい曲だけを選んで続けて流せます。"
     },
     "/youtube/about": {
       "title": "HELLO! VIDEO について | hop-up-tools",
@@ -80,5 +80,6 @@
   "sameAs": {
     "/crossword/list": "/crossword",
     "/youtube/pickup": "/youtube"
-  }
+  },
+  "tools": ["/crossword", "/hi-tension", "/arigato-beat", "/hai-to-diamond"]
 }

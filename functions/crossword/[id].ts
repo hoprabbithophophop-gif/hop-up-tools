@@ -98,6 +98,8 @@ export async function onRequest(context: {
 
     // @ts-ignore
     return new HTMLRewriter()
+      // 問題の番号の住所は共通の入口を使うので、題名を道具の名前にする（画面が付ける題名と同じ。src/data/page-meta.json）
+      .on('title', { element(el: { setInnerContent(c: string): void }) { el.setInnerContent(DESCRIPTION); } })
       .on('head', {
         element(el: { append(c: string, o: { html: boolean }): void }) {
           el.append(`${canonical}\n${metaHtml}`, { html: true });

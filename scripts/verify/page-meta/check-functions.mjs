@@ -27,7 +27,7 @@ async function one(file, path, params, want, status = 200) {
   const c = [...r.text.matchAll(/<link rel="canonical" href="([^"]*)"/g)].map((m) => m[1]);
   const ok = r.status === status && c.length === (want ? 1 : 0) && (c[0] ?? null) === want;
   if (!ok) bad++;
-  console.log(`${ok ? "OK" : "NG"}  ${path}  ${r.status}  ${c.join(" / ") || "印なし"}  札の題名: ${r.text.match(/og:title" content="([^"]*)/)?.[1] ?? "なし"}`);
+  console.log(`${ok ? "OK" : "NG"}  ${path}  ${r.status}  ${c.join(" / ") || "印なし"}  題名: ${r.text.match(/<title>([^<]*)/)?.[1]}  札の題名: ${r.text.match(/og:title" content="([^"]*)/)?.[1] ?? "なし"}`);
 }
 const S = "https://hop-up.dev";
 try {
