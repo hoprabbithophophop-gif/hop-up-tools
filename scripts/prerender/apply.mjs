@@ -3,6 +3,7 @@
 // 1. src/App.tsx の ROUTES の決まった形の住所すべてに「住所.html」を作る（"/" は index.html）。
 //    中に、prerender/snapshots.json に写し取ってある、そのページの見出し・説明の文字を入れておく。
 //    写しが無い住所でも、ファイルは必ず作る（中身の文字が無いだけ）。実在のページを 404 にしないため。
+//    題名・説明文・正式な住所の印（canonical）も、住所ごとの表（src/data/page-meta.json）から入れる（Hop 決定 2026-12-15）。
 // 2. 直下に 404.html を作る（「ページが見つかりません」の文字入り）。これで、ファイルも受付係も無い住所は 404 の番号で返る。
 // 3. app-shell.html を作る（文字の入っていない入口）。札の入る住所（/crossword/:id など）の受付係が使う。
 // 4. 札の入る住所（:id など）に受付係（functions/）が無ければ、組み立てを失敗させる。
@@ -19,6 +20,8 @@ const DIST = join(ROOT, "dist");
 const SNAPSHOTS = join(ROOT, "prerender", "snapshots.json");
 const NOT_FOUND_KEY = "__not_found__";
 const BOX_ID = "prerendered";
+
+const news = JSON.parse(readFileSync(join(ROOT, "src", "data", "news.json"), "utf8"));
 
 function fail(msg) {
   console.error(`[prerender] ${msg}`);
@@ -101,13 +104,43 @@ function firstShot(route) {
   }).join("");
 }
 
+// ---- 題名・説明文・正式な住所の印 ----
+const META = JSON.parse(readFileSync(join(ROOT, "src", "data", "page-meta.json"), "utf8"));
+// 正式な住所。画面の側（src/lib/siteUrl.ts）と同じ物を使う
+const SITE_ORIGIN = readFileSync(join(ROOT, "src", "lib", "siteUrl.ts"), "utf8").match(/SITE_ORIGIN = "([^"]+)"/)?.[1];
+if (!SITE_ORIGIN) fail("src/lib/siteUrl.ts の SITE_ORIGIN が見つかりません");
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** その住所の題名と説明文。表に無い住所（開発用の画面など）は null で、サイト全体の物のまま。canonical は、同じ画面が2つの住所で開く時の正式な方 */
+function metaFor(route) {
+  const key = META.sameAs[route] ?? route;
+  if (META.pages[key]) return { ...META.pages[key], canonical: key };
+  // 表に足し忘れたお知らせは、記事の題名から作る
+  const item = news.find((n) => `/news/${n.id}` === key);
+  if (item) return { title: `${item.title} | お知らせ | hop-up-tools`, description: `hop-up-tools のお知らせ「${item.title}」です。`, canonical: key };
+  return null;
+}
+
+function withMeta(html, route) {
+  const m = metaFor(route);
+  if (!m) return html;
+  const TITLE = /<title>[^<]*<\/title>/, DESC = /<meta name="description" content="[^"]*" \/>/;
+  if (!TITLE.test(html) || !DESC.test(html)) fail("dist/index.html に題名か説明文の行が見つかりません");
+  return html
+    .replace(TITLE, () => `<title>${esc(m.title)}</title>`)
+    .replace(DESC, () => `<meta name="description" content="${esc(m.description)}" />\n    <link rel="canonical" href="${SITE_ORIGIN}${m.canonical}" />`);
+}
+
 function page(snap, route = "") {
+  return withMeta(withText(snap, route), route);
+}
+
+function withText(snap, route) {
   if (!snap || !snap.html) return base;
   let html = base.replace(EMPTY_ROOT, () => `<div id="root"><div id="${BOX_ID}" style="display:none">${snap.html}</div></div>`);
   html = html.replace("</head>", `    ${SHOW_WITHOUT_JS}\n  </head>`);
   const first = firstShot(route);
   if (first) html = html.replace('    <link rel="preconnect"', () => `${first}    <link rel="preconnect"`);
-  // 題名（<title>）は変えない。公開中の文言に当たるため、差し替えるかは Hop が決める（2026-12-12）
   return html;
 }
 
@@ -117,9 +150,15 @@ function write(file, html) {
   writeFileSync(p, html);
 }
 
-const news = JSON.parse(readFileSync(join(ROOT, "src", "data", "news.json"), "utf8"));
 const routes = [...staticRoutes(), ...news.map((n) => `/news/${n.id}`)];
 const noText = [];
+// 表に書いた住所が画面の一覧に無い（書き間違い・消した住所）と、黙って効かなくなるので止める
+const strayMeta = [...Object.keys(META.pages), ...Object.keys(META.sameAs), ...Object.values(META.sameAs)].filter((r) => !routes.includes(r));
+if (strayMeta.length) fail(`src/data/page-meta.json に、画面に無い住所があります: ${strayMeta.join(", ")}`);
+// 検索に渡す一覧（sitemap.xml）に載せているのに表に無い住所は、サイト全体の題名のままになるので止める（/oshiten/ は自分の題名を持つ別作り）
+const inSitemap = [...readFileSync(join(ROOT, "public", "sitemap.xml"), "utf8").matchAll(/<loc>https?:\/\/[^/<]+([^<]*)<\/loc>/g)].map((m) => m[1]);
+const noMeta = inSitemap.filter((r) => r !== "/oshiten/" && !metaFor(r));
+if (noMeta.length) fail(`sitemap.xml にある住所の題名と説明文が src/data/page-meta.json にありません: ${noMeta.join(", ")}`);
 // "/"（index.html）は最後に書く（ほかのページの元にする base を先に読み終えておくため）
 for (const route of [...routes.filter((r) => r !== "/"), "/"]) {
   if (!snapshots[route]?.html) noText.push(route);

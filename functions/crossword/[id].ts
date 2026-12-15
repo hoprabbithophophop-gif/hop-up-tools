@@ -16,7 +16,7 @@
  * 番号と同じ8字の形でも、画面の決まった住所（/crossword/tutorial）は問題ではないので問い合わせない。
  */
 
-import { formalUrl } from '../_shared/siteUrl';
+import { formalUrl, SITE_HOST } from '../_shared/siteUrl';
 import { notFound, ownPage, pageShell } from '../_shared/pageShell';
 import { buildMetaTags } from '../_shared/ogp';
 import { ogpPublicUrl } from '../_shared/crosswordOgp';
@@ -91,6 +91,8 @@ export async function onRequest(context: {
       description: DESCRIPTION,
       image: (await imageExists(imageUrl, controller.signal)) ? imageUrl : undefined,
     });
+    // 正式な住所の印。問題はそれぞれ別の中身なので、一覧ではなく自分の番号の住所を指す（番号は ID_RE に通った物だけ）
+    const canonical = `<link rel="canonical" href="https://${SITE_HOST}/crossword/${id}">`;
     // 画像の確かめの途中で時間切れになったら、名札は付けずに素のページを返す
     if (controller.signal.aborted) return indexRes;
 
@@ -98,7 +100,7 @@ export async function onRequest(context: {
     return new HTMLRewriter()
       .on('head', {
         element(el: { append(c: string, o: { html: boolean }): void }) {
-          el.append(metaHtml, { html: true });
+          el.append(`${canonical}\n${metaHtml}`, { html: true });
         },
       })
       .transform(indexRes);

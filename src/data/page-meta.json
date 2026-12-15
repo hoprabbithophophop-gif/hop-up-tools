@@ -1,0 +1,84 @@
+{
+  "default": {
+    "title": "hop-up-tools | ハロプロファン向けツール集",
+    "description": "ハロプロファン向けの非公式ツール集です。"
+  },
+  "pages": {
+    "/": {
+      "title": "hop-up-tools | ハロプロファン向けツール集",
+      "description": "ハロプロファン向けの非公式ツール集です。公演の締切をカレンダーに入れる、YouTube の動画を探して見る、曲に合わせて手を挙げる練習をする、クロスワードを解くなどの道具があります。"
+    },
+    "/fc-ticket": {
+      "title": "FC 締切リマインダー | hop-up-tools",
+      "description": "FC 締切リマインダーは、ハロプロのファンクラブの「チケット申込状況」を貼り付けると、公演の申込と入金の締切を確かめて、カレンダーに追加できる非公式の道具です。貼り付けずに、カレンダーの画面から公演を探すこともできます。"
+    },
+    "/youtube": {
+      "title": "HELLO! VIDEO | hop-up-tools",
+      "description": "HELLO! VIDEO は、YouTube に上がったハロプロの MV・ライブ・バラエティの動画を、グループ・メンバー・種類・年で探せる道具です。チャプターのある動画は、見たい曲だけを選んで続けて流せます。"
+    },
+    "/youtube/about": {
+      "title": "HELLO! VIDEO について | hop-up-tools",
+      "description": "HELLO! VIDEO の使い方を、実際の画面の図で説明します。動画の絞り込み方、見たい曲だけをつないで流す方法、作った再生リストを人に渡す方法が分かります。"
+    },
+    "/the-ballad": {
+      "title": "The Balladデータベース | hop-up-tools",
+      "description": "The Balladデータベースは、「Hello! Project 2020 〜The Ballad〜」の秋ツアーで歌われた曲を、曲・メンバー・公演から検索できる道具です。公式の映像がある曲は、その曲の所から再生できます。"
+    },
+    "/the-ballad/about": {
+      "title": "The Balladデータベースについて | hop-up-tools",
+      "description": "The Balladデータベースの使い方と、作った理由、データの出どころを説明します。行った公演を振り返る方法や、秋の公演を数字で見た結果も載せています。"
+    },
+    "/hi-tension": {
+      "title": "ハイ！テンション✋ Practice ver. | hop-up-tools",
+      "description": "ハイ！テンションは、BEYOOOOONDS の曲「ハイ！テンション」の動画に合わせてボタンを押し、曲中で手を挙げる練習ができる道具です。前に遊んだ人の手も、その人が押したのと同じ所で挙がります。"
+    },
+    "/hi-tension/about": {
+      "title": "ハイ！テンションについて | hop-up-tools",
+      "description": "ハイ！テンションの遊び方を、実際の画面の図で説明します。映像の切り替え方、振り練習の使い方、メンバーの誕生日に合わせて開くスペシャル回についても書いています。"
+    },
+    "/arigato-beat": {
+      "title": "ありがとビート | hop-up-tools",
+      "description": "ありがとビートは、BEYOOOOONDS の曲「ありがとビート」のコールを、動画を見ながら練習できる道具です。流れてくるコールに合わせてボタンを押すと、中身とタイミングが合っていたかが1つずつ分かります。"
+    },
+    "/arigato-beat/about": {
+      "title": "ありがとビートについて | hop-up-tools",
+      "description": "ありがとビートの使い方を、実際の画面の図で説明します。レベル1とレベル2の違い、コールの押し方、結果の見方、できなかった所を見返す方法が分かります。"
+    },
+    "/hai-to-diamond": {
+      "title": "灰toダイヤモンド #銀河to銀河届けよ | hop-up-tools",
+      "description": "灰toダイヤモンドは、BEYOOOOONDS の曲「灰toダイヤモンド」のライブ映像を見ながら、メンバーカラーの💎を押して飛ばす道具です。前に遊んだ人の💎も、その人が押したのと同じタイミングで飛んできます。"
+    },
+    "/hai-to-diamond/about": {
+      "title": "灰toダイヤモンドについて | hop-up-tools",
+      "description": "灰toダイヤモンドの遊び方を、実際の画面の図で説明します。💎の飛ばし方、ミラーボールの変わり方、流れるコメントの読み方、動きを減らす設定について書いています。"
+    },
+    "/crossword": {
+      "title": "クロスワード | hop-up-tools",
+      "description": "みんなが作ったクロスワードの問題を解いたり、自分で作って公開したりできる道具です。答えを確かめるための動画やリンクが、ヒントとして付いています。"
+    },
+    "/crossword/about": {
+      "title": "クロスワードについて | hop-up-tools",
+      "description": "クロスワードの問題の探し方と解き方、ランキングの決まり、自分で問題を作って公開する方法を、実際の画面の図で説明します。公開した後に直す方法も書いています。"
+    },
+    "/news": {
+      "title": "お知らせ | hop-up-tools",
+      "description": "hop-up-tools のお知らせの一覧です。不具合と、道具を直した時の知らせを載せています。"
+    },
+    "/news/2026-09-11-play-count": {
+      "title": "再生回数の件について | お知らせ | hop-up-tools",
+      "description": "動画の再生ボタン以外から再生を始めると、YouTube の公式の再生回数に加算されない件のお知らせです。原因と、直した道具を書いています。"
+    },
+    "/privacy": {
+      "title": "プライバシーポリシー | hop-up-tools",
+      "description": "hop-up-tools のプライバシーポリシーです。集める情報と使い道、使っている端末に残る情報、外部のサービスについて書いています。"
+    },
+    "/terms": {
+      "title": "利用規約 | hop-up-tools",
+      "description": "hop-up-tools の利用規約です。情報の正確性、禁止事項、著作権の扱い、お問い合わせの方法を書いています。"
+    }
+  },
+  "sameAs": {
+    "/crossword/list": "/crossword",
+    "/youtube/pickup": "/youtube"
+  }
+}

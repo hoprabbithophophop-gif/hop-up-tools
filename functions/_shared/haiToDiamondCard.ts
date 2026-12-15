@@ -9,7 +9,7 @@
  * 個数は看板に出さない（Hop決定 2026-09-20）。
  */
 
-import { formalUrl } from './siteUrl';
+import { canonicalTo, formalUrl } from './siteUrl';
 import { pageShell } from './pageShell';
 import { buildMetaTags } from './ogp';
 
@@ -77,6 +77,7 @@ export async function respondWithCard(request: Request, env: Env, tag: CardTag |
 
   // @ts-ignore
   return new HTMLRewriter()
+    .on('link[rel="canonical"]', canonicalTo(new URL(canonicalUrl).pathname))
     .on('head', {
       element(el: { append(c: string, o: { html: boolean }): void }) {
         el.append(metaHtml, { html: true });

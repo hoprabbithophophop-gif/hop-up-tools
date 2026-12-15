@@ -38,7 +38,6 @@ const symbolStyle = { fontSize: 43, margin: "-3.5px", color: "#191c1d", fontVari
 
 export default function TopPage() {
   const [contactOpen, setContactOpen] = useState(false);
-  useEffect(() => { document.title = "hop-up-tools"; }, []);
 
   return (
     <div style={{ background: "#f8f9fa", minHeight: "100vh", fontFamily: "Inter, 'Noto Sans JP', sans-serif", color: "#191c1d" }}>

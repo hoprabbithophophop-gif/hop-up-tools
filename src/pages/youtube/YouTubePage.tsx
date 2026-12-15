@@ -60,10 +60,6 @@ function ChapterPickupContent() {
   const fullscreenRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    document.title = 'HELLO! VIDEO | hop-up-tools';
-  }, []);
-
-  useEffect(() => {
     const handler = () => setIsLandscape(isWideLandscape());
     window.addEventListener('resize', handler);
     window.addEventListener('orientationchange', handler);

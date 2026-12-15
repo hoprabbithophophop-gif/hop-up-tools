@@ -21,15 +21,9 @@ const SAMPLES: Record<string, string> = {
   crossword: "YouTube の動画の絵と題名、問題の中身、作った人の名前やランキングの名前",
 };
 
-const SITE_TITLE = "hop-up-tools | ハロプロファン向けツール集";
-
 /** reload は、道具の画面へ移る時にページごと読み直すか（/youtube だけ。広告の読み込みを持ち込まないため。functions/_shared/stripAds.ts）。tool は状態表（src/data/play-count.json）の道具の名前。name は道具の名前、path は道具の住所。justInCase は、ハロプロに限らない道具（クロスワード）だけに付ける。公式サイトへのリンクを出さず、最後の非公式の一文を「念の為書いておきますが」で始める（Hop 2026-12-14・docs/decisions.md） */
 export default function AboutPage({ tool, name, path, justInCase = false, reload = false, children }: { tool: string; name: string; path: string; justInCase?: boolean; reload?: boolean; children: ReactNode }) {
   const label = /[A-Za-z]$/.test(name) ? `${name} ` : name;
-  useEffect(() => {
-    document.title = `${label}について | hop-up-tools`;
-    return () => { document.title = SITE_TITLE; };   // 題名を持たない画面へ移った時に、このページの題名が残らないように
-  }, [label]);
   // 「#play-count」の付いた住所を直接開いた時・開き直した時は、本文が描かれて先頭に戻された後に、その段落へ動かす。キーボードの位置も見出しへ移す。先に人が触った時は動かさない
   useEffect(() => {
     if (window.location.hash !== "#play-count") return;

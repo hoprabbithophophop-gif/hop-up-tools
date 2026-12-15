@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Comp
 import { BrowserRouter, Routes, Route, useLocation, useNavigationType, matchRoutes, type Location } from "react-router-dom";
 import TeloppOverlay from "./components/TeloppOverlay";
 import { pageDataReady } from "./lib/pageReady";
+import { titleFor } from "./lib/pageMeta";
 import ErrorBoundary from "./components/ErrorBoundary";
 import PortraitOnly, { sidewaysNote } from "./components/PortraitOnly";
 import { WAVE_COLOR, coverScreen, guardPlayers, hasEmbeddedPlayer, holdUntilReady, iconFontReady, isWaveExcluded, prefersReducedMotion, revealScreen, showAreaAfterWave, supportsWave } from "./lib/pageWave";
@@ -87,6 +88,8 @@ function AnimatedRoutes() {
   latestType.current = navType;
   const shownRef = useRef(location);
   shownRef.current = shown;
+  // 題名は住所ごとの表（src/data/page-meta.json）から付ける。お知らせの記事のように中身で決まる題名は、ページの側が後から付ける
+  useLayoutEffect(() => { document.title = titleFor(shown.pathname); }, [shown.pathname]);
   const busy = useRef(false);
   const started = useRef(false);
   const [firstCover] = useState(() => supportsWave() && !prefersReducedMotion() && !isWaveExcluded(location.pathname));

@@ -180,7 +180,7 @@ export async function callFunction(handler, shelf, { path = '/', method = 'POST'
   }
 }
 
-// Cloudflare の HTMLRewriter の、台本が使う分だけの真似（<head> の終わりに足す）
+// Cloudflare の HTMLRewriter の、台本が使う分だけの真似（<head> の終わりに足す・正式な住所の印を書き換える）
 export function installHtmlRewriter() {
   globalThis.HTMLRewriter = class {
     constructor() { this.handlers = []; }
@@ -189,6 +189,15 @@ export function installHtmlRewriter() {
     async transform(res) {
       let html = await res.text();
       for (const { selector, handler } of this.handlers) {
+        // 正式な住所の印の書き換え（_shared/siteUrl.ts の canonicalTo）
+        if (selector === 'link[rel="canonical"]') {
+          html = html.replace(/(<link rel="canonical" href=")[^"]*(")/g, (_, l, r) => {
+            let v = '';
+            handler.element({ setAttribute: (n, x) => { if (n === 'href') v = x; } });
+            return `${l}${v}${r}`;
+          });
+          continue;
+        }
         if (selector !== 'head') continue;
         handler.element({ append: (c) => { html = html.replace('</head>', `${c}</head>`); } });
       }

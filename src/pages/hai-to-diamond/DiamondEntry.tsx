@@ -73,9 +73,6 @@ export default function DiamondEntry({ total, gemColor, videoBottom, videoReady,
     try { return window.matchMedia("(orientation: landscape)").matches; } catch { return false; }
   });
   useEffect(() => {
-    document.title = "灰toダイヤモンド #銀河to銀河届けよ | hop-up-tools";
-  }, []);
-  useEffect(() => {
     let mq: MediaQueryList;
     try { mq = window.matchMedia("(orientation: landscape)"); } catch { return; }
     const onChange = (e: MediaQueryListEvent) => setIsLandscape(e.matches);
