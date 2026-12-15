@@ -41,6 +41,8 @@ try {
   await one("functions/youtube/pickup.ts", "/youtube/pickup?p=abc%261", {}, `${S}/youtube?p=abc%261`);
   await one("functions/crossword/[id].ts", "/crossword/AbCd_-12", { id: "AbCd_-12" }, `${S}/crossword/AbCd_-12`);
   await one("functions/crossword/[id].ts", "/crossword/zzzzzzzz", { id: "zzzzzzzz" }, null, 404);
+  await one("functions/crossword/[id]/ranking.ts", "/crossword/AbCd_-12/ranking", { id: "AbCd_-12" }, null);
+  await one("functions/crossword/hints/[id].ts", "/crossword/hints/zzzzzzzz", { id: "zzzzzzzz" }, null, 404);
   await one("functions/crossword/[id].ts", "/crossword/create", { id: "create" }, null);
   await one("functions/hi-tension/index.ts", "/hi-tension", {}, `${S}/hi-tension`);
   await one("functions/news/[id].ts", "/news/2026-09-11-play-count", { id: "2026-09-11-play-count" }, `${S}/news/2026-09-11-play-count`);
