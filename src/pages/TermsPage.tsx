@@ -99,7 +99,15 @@ export default function TermsPage() {
         本サービスは無料でご利用いただけます。外部サービス（OFUSE等）を通じた任意の支援を受け付けていますが、支援は完全に任意であり、支援の有無によって機能や内容に差は生じません。いただいた支援に対する返金・特典の提供は行いません。
       </p>
 
-      <h2 style={s.h2}>9. お問い合わせ</h2>
+      <h2 style={s.h2}>9. ゲーム配信について</h2>
+      <ul style={s.ul}>
+        <li>ゲーム配信・実況はご自由にどうぞ。事前の連絡は要りません。</li>
+        <li>録画や切り抜きの投稿も大丈夫です。</li>
+        <li>教えてもらえたら見に行きます。お知らせは「お問い合わせ」からどうぞ。</li>
+        <li>ゲームそのものを別の場所に置き直したり、配り直したりするのはご遠慮ください。</li>
+      </ul>
+
+      <h2 style={s.h2}>10. お問い合わせ</h2>
       <p style={s.p}>
         本規約に関するお問い合わせは、トップページの「お問い合わせ」フォーム、またはX（旧Twitter）<a href="https://x.com/hop_rabbit_hop" target="_blank" rel="noopener noreferrer" style={s.link}>@hop_rabbit_hop</a> までDMにてご連絡ください。
       </p>
