@@ -453,9 +453,9 @@ export default function FcTicketPage() {
 
       {/* 注意書きバナー */}
       <div className="w-full bg-surface-container-low border-b border-outline-variant/20 px-6 py-2 text-center text-[0.625rem] text-outline tracking-wide">
-        β版・非公式ツールです。自己責任でご利用ください。バグや不具合は
+        本ツールはβ版の非公式ツールです。利用者ご自身の責任においてご利用ください。不具合のご連絡は
         <a href="https://x.com/hop_rabbit_hop" target="_blank" rel="noopener noreferrer" className="underline text-primary ml-1">@hop_rabbit</a>
-        まで。
+        までお願いします。
       </div>
 
       {/* 反映できていないときの帯。どの画面にいても見えるようにする。
@@ -3607,13 +3607,13 @@ function SubscribeScreen({
             <span className="material-symbols-outlined text-base text-outline transition-transform group-open:rotate-180">expand_more</span>
           </summary>
           <ul className="text-xs text-on-surface-variant space-y-2 list-disc list-inside mt-4">
-            <li>このツールは締切を忘れないためのリマインダーです。予定にチェックを付けても、公演への申込・入金は完了しません。申込は各公式ページで行ってください。</li>
-            <li>入力した申込状況や登録内容は、お使いの端末内に保存されます。同期用URLを発行した場合は、選んだ予定の一覧、当選・入金済みの公演、「気になる」にした公演、通知と保持期限の設定がサーバーに保管されます。貼り付けたテキストそのものは送信されません。詳しくはプライバシーポリシーをご覧ください。</li>
+            <li>本ツールは、締切を忘れないためのリマインダーです。予定にチェックを付けても、公演への申込・入金は完了しません。申込は、各公式ページにて行ってください。</li>
+            <li>入力された申込状況および登録内容は、利用者の端末内に保存されます。同期用URLを発行した場合は、選択した予定の一覧、当選・入金済みの公演、「気になる」に指定した公演、通知と保持期限の設定がサーバーに保存されます。貼り付けられたテキスト自体は送信されません。詳細はプライバシーポリシーをご確認ください。</li>
             <li>カレンダーに登録すると、保存した締切が自動で表示されます。新しい締切はこのツールを開いた時に自動で追加、終わった予定は自動で整理されます。反映のタイミングはカレンダーアプリと端末の設定によります。iPhoneのカレンダーアプリですぐ反映したい時は、「カレンダー」ボタンでカレンダーの一覧を開き、一覧を下に引っ張って更新を試してください。含まれるのは予定と、入金済みと「気になる」の印・通知の設定だけで、お名前・ログイン情報・カードなどの支払い方法は入りません。</li>
             <li>iPhoneで通知が届かない時は、「設定 → 通知 → カレンダー」の通知がオンになっているかをご確認ください。位置情報の設定はオフのままでも通知は届きます。</li>
             <li>「設定 → プライバシーとセキュリティ → 位置情報サービス → システムサービス → 位置情報に基づく通知」をオンにすると、公演の予定にiPhoneが計算する出発時刻の通知も使えます（任意です）。位置情報はiPhoneの中で使われるだけで、このツールや運営者に送られることはありません。</li>
             <li>カレンダーアプリによっては読み取り専用で表示されます（編集できません）。</li>
-            <li>このリンクはあなた専用です。保存した予定が入っているので、他の人には共有しないでください。</li>
+            <li>このリンクは、ご本人専用です。保存した予定が含まれるため、第三者に共有しないでください。</li>
           </ul>
         </details>
       </section>
@@ -3625,7 +3625,7 @@ function SubscribeScreen({
         </div>
         {/* 文言【仮】 */}
         <p className="text-xs text-on-surface-variant mb-3">
-          ファイルには同期用URLも含まれます。人に渡さないでください。iPhoneでは、書き出したファイルは通常「ファイル」アプリの「ダウンロード」に入ります。
+          ファイルには同期用URLも含まれます。第三者に渡さないでください。iPhoneでは、書き出したファイルは通常「ファイル」アプリの「ダウンロード」に入ります。
         </p>
         <div className="flex items-center gap-3 flex-wrap">
           <button
