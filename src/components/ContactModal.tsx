@@ -180,7 +180,8 @@ export default function ContactModal({ onClose, initialTool, puzzleId, initialKi
               aria-pressed={kind === k.key}
               onClick={() => setKind(k.key)}
               style={{
-                flex: 1, padding: "0.7rem", border: "none", borderRadius: 0, cursor: "pointer",
+                // 左右の余白は0。幅320で「その他」が折れず、「通報」が付いて5つになっても1段に収まる
+                flex: 1, padding: "0.7rem 0", whiteSpace: "nowrap", border: "none", borderRadius: 0, cursor: "pointer",
                 fontSize: "0.8125rem", fontWeight: 700, fontFamily: "inherit",
                 background: kind === k.key ? "#191c1d" : "#f8f9fa",
                 color: kind === k.key ? "#fff" : "#585f6c",
