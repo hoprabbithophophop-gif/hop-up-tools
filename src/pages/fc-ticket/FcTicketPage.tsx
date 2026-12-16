@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import UpfcDummyPreview from "./UpfcDummyPreview";
 import FavoritePicker, { type Favorites } from "./FavoritePicker";
 import MemberFilterInput from "./MemberFilterInput";
@@ -453,9 +453,7 @@ export default function FcTicketPage() {
 
       {/* 注意書きバナー */}
       <div className="w-full bg-surface-container-low border-b border-outline-variant/20 px-6 py-2 text-center text-[0.625rem] text-outline tracking-wide">
-        本ツールはβ版の非公式ツールです。利用者ご自身の責任においてご利用ください。不具合のご連絡は
-        <a href="https://x.com/hop_rabbit_hop" target="_blank" rel="noopener noreferrer" className="underline text-primary ml-1">@hop_rabbit</a>
-        までお願いします。
+        本ツールはβ版の非公式ツールです。利用者ご自身の責任においてご利用ください。不具合のご連絡は、トップページの<Link to="/" className="underline text-primary">「お問い合わせ」</Link>からお願いします。
       </div>
 
       {/* 反映できていないときの帯。どの画面にいても見えるようにする。
@@ -690,7 +688,7 @@ function InputScreen({
                 </a>
               </div>
               <p className="text-[0.6875rem] text-outline italic">
-                入力内容はサーバーに送信されません
+                貼り付けたテキスト自体はサーバーに送信されません。同期用URLを発行した場合は、当選・入金済みの公演の情報が送信されます。
               </p>
             </div>
           </div>
@@ -767,7 +765,7 @@ function InputScreen({
             </ol>
             <UpfcDummyPreview />
             <p className="text-[0.6875rem] text-outline italic">
-              ※ コピーした内容はこのブラウザ内でのみ処理されます。サーバーには送信されません。
+              ※ コピーしたテキスト自体は、サーバーには送信されません。同期用URLを発行した場合は、当選・入金済みの公演の情報が送信されます。
             </p>
           </div>
         </div>
