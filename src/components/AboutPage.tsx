@@ -97,7 +97,7 @@ export default function AboutPage({ tool, name, path, justInCase = false, reload
         {!justInCase && <li><a href="https://www.helloproject.com/" target="_blank" rel="noopener noreferrer" style={footLink}>ハロー！プロジェクトの公式サイト</a></li>}
       </ul>
       <p style={s.p}>
-        うまく動かない時の連絡や要望は、トップページの一番下の「お問い合わせ」から送れます。連絡には、使っている端末と起きた日時も書いてください。
+        うまく動かない時の連絡や要望は、トップページの一番下の<Link to="/#contact" style={s.link}>「お問い合わせ」</Link>から送れます。連絡には、使っている端末と起きた日時も書いてください。
       </p>
 
       <p style={{ ...s.note, color: SUB, marginTop: "2.5rem" }}>

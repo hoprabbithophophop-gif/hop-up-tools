@@ -41,7 +41,7 @@ const CONTACT_HASH = "#contact";
 export default function TopPage() {
   const [contactOpen, setContactOpen] = useState(false);
   useEffect(() => { document.title = "hop-up-tools"; }, []);
-  // 規約とプライバシーポリシーの「お問い合わせ」は /#contact へ来る。その印があれば、お問い合わせの小窓を開いておく
+  // 規約・プライバシーポリシー・道具の画面の案内の「お問い合わせ」は /#contact へ来る。その印があれば、お問い合わせの小窓を開いておく
   const { hash } = useLocation();
   useEffect(() => { if (hash === CONTACT_HASH) setContactOpen(true); }, [hash]);
   // 閉じたら住所の印も消す（読み込み直した時に、また開かないようにする）

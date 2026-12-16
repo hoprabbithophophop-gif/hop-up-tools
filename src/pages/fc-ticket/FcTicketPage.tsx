@@ -453,7 +453,7 @@ export default function FcTicketPage() {
 
       {/* 注意書きバナー */}
       <div className="w-full bg-surface-container-low border-b border-outline-variant/20 px-6 py-2 text-center text-[0.625rem] text-outline tracking-wide">
-        本ツールはβ版の非公式ツールです。利用者ご自身の責任においてご利用ください。不具合のご連絡は、トップページの<Link to="/" className="underline text-primary">「お問い合わせ」</Link>からお願いします。
+        本ツールはβ版の非公式ツールです。利用者ご自身の責任においてご利用ください。不具合のご連絡は、トップページの<Link to="/#contact" className="underline text-primary">「お問い合わせ」</Link>からお願いします。
       </div>
 
       {/* 反映できていないときの帯。どの画面にいても見えるようにする。
