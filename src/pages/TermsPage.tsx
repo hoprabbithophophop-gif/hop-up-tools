@@ -34,7 +34,7 @@ export default function TermsPage() {
       </div>
 
       <p style={s.p}>
-        hop-up-tools（以下「本サービス」）をご利用になる前に、以下の利用規約を必ずお読みください。
+        hop-up-tools（以下「本サービス」）をご利用になる前に、以下の利用規約をよくお読みください。
         本サービスをご利用になった場合、本規約に同意したものとみなします。
       </p>
 
@@ -49,7 +49,7 @@ export default function TermsPage() {
         本サービスに表示される公演・締切情報は、UPFC（<a href="https://www.upfc.jp/helloproject/" target="_blank" rel="noopener noreferrer" style={s.link}>https://www.upfc.jp/helloproject/</a>）の公開ページから自動取得したものです。動画情報は YouTube（YouTube API サービス）から自動取得しています。動画をグループ別に分類するためのメンバー名は、運営者が登録しています。
       </p>
       <ul style={s.ul}>
-        <li>情報の正確性・完全性・最新性は保証いたしません。</li>
+        <li>情報の正確性・完全性・最新性を保証しません。</li>
         <li>データ取得のタイミングにより、実際の締切と差異が生じる場合があります。</li>
         <li>チケット申込・入金の期限は、必ず公式サービスでご確認ください。</li>
       </ul>
@@ -110,7 +110,7 @@ export default function TermsPage() {
 
       <h2 style={s.h2}>10. お問い合わせ</h2>
       <p style={s.p}>
-        本規約に関するお問い合わせは、トップページの「お問い合わせ」フォーム、またはX（旧Twitter）の<a href="https://x.com/hop_rabbit_hop" target="_blank" rel="noopener noreferrer" style={s.link}>@hop_rabbit_hop</a> 宛てのDMにてお願いいたします。
+        本規約に関するお問い合わせは、トップページの「お問い合わせ」フォーム、またはX（旧Twitter）の<a href="https://x.com/hop_rabbit_hop" target="_blank" rel="noopener noreferrer" style={s.link}>@hop_rabbit_hop</a> 宛てのDMにてお願いします。
       </p>
     </div></div>
   );
