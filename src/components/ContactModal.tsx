@@ -30,6 +30,7 @@ const TOOLS = [
   { key: "arigato-beat", label: "ありがとビート" },
   { key: "hai-to-diamond", label: "灰toダイヤモンド #銀河to銀河届けよ" },
   { key: "crossword", label: "クロスワード" },
+  { key: "oshiten", label: "推し転" },
   { key: "site", label: "サイト全体" },
 ];
 
