@@ -27,7 +27,7 @@ export default function TermsPage() {
     <div style={{ background: "#f8f9fa", minHeight: "100vh" }}><div style={s.wrap}>
       <Link to="/" style={s.back}>← ホームに戻る</Link>
       <div style={s.header}>利用規約</div>
-      <div style={s.updated}>最終更新日: 2026年10月21日</div>
+      <div style={s.updated}>最終更新日: 2026年12月16日</div>
 
       <div style={s.warning}>
         本サービスは<strong>非公式のファンツール</strong>です。株式会社アップフロントグループ、ハロー！プロジェクト、Hello! Projectオフィシャルファンクラブ（UPFC、株式会社アップフロントインターナショナル）、e-LineUP!Mallとは一切関係ありません。
