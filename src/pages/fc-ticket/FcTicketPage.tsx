@@ -753,7 +753,8 @@ function InputScreen({
               <span className="material-symbols-outlined text-xl">close</span>
             </button>
           </div>
-          <div className="px-6 py-6 flex flex-col gap-6">
+          {/* 下の余白は、画面の下に固定した帯に最後の断り書きが隠れないようにするため */}
+          <div className="px-6 pt-6 pb-20 flex flex-col gap-6">
             <p className="text-sm leading-relaxed text-on-surface-variant">
               Hello! Projectオフィシャルファンクラブにログイン後、マイページの「チケット申込状況」を開き、下のピンクの枠内をすべて選択してコピーしてください。
             </p>
