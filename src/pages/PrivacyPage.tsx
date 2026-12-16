@@ -141,6 +141,7 @@ export default function PrivacyPage() {
       <h2 style={s.h2}>3. YouTube API サービスの利用</h2>
       <p style={s.p}>
         本サービスの「HELLO! VIDEO」機能とクロスワードのヒントは、YouTube API サービスを利用して動画情報を取得・表示しています。
+        灰toダイヤモンドは、YouTube API サービスを利用して、動画に投稿されたコメント（投稿者の表示名、本文、高評価の数など）を取得し、再生中の画面に表示名と本文を表示しています。取得したコメントは一時的に保持しますが、データベースには保存しません。
         YouTube API サービスの利用により、以下の規約が適用されます。
       </p>
       <ul style={s.ul}>
