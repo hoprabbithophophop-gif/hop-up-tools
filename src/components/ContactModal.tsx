@@ -17,6 +17,7 @@ const KINDS = [
   { key: "bug", label: "バグ" },
   { key: "request", label: "要望" },
   { key: "question", label: "質問" },
+  { key: "other", label: "その他" },
 ];
 // クロスワードの通報のリンクから開いたときだけ出し、最初から選んでおく
 const REPORT_KIND = { key: "report", label: "通報" };

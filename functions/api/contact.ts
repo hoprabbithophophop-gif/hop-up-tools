@@ -40,6 +40,7 @@ const KIND_LABEL: Record<string, string> = {
   bug: "バグ",
   request: "要望",
   question: "質問",
+  other: "その他",
   // クロスワードの通報のリンクから開いたときだけ使う。問題の番号が無ければ受け付けない
   report: "通報",
 };
