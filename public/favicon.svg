@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <style>
+    .m { fill: #111111; }
+    .s { stroke: #111111; }
+    @media (prefers-color-scheme: dark) {
+      .m { fill: #ffffff; }
+      .s { stroke: #ffffff; }
+    }
+  </style>
+  <path class="s" d="M23 92 V44 M23 70 Q23 50 43 50 Q63 50 63 70 V92" fill="none" stroke-width="20"/>
+  <rect class="m" x="13" y="8" width="9" height="40" rx="4"/>
+  <rect class="m" x="24" y="8" width="9" height="40" rx="4"/>
+  <circle class="m" cx="80" cy="80" r="7"/>
+</svg>

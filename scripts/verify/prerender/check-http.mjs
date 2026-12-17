@@ -42,6 +42,9 @@ const REAL = [
   ["/privacy", 200, "プライバシーポリシー"],
   ["/terms", 200, "利用規約"],
   ["/oshiten/", 200, ""],
+  ["/favicon.ico", 200, ""],
+  ["/favicon.svg", 200, "prefers-color-scheme: dark"],
+  ["/apple-touch-icon.png", 200, ""],
   ["/ads.txt", 200, "google.com, pub-1984599489866085, DIRECT, f08c47fec0942fa0"],
 ];
 if (puzzle) {
@@ -59,7 +62,6 @@ const MISSING = [
   ["/crossword/tutorial/ranking", 404, ""],
   ["/app-shell", 404, ""],
   ["/404", 404, ""],
-  ["/favicon.ico", 404, ""],
   ["/this-page-does-not-exist-check", 404, "ページが見つかりません"],
   ["/youtube/nope", 404, "ページが見つかりません"],
   ["/fc-ticket/nope", 404, "ページが見つかりません"],
