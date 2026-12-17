@@ -2,13 +2,20 @@
   <style>
     .m { fill: #111111; }
     .s { stroke: #111111; }
+    .r { fill: #888888; }
     @media (prefers-color-scheme: dark) {
       .m { fill: #ffffff; }
       .s { stroke: #ffffff; }
+      .r { fill: #777777; }
     }
   </style>
-  <path class="s" d="M23 92 V44 M23 70 Q23 50 43 50 Q63 50 63 70 V92" fill="none" stroke-width="20"/>
-  <rect class="m" x="13" y="8" width="9" height="40" rx="4"/>
-  <rect class="m" x="24" y="8" width="9" height="40" rx="4"/>
+  <clipPath id="e"><rect x="12.5" y="8" width="9.375" height="40" rx="4"/></clipPath>
+  <g clip-path="url(#e)">
+    <rect class="m" x="12.5" y="8" width="9.375" height="40"/>
+    <rect class="r" x="18.75" y="8" width="3.125" height="36"/>
+  </g>
+  <rect class="m" x="25" y="8" width="8" height="40" rx="4"/>
+  <rect class="m" x="12.5" y="44" width="20.5" height="48"/>
+  <path class="s" d="M23 92 V70 Q23 50 43 50 Q63 50 63 70 V92" fill="none" stroke-width="20"/>
   <circle class="m" cx="80" cy="80" r="7"/>
 </svg>
