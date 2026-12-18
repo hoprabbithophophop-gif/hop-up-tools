@@ -51,7 +51,9 @@ export function readSeen(): Record<string, number> {
     const v = JSON.parse(raw);
     if (v && typeof v === "object") {
       const out: Record<string, number> = {};
-      for (const [k, t] of Object.entries(v)) if (typeof t === "number" && Number.isFinite(t)) out[k] = t;
+      // 端末の時計が先へずれていた時に覚えた時刻は、今に丸める（先の時刻のままだと新しい情報の印がずっと出ない）
+      const now = Date.now();
+      for (const [k, t] of Object.entries(v)) if (typeof t === "number" && Number.isFinite(t)) out[k] = Math.min(t, now);
       return out;
     }
   } catch {
@@ -59,8 +61,11 @@ export function readSeen(): Record<string, number> {
   }
   return {};
 }
-export function writeSeen(seen: Record<string, number>): void {
-  write(KEY_SEEN, JSON.stringify(seen));
+/** 1つのタブの時刻だけを書き足す。書く直前に読み直すので、別のブラウザのタブで書いた分を古い値で上書きしない。書いた後の全体を返す */
+export function markSeen(base: Record<string, number>, key: string, t: number): Record<string, number> {
+  const next = { ...base, ...readSeen(), [key]: t };
+  write(KEY_SEEN, JSON.stringify(next));
+  return next;
 }
 
 /** タブの名前（覚える時の鍵） */
@@ -70,3 +75,4 @@ export const tabKeyMember = (group: string, name: string) => `m:${group}/${name}
 
 /** 一度も開いていないタブは、直近24時間に入った分だけを新しい情報として扱う */
 export const FIRST_LOOKBACK_MS = 24 * 60 * 60 * 1000;
+

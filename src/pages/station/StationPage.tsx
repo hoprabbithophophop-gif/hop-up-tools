@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ContactModal from "@/components/ContactModal";
+import IconCredit from "@/components/IconCredit";
+import { useBackClose } from "@/hooks/useBackClose";
 import { usePageReady } from "@/lib/pageReady";
 import { Barrier, Gate, Kiosk, ShopFront } from "./art";
 import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_FRONT, SHOPS, SITE, UI, type GuideLine } from "./copy";
@@ -31,8 +33,8 @@ import {
   tabKeyAll,
   tabKeyGroup,
   tabKeyMember,
+  markSeen,
   writeOshi,
-  writeSeen,
   type Oshi,
 } from "./storage";
 import "./station.css";
@@ -50,6 +52,12 @@ interface Tab {
 }
 
 type SheetState = { type: "list"; line: LineKey } | { type: "kiosk" } | { type: "about-data" } | null;
+
+/** お問い合わせの小窓も、戻るボタンで閉じられるようにする（ほかの窓と同じ） */
+function ContactWithBack({ onClose }: { onClose: () => void }) {
+  const close = useBackClose(onClose);
+  return <ContactModal onClose={close} />;
+}
 
 function useMedia(query: string): boolean {
   const [on, setOn] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
@@ -164,24 +172,40 @@ export default function StationPage() {
   const perTab = useMemo(() => new Map(tabs.map((t) => [t.key, itemsFor(t)])), [tabs, itemsFor]);
   const cur = perTab.get(tab.key) ?? { fc: [], videos: [] };
 
+  // ─── 前と後ろ ───
+  // 開いた時は改札の真ん前（前側）。ブラウザの戻るで店から帰ってきた時だけ、出かけた時の側で開く。
+  // そのため、どちら側にいたかは今の履歴の1件にだけ書いておく（新しく開いた時や、店の「←」で来た時は前側）
+  const [side, setSide] = useState<"front" | "back">(() => (window.history.state?.stationSide === "back" ? "back" : "front"));
+  const [turning, setTurning] = useState<null | { to: "front" | "back"; dir: "left" | "right" }>(null);
+  useEffect(() => {
+    const st = window.history.state;
+    if (st && typeof st === "object" && st.overlay) return; // 窓が開いている間の履歴には書かない
+    window.history.replaceState({ ...(st ?? {}), stationSide: side }, "");
+  }, [side]);
+
   // ─── 見たかどうか（端末の中だけ） ───
   const [seen, setSeen] = useState<Record<string, number>>(() => readSeen());
   // この画面を開いている間の「前に見た時刻」。開いたタブのバッジは消えるが、電車と新着の印はこの時刻で決める
   const prevSeen = useRef<Record<string, number>>({});
+  const lastTab = useRef<string | null>(null);
   const [, force] = useState(0);
+  // 見た時刻を書くのは、前側が見えていて振り向きの途中でない時だけ（見えていない発車案内を「見た」にしない）
+  const frontVisible = side === "front" && !turning;
   useEffect(() => {
-    if (status !== "ok") return;
+    if (status !== "ok" || !frontVisible) return;
     const k = tab.key;
+    const left = lastTab.current;
+    // 離れたタブは「前に見た時刻」を今にそろえる。戻った時に、もう見た新着で電車がまた入らないように（バッジと同じ見え方）
+    if (left && left !== k) prevSeen.current[left] = Date.now();
+    lastTab.current = k;
     if (prevSeen.current[k] === undefined) {
       prevSeen.current[k] = seen[k] ?? Date.now() - FIRST_LOOKBACK_MS;
       force((n) => n + 1);
     }
-    const next = { ...seen, [k]: Date.now() };
-    setSeen(next);
-    writeSeen(next);
-    // seen は書き込むたびに変わるので、タブが変わった時だけ動かす
+    setSeen(markSeen(seen, k, Date.now()));
+    // seen は書き込むたびに変わるので、タブと見え方が変わった時だけ動かす
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab.key, status]);
+  }, [tab.key, status, frontVisible]);
   const newSince = prevSeen.current[tab.key] ?? Date.now() - FIRST_LOOKBACK_MS;
 
   const badgeOf = (t: Tab): boolean => {
@@ -194,8 +218,6 @@ export default function StationPage() {
   const ytArrived = ytStatus === "ok" && cur.videos.some((v) => v.enteredAt > newSince);
 
   // ─── 前と後ろ ───
-  const [side, setSide] = useState<"front" | "back">("front");
-  const [turning, setTurning] = useState<null | { to: "front" | "back"; dir: "left" | "right" }>(null);
   const frontRabbit = useRef<HTMLButtonElement>(null);
   const backRabbit = useRef<HTMLButtonElement>(null);
   const turnTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -233,14 +255,16 @@ export default function StationPage() {
 
   // 画面を横に払うと振り向く（指でもマウスでも）。横に送れる所（名前タブ）・窓・端から始めた払いは数えない
   const swipe = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
+  const swiped = useRef(false);
   const overlayOpen = useRef(false);
   const onPointerDown = (e: React.PointerEvent) => {
+    // 前の払いの印は、次に触れた時に必ず消す（指で払うと click が出ず、印が残って次のタップを食うため）
+    swiped.current = false;
     const el = e.target as HTMLElement;
     if (overlayOpen.current || e.button !== 0 || el.closest("[data-noswipe]")) return;
     if (e.clientX < 24 || e.clientX > window.innerWidth - 24) return;
     swipe.current = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
   };
-  const swiped = useRef(false);
   const onPointerUp = (e: React.PointerEvent) => {
     const s = swipe.current;
     swipe.current = null;
@@ -263,24 +287,130 @@ export default function StationPage() {
     }
   };
   // トラックパッドの横の払い
-  const wheelAcc = useRef({ v: 0, t: 0 });
+  // 指で横に払っていると分かったら、その指の動きではブラウザに画面を流させない。
+  // 流させると、指を離した後も勢いで流れている扱いになり、続けて押した1回目が「流れを止める指」として捨てられる
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    let start: { x: number; y: number; id: number } | null = null;
+    let horizontal = false;
+    const onStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      const el = e.target as HTMLElement | null;
+      horizontal = false;
+      start = e.touches.length === 1 && t && !overlayOpen.current && !el?.closest?.("[data-noswipe]") && t.clientX >= 24 && t.clientX <= window.innerWidth - 24 ? { x: t.clientX, y: t.clientY, id: t.identifier } : null;
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!start) return;
+      const t = [...e.touches].find((x) => x.identifier === start!.id);
+      if (!t) return;
+      const dx = t.clientX - start.x;
+      const dy = t.clientY - start.y;
+      if (!horizontal && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.6) horizontal = true;
+      else if (!horizontal && Math.abs(dy) > 10) start = null; // 縦に動き始めたら、ふつうに画面を縦に動かす
+      if (horizontal && e.cancelable) e.preventDefault();
+    };
+    const onEnd = () => {
+      start = null;
+      horizontal = false;
+    };
+    root.addEventListener("touchstart", onStart, { passive: true });
+    root.addEventListener("touchmove", onMove, { passive: false });
+    root.addEventListener("touchend", onEnd, { passive: true });
+    root.addEventListener("touchcancel", onEnd, { passive: true });
+    return () => {
+      root.removeEventListener("touchstart", onStart);
+      root.removeEventListener("touchmove", onMove);
+      root.removeEventListener("touchend", onEnd);
+      root.removeEventListener("touchcancel", onEnd);
+    };
+  }, []);
+
+  // 1回の払いで1度だけ振り向く。振り向いたら鍵を掛け、横の動きが300ms途切れたら外す（指を離した後の惰性で何度も振り向かない）
+  const wheelAcc = useRef({ v: 0, t: 0, locked: false });
   useEffect(() => {
     const onWheel = (e: WheelEvent) => {
       if (overlayOpen.current || (e.target as HTMLElement | null)?.closest?.("[data-noswipe]")) return;
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5) return;
       const a = wheelAcc.current;
       const t = performance.now();
-      if (t - a.t > 300) a.v = 0;
+      if (t - a.t > 300) {
+        a.v = 0;
+        a.locked = false;
+      }
       a.t = t;
+      if (a.locked) return;
       a.v += e.deltaX;
       if (Math.abs(a.v) > 160) {
-        a.v = -1e6 * Math.sign(a.v); // 1回の払いで2度振り向かない
+        a.locked = true;
+        a.v = 0;
         turn(undefined, { dir: e.deltaX > 0 ? "left" : "right" });
       }
     };
     window.addEventListener("wheel", onWheel, { passive: true });
     return () => window.removeEventListener("wheel", onWheel);
   }, [turn]);
+
+  // ─── 名前タブの列（横に送る） ───
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [tabsEdge, setTabsEdge] = useState({ left: false, right: false });
+  const measureTabs = useCallback(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 2;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setTabsEdge((p) => (p.left === left && p.right === right ? p : { left, right }));
+  }, []);
+  const scrollTabs = (dir: 1 | -1) => {
+    const el = tabsRef.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.7, behavior: reduced ? "auto" : "smooth" });
+  };
+  // 選んだタブが列の外にあれば、列の中で見える所まで送る（画面全体は動かさない）
+  useEffect(() => {
+    const el = tabsRef.current;
+    const b = el?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(tab.key)}"]`);
+    if (!el || !b) return;
+    const r = b.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    if (r.left < box.left + 8) el.scrollBy({ left: r.left - box.left - 32, behavior: reduced ? "auto" : "smooth" });
+    else if (r.right > box.right - 8) el.scrollBy({ left: r.right - box.right + 32, behavior: reduced ? "auto" : "smooth" });
+  }, [tab.key, reduced, oshi]);
+  // パソコンのマウスの縦のホイールで、名前タブの列を横に送る。端まで来たら画面の縦の動きに戻す
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+    measureTabs();
+    const ro = new ResizeObserver(measureTabs);
+    ro.observe(el);
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const canLeft = el.scrollLeft > 0;
+      const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      if ((e.deltaY > 0 && !canRight) || (e.deltaY < 0 && !canLeft)) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, [oshi, measureTabs]);
+  // 矢印キーで名前タブを移る（タブの列は Tab キーで1回だけ止まる）
+  const onTabsKey = (e: React.KeyboardEvent) => {
+    const i = tabs.findIndex((t) => t.key === tab.key);
+    let n = -1;
+    if (e.key === "ArrowRight") n = (i + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") n = (i - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") n = 0;
+    else if (e.key === "End") n = tabs.length - 1;
+    if (n < 0) return;
+    e.preventDefault();
+    const k = tabs[n].key;
+    setTabKey(k);
+    requestAnimationFrame(() => tabsRef.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(k)}"]`)?.focus());
+  };
 
   // ─── 窓 ───
   const [sheet, setSheet] = useState<SheetState>(null);
@@ -299,10 +429,13 @@ export default function StationPage() {
   // 窓は戻るボタンでも閉じられるよう、閉じる時は履歴を1つ戻す（窓の中の選ぶ操作で閉じる時も同じ道を通る）
   const sheetCloser = useRef<(() => void) | null>(null);
   const closeSheet = () => (sheetCloser.current ? sheetCloser.current() : setSheet(null));
+  // 推しメンを選んだ直後は、絞った結果（名前タブと発車案内）が画面に入るところまで送る
+  const showResultNext = useRef(false);
   const pickOshi = (m: Member) => {
     const o = { group: m.group, name: m.name };
     setOshiRaw(o);
     writeOshi(o);
+    showResultNext.current = true;
     closeSheet();
   };
   const clearOshi = () => {
@@ -310,6 +443,19 @@ export default function StationPage() {
     writeOshi(null);
     closeSheet();
   };
+
+  useEffect(() => {
+    if (sheet || !oshi || !showResultNext.current) return;
+    showResultNext.current = false;
+    requestAnimationFrame(() => {
+      const tabsEl = document.querySelector<HTMLElement>(".st-tabs-wrap");
+      const board = document.getElementById("board-fc");
+      if (!tabsEl || !board) return;
+      // 発車案内の1行目まで見えていれば動かさない
+      if (board.getBoundingClientRect().top + 140 <= window.innerHeight) return;
+      window.scrollTo({ top: tabsEl.getBoundingClientRect().top + window.scrollY, behavior: reduced ? "auto" : "smooth" });
+    });
+  }, [sheet, oshi, reduced]);
 
   const scrollToId = (id: string) => {
     const el = document.getElementById(id);
@@ -330,6 +476,12 @@ export default function StationPage() {
       case "board-youtube":
         scrollToId("board-youtube");
         break;
+      case "tab-group": {
+        const g = tabs.find((t) => t.kind === "group");
+        if (g) setTabKey(g.key);
+        scrollToId("board-fc");
+        break;
+      }
       case "turn":
         turn("back");
         break;
@@ -350,11 +502,16 @@ export default function StationPage() {
     if (!oshi) return [L.kiosk, L.fc, L.turn, ...(ytArrived ? [L.youtube] : []), L.bulletin];
     // 新しい電車の台詞は、電車が来ている方の発車案内へ案内する（FCが来ていなければ YouTube へ）
     const newTrain = { ...L.newTrain, to: fcArrived ? "board-fc" : "board-youtube" } as GuideLine;
-    return [...(fcArrived || ytArrived ? [newTrain] : []), L.fc, ...(ytArrived ? [L.youtube] : []), L.kioskChange, L.turn, L.bulletin];
-  }, [oshi, fcArrived, ytArrived]);
+    // 推しメンのタブを見ている間は、グループ全体の締切がそこに出ないことを伝える
+    const onMemberTab = tab.kind === "member";
+    return [...(fcArrived || ytArrived ? [newTrain] : []), L.fc, ...(onMemberTab ? [L.groupTab] : []), ...(ytArrived ? [L.youtube] : []), L.kioskChange, L.turn, L.bulletin];
+  }, [oshi, fcArrived, ytArrived, tab.kind]);
   const backLines: GuideLine[] = useMemo(() => [GUIDE_BACK.shops, GUIDE_BACK.bulletin, GUIDE_BACK.back], []);
 
   const emptyText = tab.kind === "member" && tab.name ? UI.boardEmptyMember(tab.name) : UI.boardEmpty;
+  // 振り向きの途中は、出ていく面を押せなくする（入ってくる面だけが生きている）
+  const frontLive = turning ? turning.to === "front" : side === "front";
+  const backLive = turning ? turning.to === "back" : side === "back";
   const showFront = side === "front" || !!turning;
   const showBack = side === "back" || !!turning;
   const faceClass = (f: "front" | "back") => {
@@ -364,10 +521,10 @@ export default function StationPage() {
   };
 
   return (
-    <div className="station station-art" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipe.current = null)} onClickCapture={onClickCapture} onDragStart={(e) => e.preventDefault()}>
+    <div ref={rootRef} className="station station-art" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipe.current = null)} onClickCapture={onClickCapture} onDragStart={(e) => e.preventDefault()}>
       <div className={`st-stage${turning ? " is-turning" : ""}`}>
         {/* ───────── 前側（改札の中） ───────── */}
-        <section className={`st-face st-front${faceClass("front")}`} hidden={!showFront} inert={(side !== "front" && !turning) || overlayOpenNow ? true : undefined} aria-label="改札の中">
+        <section className={`st-face st-front${faceClass("front")}`} hidden={!showFront} inert={!frontLive || overlayOpenNow ? true : undefined} aria-label="改札の中">
           <header className="st-head">
             <h1 className="st-site">
               <CopyText c={SITE.name} />
@@ -409,7 +566,10 @@ export default function StationPage() {
 
           {oshi && (
             <nav className="st-tabs-wrap" aria-label={UI.tabsLabel} data-noswipe>
-              <div className="st-tabs" role="tablist">
+              <button type="button" className={`st-tabs-arrow is-prev${tabsEdge.left ? " is-on" : ""}`} tabIndex={-1} aria-hidden="true" onClick={() => scrollTabs(-1)}>
+                ‹
+              </button>
+              <div className="st-tabs" role="tablist" ref={tabsRef} onKeyDown={onTabsKey} onScroll={measureTabs}>
                 {tabs.map((t) => {
                   const on = t.key === tab.key;
                   const badge = badgeOf(t);
@@ -419,12 +579,13 @@ export default function StationPage() {
                       type="button"
                       role="tab"
                       aria-selected={on}
+                      tabIndex={on ? 0 : -1}
+                      data-tab={t.key}
                       className={`st-tab${on ? " is-on" : ""}${t.kind === "group" ? " is-group" : ""}`}
                       onClick={() => setTabKey(t.key)}
-                      style={t.color ? { ["--tab-c" as string]: t.color } : undefined}
                     >
                       {t.kind === "member" && <span className="st-dot" aria-hidden="true" style={{ background: t.color ?? "var(--st-lav)" }} />}
-                      {t.label}
+                      <span className="st-tab-label">{t.label}</span>
                       {badge && (
                         <span className="st-badge">
                           <span className="st-visually-hidden">{UI.badgeLabel}</span>
@@ -434,6 +595,9 @@ export default function StationPage() {
                   );
                 })}
               </div>
+              <button type="button" className={`st-tabs-arrow is-next${tabsEdge.right ? " is-on" : ""}`} tabIndex={-1} aria-hidden="true" onClick={() => scrollTabs(1)}>
+                ›
+              </button>
             </nav>
           )}
 
@@ -479,10 +643,11 @@ export default function StationPage() {
               </ConstructionHome>
             </div>
           </div>
+          <p className="st-unofficial is-front">{UI.unofficial}</p>
         </section>
 
         {/* ───────── 後ろ側（改札の外） ───────── */}
-        <section className={`st-face st-back${faceClass("back")}`} hidden={!showBack} inert={(side !== "back" && !turning) || overlayOpenNow ? true : undefined} aria-label="改札の外">
+        <section className={`st-face st-back${faceClass("back")}`} hidden={!showBack} inert={!backLive || overlayOpenNow ? true : undefined} aria-label="改札の外">
           <div className="st-concourse is-back">
             <RabbitLane lines={backLines} onGo={onGuide} onTurn={() => turn("front")} turnLabel={UI.turnFront} reduced={reduced} active={side === "back" && !turning} rabbitRef={backRabbit} />
           </div>
@@ -573,6 +738,9 @@ export default function StationPage() {
               </li>
             </ul>
             <p className="st-unofficial">{UI.unofficial}</p>
+            <p className="st-credit">
+              <IconCredit label="Icons" material />
+            </p>
           </section>
         </section>
       </div>
@@ -599,7 +767,7 @@ export default function StationPage() {
           </div>
         </Sheet>
       )}
-      {contactOpen && <ContactModal onClose={closeContact} />}
+      {contactOpen && <ContactWithBack onClose={closeContact} />}
     </div>
   );
 }

@@ -1,8 +1,10 @@
 /* 駅のトップページの見た目。スマホの幅を先に作り、広い画面では同じ並びのまま横に広げる。
    揃えの決まり（docs/station-top/decisions.md）:
    - 左右の端: 画面の端から 12px（広い画面は最大 1120px の中で同じ）
-   - 角丸: 大きい面 18px / 板 14px / 小さい札 6px / 押す丸い物 999px
-   - 文字: 発車案内の時刻 17px・題名 15px（スマホでも 15px 未満にしない）・補足 12px 以上
+   - 角丸: 大きい面 18px / 板 14px / 小さい札 6px / 押す丸い物 999px（例外: 掲示板の貼り紙は紙らしさのため 4px）
+   - 文字: 発車案内の締切の時刻 17px・動画の投稿時刻 14px・題名 15px（スマホでも 15px 未満にしない）・補足 12px 以上
+     （例外: 仮の札は文言が決まると消えるので 10px）
+   - 選んでいる場所の枠: 濃い紫紺 3px（背景との比が足りるように）
    - 押せる物の大きさ: 縦 44px 以上 */
 
 .station-art {
@@ -22,6 +24,7 @@
   --st-rose: #fbd8e4;
   --st-rose-d: #ee9fb8;
   --st-board: #2f3557;
+  --st-focus: #3a3550;
 }
 
 .station {
@@ -35,7 +38,13 @@
   touch-action: pan-y;
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
+  /* 「ー」や小さいかなが行の頭に来ないようにし、最後の行に1文字だけこぼれにくくする */
+  line-break: strict;
+  text-wrap: pretty;
 }
+.st-nobr { white-space: nowrap; }
+/* 名前や題名の中の右から左の文字が、周りの並びを崩さないようにする */
+.st-kiosk-state, .st-tab-label, .st-row-title, .st-row-channel, .st-pick-btn, .st-home-name { unicode-bidi: isolate; }
 /* 押す物の文字は周りに合わせる（:where で強さを0にして、部品ごとの色を上書きしない） */
 :where(.station, .station-art) :where(button) {
   font-family: inherit;
@@ -59,7 +68,7 @@
   color: #6b4a00;
   background: #ffe9a3;
   border: 1px dashed #c79a12;
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 0 4px;
   margin-right: 5px;
   vertical-align: 0.15em;
@@ -100,7 +109,7 @@
 
 /* ─── サイトの名前と一言 ─── */
 .st-head {
-  padding: 14px 16px 8px;
+  padding: 14px 12px 8px;
 }
 .st-site {
   margin: 0;
@@ -111,7 +120,7 @@
 }
 .st-tagline {
   margin: 4px 0 0;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
   color: #5b5570;
 }
@@ -148,8 +157,8 @@
   gap: 2px;
   padding: 6px 4px 8px;
   margin-bottom: 6px;
-  border: 2px solid rgba(58, 53, 80, 0.14);
-  border-radius: 16px;
+  border: 2px solid rgba(58, 53, 80, 0.26);
+  border-radius: 18px;
   background: rgba(255, 255, 255, 0.72);
   cursor: pointer;
   min-height: 44px;
@@ -159,14 +168,20 @@
 .st-kioskbtn:active { transform: scale(0.97); }
 .st-kioskbtn:disabled { cursor: default; opacity: 0.7; }
 .st-kiosk-art { width: 28px; display: block; }
-.st-kiosk-label { font-size: 11px; font-weight: 700; color: #5b5570; }
+.st-kiosk-label { font-size: 12px; font-weight: 700; color: #5b5570; }
 .st-kiosk-state {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1.35;
   text-align: center;
   word-break: keep-all;
   overflow-wrap: anywhere;
+  /* 長い名前でも2行で切る（案内端末が縦に伸びて改札まわりを押し広げないように） */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 100%;
 }
 .st-kioskbtn.is-set .st-kiosk-state { color: var(--st-ink); }
 
@@ -176,20 +191,38 @@
   display: flex;
   flex-direction: column;
 }
+.st-bubble-wrap { position: relative; }
 .st-bubble {
   position: relative;
   display: block;
   width: 100%;
-  padding: 10px 12px;
+  padding: 10px 48px 10px 12px;
   text-align: left;
   font-size: 14px;
   line-height: 1.55;
   background: var(--st-white);
   border: 2px solid var(--st-ink);
-  border-radius: 16px;
+  border-radius: 18px;
   cursor: pointer;
   box-shadow: 0 3px 0 rgba(58, 53, 80, 0.12);
 }
+/* 次の案内へ送るボタン。吹き出しの右端の内側に置く */
+.st-bubble-next {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 13px;
+  color: #5b5570;
+  cursor: pointer;
+}
+.st-bubble-next:hover { background: rgba(58, 53, 80, 0.06); }
+.st-bubble-next:focus-visible { outline: 3px solid var(--st-focus); outline-offset: -3px; }
 .st-bubble:hover { background: #fffdf6; }
 .st-bubble-stack { display: grid; }
 .st-bubble-text { grid-area: 1 / 1; visibility: hidden; }
@@ -242,11 +275,12 @@
   transition-timing-function: linear;
   z-index: 2;
 }
-.st-rabbitbtn:focus-visible { outline: 3px solid var(--st-sky-d); outline-offset: 2px; border-radius: 12px; }
+.st-rabbitbtn:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; border-radius: 14px; }
 
 /* ─── 名前タブ ─── */
 .st-tabs-wrap {
   position: sticky;
+  /* 名前タブの列の左右の送りボタンの位置の基準 */
   top: 0;
   z-index: 6;
   background: rgba(251, 246, 239, 0.94);
@@ -263,6 +297,26 @@
   overscroll-behavior-x: contain;
 }
 .st-tabs::-webkit-scrollbar { display: none; }
+/* 名前タブの列を左右へ送るボタン。マウスのある画面で、まだ先がある時だけ出す（指の画面は払って送る） */
+.st-tabs-arrow {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 48px;
+  border: 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--st-ink);
+  cursor: pointer;
+}
+.st-tabs-arrow.is-prev { left: 0; background: linear-gradient(90deg, rgba(251, 246, 239, 1) 55%, rgba(251, 246, 239, 0)); text-align: left; padding-left: 10px; }
+.st-tabs-arrow.is-next { right: 0; background: linear-gradient(270deg, rgba(251, 246, 239, 1) 55%, rgba(251, 246, 239, 0)); text-align: right; padding-right: 10px; }
+@media (hover: hover) and (pointer: fine) {
+  .st-tabs-arrow.is-on { display: block; }
+}
 .st-tab {
   position: relative;
   flex: 0 0 auto;
@@ -291,7 +345,7 @@
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: #f0705a;
+  background: #e4573f;
   box-shadow: 0 0 0 2px #fff;
 }
 .st-dot {
@@ -302,6 +356,8 @@
   flex: 0 0 auto;
   box-shadow: inset 0 0 0 1px rgba(58, 53, 80, 0.3);
 }
+/* 名前タブの色の丸は、白い縁で背景（白・紫紺）から浮かせる */
+.st-tab .st-dot { box-shadow: 0 0 0 2px #fff; }
 
 /* ─── ホームと発車案内 ─── */
 .st-platforms {
@@ -322,11 +378,12 @@
   border-radius: 18px;
   padding-top: 10px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0.35) 100%);
+  box-shadow: inset 0 0 0 2px rgba(58, 53, 80, 0.1);
   overflow: hidden;
   transition: background 0.15s;
 }
 .st-home:hover { background: rgba(255, 255, 255, 0.9); }
-.st-home:focus-visible { outline: 3px solid var(--st-sky-d); outline-offset: 2px; }
+.st-home:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
 .st-home-plate {
   position: absolute;
   top: 6px;
@@ -339,7 +396,7 @@
   max-width: 36%;
   text-align: right;
 }
-.st-home.is-empty .st-home-plate { position: static; flex-direction: row; justify-content: space-between; align-items: center; max-width: none; padding: 0 14px; min-height: 32px; }
+.st-home.is-empty .st-home-plate { position: static; flex-direction: row; justify-content: space-between; align-items: center; gap: 10px; max-width: none; padding: 0 14px; min-height: 32px; }
 .st-home-name {
   display: inline-flex;
   align-items: center;
@@ -355,7 +412,7 @@
   background: var(--line-d);
 }
 .st-home-go {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   color: #5b5570;
   text-align: right;
@@ -367,7 +424,7 @@
   transition: height 0.35s ease;
 }
 /* 電車が来ていないホームは線路を低くたたむ（空白で発車案内が下へ押し出されないように。軸1） */
-.st-home.is-empty .st-track { height: 30px; }
+.st-home.is-empty .st-track { height: 18px; }
 .st-trainbox {
   position: absolute;
   left: 8px;
@@ -396,15 +453,18 @@
 
 .st-board-wrap {
   position: relative;
-  padding-top: 26px;
+  padding-top: 18px;
   margin: 6px 0 14px;
+  /* 吹き出しから送った時に、上に張り付いた名前タブの列の下に隠れないように */
+  scroll-margin-top: 76px;
 }
+#shops, #bulletin { scroll-margin-top: 16px; }
 .st-wires {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 26px;
+  height: 18px;
   pointer-events: none;
 }
 .st-wires::before {
@@ -423,7 +483,7 @@
   top: 4px;
   left: 22%;
   right: 22%;
-  height: 24px;
+  height: 16px;
   border-left: 2px solid rgba(58, 53, 80, 0.55);
   border-right: 2px solid rgba(58, 53, 80, 0.55);
 }
@@ -440,7 +500,7 @@
   cursor: pointer;
 }
 .st-board[aria-disabled="true"] { cursor: default; }
-.st-board:focus-visible { outline: 3px solid var(--st-sky-d); outline-offset: 3px; }
+.st-board:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 3px; }
 .st-board-head {
   display: flex;
   align-items: center;
@@ -523,10 +583,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 60%;
+  max-width: 50%;
 }
 .st-new {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   padding: 1px 6px;
   border-radius: 6px;
@@ -558,7 +618,7 @@
   margin-top: 6px;
 }
 .st-cons {
-  border-radius: 16px;
+  border-radius: 18px;
   padding: 12px 10px 8px;
   background: rgba(255, 255, 255, 0.5);
   text-align: center;
@@ -569,8 +629,9 @@
   align-items: center;
   gap: 2px;
   padding: 8px 6px;
-  border-radius: 10px;
-  background: #545a78;
+  border-radius: 14px;
+  /* 押せない建設中の札は、押せる発車案内（紺）と分けて灰色寄りにする */
+  background: #5e5b6b;
   color: #fffaf0;
 }
 .st-cons-name { font-size: 15px; font-weight: 800; }
@@ -604,11 +665,12 @@
   color: var(--st-ink);
   background: rgba(255, 255, 255, 0.62);
   border-radius: 18px;
+  box-shadow: inset 0 0 0 2px rgba(58, 53, 80, 0.1), 0 2px 0 rgba(58, 53, 80, 0.08);
   transition: transform 0.15s, background 0.15s;
 }
 .st-shopcard:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.92); }
 .st-shopcard:active { transform: translateY(1px); }
-.st-shopcard:focus-visible { outline: 3px solid var(--st-sky-d); outline-offset: 2px; }
+.st-shopcard:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
 /* 店の絵（ひさし・柱・カウンター）の空いた所に、店の名前を重ねる。空き場所は絵の上29%・左右11%・下30%の内側 */
 /* 広い画面でも店の絵は260pxまで。札が広がった分は絵の左右の余白にする（発車案内より店が目立たないように） */
 .st-shop-front { position: relative; display: block; width: 100%; max-width: 260px; margin: 0 auto; }
@@ -694,7 +756,7 @@
 .st-cork > li:nth-child(5) .st-paper::before { background: var(--st-lav-d); }
 .st-paper.is-long { background: #fff6dc; }
 .st-paper:hover { background: #fff; }
-.st-paper:focus-visible { outline: 3px solid var(--st-sky-d); outline-offset: 2px; }
+.st-paper:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
 .st-paper.is-blank {
   cursor: default;
   background: rgba(255, 253, 247, 0.55);
@@ -704,11 +766,15 @@
 }
 .st-paper-soon { font-size: 12px; font-weight: 600; color: #6b6680; margin-top: 2px; }
 .st-unofficial {
-  margin: 14px 2px 0;
-  font-size: 11px;
+  margin: 14px 0 0;
+  font-size: 12px;
   line-height: 1.6;
-  color: #6b6680;
+  color: #5b5570;
 }
+.st-unofficial.is-front { margin: 0 12px; padding-bottom: 32px; }
+.st-credit { margin: 8px 0 0; font-size: 12px; line-height: 1.9; color: #5b5570; }
+/* 帰属の小さなリンクも、押せる高さは44pxにする（文の中で折れ方を変えないよう、行の中のまま上下に広げる） */
+.st-credit a { padding: 15px 0; }
 
 /* ─── 窓 ─── */
 .st-sheet-back {
@@ -731,7 +797,7 @@
   flex-direction: column;
   background: var(--st-cream);
   color: var(--st-ink);
-  border-radius: 22px 22px 0 0;
+  border-radius: 18px 18px 0 0;
   box-shadow: 0 -8px 30px rgba(58, 53, 80, 0.2);
   animation: st-up 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
   font-family: Inter, "Noto Sans JP", sans-serif;
@@ -767,13 +833,14 @@
   display: block;
   margin-bottom: 8px;
   padding: 12px 12px 10px;
-  border-radius: 12px;
+  border-radius: 14px;
   background: #fff;
   color: var(--st-ink);
   text-decoration: none;
   box-shadow: 0 2px 0 rgba(58, 53, 80, 0.08);
 }
-.st-full-row:focus-visible { outline: 3px solid var(--st-sky-d); outline-offset: 2px; }
+.st-full-row.is-nolink { box-shadow: none; background: rgba(255, 255, 255, 0.6); }
+.st-full-row:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
 .st-full .st-row-time { color: var(--st-ink); }
 .st-full .st-row-time.is-soon { color: #c2410c; }
 .st-full .st-row-time.is-plain { color: #5b5570; }
@@ -798,8 +865,8 @@
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
-  border-radius: 12px;
-  border: 2px solid rgba(58, 53, 80, 0.12);
+  border-radius: 14px;
+  border: 2px solid rgba(58, 53, 80, 0.2);
   background: #fff;
   font-size: 15px;
   font-weight: 700;
@@ -825,17 +892,22 @@
   cursor: pointer;
 }
 .st-text-btn.is-back { margin: 0 0 4px; }
+.st-text-btn.is-clear { margin: 0 0 6px; }
+.st-step:focus { outline: none; }
 
 /* ─── 広い画面: 同じ並びのまま横に広げる ─── */
 @media (min-width: 700px) {
   .st-head { padding: 28px 24px 14px; }
   .st-site { font-size: 26px; }
   .st-tagline { font-size: 14px; }
-  .st-concourse { margin: 0 24px; grid-template-columns: 120px 1fr; }
+  .st-concourse { margin: 0 24px; }
   .st-concourse.is-back { margin: 24px 24px 0; }
   .st-kiosk-art { width: 56px; }
   .st-platforms, .st-shops, .st-bulletin { margin-left: 24px; margin-right: 24px; }
-  .st-bubble { font-size: 15px; max-width: 640px; }
+  .st-bubble { font-size: 15px; }
+  .st-unofficial.is-front { margin: 0 24px; }
+  /* 広い画面では電車を大きくしすぎない（発車案内を開いた画面に入れるため。改札の機械 200px より太い大きさは保つ） */
+  .st-home { --train-w: min(calc((100vw - 48px) * 0.5), 380px); }
   .st-cons-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .st-shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .st-cork { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -845,6 +917,8 @@
   .st-board { padding: 14px 20px 8px; }
   .st-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
   .st-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* 店が画面を占めすぎないよう、広い画面では店の絵を小さめにする */
+  .st-shop-front, .st-shop-line { max-width: 210px; }
 }
 
 /* 動きを減らす設定: 振り向きと電車の入線は動かさずに切り替える（合図そのものは出す） */

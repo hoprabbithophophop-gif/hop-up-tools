@@ -18,7 +18,8 @@ export interface FcItem {
   deadlineAt: number;
   enteredAt: number;
   title: string;
-  url: string;
+  /** FCの公式サイトの住所。確かめられない時は null（その行は公式へのリンクにしない） */
+  url: string | null;
 }
 
 export interface VideoItem {
@@ -109,19 +110,42 @@ export function activeMembersOf(members: Member[], group: string): Member[] {
 
 const PAGE = 1000;
 
+// ─── 倉庫から来た値の守り（形のおかしい行は飛ばし、残りは出す） ───
+const str = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
+/** 色は「#」と6桁（3桁）の形だけ使う。それ以外は使わない（外の住所を読み込ませない） */
+const safeColor = (v: unknown): string | null => (typeof v === "string" && /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(v.trim()) ? v.trim() : null);
+/** 「公式のページへ」にしてよいのは、FCの公式サイトの https の住所だけ */
+const OFFICIAL_HOSTS = new Set(["www.upfc.jp", "upfc.jp"]);
+export function safeOfficialUrl(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" && OFFICIAL_HOSTS.has(u.hostname) ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+const time = (v: unknown): number | null => {
+  if (typeof v !== "string") return null;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? t : null;
+};
+
 async function fetchMembers(): Promise<Member[]> {
   const { data, error } = await getSupabase()
     .from("hello_members")
     .select("name, group_name, active, display_order, color")
     .range(0, PAGE - 1);
   if (error) throw error;
-  return (data ?? []).map((r) => ({
-    name: String(r.name),
-    group: String(r.group_name),
-    active: !!r.active,
-    order: r.display_order == null ? null : Number(r.display_order),
-    color: r.color ? String(r.color) : null,
-  }));
+  const out: Member[] = [];
+  for (const r of data ?? []) {
+    const name = str(r.name);
+    const group = str(r.group_name);
+    if (!name || !group) continue;
+    const order = r.display_order == null ? null : Number(r.display_order);
+    out.push({ name, group, active: r.active === true, order: Number.isFinite(order) ? order : null, color: safeColor(r.color) });
+  }
+  return out;
 }
 
 async function fetchFc(): Promise<FcItem[]> {
@@ -137,20 +161,24 @@ async function fetchFc(): Promise<FcItem[]> {
   if (error) throw error;
   const seen = new Set<string>();
   const out: FcItem[] = [];
-  for (const r of (data ?? []) as unknown as { id: string; news_uid: string; type: string; deadline_at: string; created_at: string; fc_news: { title: string; detail_url: string } | null }[]) {
-    if (!r.fc_news) continue;
+  for (const r of (data ?? []) as unknown as { id: unknown; news_uid: unknown; type: unknown; deadline_at: unknown; created_at: unknown; fc_news: unknown }[]) {
+    const news = (Array.isArray(r.fc_news) ? r.fc_news[0] : r.fc_news) as { title?: unknown; detail_url?: unknown } | null | undefined;
+    const title = str(news?.title);
+    const deadlineAt = time(r.deadline_at);
+    const kind = typeof r.type === "string" && (FC_KINDS as readonly string[]).includes(r.type) ? r.type : null;
+    if (!title || deadlineAt == null || !kind || r.id == null) continue;
     // 同じ記事の同じ種類・同じ時刻は1本にする（複数の部で同じ締切が並ぶため）
     const key = `${r.news_uid}|${r.type}|${r.deadline_at}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({
-      id: r.id,
-      n: norm(r.fc_news.title),
-      kind: r.type,
-      deadlineAt: Date.parse(r.deadline_at),
-      enteredAt: Date.parse(r.created_at),
-      title: r.fc_news.title,
-      url: r.fc_news.detail_url,
+      id: String(r.id),
+      n: norm(title),
+      kind,
+      deadlineAt,
+      enteredAt: time(r.created_at) ?? 0,
+      title,
+      url: safeOfficialUrl(news?.detail_url),
     });
   }
   return out;
@@ -167,18 +195,30 @@ async function fetchVideos(): Promise<VideoItem[]> {
     .order("published_at", { ascending: false })
     .limit(VIDEO_LIMIT);
   if (error) throw error;
-  return (data ?? []).map((r) => ({
-    id: String(r.video_id),
-    nTitle: norm(String(r.title ?? "")),
-    nHead: norm(String(r.description_short ?? "").slice(0, DESC_HEAD)),
-    title: String(r.title ?? ""),
-    channel: String(r.channel_name ?? ""),
-    publishedAt: Date.parse(r.published_at),
-    enteredAt: Date.parse(r.scraped_at ?? r.published_at),
-    desc: String(r.description_short ?? ""),
-    tags: Array.isArray(r.group_tags) ? r.group_tags.map(String) : [],
-    url: `https://youtu.be/${r.video_id}`,
-  }));
+  const ids = new Set<string>();
+  const out: VideoItem[] = [];
+  for (const r of data ?? []) {
+    const id = str(r.video_id);
+    const title = str(r.title);
+    const publishedAt = time(r.published_at);
+    // 動画IDは YouTube の形（英数字と - _）だけ。同じ動画は1本にする
+    if (!id || !/^[A-Za-z0-9_-]{6,20}$/.test(id) || ids.has(id) || !title || publishedAt == null) continue;
+    ids.add(id);
+    const desc = typeof r.description_short === "string" ? r.description_short : "";
+    out.push({
+      id,
+      nTitle: norm(title),
+      nHead: norm(desc.slice(0, DESC_HEAD)),
+      title,
+      channel: typeof r.channel_name === "string" ? r.channel_name : "",
+      publishedAt,
+      enteredAt: time(r.scraped_at) ?? publishedAt,
+      desc,
+      tags: Array.isArray(r.group_tags) ? r.group_tags.filter((t: unknown): t is string => typeof t === "string") : [],
+      url: `https://youtu.be/${id}`,
+    });
+  }
+  return out;
 }
 
 // 棚ごとに分けて読む。1つの棚が読めなくても、ほかの発車案内は出す

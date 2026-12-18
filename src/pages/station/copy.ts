@@ -52,7 +52,7 @@ export const FC_KIND: Record<string, { label: string; hint: Copy }> = {
 };
 
 /** うさぎの吹き出し。to は押した時に行く先（下の GuideTarget） */
-export type GuideTarget = "kiosk" | "board-fc" | "board-youtube" | "turn" | "bulletin" | "shops" | "front";
+export type GuideTarget = "kiosk" | "board-fc" | "board-youtube" | "tab-group" | "turn" | "bulletin" | "shops" | "front";
 export interface GuideLine extends Copy { to: GuideTarget }
 
 /** 前側のうさぎ。kiosk は初めての人・推しメンを選んでいない人に最初に言う */
@@ -62,6 +62,7 @@ export const GUIDE_FRONT: Record<string, GuideLine> = {
   fc: { ...kari("FC締切の発車案内で、もうすぐ来る締切を見てね"), to: "board-fc" },
   youtube: { ...kari("YouTube のホームには、新しい動画が来てるよ"), to: "board-youtube" },
   newTrain: { ...kari("新しい情報を乗せた電車が着いたよ"), to: "board-fc" },
+  groupTab: { ...kari("グループ全体の締切や動画は「グループ全体」のタブで見られるよ"), to: "tab-group" },
   turn: { ...kari("ぼくを押すか、横に払うと後ろを向けるよ。改札の外は遊べるお店だよ"), to: "turn" },
   bulletin: { ...kari("お知らせや規約は、改札の外の掲示板に貼ってあるよ"), to: "bulletin" },
 };
@@ -79,7 +80,11 @@ export const UI = {
   kioskOpen: "推しメンを選ぶ",
   kioskChosen: (name: string) => `${name}を表示中`,
   kioskTitle: "推しメンを選ぶ",
-  kioskClear: "選ぶのをやめる",
+  kioskClear: "選ぶのをやめて、全部の情報を見る",
+  guideNext: "次の案内",
+  countUnit: "件",
+  tabsPrev: "前の名前へ送る",
+  tabsNext: "次の名前へ送る",
   kioskClose: "閉じる",
   kioskGroupStep: "グループ",
   kioskMemberStep: "メンバー",

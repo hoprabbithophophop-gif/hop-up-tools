@@ -45,7 +45,7 @@ export function fmtPublished(t: number): string {
 
 // ─── 発車案内の1行 ───────────────────────────────
 function FcRowBody({ item, now, isNew }: { item: FcItem; now: number; isNew: boolean }) {
-  const kind = FC_KIND[item.kind];
+  const kind = Object.prototype.hasOwnProperty.call(FC_KIND, item.kind) ? FC_KIND[item.kind] : undefined;
   const soon = item.deadlineAt - now < 86400000 * 2;
   return (
     <>
@@ -124,11 +124,20 @@ export function Board({
       </span>
     );
   const canOpen = status === "ok" && total > 0;
+  // 読み上げの名前は「FC締切 全部見る（26件）」だけにし、中の行は説明として読ませる
   return (
     <div className="st-board-wrap" id={id}>
       <span className="st-wires" aria-hidden="true" />
-      <button type="button" className={`st-board st-line-${line}`} onClick={canOpen ? onOpenAll : undefined} aria-disabled={!canOpen} data-board={line}>
-        <span className="st-board-head">
+      <button
+        type="button"
+        className={`st-board st-line-${line}`}
+        onClick={canOpen ? onOpenAll : undefined}
+        aria-disabled={!canOpen}
+        aria-label={canOpen ? `${title} ${UI.boardOpenAll}（${total}${UI.countUnit}）` : title}
+        aria-describedby={`${id}-body`}
+        data-board={line}
+      >
+        <span className="st-board-head" aria-hidden="true">
           <span className="st-board-title">{title}</span>
           {canOpen && (
             <span className="st-board-all">
@@ -137,7 +146,7 @@ export function Board({
             </span>
           )}
         </span>
-        {body}
+        <span id={`${id}-body`}>{body}</span>
       </button>
     </div>
   );
@@ -220,13 +229,17 @@ export function TrainHome({
 }) {
   const [pos, instant, onEnd] = useTrainPos(arrived, reduced);
   return (
-    <Link to={to} className={`st-home${pos === "out" && !arrived ? " is-empty" : ""}`} style={{ ["--line" as string]: color, ["--line-d" as string]: colorDark }}>
-      <span className="st-home-plate">
+    <Link to={to} className={`st-home${pos === "out" && !arrived ? " is-empty" : ""}`} style={{ ["--line" as string]: color, ["--line-d" as string]: colorDark }} aria-label={`${goLabel}（${name}のホーム）`}>
+      <span className="st-home-plate" aria-hidden="true">
         <span className="st-home-name">{name}</span>
-        <span className="st-home-go">{goLabel} →</span>
+        <span className="st-home-go">
+          {goLabel}
+          <span className="st-nobr">&nbsp;→</span>
+        </span>
       </span>
       <span className="st-track" aria-hidden="true">
-        <span className={`st-trainbox st-trainbox-${pos}${instant ? " is-instant" : ""}`} onTransitionEnd={onEnd}>
+        {/* 出ていく途中で面が隠れると transitionend が来ないので、取り消された時も同じく片付ける */}
+        <span className={`st-trainbox st-trainbox-${pos}${instant ? " is-instant" : ""}`} onTransitionEnd={onEnd} onTransitionCancel={onEnd}>
           <Train color={color} colorDark={colorDark} arrived={pos === "in"} />
         </span>
         <span className="st-rails" />
@@ -282,16 +295,18 @@ export function RabbitLane({
     const floor = floorRef.current;
     const lane = laneRef.current;
     if (!floor || !lane) return;
+    // 床の左端は、変形（振り向きの回転）の影響を受けない offsetLeft を足し上げて測る
     const measure = () => {
       setW(floor.clientWidth);
-      setFloorLeft(floor.getBoundingClientRect().left - lane.getBoundingClientRect().left);
+      // .st-lane が位置の基準（position: relative）なので、床の offsetLeft がそのまま通り道の中の左端になる
+      setFloorLeft(floor.offsetParent === lane ? floor.offsetLeft : floor.getBoundingClientRect().left - lane.getBoundingClientRect().left);
     };
     const ro = new ResizeObserver(measure);
     ro.observe(floor);
     ro.observe(lane);
     measure();
     return () => ro.disconnect();
-  }, []);
+  }, [active]);
 
   useEffect(() => {
     if (w <= 0) return;
@@ -365,9 +380,11 @@ export function RabbitLane({
   const tailX = Math.max(22, Math.min(laneW - 22, floorLeft + x + RABBIT_W / 2));
   const moveStyle = { transitionDuration: `${dur}s` };
 
+  const next = () => setIdx((i) => (i + 1) % Math.max(1, lines.length));
   return (
     <div className="st-lane" ref={laneRef}>
       {line && (
+        <div className="st-bubble-wrap">
         <button
           type="button"
           className="st-bubble"
@@ -386,6 +403,13 @@ export function RabbitLane({
           </span>
           <span className="st-bubble-tail" style={{ transform: `translateX(${tailX}px)`, ...moveStyle }} aria-hidden="true" />
         </button>
+        {/* 止まっている間も、自分で次の台詞へ送れる（キーボード・読み上げ・読むのが早い人のため） */}
+        {lines.length > 1 && (
+          <button type="button" className="st-bubble-next" onClick={next} aria-label={UI.guideNext}>
+            <span aria-hidden="true">▶</span>
+          </button>
+        )}
+        </div>
       )}
       <div className={`st-lane-row${aside ? "" : " is-solo"}`}>
         {aside}
@@ -403,7 +427,8 @@ export function RabbitLane({
             style={{ transform: `translateX(${x}px)`, ...moveStyle }}
             onClick={onTurn}
             onPointerDown={(e) => stopHere(e.pointerType !== "mouse")}
-            onFocus={() => stopHere()}
+            // キーボードで選んだ時だけ立ち止まる（押して振り向いた後に、行った先のうさぎが止まったままにならないように）
+            onFocus={(e) => e.currentTarget.matches(":focus-visible") && stopHere()}
             onBlur={() => setPaused(false)}
             aria-label={turnLabel}
             data-noswipe
@@ -470,17 +495,23 @@ export function FullList({ line, fc, videos, now, newSince }: { line: LineKey; f
         {line === "fc"
           ? fc.map((it) => (
               <li key={it.id}>
-                <a className="st-full-row" href={it.url} target="_blank" rel="noopener noreferrer">
-                  <FcRowBody item={it} now={now} isNew={it.enteredAt > newSince} />
-                  <span className="st-full-go">{UI.sheetOfficial} ↗</span>
-                </a>
+                {it.url ? (
+                  <a className="st-full-row" href={it.url} target="_blank" rel="noopener noreferrer">
+                    <FcRowBody item={it} now={now} isNew={it.enteredAt > newSince} />
+                    <span className="st-full-go">{UI.sheetOfficial}</span>
+                  </a>
+                ) : (
+                  <div className="st-full-row is-nolink">
+                    <FcRowBody item={it} now={now} isNew={it.enteredAt > newSince} />
+                  </div>
+                )}
               </li>
             ))
           : videos.map((it) => (
               <li key={it.id}>
                 <a className="st-full-row" href={it.url} target="_blank" rel="noopener noreferrer">
                   <VideoRowBody item={it} isNew={it.enteredAt > newSince} />
-                  <span className="st-full-go">{UI.sheetOfficial} ↗</span>
+                  <span className="st-full-go">{UI.sheetOfficial}</span>
                 </a>
               </li>
             ))}
@@ -506,35 +537,51 @@ export function KioskPicker({
   onClear: () => void;
 }) {
   const [group, setGroup] = useState<string | null>(current?.group ?? null);
+  // グループを選んだ後・選び直す時は、次に読む見出しへ選ぶ場所を移す（押したボタンが消えて迷子にならないように）
+  const stepRef = useRef<HTMLParagraphElement>(null);
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!moved.current) return;
+    stepRef.current?.focus();
+  }, [group]);
+  const choose = (g: string | null) => {
+    moved.current = true;
+    setGroup(g);
+  };
+  const clear = current && (
+    <button type="button" className="st-text-btn is-clear" onClick={onClear}>
+      {UI.kioskClear}
+    </button>
+  );
   if (!group) {
     return (
       <>
-        <p className="st-step">{UI.kioskGroupStep}</p>
+        {clear}
+        <p className="st-step" ref={stepRef} tabIndex={-1}>
+          {UI.kioskGroupStep}
+        </p>
         <ul className="st-pick">
           {groups.map((g) => (
             <li key={g.name}>
-              <button type="button" className="st-pick-btn" onClick={() => setGroup(g.name)} data-autofocus={g.name === groups[0]?.name ? true : undefined}>
+              <button type="button" className="st-pick-btn" onClick={() => choose(g.name)} data-autofocus={g.name === groups[0]?.name ? true : undefined}>
                 <span className="st-dot" style={{ background: g.color }} aria-hidden="true" />
                 {g.name}
               </button>
             </li>
           ))}
         </ul>
-        {current && (
-          <button type="button" className="st-text-btn" onClick={onClear}>
-            {UI.kioskClear}
-          </button>
-        )}
       </>
     );
   }
   const list = membersOf(group);
   return (
     <>
-      <button type="button" className="st-text-btn is-back" onClick={() => setGroup(null)}>
-        ← {UI.kioskBackToGroups}
+      {clear}
+      <button type="button" className="st-text-btn is-back" onClick={() => choose(null)}>
+        <span aria-hidden="true">← </span>
+        {UI.kioskBackToGroups}
       </button>
-      <p className="st-step">
+      <p className="st-step" ref={stepRef} tabIndex={-1}>
         {group} の{UI.kioskMemberStep}
       </p>
       <ul className="st-pick is-members">
@@ -550,11 +597,6 @@ export function KioskPicker({
           );
         })}
       </ul>
-      {current && (
-        <button type="button" className="st-text-btn" onClick={onClear}>
-          {UI.kioskClear}
-        </button>
-      )}
     </>
   );
 }
