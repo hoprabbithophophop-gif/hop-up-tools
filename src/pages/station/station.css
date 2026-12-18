@@ -109,7 +109,7 @@
 
 /* ─── サイトの名前と一言 ─── */
 .st-head {
-  padding: 14px 12px 8px;
+  padding: 10px 12px 6px;
 }
 .st-site {
   margin: 0;
@@ -129,7 +129,7 @@
 .st-concourse {
   margin: 0 12px;
   display: block;
-  padding: 10px 10px 0;
+  padding: 8px 10px 0;
   border-radius: 18px 18px 0 0;
   background:
     linear-gradient(180deg, rgba(226, 218, 250, 0.75) 0%, rgba(226, 218, 250, 0.35) 62%, rgba(255, 241, 176, 0.45) 62.2%, rgba(255, 241, 176, 0.25) 100%);
@@ -146,7 +146,7 @@
   grid-template-columns: 100px minmax(0, 1fr);
   gap: 8px;
   align-items: end;
-  margin-top: 10px;
+  margin-top: 6px;
 }
 .st-lane-row.is-solo { grid-template-columns: minmax(0, 1fr); }
 .st-kioskbtn {
@@ -154,9 +154,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 6px 4px 8px;
-  margin-bottom: 6px;
+  gap: 1px;
+  padding: 4px 4px 6px;
+  margin-bottom: 4px;
   border: 2px solid rgba(58, 53, 80, 0.26);
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.72);
@@ -167,7 +167,7 @@
 .st-kioskbtn:hover { background: #fff; }
 .st-kioskbtn:active { transform: scale(0.97); }
 .st-kioskbtn:disabled { cursor: default; opacity: 0.7; }
-.st-kiosk-art { width: 28px; display: block; }
+.st-kiosk-art { width: 24px; display: block; }
 .st-kiosk-label { font-size: 12px; font-weight: 700; color: #5b5570; }
 .st-kiosk-state {
   font-size: 12px;
@@ -196,7 +196,7 @@
   position: relative;
   display: block;
   width: 100%;
-  padding: 10px 48px 10px 12px;
+  padding: 8px 48px 8px 12px;
   text-align: left;
   font-size: 14px;
   line-height: 1.55;
@@ -249,7 +249,7 @@
 }
 .st-floor {
   position: relative;
-  height: 100px;
+  height: 88px;
 }
 .is-back .st-floor { height: 92px; }
 .st-gatebox {
@@ -292,7 +292,7 @@
   display: flex;
   gap: 6px;
   overflow-x: auto;
-  padding: 10px 12px;
+  padding: 6px 12px;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
 }
@@ -362,7 +362,7 @@
 /* ─── ホームと発車案内 ─── */
 .st-platforms {
   margin: 0 12px;
-  padding: 6px 0 28px;
+  padding: 4px 0 28px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -396,7 +396,7 @@
   max-width: 36%;
   text-align: right;
 }
-.st-home.is-empty .st-home-plate { position: static; flex-direction: row; justify-content: space-between; align-items: center; gap: 10px; max-width: none; padding: 0 14px; min-height: 32px; }
+.st-home.is-empty .st-home-plate { position: static; flex-direction: row; justify-content: space-between; align-items: center; gap: 10px; max-width: none; padding: 0 14px; min-height: 28px; }
 .st-home-name {
   display: inline-flex;
   align-items: center;
@@ -424,7 +424,8 @@
   transition: height 0.35s ease;
 }
 /* 電車が来ていないホームは線路を低くたたむ（空白で発車案内が下へ押し出されないように。軸1） */
-.st-home.is-empty .st-track { height: 18px; }
+.st-home.is-empty { padding-top: 6px; }
+.st-home.is-empty .st-track { height: 10px; }
 .st-trainbox {
   position: absolute;
   left: 8px;
@@ -453,7 +454,7 @@
 
 .st-board-wrap {
   position: relative;
-  padding-top: 18px;
+  padding-top: 14px;
   margin: 6px 0 14px;
   /* 吹き出しから送った時に、上に張り付いた名前タブの列の下に隠れないように */
   scroll-margin-top: 76px;
@@ -464,7 +465,7 @@
   top: 0;
   left: 0;
   right: 0;
-  height: 18px;
+  height: 14px;
   pointer-events: none;
 }
 .st-wires::before {
@@ -483,7 +484,7 @@
   top: 4px;
   left: 22%;
   right: 22%;
-  height: 16px;
+  height: 12px;
   border-left: 2px solid rgba(58, 53, 80, 0.55);
   border-right: 2px solid rgba(58, 53, 80, 0.55);
 }
@@ -491,7 +492,7 @@
   display: block;
   width: 100%;
   text-align: left;
-  padding: 12px 14px 6px;
+  padding: 10px 14px 6px;
   border-radius: 14px;
   border: 3px solid #252a47;
   background: var(--st-board);
@@ -506,7 +507,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-bottom: 8px;
+  padding-bottom: 6px;
 }
 .st-board-title {
   display: inline-flex;
@@ -531,7 +532,7 @@
   font-size: 13px;
   font-weight: 700;
   color: #e9e4ff;
-  min-height: 32px;
+  min-height: 28px;
 }
 .st-board-count {
   min-width: 26px;
@@ -551,7 +552,7 @@
 .st-rows { display: block; }
 .st-row {
   display: block;
-  padding: 10px 0;
+  padding: 8px 0;
   border-top: 1px solid rgba(255, 255, 255, 0.13);
 }
 .st-row-top {
@@ -772,9 +773,8 @@
   color: #5b5570;
 }
 .st-unofficial.is-front { margin: 0 12px; padding-bottom: 32px; }
+/* 帰属は文の中のリンク。上下に当たりを広げると隣の行のリンクと重なって押し間違えるので、広げない（44pxの決まりの例外） */
 .st-credit { margin: 8px 0 0; font-size: 12px; line-height: 1.9; color: #5b5570; }
-/* 帰属の小さなリンクも、押せる高さは44pxにする（文の中で折れ方を変えないよう、行の中のまま上下に広げる） */
-.st-credit a { padding: 15px 0; }
 
 /* ─── 窓 ─── */
 .st-sheet-back {
@@ -911,7 +911,7 @@
   .st-cons-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .st-shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .st-cork { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .st-tabs { padding: 10px 24px; }
+  .st-tabs { padding: 6px 24px; }
 }
 @media (min-width: 900px) {
   .st-board { padding: 14px 20px 8px; }

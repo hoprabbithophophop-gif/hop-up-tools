@@ -229,7 +229,7 @@ export function TrainHome({
 }) {
   const [pos, instant, onEnd] = useTrainPos(arrived, reduced);
   return (
-    <Link to={to} className={`st-home${pos === "out" && !arrived ? " is-empty" : ""}`} style={{ ["--line" as string]: color, ["--line-d" as string]: colorDark }} aria-label={`${goLabel}（${name}のホーム）`}>
+    <Link to={to} className={`st-home${pos === "out" && !arrived ? " is-empty" : ""}`} style={{ ["--line" as string]: color, ["--line-d" as string]: colorDark }} aria-label={`${goLabel}（${name}のホーム${arrived ? `・${UI.badgeLabel}` : ""}）`}>
       <span className="st-home-plate" aria-hidden="true">
         <span className="st-home-name">{name}</span>
         <span className="st-home-go">
@@ -244,7 +244,6 @@ export function TrainHome({
         </span>
         <span className="st-rails" />
       </span>
-      {arrived && <span className="st-visually-hidden">{UI.badgeLabel}</span>}
     </Link>
   );
 }
