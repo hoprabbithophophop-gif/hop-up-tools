@@ -25,7 +25,8 @@ import {
   type StationData,
   type VideoItem,
 } from "./data";
-import { Board, ConstructionHome, CopyText, FullList, KioskPicker, RabbitLane, Sheet, TrainHome, type LineKey } from "./parts";
+import { Board, ConstructionHome, CopyText, FullList, KioskPicker, No3dContext, RabbitLane, Sheet, TrainHome, type LineKey } from "./parts";
+import Stage3D from "./three/Stage3D";
 import {
   FIRST_LOOKBACK_MS,
   readOshi,
@@ -38,6 +39,7 @@ import {
   type Oshi,
 } from "./storage";
 import "./station.css";
+import "./three-slots.css";
 
 const CONTACT_HASH = "#contact";
 const TURN_MS = 640;
@@ -129,7 +131,7 @@ export default function StationPage() {
 
   const groups = useMemo(
     () =>
-      GROUP_ORDER.filter((g) => members.some((m) => m.group === g && m.active)).map((g) => ({ name: g, color: GROUP_COLOR[g] ?? "#a99be6" })),
+      GROUP_ORDER.filter((g) => members.some((m) => m.group === g && m.active)).map((g) => ({ name: g, color: GROUP_COLOR[g] ?? "var(--st-lav-d)" })),
     [members],
   );
 
@@ -511,6 +513,8 @@ export default function StationPage() {
   const emptyText = tab.kind === "member" && tab.name ? UI.boardEmptyMember(tab.name) : UI.boardEmpty;
   // 振り向きの途中は、出ていく面を押せなくする（入ってくる面だけが生きている）
   const frontLive = turning ? turning.to === "front" : side === "front";
+  // 立体が使えない端末（WebGL が無い等）の時だけ、平面の絵を代わりに出す
+  const [no3d, setNo3d] = useState(false);
   const backLive = turning ? turning.to === "back" : side === "back";
   const showFront = side === "front" || !!turning;
   const showBack = side === "back" || !!turning;
@@ -521,7 +525,9 @@ export default function StationPage() {
   };
 
   return (
-    <div ref={rootRef} className="station station-art" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipe.current = null)} onClickCapture={onClickCapture} onDragStart={(e) => e.preventDefault()}>
+    <No3dContext.Provider value={no3d}>
+    <div ref={rootRef} className={`station station-art${no3d ? " is-no3d" : ""}`} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipe.current = null)} onClickCapture={onClickCapture} onDragStart={(e) => e.preventDefault()}>
+      <Stage3D rootRef={rootRef} side={side} turning={turning} reduced={reduced} onUnavailable={() => setNo3d(true)} />
       <div className={`st-stage${turning ? " is-turning" : ""}`}>
         {/* ───────── 前側（改札の中） ───────── */}
         <section className={`st-face st-front${faceClass("front")}`} hidden={!showFront} inert={!frontLive || overlayOpenNow ? true : undefined} aria-label="改札の中">
@@ -550,16 +556,16 @@ export default function StationPage() {
                   onClick={() => setSheet({ type: "kiosk" })}
                   disabled={status === "loading" || groups.length === 0}
                 >
-                  <span className="st-kiosk-art" aria-hidden="true">
-                    <Kiosk glow={!oshi} />
+                  <span className="st-kiosk-art" aria-hidden="true" data-3d="kiosk" data-glow={oshi ? "false" : "true"}>
+                    {no3d && <Kiosk glow={!oshi} />}
                   </span>
                   <span className="st-kiosk-label">{UI.kioskLabel}</span>
                   <span className="st-kiosk-state">{oshi ? oshi.name : UI.kioskOpen}</span>
                 </button>
               }
             >
-              <span className="st-gatebox" aria-hidden="true">
-                <Gate />
+              <span className="st-gatebox" aria-hidden="true" data-3d="gates">
+                {no3d && <Gate />}
               </span>
             </RabbitLane>
           </div>
@@ -602,7 +608,7 @@ export default function StationPage() {
           )}
 
           <div className="st-platforms">
-            <TrainHome to="/fc-ticket" name={UI.boardFc} goLabel={UI.homeFc} color="var(--st-mint)" colorDark="var(--st-mint-d)" arrived={fcArrived} reduced={reduced} />
+            <TrainHome to="/fc-ticket" name={UI.boardFc} goLabel={UI.homeFc} color="var(--st-mint)" colorDark="var(--st-mint-d)" paint="#1f4d3a" arrived={fcArrived} reduced={reduced} />
             <Board
               id="board-fc"
               line="fc"
@@ -615,7 +621,7 @@ export default function StationPage() {
               emptyText={emptyText}
               onOpenAll={() => setSheet({ type: "list", line: "fc" })}
             />
-            <TrainHome to="/youtube" name={UI.boardYoutube} goLabel={UI.homeYoutube} color="var(--st-peach)" colorDark="var(--st-peach-d)" arrived={ytArrived} reduced={reduced} />
+            <TrainHome to="/youtube" name={UI.boardYoutube} goLabel={UI.homeYoutube} color="var(--st-peach)" colorDark="var(--st-peach-d)" paint="#6b1f2a" arrived={ytArrived} reduced={reduced} />
             <Board
               id="board-youtube"
               line="youtube"
@@ -661,8 +667,8 @@ export default function StationPage() {
                 const inner = (
                   <>
                     <span className="st-shop-front">
-                      <span className="st-shop-art" aria-hidden="true">
-                        <ShopFront color={s.color} colorDark={s.colorDark} />
+                      <span className="st-shop-art" aria-hidden="true" data-3d="shop" data-color={s.paint}>
+                        {no3d && <ShopFront color={s.color} colorDark={s.colorDark} />}
                       </span>
                       <span className="st-shop-name">
                         <span className="st-shop-name-text">
@@ -769,5 +775,6 @@ export default function StationPage() {
       )}
       {contactOpen && <ContactWithBack onClose={closeContact} />}
     </div>
+    </No3dContext.Provider>
   );
 }

@@ -1,5 +1,5 @@
 // 駅のトップページの部品（発車案内・ホーム・うさぎ・窓）。絵そのものは ./art にある。
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import { useDialog } from "../crossword/components/useDialog";
 import { useBackClose } from "@/hooks/useBackClose";
@@ -7,6 +7,9 @@ import { cleanFcTitle } from "@/lib/icsCore";
 import { Rabbit, Train } from "./art";
 import { DISCLAIMER_SHORT, FC_KIND, UI, type Copy, type GuideLine } from "./copy";
 import type { FcItem, Member, VideoItem } from "./data";
+
+/** 立体（Three.js）が使えない端末の時だけ true。その時は平面の絵を代わりに出す */
+export const No3dContext = createContext(false);
 
 /** 仮の文。Hop が確認用の画面で直すまで、画面に「仮」の札を付けて出す */
 export function CopyText({ c, className }: { c: Copy; className?: string }) {
@@ -154,14 +157,16 @@ export function Board({
 
 /** 建設中のホーム（押しても何も起きない。壊れない） */
 export function ConstructionHome({ label, children }: { label: string; children: ReactNode }) {
+  const no3d = useContext(No3dContext);
   return (
     <div className="st-cons" role="group" aria-label={`${label}（${UI.underConstruction}）`}>
       <span className="st-cons-board" aria-hidden="true">
         <span className="st-cons-name">{label}</span>
         <span className="st-cons-state">{UI.underConstruction}</span>
       </span>
-      <span className="st-cons-art" aria-hidden="true">
-        {children}
+      {/* 立体の柵はこの場所に描かれる */}
+      <span className="st-cons-art" aria-hidden="true" data-3d="barrier">
+        {no3d && children}
       </span>
     </div>
   );
@@ -216,6 +221,7 @@ export function TrainHome({
   goLabel,
   color,
   colorDark,
+  paint,
   arrived,
   reduced,
 }: {
@@ -224,12 +230,15 @@ export function TrainHome({
   goLabel: string;
   color: string;
   colorDark: string;
+  /** 立体の電車の車体の色 */
+  paint: string;
   arrived: boolean;
   reduced: boolean;
 }) {
+  const no3d = useContext(No3dContext);
   const [pos, instant, onEnd] = useTrainPos(arrived, reduced);
   return (
-    <Link to={to} className={`st-home${pos === "out" && !arrived ? " is-empty" : ""}`} style={{ ["--line" as string]: color, ["--line-d" as string]: colorDark }} aria-label={`${goLabel}（${name}のホーム${arrived ? `・${UI.badgeLabel}` : ""}）`}>
+    <Link to={to} className={`st-home${pos === "out" && !arrived ? " is-empty" : ""}`} style={{ ["--line" as string]: color, ["--line-d" as string]: colorDark }} data-3d-clip aria-label={`${goLabel}（${name}のホーム${arrived ? `・${UI.badgeLabel}` : ""}）`}>
       <span className="st-home-plate" aria-hidden="true">
         <span className="st-home-name">{name}</span>
         <span className="st-home-go">
@@ -239,8 +248,15 @@ export function TrainHome({
       </span>
       <span className="st-track" aria-hidden="true">
         {/* 出ていく途中で面が隠れると transitionend が来ないので、取り消された時も同じく片付ける */}
-        <span className={`st-trainbox st-trainbox-${pos}${instant ? " is-instant" : ""}`} onTransitionEnd={onEnd} onTransitionCancel={onEnd}>
-          <Train color={color} colorDark={colorDark} arrived={pos === "in"} />
+        {/* 電車の位置はこの箱の動き（CSS）で決まり、立体の電車はこの箱の中に描かれる */}
+        <span
+          className={`st-trainbox st-trainbox-${pos}${instant ? " is-instant" : ""}`}
+          onTransitionEnd={onEnd}
+          onTransitionCancel={onEnd}
+          data-3d="train"
+          data-color={paint}
+        >
+          {no3d && <Train color={color} colorDark={colorDark} arrived={pos === "in"} />}
         </span>
         <span className="st-rails" />
       </span>
@@ -289,6 +305,7 @@ export function RabbitLane({
   const [paused, setPaused] = useState(false);
   const xRef = useRef(0);
   xRef.current = x;
+  const no3d = useContext(No3dContext);
 
   useLayoutEffect(() => {
     const floor = floorRef.current;
@@ -431,8 +448,11 @@ export function RabbitLane({
             onBlur={() => setPaused(false)}
             aria-label={turnLabel}
             data-noswipe
+            data-3d="rabbit"
+            data-facing={facing}
+            data-walking={walking ? "true" : "false"}
           >
-            <Rabbit facing={facing} walking={walking} />
+            {no3d ? <Rabbit facing={facing} walking={walking} /> : <span className="st-rabbit-space" />}
           </button>
         </div>
       </div>

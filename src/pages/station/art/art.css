@@ -1,37 +1,41 @@
-/* 架空の駅の絵の部品。色は .station-art に置き、呼ぶ側も同じ変数を使う */
+/* 架空の駅の絵の部品（立体が使えない時の代わりの平面の絵）。夜の駅の色: 鉄の体・真鍮の線・ランプの窓。
+   路線と店の色は .station-art に置き、呼ぶ側も同じ変数を使う（station.css と同じ値） */
 .station-art {
-  --st-ink: #3a3550;
-  --st-cream: #fbf6ef;
-  --st-white: #ffffff;
-  --st-mint: #bfe8d6;
-  --st-mint-d: #7fcfb0;
-  --st-sky: #cfe6f8;
-  --st-sky-d: #86bde6;
-  --st-lemon: #fff1b0;
-  --st-lemon-d: #f0cf62;
-  --st-peach: #ffdccb;
-  --st-peach-d: #f3a588;
-  --st-lav: #e2dafa;
-  --st-lav-d: #a99be6;
-  --st-rose: #fbd8e4;
-  --st-rose-d: #ee9fb8;
+  --st-ink: #efe6d2;
+  --st-cream: #efe6d2;
+  --st-white: #f7f1e3;
+  --st-mint: #1f4d3a;
+  --st-mint-d: #5fae8a;
+  --st-sky: #2a3566;
+  --st-sky-d: #7d96d6;
+  --st-lemon: #6b4a1f;
+  --st-lemon-d: #d4a640;
+  --st-peach: #7a3a24;
+  --st-peach-d: #d0805c;
+  --st-lav: #3d2a5c;
+  --st-lav-d: #9a84cc;
+  --st-rose: #6b1f2a;
+  --st-rose-d: #c96a7c;
 }
 
 .st-svg {
   display: block;
   overflow: hidden;
+  /* 線の色。機械は真鍮、うさぎは濃い紺 */
+  --st-stroke: #c9a45c;
 }
+.st-rabbit { --st-stroke: #05080f; }
 
 /* 線 */
 .st-line {
-  stroke: var(--st-ink, #3a3550);
+  stroke: var(--st-stroke, #c9a45c);
   stroke-width: 2.2;
   stroke-linejoin: round;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
 .st-line-thin {
-  stroke: var(--st-ink, #3a3550);
+  stroke: var(--st-stroke, #c9a45c);
   stroke-width: 1.5;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -39,34 +43,40 @@
   fill: none;
 }
 .st-shadow {
-  fill: var(--st-ink, #3a3550);
-  opacity: 0.12;
+  fill: #000;
+  opacity: 0.35;
 }
 
-/* 塗り */
+/* 塗り（夜の駅） */
 .st-f-none { fill: none; }
-.st-f-ink { fill: var(--st-ink, #3a3550); }
-.st-f-cream { fill: var(--st-cream, #fbf6ef); }
-.st-f-white { fill: var(--st-white, #ffffff); }
-.st-f-mint { fill: var(--st-mint, #bfe8d6); }
-.st-f-mint-d { fill: var(--st-mint-d, #7fcfb0); }
-.st-f-sky { fill: var(--st-sky, #cfe6f8); }
-.st-f-sky-d { fill: var(--st-sky-d, #86bde6); }
-.st-f-lemon { fill: var(--st-lemon, #fff1b0); }
-.st-f-lemon-d { fill: var(--st-lemon-d, #f0cf62); }
-.st-f-peach { fill: var(--st-peach, #ffdccb); }
-.st-f-peach-d { fill: var(--st-peach-d, #f3a588); }
-.st-f-lav { fill: var(--st-lav, #e2dafa); }
-.st-f-lav-d { fill: var(--st-lav-d, #a99be6); }
-.st-f-rose { fill: var(--st-rose, #fbd8e4); }
-.st-f-train { fill: var(--st-train, var(--st-mint, #bfe8d6)); }
-.st-f-train-d { fill: var(--st-train-d, var(--st-mint-d, #7fcfb0)); }
-.st-f-shop { fill: var(--st-shop, var(--st-peach, #ffdccb)); }
-.st-f-shop-d { fill: var(--st-shop-d, var(--st-peach-d, #f3a588)); }
+.st-f-iron { fill: #1c2230; }
+.st-f-iron-d { fill: #11151f; }
+.st-f-iron-l { fill: #2c3446; }
+.st-f-brass { fill: #c9a45c; }
+.st-f-brass-l { fill: #e4c88a; }
+.st-f-lamp { fill: #ffcf8a; }
+.st-f-glass { fill: #0a0e16; }
+.st-f-coat { fill: #2a3a66; }
+.st-f-fur { fill: #f4efe6; }
+.st-f-fur-2 { fill: #ddd4c4; }
+.st-f-ear { fill: #c99a96; }
+.st-f-cheek { fill: #d9a596; }
+.st-f-eye { fill: #121725; }
+.st-f-awn { fill: #ddd0b3; }
+.st-f-rust { fill: #a5502f; }
+.st-f-red { fill: #e0604a; }
+.st-f-train { fill: var(--st-train, var(--st-mint, #1f4d3a)); }
+.st-f-train-d { fill: var(--st-train-d, var(--st-mint-d, #5fae8a)); }
+.st-f-shop { fill: var(--st-shop, var(--st-peach, #7a3a24)); }
+.st-f-shop-d { fill: var(--st-shop-d, var(--st-peach-d, #d0805c)); }
 
-.st-stop-white { stop-color: var(--st-white, #ffffff); }
-.st-stop-cream { stop-color: var(--st-cream, #fbf6ef); }
-.st-stop-sky { stop-color: var(--st-sky, #cfe6f8); }
+.st-stop-white { stop-color: #ffffff; }
+.st-stop-iron { stop-color: #1c2230; }
+.st-stop-iron-l { stop-color: #343d52; }
+.st-stop-lamp { stop-color: #ffcf8a; }
+.st-stop-lamp-d { stop-color: #d9893e; }
+.st-stop-fur { stop-color: #f7f2ea; }
+.st-stop-fur-2 { stop-color: #ddd4c4; }
 
 /* ---------- うさぎ ---------- */
 .st-r-eyes,

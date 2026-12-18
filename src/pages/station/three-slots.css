@@ -1,0 +1,15 @@
+/* 立体の描き場所の形。平面の絵（viewBox）が作っていた高さを、縦横の比で作る。
+   比は平面の絵と同じにし、画面の並びと高さが変わらないようにする */
+/* 強さを0にして、部品ごとの位置の決まり（うさぎ・改札・電車の absolute など）を上書きしない */
+:where(.station [data-3d]) { display: block; }
+.station [data-3d="train"] { aspect-ratio: 320 / 96; }
+.station [data-3d="barrier"] { aspect-ratio: 200 / 80; }
+.station [data-3d="rabbit"] .st-rabbit-space { display: block; aspect-ratio: 80 / 110; }
+.station [data-3d="gates"] { aspect-ratio: 320 / 110; }
+.station [data-3d="kiosk"] { aspect-ratio: 70 / 120; }
+.station [data-3d="shop"] { aspect-ratio: 160 / 150; }
+/* 代わりの平面の絵を出す時は、絵の高さに任せる */
+.station.is-no3d [data-3d] { aspect-ratio: auto; }
+/* 立体をやめた時は、空のキャンバスを残さない（残ると地の色を隠す） */
+.st-stage3d { display: block; }
+.station.is-no3d .st-stage3d { display: none; }

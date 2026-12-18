@@ -33,27 +33,27 @@ export function Train({ color, colorDark, arrived }: Props) {
         <clipPath id={bodyClip}><path d={BODY} /></clipPath>
         <clipPath id={glassClip}>{windowRects("")}</clipPath>
         <linearGradient id={gloss} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" className="st-stop-white" stopOpacity="0.5" />
+          <stop offset="0" className="st-stop-white" stopOpacity="0.22" />
           <stop offset="0.55" className="st-stop-white" stopOpacity="0" />
         </linearGradient>
         <linearGradient id={glass} x1="0" y1="0" x2="0.4" y2="1">
-          <stop offset="0" className="st-stop-sky" />
-          <stop offset="1" className="st-stop-white" />
+          <stop offset="0" className="st-stop-lamp" />
+          <stop offset="1" className="st-stop-lamp-d" />
         </linearGradient>
       </defs>
 
       <ellipse className="st-shadow" cx="160" cy="93.6" rx="148" ry="2.4" />
 
-      <rect className="st-line st-f-cream" x="100" y="1.6" width="40" height="8" rx="3" />
-      <rect className="st-line st-f-lav" x="206" y="3" width="26" height="7" rx="3" />
+      <rect className="st-line st-f-iron-l" x="100" y="1.6" width="40" height="8" rx="3" />
+      <rect className="st-line st-f-iron-l" x="206" y="3" width="26" height="7" rx="3" />
 
-      <rect className="st-line st-f-lav-d" x="40" y="78" width="46" height="7" rx="3" />
-      <rect className="st-line st-f-lav-d" x="224" y="78" width="46" height="7" rx="3" />
+      <rect className="st-line st-f-iron" x="40" y="78" width="46" height="7" rx="3" />
+      <rect className="st-line st-f-iron" x="224" y="78" width="46" height="7" rx="3" />
       {WHEELS.map((cx) => (
         <g key={cx} className="st-t-wheel">
-          <circle className="st-line st-f-cream" cx={cx} cy="86.5" r="7" />
+          <circle className="st-line st-f-iron" cx={cx} cy="86.5" r="7" />
           <path className="st-line-thin" d={`M${cx - 4.5} 86.5 H${cx + 4.5} M${cx} 82 V91`} />
-          <circle className="st-f-ink" cx={cx} cy="86.5" r="1.6" />
+          <circle className="st-f-brass" cx={cx} cy="86.5" r="1.6" />
         </g>
       ))}
 
@@ -71,13 +71,13 @@ export function Train({ color, colorDark, arrived }: Props) {
       {windowRects("st-line", `url(#${glass})`)}
       <g clipPath={`url(#${glassClip})`}>
         <g className="st-t-glint">
-          <polygon className="st-f-white" opacity="0.85" points="-40,10 -24,10 -54,60 -70,60" />
-          <polygon className="st-f-white" opacity="0.6" points="-18,10 -12,10 -42,60 -48,60" />
+          <polygon className="st-f-fur" opacity="0.55" points="-40,10 -24,10 -54,60 -70,60" />
+          <polygon className="st-f-fur" opacity="0.35" points="-18,10 -12,10 -42,60 -48,60" />
         </g>
       </g>
 
-      <circle className="st-line st-f-lemon" cx="305" cy="67" r="3.2" />
-      <rect className="st-line st-f-peach-d" x="10" y="64" width="4" height="8" rx="2" />
+      <circle className="st-line st-f-lamp" cx="305" cy="67" r="3.2" />
+      <rect className="st-line st-f-red" x="10" y="64" width="4" height="8" rx="2" />
     </svg>
   );
 }

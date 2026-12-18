@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>3D舞台の試験ページ</title>
+    <style>
+      html, body { margin: 0; background: #0b1222; color: #efe6d2; font-family: system-ui, sans-serif; }
+      #root { position: relative; overflow-x: clip; min-height: 100vh; }
+      .page { position: relative; z-index: 1; max-width: 420px; margin: 0 auto; padding: 16px 16px 120px; }
+      .panel { background: rgba(11, 18, 34, 0.55); border-radius: 14px; padding: 12px; margin: 14px 0; }
+      h1 { font-size: 22px; letter-spacing: 0.08em; margin: 40px 0 6px; font-weight: 700; }
+      h2 { font-size: 15px; margin: 0 0 8px; color: #e4c88a; letter-spacing: 0.06em; }
+      p { font-size: 14px; line-height: 1.7; margin: 0 0 8px; color: #efe6d2; }
+      .ctl { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+      button { background: rgba(28, 34, 48, 0.85); color: #e4c88a; border: 1px solid #c9a45c; border-radius: 8px; padding: 6px 10px; font-size: 12px; }
+      .gates { display: block; width: 100%; aspect-ratio: 320 / 110; }
+      .lane { position: relative; height: 110px; }
+      .rabbit { position: absolute; left: 0; bottom: 0; width: 80px; aspect-ratio: 80 / 110; transition: transform 2.4s linear; }
+      .kioskRow { display: flex; align-items: flex-end; gap: 12px; }
+      .kiosk { display: block; width: 70px; aspect-ratio: 70 / 120; flex: none; }
+      .home { position: relative; overflow: hidden; border-radius: 12px; background: rgba(11, 18, 34, 0.45); margin: 10px 0; padding: 26px 0 8px; }
+      .home .label { position: absolute; top: 6px; left: 10px; font-size: 12px; color: #e4c88a; }
+      .train { display: block; width: 100%; aspect-ratio: 320 / 96; transition: transform 1.6s cubic-bezier(0.45, 0, 0.2, 1); }
+      .train.out { transform: translateX(-110%); }
+      .row4 { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+      .barrier { display: block; flex: none; width: 160px; aspect-ratio: 200 / 80; }
+      .shops { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .shop { position: relative; }
+      .shopArt { display: block; width: 100%; aspect-ratio: 160 / 150; }
+      .shopName { position: absolute; inset: 29% 11% 30% 11%; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 14px; font-weight: 700; color: #f6efdf; line-height: 1.35; pointer-events: none; }
+      .outline .shopName { outline: 1px dashed #4cf; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <canvas id="stage3d" aria-hidden="true" style="position:absolute;top:0;left:0;width:100%;height:100vh;z-index:0;pointer-events:none;display:block"></canvas>
+      <div class="page">
+        <h1>夜の駅</h1>
+        <p>ここは架空の駅の改札前です。文字は全部ふつうの文字で、3D はうしろに描いています。</p>
+        <div class="ctl">
+          <button id="side">裏へ（出口側）</button>
+          <button id="reduce">動きを減らす: 切</button>
+          <button id="readd">置き場を外して戻す</button>
+          <button id="recreate">舞台を作り直す</button>
+        </div>
+        <div class="panel">
+          <h2>改札</h2>
+          <span class="gates" data-3d="gates"></span>
+          <div class="lane"><span class="rabbit" id="rabbit" data-3d="rabbit" data-facing="right" data-walking="false"></span></div>
+        </div>
+        <div class="panel kioskRow">
+          <span class="kiosk" data-3d="kiosk" data-glow="true"></span>
+          <p>案内の端末。画面がゆっくり明るくなったり暗くなったりします。</p>
+        </div>
+        <div class="home" data-3d-clip>
+          <span class="label">1番線</span>
+          <span class="train" data-3d="train" data-color="#1f4d3a"></span>
+        </div>
+        <div class="home" data-3d-clip>
+          <span class="label">2番線</span>
+          <span class="train out" id="train2" data-3d="train" data-color="#6b1f2a"></span>
+        </div>
+        <div class="panel">
+          <h2>工事中</h2>
+          <div class="row4" id="barriers">
+            <span class="barrier" data-3d="barrier"></span>
+            <span class="barrier" data-3d="barrier"></span>
+            <span class="barrier" data-3d="barrier"></span>
+            <span class="barrier" data-3d="barrier"></span>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>お店</h2>
+          <div class="shops" id="shops"></div>
+        </div>
+        <p style="height: 600px">下まで続きます。</p>
+      </div>
+    </div>
+    <script type="module" src="./demo.ts"></script>
+  </body>
+</html>
