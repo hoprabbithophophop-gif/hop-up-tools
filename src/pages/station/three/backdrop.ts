@@ -10,8 +10,26 @@ export interface Backdrop {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   update(o: { dt: number; t: number; scrollY: number; yaw: number; aspect: number; reduced: boolean; lite: boolean }): void;
+  // カメラは動かさず、塵・湯気・灯のちらつきだけ進める（玄関の場面が自分のカメラで使う）
+  animate(o: { dt: number; reduced: boolean; lite: boolean; fov: number }): void;
   dispose(): void;
 }
+
+export interface BackdropOptions {
+  // 玄関（最初の1画面）用の配置：線路6本・ホーム5本、遠くの列車なし、店の並びは奥へ下げる
+  hero?: boolean;
+}
+
+// 玄関の配置（hero.ts と共有）
+export const HERO = {
+  DECK_Y: 9,
+  TRACK_X: [-13.4, -10.2, -3.4, 3.4, 10.2, 13.4],
+  PLAT_X: [-17, -6.8, 0, 6.8, 17],
+  PLAT_W: [3, 3, 3.6, 3, 3],
+  TRAIN_SCALE: 1.3, // 列車の模型の倍率（レールの幅もこれに合わせる）
+  SHOP_Z: 44, // 店の並び（2階建て）の正面
+  RAIL_TOP: 0.15,
+};
 
 // ---- 寸法（メートル） ----
 const HALF_W = 40; // 駅舎の半幅
@@ -67,7 +85,9 @@ function trussGeo(): THREE.BufferGeometry {
   return g;
 }
 
-export function createBackdrop(kit: TextureKit, env: THREE.Texture): Backdrop {
+export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: BackdropOptions = {}): Backdrop {
+  const hero = !!opts.hero;
+  const shopZ = hero ? HERO.SHOP_Z : SHOP_Z;
   const bag = new Bag();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(PAL.night);
@@ -182,29 +202,34 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture): Backdrop {
   };
 
   // ================= 下の階：ホームと線路 =================
-  const PLAT_X = [-22.5, -7.5, 7.5, 22.5];
-  const PLAT_W = 6;
+  const PLAT_X = hero ? HERO.PLAT_X : [-22.5, -7.5, 7.5, 22.5];
+  const platW = (i: number) => (hero ? HERO.PLAT_W[i] : 6);
   const PLAT_H = 1.0;
   const platLen = -Z_FAR + 12;
   const platZ = Z_FAR / 2 + 6;
-  for (const px of PLAT_X) {
-    slab(stone, px, PLAT_H / 2, platZ, PLAT_W, PLAT_H, platLen);
-    for (const sx of [-1, 1]) addBox(edgePaint, px + sx * (PLAT_W / 2 - 0.25), PLAT_H + 0.01, platZ, 0.15, 0.02, platLen);
-  }
-  // 線路（ホームの間に2本ずつ、外側にも1本ずつ）
+  PLAT_X.forEach((px, i) => {
+    const pw = platW(i);
+    slab(stone, px, PLAT_H / 2, platZ, pw, PLAT_H, platLen);
+    for (const sx of [-1, 1]) addBox(edgePaint, px + sx * (pw / 2 - 0.25), PLAT_H + 0.01, platZ, 0.15, 0.02, platLen);
+  });
+  // 線路（ホームの間に2本ずつ、外側にも1本ずつ）。玄関は6本
   const TRACK_X: number[] = [];
-  for (let i = 0; i < PLAT_X.length - 1; i++) {
-    const mid = (PLAT_X[i] + PLAT_X[i + 1]) / 2;
-    TRACK_X.push(mid - 2.25, mid + 2.25);
+  if (hero) TRACK_X.push(...HERO.TRACK_X);
+  else {
+    for (let i = 0; i < PLAT_X.length - 1; i++) {
+      const mid = (PLAT_X[i] + PLAT_X[i + 1]) / 2;
+      TRACK_X.push(mid - 2.25, mid + 2.25);
+    }
+    TRACK_X.push(PLAT_X[0] - 5.2, PLAT_X[3] + 5.2);
   }
-  TRACK_X.push(PLAT_X[0] - 5.2, PLAT_X[3] + 5.2);
   addBox(gravel, 0, -0.05, platZ, HALF_W * 2, 0.1, platLen);
   {
     const rails: THREE.Matrix4[] = [];
     const sleepers: THREE.Matrix4[] = [];
     for (const tx of TRACK_X) {
-      for (const rx of [-0.72, 0.72]) rails.push(at(tx + rx, 0.08, platZ, 0.08, 0.14, platLen));
-      for (let z = 6; z > Z_FAR; z -= 1.2) sleepers.push(at(tx, 0.02, z, 2.3, 0.08, 0.26));
+      const half = hero ? 0.63 * HERO.TRAIN_SCALE : 0.72;
+      for (const rx of [-half, half]) rails.push(at(tx + rx, 0.08, platZ, 0.08, 0.14, platLen));
+      for (let z = 6; z > Z_FAR; z -= 1.2) sleepers.push(at(tx, 0.02, z, hero ? 2.6 : 2.3, 0.08, 0.26));
     }
     inst(box, railM, rails);
     inst(box, sleeperM, sleepers);
@@ -213,8 +238,7 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture): Backdrop {
   for (const sx of [-1, 1]) addBox(wall, sx * (HALF_W + 0.5), SPRING_Y / 2, (Z_FAR + DECK_Z1) / 2, 1, SPRING_Y, DECK_Z1 - Z_FAR);
 
   // ---- ガラスの上屋（ホームごと、長く低い。下から灯で照らす） ----
-  const CAN_Y = 4.4;
-  const CAN_W = 7.2;
+  const CAN_Y = hero ? 4.6 : 4.4;
   const CAN_Z0 = -3;
   const CAN_Z1 = -150;
   const canLen = CAN_Z0 - CAN_Z1;
@@ -224,7 +248,9 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture): Backdrop {
     const arms: THREE.Matrix4[] = [];
     const edges: THREE.Matrix4[] = [];
     const tilt = 0.09; // 外へ向かって少し上がる（バタフライ形）
-    for (const px of PLAT_X) {
+    PLAT_X.forEach((px, pi) => {
+      const CAN_W = platW(pi) + (hero ? 0.8 : 1.2);
+      const PLAT_W = platW(pi);
       for (let z = CAN_Z0 - 2; z > CAN_Z1; z -= 10) cols.push(at(px, (PLAT_H + CAN_Y) / 2, z, 0.18, CAN_Y - PLAT_H, 0.18));
       for (let z = CAN_Z0; z >= CAN_Z1; z -= 5) {
         for (const sx of [-1, 1]) {
@@ -256,7 +282,7 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture): Backdrop {
         h.scale.setScalar(2.2);
         scene.add(h);
       }
-    }
+    });
     inst(box, iron, cols);
     inst(box, iron, arms);
     inst(box, iron, edges);
@@ -303,9 +329,11 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture): Backdrop {
     scene.add(g);
     trains.push({ g, speed });
   };
-  makeTrain(TRACK_X[1], -60, 2.2, 6);
-  makeTrain(TRACK_X[4], -150, -1.6, 5);
-  makeTrain(TRACK_X[2], -24, 0, 6); // 停車中
+  if (!hero) {
+    makeTrain(TRACK_X[1], -60, 2.2, 6);
+    makeTrain(TRACK_X[4], -150, -1.6, 5);
+    makeTrain(TRACK_X[2], -24, 0, 6); // 停車中
+  }
 
   // ================= 上のデッキ =================
   slab(deckStone, 0, DECK_Y - 0.4, (DECK_Z0 + DECK_Z1) / 2, HALF_W * 2, 0.8, DECK_Z1 - DECK_Z0, 2.0);
@@ -334,7 +362,7 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture): Backdrop {
   const lampAt: THREE.Vector3[] = [];
   for (const x of [-34, -26, -18, -10, 10, 18, 26, 34]) lampAt.push(new THREE.Vector3(x, DECK_Y, DECK_Z0 + 0.6));
   // 店の前
-  for (let x = -SHOP_HALF + 3; x <= SHOP_HALF - 3; x += 12) lampAt.push(new THREE.Vector3(x, DECK_Y, SHOP_Z - 3));
+  for (let x = -SHOP_HALF + 3; x <= SHOP_HALF - 3; x += 12) lampAt.push(new THREE.Vector3(x, DECK_Y, shopZ - 3));
   inst(postGeo, iron, lampAt.map((p) => at(p.x, p.y, p.z)));
   inst(lanternGeo, lampGlass, lampAt.map((p) => at(p.x, p.y + 4.25, p.z)));
   inst(capGeo, brass, lampAt.map((p) => at(p.x, p.y + 4.6, p.z)));
@@ -345,7 +373,7 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture): Backdrop {
     scene.add(h);
   }
   point(0, DECK_Y + 5, 6, 10, 22); // デッキの手前
-  point(0, DECK_Y + 5, SHOP_Z - 4, 14, 26); // 店の前
+  point(0, DECK_Y + 5, shopZ - 4, 14, 26); // 店の前
 
   // ================= 屋根：トラスのアーチ・天窓・吊り灯 =================
   const tGeo = bag.add(trussGeo());
@@ -402,7 +430,7 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture): Backdrop {
     const y0 = DECK_Y;
     const f1 = 4.6; // 1階の高さ
     const f2 = 4.2;
-    const frontZ = SHOP_Z;
+    const frontZ = shopZ;
     // 建物の塊
     addBox(wall, 0, y0 + (f1 + f2 + 1.2) / 2, frontZ + 6, SHOP_HALF * 2 + 1, f1 + f2 + 1.2, 12);
     const winGeo2 = bag.add(new THREE.PlaneGeometry(1, 1));
@@ -540,9 +568,6 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture): Backdrop {
   let lastAspect = 0;
 
   function update(o: { dt: number; t: number; scrollY: number; yaw: number; aspect: number; reduced: boolean; lite: boolean }) {
-    // 軽い段では塵と湯気を描かない
-    dust.visible = !o.lite;
-    for (const p of puffs) p.s.visible = !o.lite;
     if (o.aspect !== lastAspect) {
       lastAspect = o.aspect;
       camera.aspect = o.aspect;
@@ -559,9 +584,16 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture): Backdrop {
     camera.position.set(0, EYE_Y + e * 0.4, EYE_Z);
     euler.set(pitchFront * front + pitchBack * (1 - front), o.yaw, 0);
     camera.quaternion.setFromEuler(euler);
+    animate({ dt: o.dt, reduced: o.reduced, lite: o.lite, fov: camera.fov });
+  }
+
+  function animate(o: { dt: number; reduced: boolean; lite: boolean; fov: number }) {
+    // 軽い段では塵と湯気を描かない。動きを減らす設定では止める
+    dust.visible = !o.lite;
+    for (const p of puffs) p.s.visible = !o.lite && !o.reduced;
     if (!o.reduced) time += o.dt;
     dustMat.uniforms.uTime.value = time;
-    dustMat.uniforms.uScale.value = 300 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    dustMat.uniforms.uScale.value = 300 / Math.tan(THREE.MathUtils.degToRad(o.fov / 2));
     for (const p of puffs) {
       const ph = (p.ph + time * p.sp) % 1;
       p.s.position.set(p.base.x + Math.sin(ph * 6 + p.ph * 9) * 0.8, p.base.y + ph * 7, p.base.z);
@@ -587,6 +619,7 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture): Backdrop {
     scene,
     camera,
     update,
+    animate,
     dispose() {
       bag.dispose();
       for (const im of instanced) im.dispose();

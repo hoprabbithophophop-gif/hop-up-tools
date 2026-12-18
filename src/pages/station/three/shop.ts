@@ -25,7 +25,16 @@ const BASE_DIR = new THREE.Vector3(0, 0.12, 1).normalize();
 // 上からの割合 t を高さ y に
 const Y = (t: number) => H - t * H;
 
-export function createShopType(shared: Shared): ElementType {
+export const SHOP_W = W;
+export const SHOP_H = H;
+export interface ShopType extends ElementType {
+  buildModel(
+    ibag: Bag,
+    withFloor?: boolean,
+  ): { group: THREE.Group; lift: THREE.Group; shadow: THREE.Mesh; applyColor(c: string): void; animate(t: number): void };
+}
+
+export function createShopType(shared: Shared): ShopType {
   const { kit } = shared;
   const bag = new Bag();
   const M = makeMaterials(bag, kit);
@@ -40,11 +49,8 @@ export function createShopType(shared: Shared): ElementType {
     lampTop: bag.add(new THREE.ConeGeometry(0.04, 0.03, 6)),
   };
 
-  function create(el: HTMLElement): ElementInstance {
-    const ibag = new Bag();
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(10, W / H, 0.1, 80);
-    const rig = addElementRig(scene, { key: 2.6 });
+  // 店の形だけ。幅 W・高さ H、床は y=0、正面は +z。g の y 拡大で縦横比を合わせる
+  function buildModel(ibag: Bag, withFloor = true) {
     const glassMat = ibag.add(
       new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: kit.shopWindow, emissiveIntensity: 1.1, roughness: 0.2 }),
     );
@@ -61,9 +67,8 @@ export function createShopType(shared: Shared): ElementType {
     const awning = ibag.add(new THREE.MeshStandardMaterial({ map: awnTex, roughness: 0.85, side: THREE.DoubleSide }));
     const valance = ibag.add(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide }));
 
-    let colorKey = "";
-    const applyColor = () => {
-      const c = el.dataset.color ?? "";
+    let colorKey = "-";
+    const applyColor = (c: string) => {
       if (c === colorKey) return;
       colorKey = c;
       setColorSafe(paint.color, c, 0x6b1f2a);
@@ -80,10 +85,9 @@ export function createShopType(shared: Shared): ElementType {
         awnTex.needsUpdate = true;
       }
     };
-    applyColor();
+    applyColor("");
 
     const g = new THREE.Group(); // 縦横比合わせ
-    scene.add(g);
     const lift = new THREE.Group(); // 持ち上げ
     g.add(lift);
     const box = (mat: THREE.Material, cx: number, cy: number, z: number, sx: number, sy: number, sz: number, geo: THREE.BufferGeometry = G.box) => {
@@ -167,22 +171,41 @@ export function createShopType(shared: Shared): ElementType {
     // 台座
     box(M.ironDark, 0, y0 + 0.02, 0.0, W + 0.02, 0.04, 0.16);
     // 足元の影
-    const floor = makeFloorPatch(kit, ibag, W * 0.96, 0.9, 0.4);
-    floor.position.set(0, y0, 0.2);
-    g.add(floor);
+    if (withFloor) {
+      const floor = makeFloorPatch(kit, ibag, W * 0.96, 0.9, 0.4);
+      floor.position.set(0, y0, 0.2);
+      g.add(floor);
+    }
     const sh = makeContactShadow(kit, ibag, W * 1.15, 0.6, 0.85);
     sh.position.set(0, y0 + 0.001, 0.1);
     g.add(sh);
 
+    const seed = Math.random() * 10;
+    // 窓と灯の小さなちらつき
+    const animate = (t: number) => {
+      const fl = 1 + Math.sin(t * 6.3 + seed) * Math.sin(t * 2.9 + seed * 2) * 0.06;
+      glassMat.emissiveIntensity = 1.1 * fl;
+      lamps.forEach((l, i) => ((l.material as THREE.SpriteMaterial).opacity = 0.75 * (1 + Math.sin(t * 7.1 + seed + i * 2) * 0.08)));
+    };
+    return { group: g, lift, shadow: sh, applyColor, animate };
+  }
+
+  function create(el: HTMLElement): ElementInstance {
+    const ibag = new Bag();
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(10, W / H, 0.1, 80);
+    const rig = addElementRig(scene, { key: 2.6 });
+    const { group: g, lift, shadow: sh, applyColor, animate } = buildModel(ibag);
+    scene.add(g);
+
     const target = new THREE.Vector3();
     const dir = new THREE.Vector3();
     let up = 0;
-    const seed = Math.random() * 10;
     return {
       scene,
       camera,
       update(f: FrameInfo) {
-        applyColor();
+        applyColor(el.dataset.color ?? "");
         // 要素の縦横比に合わせて縦だけ伸ばす（看板の位置を HTML の文字位置と一致させる）
         const aspect = f.w / f.h;
         const sy = W / aspect / H;
@@ -197,16 +220,12 @@ export function createShopType(shared: Shared): ElementType {
         else up += ((hover ? 1 : 0) - up) * Math.min(1, f.dt * 10);
         lift.position.y = up * 0.03;
         (sh.material as THREE.MeshBasicMaterial).opacity = 0.8 - up * 0.25;
-        if (!f.reduced) {
-          const fl = 1 + Math.sin(f.t * 6.3 + seed) * Math.sin(f.t * 2.9 + seed * 2) * 0.06;
-          glassMat.emissiveIntensity = 1.1 * fl;
-          lamps.forEach((l, i) => ((l.material as THREE.SpriteMaterial).opacity = 0.75 * (1 + Math.sin(f.t * 7.1 + seed + i * 2) * 0.08)));
-        }
+        if (!f.reduced) animate(f.t);
       },
       dispose() {
         ibag.dispose();
       },
     };
   }
-  return { create, dispose: () => bag.dispose() };
+  return { create, buildModel, dispose: () => bag.dispose() };
 }

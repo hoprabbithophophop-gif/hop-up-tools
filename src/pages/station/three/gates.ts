@@ -27,7 +27,13 @@ const TARGET = new THREE.Vector3(0, 0.42, 0.2);
 // 背景と同じくらい見下ろす
 const BASE_DIR = new THREE.Vector3(0, 0.46, 1).normalize();
 
-export function createGatesType(shared: Shared): ElementType {
+export interface GatesType extends ElementType {
+  buildModel(ibag: Bag): { group: THREE.Group; lights: THREE.Sprite[] };
+}
+export const GATES_TOTAL_W = TOTAL;
+export const GATES_DEPTH = CAB_D;
+
+export function createGatesType(shared: Shared): GatesType {
   const { kit } = shared;
   const bag = new Bag();
   const M = makeMaterials(bag, kit);
@@ -57,13 +63,9 @@ export function createGatesType(shared: Shared): ElementType {
     light: bag.add(new THREE.SphereGeometry(0.03, 12, 8)),
   };
 
-  function create(_el: HTMLElement): ElementInstance {
-    const ibag = new Bag();
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(12, 2.9, 0.1, 200);
-    const rig = addElementRig(scene);
+  // 改札4台の形だけ（床と手すりは含まない）。中心は x=0、床は y=0
+  function buildModel(ibag: Bag) {
     const g = new THREE.Group();
-    scene.add(g);
     const lights: THREE.Sprite[] = [];
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) => {
       const m = new THREE.Mesh(geo, mat);
@@ -72,17 +74,15 @@ export function createGatesType(shared: Shared): ElementType {
       g.add(m);
       return m;
     };
-    // デッキの床と、奥の縁のガラスの手すり（その先に下のホームが見える）
-    scene.add(makeDeck(kit, ibag, { w: FRAME_W * 0.95, near: 0.9, edge: -0.95, railH: 0.62 }));
     const shAll = makeContactShadow(kit, ibag, TOTAL + 0.6, CAB_D + 0.9, 0.6);
     shAll.position.y = 0.004;
-    scene.add(shAll);
+    g.add(shAll);
 
     for (let i = 0; i < 4; i++) {
       const x = -TOTAL / 2 + CAB_W / 2 + i * (CAB_W + LANE);
       const sh = makeContactShadow(kit, ibag, CAB_W * 2.4, CAB_D * 1.35, 0.85);
       sh.position.set(x, 0.006, 0);
-      scene.add(sh);
+      g.add(sh);
       add(G.cab, body, x, (CAB_H - 0.035) / 2, 0);
       // 真鍮の天板と、手前寄りの読み取り面
       add(G.plate, M.brass, x, CAB_H - 0.0175, 0);
@@ -115,6 +115,19 @@ export function createGatesType(shared: Shared): ElementType {
       }
     }
 
+    return { group: g, lights };
+  }
+
+  function create(_el: HTMLElement): ElementInstance {
+    const ibag = new Bag();
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(12, 2.9, 0.1, 200);
+    const rig = addElementRig(scene);
+    const { group: g, lights } = buildModel(ibag);
+    scene.add(g);
+    // デッキの床と、奥の縁のガラスの手すり（その先に下のホームが見える）
+    scene.add(makeDeck(kit, ibag, { w: FRAME_W * 0.95, near: 0.9, edge: -0.95, railH: 0.62 }));
+
     const dir = new THREE.Vector3();
     return {
       scene,
@@ -135,5 +148,5 @@ export function createGatesType(shared: Shared): ElementType {
       },
     };
   }
-  return { create, dispose: () => bag.dispose() };
+  return { create, buildModel, dispose: () => bag.dispose() };
 }

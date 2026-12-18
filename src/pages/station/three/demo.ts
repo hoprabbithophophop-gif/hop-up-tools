@@ -179,3 +179,60 @@ function measure() {
   requestAnimationFrame(tick);
 }
 setTimeout(measure, 1500);
+
+// ---- 玄関（最初の1画面） ----
+const heroFront = document.getElementById("heroFront") as HTMLElement;
+const heroBack = document.getElementById("heroBack") as HTMLElement;
+const setFlag = (k: "fcNew" | "youtubeNew", on: boolean) => {
+  heroFront.dataset[k] = on ? "true" : "false";
+};
+if (params.get("fcnew") === "0") setFlag("fcNew", false);
+if (params.get("ytnew") === "1") setFlag("youtubeNew", true);
+const showBack = (back: boolean) => {
+  heroFront.hidden = back;
+  heroBack.hidden = !back;
+};
+if (params.get("back") === "1") showBack(true);
+document.getElementById("flip")?.addEventListener("click", () => showBack(!heroBack.hidden ? false : true));
+const fcBtn = document.getElementById("fcnew") as HTMLButtonElement;
+fcBtn.addEventListener("click", () => {
+  const on = heroFront.dataset.fcNew !== "true";
+  setFlag("fcNew", on);
+  fcBtn.textContent = `FC 新着: ${on ? "入" : "切"}`;
+});
+const ytBtn = document.getElementById("ytnew") as HTMLButtonElement;
+ytBtn.addEventListener("click", () => {
+  const on = heroFront.dataset.youtubeNew !== "true";
+  setFlag("youtubeNew", on);
+  ytBtn.textContent = `YouTube 新着: ${on ? "入" : "切"}`;
+});
+// 札の置き場所を点で見せる（確かめ用）
+let debugOn = params.get("debug") === "1";
+const dots = new Map<HTMLElement, HTMLElement>();
+function drawDots() {
+  for (const a of document.querySelectorAll<HTMLElement>("[data-3d-anchor]")) {
+    let d = dots.get(a);
+    if (!d) {
+      d = document.createElement("span");
+      d.className = "dot";
+      a.parentElement?.appendChild(d);
+      dots.set(a, d);
+    }
+    d.style.display = debugOn && a.style.left && a.dataset.visible === "true" ? "block" : "none";
+    d.style.left = a.style.left;
+    d.style.top = a.style.top;
+  }
+  requestAnimationFrame(drawDots);
+}
+requestAnimationFrame(drawDots);
+const dbgBtn = document.getElementById("debug") as HTMLButtonElement;
+dbgBtn.addEventListener("click", () => {
+  debugOn = !debugOn;
+  dbgBtn.textContent = `札の点: ${debugOn ? "入" : "切"}`;
+});
+declare global {
+  interface Window {
+    __hero: { showBack(b: boolean): void; setFlag(k: "fcNew" | "youtubeNew", on: boolean): void; debug(on: boolean): void };
+  }
+}
+window.__hero = { showBack, setFlag, debug: (on) => (debugOn = on) };

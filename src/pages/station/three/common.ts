@@ -33,6 +33,8 @@ export interface ElementInstance {
   viewport?: "clip";
   // 本体より先に、同じ描画域へ描く下敷き（線路など。本体とは奥行きを分ける）
   under?: { scene: THREE.Scene; camera: THREE.Camera } | null;
+  // "hero" は画面いっぱいの玄関の場面：ほかの物より先に描き、画面を覆う間は背景を描かない
+  layer?: "hero";
   // 毎フレーム。属性を読んで動かす
   update(f: FrameInfo): void;
   dispose(): void;
@@ -62,6 +64,8 @@ export interface ElementType {
 export interface Shared {
   kit: TextureKit;
   env: THREE.Texture; // 金属の映り込み
+  // ほかの種類の工場を借りる（玄関の場面が改札・列車・柵・店の形を使う）
+  getType?: (kind: string) => ElementType | null;
 }
 
 // 共通の素材（種類ごとに作る：光の構成が違う場面で使い回すと切り替えが重くなるため）

@@ -9,6 +9,7 @@ import { createKioskType } from "./kiosk";
 import { createTrainType } from "./train";
 import { createBarrierType } from "./barrier";
 import { createShopType } from "./shop";
+import { createHeroBackType, createHeroFrontType } from "./hero";
 
 export type Side = "front" | "back";
 
@@ -39,6 +40,8 @@ const TYPE_FACTORIES: Record<string, (s: Shared) => ElementType> = {
   train: createTrainType,
   barrier: createBarrierType,
   shop: createShopType,
+  "hero-front": createHeroFrontType,
+  "hero-back": createHeroBackType,
 };
 
 interface Entry {
@@ -46,6 +49,8 @@ interface Entry {
   kind: string;
   inst: ElementInstance;
   lastX: number | null;
+  // 軽い段で、画面いっぱいの場面を写し取って使い回す
+  snap?: { tex: THREE.FramebufferTexture | null; key: string; stable: number; valid: boolean };
 }
 
 const TURN_SEC = 0.64;
@@ -115,7 +120,7 @@ export function createStationStage(
   const bag = new Bag();
   const kit = createTextureKit();
   let env = makeEnvMap(renderer, bag);
-  const shared: Shared = { kit, env };
+  const shared: Shared = { kit, env, getType: (k) => getType(k) };
   const backdrop: Backdrop = createBackdrop(kit, env);
 
   const types = new Map<string, ElementType>();
@@ -136,6 +141,9 @@ export function createStationStage(
   let lastSig = "";
   let quality: Quality = opts.quality ?? "high";
   let lost = false;
+  // 最初の1画面の場面は、前側を描いた後の手の空いた時に、まだ映っていない物（振り向いた先の店など）の描き方も先に用意しておく。
+  // 用意していないと、初めて振り向いた瞬間に準備が重なって画面が止まる（パソコンの幅で 0.5 秒止まったのを測った）
+  let warmed = new WeakSet<THREE.Object3D>();
   let lostTimer = 0;
   const maxRatio = () => (quality === "low" ? 1 : Math.min(window.devicePixelRatio || 1, 1.75));
 
@@ -151,6 +159,7 @@ export function createStationStage(
   }
 
   function dropEntry(e: Entry) {
+    e.snap?.tex?.dispose();
     e.inst.dispose();
     live.delete(e);
     byEl.delete(e.el);
@@ -187,7 +196,7 @@ export function createStationStage(
     return true;
   }
 
-  const _rects: { e: Entry; r: DOMRect; clip: DOMRect | null }[] = [];
+  const _rects: { e: Entry; r: DOMRect; clip: DOMRect | null; ds: string }[] = [];
 
   // 軽い段の背景：描いた絵を写し取っておき、スクロール・向き・大きさが変わった時だけ描き直す（毎コマは1枚貼るだけ）
   let backTex: THREE.FramebufferTexture | null = null;
@@ -195,6 +204,7 @@ export function createStationStage(
   let backValid = false; // 写した絵が今の条件のものか
   let backStable = 0; // 条件が変わらず続いたコマ数（スクロール中は写さず普通に描く）
   const _buf = new THREE.Vector2();
+  const _pos = new THREE.Vector2();
   // 写した絵は色の変換済みなので、そのまま貼る（変換を2度かけない）
   const blitMat = bag.add(
     new THREE.ShaderMaterial({
@@ -215,6 +225,11 @@ export function createStationStage(
     backTex = null;
     backSig = "";
     backValid = false;
+    for (const e of live) {
+      if (!e.snap) continue;
+      if (!contextGone) e.snap.tex?.dispose();
+      e.snap = undefined;
+    }
   }
 
   function frame(now: number) {
@@ -244,10 +259,18 @@ export function createStationStage(
       const e = entryFor(el, kind);
       if (!e) continue;
       if (e.inst.viewport !== "clip" && off(r)) continue;
-      _rects.push({ e, r, clip });
-      sig += `|${kind}${r.left.toFixed(1)},${r.top.toFixed(1)},${r.width.toFixed(1)},${r.height.toFixed(1)}`;
-      sig += `${el.dataset.facing ?? ""}${el.dataset.walking ?? ""}${el.dataset.glow ?? ""}${el.dataset.hover ?? ""}${el.dataset.color ?? ""}`;
+      let ds = "";
+      for (const k in el.dataset) ds += `${k}=${el.dataset[k]};`;
+      _rects.push({ e, r, clip, ds });
+      sig += `|${kind}${r.left.toFixed(1)},${r.top.toFixed(1)},${r.width.toFixed(1)},${r.height.toFixed(1)}${ds}`;
     }
+    // 玄関の場面を先に描く（うさぎや案内端末をその上に描くため）
+    _rects.sort((a, b) => (a.e.inst.layer === "hero" ? 0 : 1) - (b.e.inst.layer === "hero" ? 0 : 1));
+    // 玄関の場面が画面を覆っている間は、背景を描かない
+    const heroCovers = _rects.some(
+      ({ e, r }) =>
+        e.inst.layer === "hero" && r.top <= 0.5 && r.bottom >= height - 0.5 && r.left <= rootRect.left + 0.5 && r.right >= rootRect.left + width - 0.5,
+    );
     // 外れた要素の後片付け
     for (const e of live) if (!e.el.isConnected) dropEntry(e);
 
@@ -277,7 +300,10 @@ export function createStationStage(
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, width, height);
     renderer.clear(true, true, true);
-    if (quality === "low") {
+    if (heroCovers) {
+      backSig = "";
+      backValid = false;
+    } else if (quality === "low") {
       const bsig = `${width}x${height}|${scrollY}|${yaw}`;
       renderer.getDrawingBufferSize(_buf);
       if (backTex && (backTex.image.width !== _buf.x || backTex.image.height !== _buf.y)) dropBackTex();
@@ -311,7 +337,7 @@ export function createStationStage(
 
     // ---- 各要素 ----
     renderer.setScissorTest(true);
-    for (const { e, r, clip } of _rects) {
+    for (const { e, r, clip, ds } of _rects) {
       // 親の枠いっぱいに描く種類は、描画域を親の枠にし、要素の位置は投影のずらしで合わせる
       const full = e.inst.viewport === "clip" && clip ? clip : null;
       const vr = full ?? r;
@@ -335,6 +361,35 @@ export function createStationStage(
       if (sx1 - sx0 < 1 || sy1 - sy0 < 1) {
         e.lastX = r.left;
         continue;
+      }
+      // 軽い段の玄関の場面：止まっている間は写した絵を貼るだけ
+      const snapping = quality === "low" && e.inst.layer === "hero";
+      let px0 = 0;
+      let py0 = 0;
+      let pw = 0;
+      let ph = 0;
+      if (snapping) {
+        px0 = Math.round(sx0);
+        py0 = Math.round(height - sy1);
+        pw = Math.round(sx1 - sx0);
+        ph = Math.round(sy1 - sy0);
+        const key = `${r.left},${r.top},${r.width},${r.height}|${px0},${py0},${pw},${ph}|${ds}`;
+        const sn = (e.snap ??= { tex: null, key: "", stable: 0, valid: false });
+        if (sn.key !== key) {
+          sn.key = key;
+          sn.valid = false;
+          sn.stable = 0;
+        } else sn.stable++;
+        if (sn.valid && sn.tex) {
+          // 軽い段は画素1倍なので、CSS の px と描画面の px が一致する
+          renderer.setViewport(px0, py0, pw, ph);
+          renderer.setScissor(px0, py0, pw, ph);
+          blitMat.uniforms.map.value = sn.tex;
+          renderer.render(blitScene, blitCam);
+          blitMat.uniforms.map.value = backTex;
+          e.lastX = r.left;
+          continue;
+        }
       }
       // スクロールで少し回り込む：要素が画面の下→上へ動くにつれて
       const cy = (r.top + r.height / 2) / height; // 0=上 1=下
@@ -362,6 +417,44 @@ export function createStationStage(
         renderer.clearDepth();
       }
       renderer.render(e.inst.scene, e.inst.camera);
+      if (e.inst.layer === "hero" && !warmed.has(e.inst.scene)) {
+        warmed.add(e.inst.scene);
+        // 振り向く途中や下へ送った時は、最初の1画面の後ろの背景も描く。どちらも初めての時に止まらないよう、先に用意する
+        const jobs: [THREE.Object3D, THREE.Camera][] = [[e.inst.scene, e.inst.camera]];
+        if (!warmed.has(backdrop.scene)) {
+          warmed.add(backdrop.scene);
+          jobs.push([backdrop.scene, backdrop.camera]);
+        }
+        const go = () => {
+          if (disposed || lost) return;
+          for (const [sc, cam] of jobs) {
+            renderer.compileAsync(sc, cam).catch(() => {});
+            // 模様（テクスチャ）も先に描く部品へ送っておく
+            const seen = new Set<THREE.Texture>();
+            sc.traverse((o) => {
+              const m = (o as THREE.Mesh).material;
+              if (!m) return;
+              for (const mat of Array.isArray(m) ? m : [m]) {
+                for (const v of Object.values(mat)) if (v instanceof THREE.Texture && !seen.has(v)) seen.add(v);
+              }
+            });
+            for (const t of seen) renderer.initTexture(t);
+          }
+        };
+        if ("requestIdleCallback" in window) requestIdleCallback(go, { timeout: 2000 });
+        else setTimeout(go, 600);
+      }
+      if (snapping && e.snap && e.snap.stable >= 2 && pw > 0 && ph > 0) {
+        const sn = e.snap;
+        if (sn.tex && (sn.tex.image.width !== pw || sn.tex.image.height !== ph)) {
+          sn.tex.dispose();
+          sn.tex = null;
+        }
+        sn.tex ??= new THREE.FramebufferTexture(pw, ph);
+        _pos.set(px0, py0);
+        renderer.copyFramebufferToTexture(sn.tex, _pos);
+        sn.valid = true;
+      }
     }
     renderer.setScissorTest(false);
     schedule();
@@ -396,6 +489,7 @@ export function createStationStage(
     }, 3000);
   }
   function onRestored() {
+    warmed = new WeakSet();
     window.clearTimeout(lostTimer);
     lost = false;
     env = makeEnvMap(renderer, bag);

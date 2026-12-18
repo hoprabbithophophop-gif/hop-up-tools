@@ -8,7 +8,7 @@ import ContactModal from "@/components/ContactModal";
 import IconCredit from "@/components/IconCredit";
 import { useBackClose } from "@/hooks/useBackClose";
 import { usePageReady } from "@/lib/pageReady";
-import { Barrier, Gate, Kiosk, ShopFront } from "./art";
+import { HeroBackArt, HeroFrontArt, Kiosk } from "./art";
 import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_FRONT, SHOPS, SITE, UI, type GuideLine } from "./copy";
 import {
   GROUP_ORDER,
@@ -25,7 +25,7 @@ import {
   type StationData,
   type VideoItem,
 } from "./data";
-import { Board, ConstructionHome, CopyText, FullList, KioskPicker, No3dContext, RabbitLane, Sheet, TrainHome, type LineKey } from "./parts";
+import { Board, CopyText, FullList, KioskPicker, No3dContext, RabbitLane, Sheet, type LineKey } from "./parts";
 import Stage3D from "./three/Stage3D";
 import {
   FIRST_LOOKBACK_MS,
@@ -84,6 +84,30 @@ const GROUP_COLOR: Record<string, string> = {
   ロージークロニクル: "#bf3b3b",
   ハロプロ研修生: "#33D6AD",
 };
+
+const FC_PAINT = "#1f4d3a";
+const YT_PAINT = "#6b1f2a";
+
+/** 停まっている電車の上に出る行き先表示。新しい情報がある電車には「新着」の印が付く。押すと、その電車の一覧が出る */
+function TrainPlate({ anchor, name, isNew, color, onOpen }: { anchor: string; name: string; isNew: boolean; color: string; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      className={`st-plate is-train${isNew ? " is-new" : ""}`}
+      data-3d-anchor={anchor}
+      style={{ ["--line" as string]: color }}
+      onClick={onOpen}
+      aria-label={`${name}の電車 ${UI.boardOpenAll}${isNew ? `（${UI.badgeLabel}）` : ""}`}
+    >
+      <span className="st-plate-name" aria-hidden="true">{name}</span>
+      {isNew && (
+        <span className="st-plate-new" aria-hidden="true">
+          {UI.newMark}
+        </span>
+      )}
+    </button>
+  );
+}
 
 export default function StationPage() {
   useEffect(() => {
@@ -179,6 +203,8 @@ export default function StationPage() {
   // そのため、どちら側にいたかは今の履歴の1件にだけ書いておく（新しく開いた時や、店の「←」で来た時は前側）
   const [side, setSide] = useState<"front" | "back">(() => (window.history.state?.stationSide === "back" ? "back" : "front"));
   const [turning, setTurning] = useState<null | { to: "front" | "back"; dir: "left" | "right" }>(null);
+  const turningNow = useRef(false);
+  turningNow.current = !!turning;
   useEffect(() => {
     const st = window.history.state;
     if (st && typeof st === "object" && st.overlay) return; // 窓が開いている間の履歴には書かない
@@ -336,12 +362,19 @@ export default function StationPage() {
       if (overlayOpen.current || (e.target as HTMLElement | null)?.closest?.("[data-noswipe]")) return;
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5) return;
       const a = wheelAcc.current;
-      const t = performance.now();
+      // 間隔は、届いた時刻でなく出た時刻（e.timeStamp）で測る。立体を描いていて手が離せない間に溜まった惰性の続きを、新しい払いと取り違えないように
+      const t = e.timeStamp;
       if (t - a.t > 300) {
         a.v = 0;
         a.locked = false;
       }
       a.t = t;
+      // 振り向いている間に届いた惰性の続きは、払いとして数えない（止んでから 300ms 静かになるまで次を受け付けない）
+      if (turningNow.current) {
+        a.locked = true;
+        a.v = 0;
+        return;
+      }
       if (a.locked) return;
       a.v += e.deltaX;
       if (Math.abs(a.v) > 160) {
@@ -531,6 +564,9 @@ export default function StationPage() {
       <div className={`st-stage${turning ? " is-turning" : ""}`}>
         {/* ───────── 前側（改札の中） ───────── */}
         <section className={`st-face st-front${faceClass("front")}`} hidden={!showFront} inert={!frontLive || overlayOpenNow ? true : undefined} aria-label="改札の中">
+          {/* 開いた最初の1画面は、まるごと駅の視界（2階の改札の手前から、1階のホームと停まっている電車を見下ろす） */}
+          <div className="st-hero is-front" data-3d="hero-front" data-fc-new={fcArrived ? "true" : "false"} data-youtube-new={ytArrived ? "true" : "false"} data-fc-color={FC_PAINT} data-youtube-color={YT_PAINT}>
+          {no3d && <HeroFrontArt fcNew={fcArrived} ytNew={ytArrived} fcColor={FC_PAINT} ytColor={YT_PAINT} />}
           <header className="st-head">
             <h1 className="st-site">
               <CopyText c={SITE.name} />
@@ -564,12 +600,21 @@ export default function StationPage() {
                 </button>
               }
             >
-              <span className="st-gatebox" aria-hidden="true" data-3d="gates">
-                {no3d && <Gate />}
-              </span>
             </RabbitLane>
           </div>
+          <div className="st-plates">
+            <TrainPlate anchor="train-fc" name={UI.boardFc} isNew={fcArrived} color="var(--st-mint)" onOpen={() => setSheet({ type: "list", line: "fc" })} />
+            <TrainPlate anchor="train-youtube" name={UI.boardYoutube} isNew={ytArrived} color="var(--st-peach)" onOpen={() => setSheet({ type: "list", line: "youtube" })} />
+            {(["tv", "radio", "magazine", "ameblo"] as const).map((k) => (
+              <div key={k} className="st-plate is-cons" data-3d-anchor={`cons-${k}`} role="group" aria-label={`${UI.lines[k]}（${UI.underConstruction}）`}>
+                <span className="st-plate-name" aria-hidden="true">{UI.lines[k]}</span>
+                <span className="st-plate-state" aria-hidden="true">{UI.underConstruction}</span>
+              </div>
+            ))}
+          </div>
+          </div>
 
+          <div className="st-below">
           {oshi && (
             <nav className="st-tabs-wrap" aria-label={UI.tabsLabel} data-noswipe>
               <button type="button" className={`st-tabs-arrow is-prev${tabsEdge.left ? " is-on" : ""}`} tabIndex={-1} aria-hidden="true" onClick={() => scrollTabs(-1)}>
@@ -608,7 +653,6 @@ export default function StationPage() {
           )}
 
           <div className="st-platforms">
-            <TrainHome to="/fc-ticket" name={UI.boardFc} goLabel={UI.homeFc} color="var(--st-mint)" colorDark="var(--st-mint-d)" paint="#1f4d3a" arrived={fcArrived} reduced={reduced} />
             <Board
               id="board-fc"
               line="fc"
@@ -620,8 +664,9 @@ export default function StationPage() {
               status={fcStatus}
               emptyText={emptyText}
               onOpenAll={() => setSheet({ type: "list", line: "fc" })}
+              goTo="/fc-ticket"
+              goLabel={UI.homeFc}
             />
-            <TrainHome to="/youtube" name={UI.boardYoutube} goLabel={UI.homeYoutube} color="var(--st-peach)" colorDark="var(--st-peach-d)" paint="#6b1f2a" arrived={ytArrived} reduced={reduced} />
             <Board
               id="board-youtube"
               line="youtube"
@@ -633,31 +678,50 @@ export default function StationPage() {
               status={ytStatus}
               emptyText={emptyText}
               onOpenAll={() => setSheet({ type: "list", line: "youtube" })}
+              goTo="/youtube"
+              goLabel={UI.homeYoutube}
             />
-            <div className="st-cons-grid">
-              <ConstructionHome label={UI.lines.tv}>
-                <Barrier />
-              </ConstructionHome>
-              <ConstructionHome label={UI.lines.radio}>
-                <Barrier />
-              </ConstructionHome>
-              <ConstructionHome label={UI.lines.magazine}>
-                <Barrier />
-              </ConstructionHome>
-              <ConstructionHome label={UI.lines.ameblo}>
-                <Barrier />
-              </ConstructionHome>
-            </div>
           </div>
           <p className="st-unofficial is-front">{UI.unofficial}</p>
+          </div>
         </section>
 
         {/* ───────── 後ろ側（改札の外） ───────── */}
         <section className={`st-face st-back${faceClass("back")}`} hidden={!showBack} inert={!backLive || overlayOpenNow ? true : undefined} aria-label="改札の外">
-          <div className="st-concourse is-back">
-            <RabbitLane lines={backLines} onGo={onGuide} onTurn={() => turn("front")} turnLabel={UI.turnFront} reduced={reduced} active={side === "back" && !turning} rabbitRef={backRabbit} />
+          {/* 振り向いた最初の1画面は、店が横一列に並ぶ駅の視界 */}
+          <div className="st-hero is-back" data-3d="hero-back" data-shop-colors={SHOPS.map((s) => s.paint).join(",")}>
+            {no3d && <HeroBackArt colors={SHOPS.map((s) => s.paint)} />}
+            <div className="st-concourse is-back">
+              <RabbitLane lines={backLines} onGo={onGuide} onTurn={() => turn("front")} turnLabel={UI.turnFront} reduced={reduced} active={side === "back" && !turning} rabbitRef={backRabbit} />
+            </div>
+            <ul className="st-plates is-shops" aria-label={UI.shopsTitle}>
+              {SHOPS.map((s, i) => {
+                const label = (s.nameParts ?? [s.name]).map((part, j) => (
+                  <Fragment key={j}>
+                    {j > 0 && <wbr />}
+                    {part}
+                  </Fragment>
+                ));
+                const cls = `st-plate is-shop${i % 2 ? " is-low" : ""}`;
+                const aria = s.fullName ? `${s.fullName}（${s.name}）` : undefined;
+                return (
+                  <li key={s.key} className="st-plate-li">
+                    {s.external ? (
+                      <a className={cls} href={s.to} data-3d-anchor={`shop-${i}`} aria-label={aria}>
+                        <span className="st-plate-name">{label}</span>
+                      </a>
+                    ) : (
+                      <Link className={cls} to={s.to} data-3d-anchor={`shop-${i}`}>
+                        <span className="st-plate-name">{label}</span>
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           </div>
 
+          <div className="st-below">
           <section className="st-shops" id="shops" aria-labelledby="st-shops-h">
             <h2 className="st-h2" id="st-shops-h">
               {UI.shopsTitle}
@@ -667,9 +731,6 @@ export default function StationPage() {
                 const inner = (
                   <>
                     <span className="st-shop-front">
-                      <span className="st-shop-art" aria-hidden="true" data-3d="shop" data-color={s.paint}>
-                        {no3d && <ShopFront color={s.color} colorDark={s.colorDark} />}
-                      </span>
                       <span className="st-shop-name">
                         <span className="st-shop-name-text">
                           {(s.nameParts ?? [s.name]).map((part, i) => (
@@ -748,6 +809,7 @@ export default function StationPage() {
               <IconCredit label="Icons" material />
             </p>
           </section>
+          </div>
         </section>
       </div>
 
@@ -755,6 +817,9 @@ export default function StationPage() {
         <Sheet title={sheet.line === "fc" ? UI.boardFc : UI.boardYoutube} labelId="st-sheet-list" onClose={() => setSheet(null)} closerRef={sheetCloser}>
           {tab.kind !== "all" && <p className="st-sheet-sub">{tab.kind === "group" ? `${tab.group} ${UI.groupAll}` : tab.label}</p>}
           <FullList line={sheet.line} fc={cur.fc} videos={cur.videos} now={now} newSince={newSince} />
+          <Link className="st-board-go is-sheet" to={sheet.line === "fc" ? "/fc-ticket" : "/youtube"}>
+            {sheet.line === "fc" ? UI.homeFc : UI.homeYoutube} <span aria-hidden="true">→</span>
+          </Link>
         </Sheet>
       )}
       {sheet?.type === "kiosk" && (

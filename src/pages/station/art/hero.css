@@ -1,0 +1,20 @@
+/* 開いた画面いっぱいの平面の絵（立体が使えない時だけ出る） */
+.st-hero-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
+}
+/* 新しい情報がある電車の前照灯は、ゆっくり息をするように明るさが揺れる */
+.st-hero-glow { animation: st-hero-breathe 3.2s ease-in-out infinite; }
+.st-hero-lamp { animation: st-hero-breathe 3.2s ease-in-out infinite; }
+@keyframes st-hero-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-hero-glow, .st-hero-lamp { animation: none; }
+}

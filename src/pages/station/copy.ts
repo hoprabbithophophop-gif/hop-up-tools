@@ -40,7 +40,7 @@ export const SHOPS: { key: string; name: string; nameParts?: string[]; fullName?
   { key: "hai-to-diamond", name: "灰toダイヤモンド", nameParts: ["灰to", "ダイヤモンド"], to: "/hai-to-diamond", line: kari("ライブ映像に合わせて、メンバーカラーの宝石を飛ばす"), color: "var(--st-lav)", colorDark: "var(--st-lav-d)", paint: "#3d2a5c" },
   { key: "arigato-beat", name: "ありがとビート", nameParts: ["ありがと", "ビート"], to: "/arigato-beat", line: kari("コールの中身とタイミングを、動画を見ながら練習する"), color: "var(--st-peach)", colorDark: "var(--st-peach-d)", paint: "#7a3a24" },
   { key: "crossword", name: "クロスワード", nameParts: ["クロス", "ワード"], to: "/crossword", line: kari("ハロプロのクロスワードを解く・作る"), color: "var(--st-mint)", colorDark: "var(--st-mint-d)", paint: "#1f4d3a" },
-  { key: "the-ballad", name: "The Ballad", to: "/the-ballad", line: kari("2020年の The Ballad 公演で歌われた曲を探す"), color: "var(--st-sky)", colorDark: "var(--st-sky-d)", paint: "#2a3566" },
+  { key: "the-ballad", name: "The Ballad", nameParts: ["The ", "Ballad"], to: "/the-ballad", line: kari("2020年の The Ballad 公演で歌われた曲を探す"), color: "var(--st-sky)", colorDark: "var(--st-sky-d)", paint: "#2a3566" },
 ];
 
 /** FC締切の種類の言い方（軸4: 何の締切かが分かる説明を添える。添える言葉は Hop が決めるので仮） */

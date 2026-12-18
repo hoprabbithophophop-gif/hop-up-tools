@@ -1023,3 +1023,186 @@ a.st-full-row:hover { box-shadow: inset 0 0 0 1px rgba(228, 200, 138, 0.7); }
   .st-bubble-text, .st-sheet, .st-sheet-back { animation: none !important; }
   .st-shopcard, .st-kioskbtn { transition: none; }
 }
+
+/* ─── 開いた最初の1画面: まるごと駅の視界（立体または同じ構図の平面の絵が、この箱いっぱいに描かれる） ─── */
+.st-stage { max-width: none; }
+.st-below { max-width: 1120px; margin: 0 auto; }
+.st-hero {
+  position: relative;
+  height: 100svh;
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* マウスで横に払って振り向く時に、端末や札の字が選ばれて払いが打ち消されないようにする */
+  -webkit-user-select: none;
+  user-select: none;
+}
+.st-hero > .st-head {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+/* 吹き出しは上、案内端末とうさぎの床は下。間は電車が見えるよう空けて、押せる物は行き先表示だけにする */
+.st-hero > .st-concourse {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: calc(100% - 24px);
+  max-width: 1096px;
+  margin: 0 auto;
+  padding: 4px 0 calc(8px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.st-hero > .st-concourse.is-back { margin-top: 0; padding-top: 14px; }
+.st-hero .st-lane { flex: 1; }
+.st-hero .st-lane-row { margin-top: auto; }
+.st-hero .st-bubble-wrap, .st-hero .st-lane-row { pointer-events: auto; }
+.st-hero .st-floor { pointer-events: auto; }
+
+/* 平面の絵（立体を描けない端末）は箱いっぱいに敷く */
+.st-hero > svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+
+/* 行き先表示と店の名札。位置は立体（または平面の絵）が電車・柵・店の上に合わせて決める。決まる前は大まかな場所に置く */
+.st-plates {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.st-plate-li { display: contents; }
+.st-plate {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border: 1.5px solid var(--st-brass);
+  border-radius: 4px;
+  background: linear-gradient(180deg, #18223b 0%, #0b1222 100%);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 228, 170, 0.12);
+  color: var(--st-brass-l);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.st-plate[data-visible="false"] { visibility: hidden; }
+button.st-plate, a.st-plate { cursor: pointer; }
+.st-plate:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
+.st-plate.is-train { min-height: 44px; }
+.st-plate.is-train::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+  flex: none;
+}
+.st-plate.is-train.is-new {
+  border-color: #ffcf8a;
+  box-shadow: 0 0 18px rgba(255, 207, 138, 0.45), 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+.st-plate-new {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #ffcf8a;
+  color: #2a1a04;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.st-plate.is-cons {
+  flex-direction: column;
+  gap: 1px;
+  padding: 3px 7px;
+  border-style: dashed;
+  border-color: #b48a3c;
+  color: #e6dcc6;
+  font-size: 12px;
+}
+.st-plate-state { font-size: 11px; color: #ffd27a; }
+.st-plate.is-shop {
+  transform: translate(-50%, 0);
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 112px;
+  padding: 4px 7px;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* 隣どうしの名札がぶつからないよう、1軒おきに一段下げ、細い真鍮の線で店とつなぐ */
+.st-plate.is-shop::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 1px;
+  height: 6px;
+  background: var(--st-brass);
+}
+.st-plate.is-shop { margin-top: 6px; }
+@media (max-width: 699px) {
+  .st-plate.is-shop.is-low { margin-top: 52px; }
+  .st-plate.is-shop.is-low::before { height: 52px; }
+}
+.st-plate.is-shop:hover, .st-plate.is-train:hover { border-color: var(--st-brass-l); }
+
+[data-3d-anchor="train-fc"] { left: 42%; top: 46%; }
+[data-3d-anchor="train-youtube"] { left: 58%; top: 46%; }
+[data-3d-anchor="cons-tv"] { left: 9%; top: 58%; }
+[data-3d-anchor="cons-radio"] { left: 25%; top: 54%; }
+[data-3d-anchor="cons-magazine"] { left: 75%; top: 54%; }
+[data-3d-anchor="cons-ameblo"] { left: 91%; top: 58%; }
+[data-3d-anchor="shop-0"] { left: 8.5%; top: 66%; }
+[data-3d-anchor="shop-1"] { left: 25%; top: 66%; }
+[data-3d-anchor="shop-2"] { left: 41.5%; top: 66%; }
+[data-3d-anchor="shop-3"] { left: 58.5%; top: 66%; }
+[data-3d-anchor="shop-4"] { left: 75%; top: 66%; }
+[data-3d-anchor="shop-5"] { left: 91.5%; top: 66%; }
+
+/* 発車案内の下の、その道具への入口 */
+.st-board-go {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--st-brass-l);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.st-board-go:hover { text-decoration: underline; text-underline-offset: 3px; }
+.st-board-go:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
+.st-board-go.is-sheet { margin-top: 8px; }
+
+/* 狭い画面: 行き先表示は名前の下に「新着」を重ね、幅を詰める（隣の電車・柵の札とぶつからないように） */
+@media (max-width: 699px) {
+  .st-plate.is-train { flex-direction: column; gap: 2px; padding: 4px 8px; font-size: 14px; min-width: 44px; }
+  .st-plate.is-train::before { position: absolute; top: 5px; left: 5px; width: 6px; height: 6px; }
+  .st-plate.is-train .st-plate-new { font-size: 11px; line-height: 1.4; }
+  .st-plate.is-cons { padding: 2px 5px; font-size: 11px; }
+  .st-plate-state { font-size: 11px; }
+}
+/* 狭い画面: 店の名札は決めた折れ目（灰to／ダイヤモンド など）でだけ折り、細くする。右端の札で単語が途中で切れないように */
+@media (max-width: 699px) {
+  .st-plate.is-shop { width: min-content; overflow-wrap: normal; }
+}

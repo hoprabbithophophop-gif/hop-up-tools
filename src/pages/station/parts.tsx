@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useDialog } from "../crossword/components/useDialog";
 import { useBackClose } from "@/hooks/useBackClose";
 import { cleanFcTitle } from "@/lib/icsCore";
-import { Rabbit, Train } from "./art";
+import { Rabbit } from "./art";
 import { DISCLAIMER_SHORT, FC_KIND, UI, type Copy, type GuideLine } from "./copy";
 import type { FcItem, Member, VideoItem } from "./data";
 
@@ -90,6 +90,8 @@ export function Board({
   status,
   emptyText,
   onOpenAll,
+  goTo,
+  goLabel,
 }: {
   id: string;
   line: LineKey;
@@ -102,6 +104,9 @@ export function Board({
   status: "loading" | "ok" | "error";
   emptyText: string;
   onOpenAll: () => void;
+  /** 発車案内の下に置く、その道具への入口 */
+  goTo?: string;
+  goLabel?: string;
 }) {
   const items = line === "fc" ? fc ?? [] : videos ?? [];
   const shown = items.slice(0, rows);
@@ -151,116 +156,12 @@ export function Board({
         </span>
         <span id={`${id}-body`}>{body}</span>
       </button>
+      {goTo && goLabel && (
+        <Link className="st-board-go" to={goTo}>
+          {goLabel} <span aria-hidden="true">→</span>
+        </Link>
+      )}
     </div>
-  );
-}
-
-/** 建設中のホーム（押しても何も起きない。壊れない） */
-export function ConstructionHome({ label, children }: { label: string; children: ReactNode }) {
-  const no3d = useContext(No3dContext);
-  return (
-    <div className="st-cons" role="group" aria-label={`${label}（${UI.underConstruction}）`}>
-      <span className="st-cons-board" aria-hidden="true">
-        <span className="st-cons-name">{label}</span>
-        <span className="st-cons-state">{UI.underConstruction}</span>
-      </span>
-      {/* 立体の柵はこの場所に描かれる */}
-      <span className="st-cons-art" aria-hidden="true" data-3d="barrier">
-        {no3d && children}
-      </span>
-    </div>
-  );
-}
-
-// ─── ホーム（電車の入るところ）。押すと道具が開く ───────────────
-type TrainPos = "out" | "in" | "leaving";
-function useTrainPos(arrived: boolean, reduced: boolean): [TrainPos, boolean, () => void] {
-  const [pos, setPos] = useState<TrainPos>(reduced && arrived ? "in" : "out");
-  const [instant, setInstant] = useState(true);
-  const first = useRef(true);
-  useEffect(() => {
-    if (reduced) {
-      setInstant(true);
-      setPos(arrived ? "in" : "out");
-      return;
-    }
-    // 最初の入線は、画面が出てから少し待つ（波が引くのと重ならないように）
-    const delay = first.current ? 700 : 60;
-    first.current = false;
-    if (arrived) {
-      setInstant(true);
-      setPos("out");
-      const t = setTimeout(() => {
-        setInstant(false);
-        setPos("in");
-      }, delay);
-      return () => clearTimeout(t);
-    }
-    setPos((p) => {
-      if (p === "in") {
-        setInstant(false);
-        return "leaving";
-      }
-      return p;
-    });
-  }, [arrived, reduced]);
-  // 出ていった電車は、見えない所で右の入口へ戻しておく（次はまた右から入ってくる）
-  const onEnd = () => {
-    setPos((p) => {
-      if (p !== "leaving") return p;
-      setInstant(true);
-      return "out";
-    });
-  };
-  return [pos, instant, onEnd];
-}
-
-export function TrainHome({
-  to,
-  name,
-  goLabel,
-  color,
-  colorDark,
-  paint,
-  arrived,
-  reduced,
-}: {
-  to: string;
-  name: string;
-  goLabel: string;
-  color: string;
-  colorDark: string;
-  /** 立体の電車の車体の色 */
-  paint: string;
-  arrived: boolean;
-  reduced: boolean;
-}) {
-  const no3d = useContext(No3dContext);
-  const [pos, instant, onEnd] = useTrainPos(arrived, reduced);
-  return (
-    <Link to={to} className={`st-home${pos === "out" && !arrived ? " is-empty" : ""}`} style={{ ["--line" as string]: color, ["--line-d" as string]: colorDark }} data-3d-clip aria-label={`${goLabel}（${name}のホーム${arrived ? `・${UI.badgeLabel}` : ""}）`}>
-      <span className="st-home-plate" aria-hidden="true">
-        <span className="st-home-name">{name}</span>
-        <span className="st-home-go">
-          {goLabel}
-          <span className="st-nobr">&nbsp;→</span>
-        </span>
-      </span>
-      <span className="st-track" aria-hidden="true">
-        {/* 出ていく途中で面が隠れると transitionend が来ないので、取り消された時も同じく片付ける */}
-        {/* 電車の位置はこの箱の動き（CSS）で決まり、立体の電車はこの箱の中に描かれる */}
-        <span
-          className={`st-trainbox st-trainbox-${pos}${instant ? " is-instant" : ""}`}
-          onTransitionEnd={onEnd}
-          onTransitionCancel={onEnd}
-          data-3d="train"
-          data-color={paint}
-        >
-          {no3d && <Train color={color} colorDark={colorDark} arrived={pos === "in"} />}
-        </span>
-        <span className="st-rails" />
-      </span>
-    </Link>
   );
 }
 

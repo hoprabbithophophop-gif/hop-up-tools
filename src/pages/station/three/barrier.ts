@@ -21,7 +21,11 @@ const FRAME_H = FRAME_W / (200 / 80);
 const TARGET = new THREE.Vector3(0, 0.53, 0);
 const BASE_DIR = new THREE.Vector3(-0.2, 0.42, 1).normalize();
 
-export function createBarrierType(shared: Shared): ElementType {
+export interface BarrierType extends ElementType {
+  buildModel(ibag: Bag, withLight?: boolean): { group: THREE.Group; animate(t: number): void };
+}
+
+export function createBarrierType(shared: Shared): BarrierType {
   const { kit } = shared;
   const bag = new Bag();
   const M = makeMaterials(bag, kit);
@@ -45,13 +49,9 @@ export function createBarrierType(shared: Shared): ElementType {
   uvFix(G.plank);
   uvFix(G.plankLo);
 
-  function create(_el: HTMLElement): ElementInstance {
-    const ibag = new Bag();
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(24, 2.5, 0.1, 60);
-    const rig = addElementRig(scene);
+  // 柵の形だけ（床・影は含まない）。幅は約 1.8、床は y=0
+  function buildModel(ibag: Bag, withLight = true) {
     const g = new THREE.Group();
-    scene.add(g);
     const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D, x: number, y: number, z: number) => {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, z);
@@ -84,8 +84,26 @@ export function createBarrierType(shared: Shared): ElementType {
     mesh(G.box, M.brass, lb, 0, -0.072, 0).scale.set(0.12, 0.02, 0.12);
     const halo = makeHalo(kit, ibag, 0xffb46a, 0.55, 0.9);
     lb.add(halo);
-    const pl = new THREE.PointLight(0xffb46a, 0.6, 1.4, 2);
-    lb.add(pl);
+    const pl = withLight ? new THREE.PointLight(0xffb46a, 0.6, 1.4, 2) : null;
+    if (pl) lb.add(pl);
+    const seed = Math.random() * 10;
+    // 吊りランタンの揺れとちらつき
+    const animate = (t: number) => {
+      pivot.rotation.z = Math.sin(t * 1.1 + seed) * 0.06;
+      const fl = 0.9 + Math.sin(t * 8 + seed) * Math.sin(t * 3.7) * 0.1;
+      if (pl) pl.intensity = 0.6 * fl;
+      (halo.material as THREE.SpriteMaterial).opacity = 0.85 * fl;
+    };
+    return { group: g, animate };
+  }
+
+  function create(_el: HTMLElement): ElementInstance {
+    const ibag = new Bag();
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(24, 2.5, 0.1, 60);
+    const rig = addElementRig(scene);
+    const { group: g, animate } = buildModel(ibag);
+    scene.add(g);
     const floor = makeFloorPatch(kit, ibag, FRAME_W * 0.94, 2.4, 0.6);
     scene.add(floor);
     const sh = makeContactShadow(kit, ibag, 2.6, 0.9, 0.85);
@@ -93,7 +111,6 @@ export function createBarrierType(shared: Shared): ElementType {
     scene.add(sh);
 
     const dir = new THREE.Vector3();
-    const seed = Math.random() * 10;
     return {
       scene,
       camera,
@@ -102,17 +119,12 @@ export function createBarrierType(shared: Shared): ElementType {
         fitCamera(camera, f.w / f.h, FRAME_W, FRAME_H, TARGET, dir);
         camera.updateMatrixWorld();
         rig.align(camera, TARGET);
-        if (!f.reduced) {
-          pivot.rotation.z = Math.sin(f.t * 1.1 + seed) * 0.06;
-          const fl = 0.9 + Math.sin(f.t * 8 + seed) * Math.sin(f.t * 3.7) * 0.1;
-          pl.intensity = 0.6 * fl;
-          (halo.material as THREE.SpriteMaterial).opacity = 0.85 * fl;
-        }
+        if (!f.reduced) animate(f.t);
       },
       dispose() {
         ibag.dispose();
       },
     };
   }
-  return { create, dispose: () => bag.dispose() };
+  return { create, buildModel, dispose: () => bag.dispose() };
 }

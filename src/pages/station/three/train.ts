@@ -24,7 +24,23 @@ const GAUGE = 0.63; // レールの中心（車輪は ±0.6〜0.66）
 const TRACK_L = 90;
 const SLEEPER_GAP = 0.62;
 
-export function createTrainType(shared: Shared): ElementType {
+export interface TrainType extends ElementType {
+  buildModel(
+    ibag: Bag,
+    paint: THREE.Material,
+    paintDark: THREE.Material,
+    coaches?: number,
+  ): {
+    train: THREE.Group;
+    wheels: { g: THREE.Group; r: number }[];
+    rod: THREE.Mesh;
+    headMat: THREE.MeshStandardMaterial;
+    headHalo: THREE.Sprite;
+    cabHalo: THREE.Sprite;
+  };
+}
+
+export function createTrainType(shared: Shared): TrainType {
   const { kit } = shared;
   const bag = new Bag();
   const M = makeMaterials(bag, kit);
@@ -141,31 +157,9 @@ export function createTrainType(shared: Shared): ElementType {
   const plateGeo = bag.add(new THREE.BoxGeometry(0.2, 0.015, 0.2));
   const nSleepers = Math.floor(TRACK_L / SLEEPER_GAP);
 
-  function create(el: HTMLElement): ElementInstance {
-    const ibag = new Bag();
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(16, 3.3, 0.5, 300);
-    const rig = addElementRig(scene);
-    const paint = ibag.add(
-      new THREE.MeshPhysicalMaterial({ color: 0x6b1f2a, roughness: 0.42, metalness: 0.1, clearcoat: 0.8, clearcoatRoughness: 0.25 }),
-    );
-    const paintDark = ibag.add(paint.clone());
-    let colorKey = "";
-    const applyColor = () => {
-      const c = el.dataset.color ?? "#6b1f2a";
-      if (c === colorKey) return;
-      colorKey = c;
-      try {
-        paint.color.set(c);
-      } catch {
-        paint.color.set(0x6b1f2a);
-      }
-      paintDark.color.copy(paint.color).multiplyScalar(0.55);
-    };
-    applyColor();
-
+  // 機関車＋客車の形だけを作る（線路・影・湯気は含まない）。前は -x
+  function buildModel(ibag: Bag, paint: THREE.Material, paintDark: THREE.Material, coaches = 1) {
     const train = new THREE.Group();
-    scene.add(train);
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) => {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, z);
@@ -191,8 +185,8 @@ export function createTrainType(shared: Shared): ElementType {
     add(G.dome, M.brass, -0.95, 1.92, 0, 1, 0.9, 1);
     add(G.dome, M.brass, 0.25, 1.88, 0, 0.55, 0.7, 0.55); // 安全弁
     add(G.lamp, M.iron, -2.95, 2.0, 0.0);
-    const headGlass = add(G.door, M.lampGlass, -3.06, 2.0, 0, 1, 0.18, 0.18);
-    void headGlass;
+    const headMat = ibag.add(M.lampGlass.clone());
+    add(G.door, headMat, -3.06, 2.0, 0, 1, 0.18, 0.18);
     const headHalo = makeHalo(kit, ibag, 0xffcf8a, 0.9, 0.7);
     headHalo.position.set(-3.15, 2.0, 0);
     train.add(headHalo);
@@ -231,31 +225,62 @@ export function createTrainType(shared: Shared): ElementType {
     // 連結棒（車輪の回転に合わせて動く）
     const rod = add(G.rod, M.brassLight, -0.25, 0.55, 0.78);
 
-    // ---- 客車 ----
-    const cx = 5.6;
-    add(G.box, M.ironDark, cx, 0.58, 0, 5.6, 0.26, 1.3);
-    add(G.box, paint, cx, 1.55, 0, 5.6, 1.6, 1.9);
-    add(G.box, paintDark, cx, 0.92, 0, 5.62, 0.34, 1.92);
-    add(G.box, M.brass, cx, 1.12, 0.962, 5.6, 0.035, 0.02); // 腰の真鍮線
-    add(G.box, M.brass, cx, 2.3, 0.962, 5.6, 0.03, 0.02);
-    add(coachRoofGeo, roofMat, cx - 2.9, 2.35, 0, 1, 1, 1.06).position.set(cx - 2.9, 2.35, 0);
-    const winXs = [-2.1, -1.26, -0.42, 0.42, 1.26, 2.1];
-    for (const wx of winXs) {
-      add(G.box, windowMat, cx + wx, 1.72, 0.962, 0.56, 0.62, 0.004);
-      add(G.box, M.brass, cx + wx, 1.72, 0.956, 0.64, 0.7, 0.006);
+    // ---- 客車（coaches 両） ----
+    for (let ci = 0; ci < coaches; ci++) {
+      const cx = 5.6 + ci * 5.95;
+      add(G.box, M.ironDark, cx, 0.58, 0, 5.6, 0.26, 1.3);
+      add(G.box, paint, cx, 1.55, 0, 5.6, 1.6, 1.9);
+      add(G.box, paintDark, cx, 0.92, 0, 5.62, 0.34, 1.92);
+      add(G.box, M.brass, cx, 1.12, 0.962, 5.6, 0.035, 0.02); // 腰の真鍮線
+      add(G.box, M.brass, cx, 2.3, 0.962, 5.6, 0.03, 0.02);
+      add(coachRoofGeo, roofMat, cx - 2.9, 2.35, 0, 1, 1, 1.06).position.set(cx - 2.9, 2.35, 0);
+      const winXs = [-2.1, -1.26, -0.42, 0.42, 1.26, 2.1];
+      for (const wx of winXs) {
+        add(G.box, windowMat, cx + wx, 1.72, 0.962, 0.56, 0.62, 0.004);
+        add(G.box, M.brass, cx + wx, 1.72, 0.956, 0.64, 0.7, 0.006);
+      }
+      for (const wx of [-1.7, 0, 1.7]) {
+        const h = makeHalo(kit, ibag, 0xffb870, 1.5, 0.28);
+        h.position.set(cx + wx, 1.72, 1.1);
+        train.add(h);
+      }
+      for (const z of [-0.5, 0.5]) {
+        add(G.buffer, M.iron, cx - 2.95, 0.66, z);
+        add(G.bufferHead, M.brass, cx - 3.1, 0.66, z);
+      }
+      for (const z of [0.6, -0.6]) for (const x of [cx - 2.0, cx - 1.2, cx + 1.2, cx + 2.0]) addWheel(smallWheel, 0.32, x, z);
+      // 台車の側枠
+      for (const bx of [cx - 1.6, cx + 1.6]) add(G.box, M.ironDark, bx, 0.38, 0.72, 1.4, 0.16, 0.06);
     }
-    for (const wx of [-1.7, 0, 1.7]) {
-      const h = makeHalo(kit, ibag, 0xffb870, 1.5, 0.28);
-      h.position.set(cx + wx, 1.72, 1.1);
-      train.add(h);
-    }
-    for (const z of [-0.5, 0.5]) {
-      add(G.buffer, M.iron, cx - 2.95, 0.66, z);
-      add(G.bufferHead, M.brass, cx - 3.1, 0.66, z);
-    }
-    for (const z of [0.6, -0.6]) for (const x of [cx - 2.0, cx - 1.2, cx + 1.2, cx + 2.0]) addWheel(smallWheel, 0.32, x, z);
-    // 台車の側枠
-    for (const bx of [cx - 1.6, cx + 1.6]) add(G.box, M.ironDark, bx, 0.38, 0.72, 1.4, 0.16, 0.06);
+
+    return { train, wheels, rod, headMat, headHalo, cabHalo };
+  }
+
+  function create(el: HTMLElement): ElementInstance {
+    const ibag = new Bag();
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(16, 3.3, 0.5, 300);
+    const rig = addElementRig(scene);
+    const paint = ibag.add(
+      new THREE.MeshPhysicalMaterial({ color: 0x6b1f2a, roughness: 0.42, metalness: 0.1, clearcoat: 0.8, clearcoatRoughness: 0.25 }),
+    );
+    const paintDark = ibag.add(paint.clone());
+    let colorKey = "";
+    const applyColor = () => {
+      const c = el.dataset.color ?? "#6b1f2a";
+      if (c === colorKey) return;
+      colorKey = c;
+      try {
+        paint.color.set(c);
+      } catch {
+        paint.color.set(0x6b1f2a);
+      }
+      paintDark.color.copy(paint.color).multiplyScalar(0.55);
+    };
+    applyColor();
+
+    const { train, wheels, rod } = buildModel(ibag, paint, paintDark, 1);
+    scene.add(train);
 
     // 線路は別の場面に置き、ホームの枠に対して止めて描く（電車の場面より先に描く）
     const trackScene = new THREE.Scene();
@@ -399,6 +424,7 @@ export function createTrainType(shared: Shared): ElementType {
 
   return {
     create,
+    buildModel,
     dispose() {
       bag.dispose();
     },
