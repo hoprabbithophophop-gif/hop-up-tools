@@ -41,10 +41,7 @@ export function createShopType(shared: Shared): ShopType {
   const G = {
     box: bag.add(new THREE.BoxGeometry(1, 1, 1)),
     rbox: bag.add(new RoundedBoxGeometry(1, 1, 1, 2, 0.04)),
-    scallop: bag.add(new THREE.CircleGeometry(0.05, 12, Math.PI, Math.PI)),
     knob: bag.add(new THREE.SphereGeometry(0.012, 8, 6)),
-    // 四分円の筒（上が奥、下が手前に張り出す）。縞は筒の長さ方向
-    awning: bag.add(new THREE.CylinderGeometry(1, 1, 1, 18, 1, true, 0, Math.PI / 2).rotateZ(Math.PI / 2)),
     lampBody: bag.add(new THREE.CylinderGeometry(0.03, 0.026, 0.06, 6)),
     lampTop: bag.add(new THREE.ConeGeometry(0.04, 0.03, 6)),
   };
@@ -58,14 +55,7 @@ export function createShopType(shared: Shared): ShopType {
     const paintDeep = ibag.add(new THREE.MeshStandardMaterial({ color: 0x3a1016, roughness: 0.7 }));
     // 看板：暗く、つやを抑えた平らな面（文字を読みやすく）
     const sign = ibag.add(new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.95, metalness: 0 }));
-    // 日よけの縞は店ごとに描く（店の色とクリーム）
-    const awnCanvas = document.createElement("canvas");
-    awnCanvas.width = 4;
-    awnCanvas.height = 256;
-    const awnTex = ibag.add(new THREE.CanvasTexture(awnCanvas));
-    awnTex.colorSpace = THREE.SRGBColorSpace;
-    const awning = ibag.add(new THREE.MeshStandardMaterial({ map: awnTex, roughness: 0.85, side: THREE.DoubleSide }));
-    const valance = ibag.add(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide }));
+    // ひさしは付けない（店にも駅にも要らない。docs/station-top/concept.md）
 
     let colorKey = "-";
     const applyColor = (c: string) => {
@@ -74,16 +64,8 @@ export function createShopType(shared: Shared): ShopType {
       setColorSafe(paint.color, c, 0x6b1f2a);
       paintDeep.color.copy(paint.color).multiplyScalar(0.5);
       sign.color.copy(paint.color).multiplyScalar(0.3);
-      valance.color.copy(paint.color);
-      const ctx = awnCanvas.getContext("2d");
-      if (ctx) {
-        const col = `#${paint.color.clone().multiplyScalar(1.25).getHexString()}`;
-        for (let i = 0; i < 9; i++) {
-          ctx.fillStyle = i % 2 ? "#cfc2a4" : col;
-          ctx.fillRect(0, (i * 256) / 9, 4, 256 / 9 + 1);
-        }
-        awnTex.needsUpdate = true;
-      }
+      // ひさしを外した代わりに、看板の面を店の色でほんのり灯して6軒を見分けられるようにする（名前は普通の文字の名札で出す）
+      sign.emissive.copy(paint.color).multiplyScalar(0.4);
     };
     applyColor("");
 
@@ -122,22 +104,6 @@ export function createShopType(shared: Shared): ShopType {
       h.position.set(lx, Y(0.135), 0.16);
       lift.add(h);
       lamps.push(h);
-    }
-    // 日よけ（丸く手前へ張り出す）
-    const awnTop = Y(0.075);
-    const awnBot = Y(0.215);
-    const r = awnTop - awnBot;
-    const awn = new THREE.Mesh(G.awning, awning);
-    awn.scale.set(W - 0.24, r, r);
-    awn.position.set(0, awnBot, 0.02);
-    lift.add(awn);
-    // 縁のひだ（半円の連なり）
-    const nS = 9;
-    for (let i = 0; i < nS; i++) {
-      const sc = new THREE.Mesh(G.scallop, valance);
-      sc.position.set(-((W - 0.24) / 2) + ((i + 0.5) / nS) * (W - 0.24), awnBot + 0.001, 0.02 + r + 0.002);
-      sc.scale.set((W - 0.24) / nS / 0.1, 0.7, 1);
-      lift.add(sc);
     }
     // 看板（文字の載る所）：暗く平ら、縁は細い真鍮と角の小さな飾り鋲
     const sT = 0.245;

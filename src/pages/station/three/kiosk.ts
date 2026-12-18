@@ -38,7 +38,6 @@ export function createKioskType(shared: Shared): ElementType {
     frame: bag.add(new RoundedBoxGeometry(0.56, 0.44, 0.03, 2, 0.012)),
     screen: bag.add(new THREE.PlaneGeometry(0.48, 0.36)),
     rivet: bag.add(new THREE.SphereGeometry(0.012, 6, 4)),
-    cap: bag.add(new RoundedBoxGeometry(0.68, 0.045, 0.17, 2, 0.015)),
   };
 
   function create(el: HTMLElement): ElementInstance {
@@ -69,8 +68,6 @@ export function createKioskType(shared: Shared): ElementType {
     mesh(G.frame, M.brass, head, 0, 0, 0.055);
     mesh(G.screen, screenMat, head, 0, 0, 0.072);
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) mesh(G.rivet, M.brassLight, head, sx * 0.25, sy * 0.19, 0.073);
-    // 上の小さなひさし（真鍮）
-    mesh(G.cap, M.brass, head, 0, 0.265, 0.01);
     const halo = makeHalo(kit, ibag, 0x9fc0ff, 0.95, 0.35);
     halo.position.set(0, 0, 0.12);
     head.add(halo);

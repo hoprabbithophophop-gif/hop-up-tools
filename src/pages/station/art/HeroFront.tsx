@@ -1,14 +1,16 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type RefObject } from "react";
 import "./hero.css";
 
-/* 立体が使えない時の、開いた画面いっぱいの平面の絵（前側: 改札の前の上の階から、下のホームを見下ろす）。
-   絵の横幅は親の縦横比に合わせて作り直す（高さは 800 で固定）。大事な物は真ん中に寄せる */
+/* 立体が使えない時の、開いた画面いっぱいの平面の絵（前側: 改札の前の上の階から、手すり越しに下のホームを見下ろす）。
+   立体の舞台と同じ寸法・同じカメラ（高さ・見下ろす角度・画角）で、平面の図形を透視図に描く。
+   絵の横幅は親の縦横比に合わせて作り直す（高さは 800 で固定） */
 
 export const HERO_VB_H = 800;
 export type HeroPoint = [number, number];
 export type HeroAnchors = Record<string, HeroPoint>;
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const r1 = (v: number) => Math.round(v * 10) / 10;
 export const pts = (list: HeroPoint[]) => list.map(([x, y]) => `${r1(x)},${r1(y)}`).join(" ");
 
@@ -44,15 +46,19 @@ export function useHeroAnchors(ref: RefObject<SVGSVGElement | null>, size: { w: 
       const scale = Math.max(size.w / vbW, size.h / HERO_VB_H);
       const ox = (size.w - vbW * scale) / 2;
       const oy = (size.h - HERO_VB_H * scale) / 2;
-      parent.querySelectorAll<HTMLElement>("[data-3d-anchor]").forEach((el) => {
+      // 先に幅を全部読んでから書く。札は画面の端から12px離す（立体の舞台と同じ決まり）
+      const els = [...parent.querySelectorAll<HTMLElement>("[data-3d-anchor]")].map((el) => [el, el.offsetWidth / 2] as const);
+      for (const [el, half] of els) {
         const p = anchors[el.getAttribute("data-3d-anchor") ?? ""];
-        if (!p) return;
+        if (!p) continue;
         const x = ox + p[0] * scale;
         const y = oy + p[1] * scale;
-        el.style.left = `${Math.round(x)}px`;
+        const edge = 12;
+        const cx = half * 2 + edge * 2 >= size.w ? size.w / 2 : Math.min(Math.max(x, half + edge), size.w - half - edge);
+        el.style.left = `${Math.round(cx)}px`;
         el.style.top = `${Math.round(y)}px`;
         el.dataset.visible = x >= 0 && x <= size.w && y >= 0 && y <= size.h ? "true" : "false";
-      });
+      }
     };
     place();
     // 札が後から出てきた時にも置く
@@ -62,410 +68,553 @@ export function useHeroAnchors(ref: RefObject<SVGSVGElement | null>, size: { w: 
   }, [ref, size, vbW, anchors]);
 }
 
-/* ─── 前側の組み立て ─── */
+/* ─── 立体の舞台と同じ寸法（メートル。three/backdrop.ts・three/hero.ts と揃える） ─── */
 
-type Cam = { W: number; H: number; cx: number; yV: number; f: number; Hc: number; zt: number; unit: number; yRail: number };
-type Shape = { key: string; z: number; el: JSX.Element };
+type V3 = [number, number, number];
+const DECK_Y = 9;
+const GATE_FRONT_Z = 1.95;
+const TRACK_X = [-13.4, -10.2, -3.4, 3.4, 10.2, 13.4];
+const PLAT_X = [-17, -6.8, 0, 6.8, 17];
+const PLAT_W = [3, 3, 3.6, 3, 3];
+const PLAT_H = 1;
+const TS = 1.3; // 列車の倍率
+const RAIL_TOP = 0.15;
+const NOSE_Z = -10.5;
+const TRAIN_Z0 = NOSE_Z - 3.2 * TS;
+const GAUGE = 0.63 * TS;
+const HALF_W = 40;
+const ARC_R = 66;
+const ARC_CY = -34;
+const TH0 = Math.asin(HALF_W / ARC_R);
+const SPRING_Y = ARC_CY + ARC_R * Math.cos(TH0);
+const Z_END = -200;
+const CAB_W = 0.24;
+const LANE = 0.82;
+const CAB_D = 1.2;
+const GATES_W = CAB_W * 4 + LANE * 3;
 
-// 線路と乗り場の並び（左から 乗り場・線路・乗り場…。線路の幅 1、乗り場の幅 0.8）
-const TRACK_X = [-4.5, -2.7, -0.9, 0.9, 2.7, 4.5];
-const PLAT_X = [-5.4, -3.6, -1.8, 0, 1.8, 3.6, 5.4];
-const Z_FAR = 16;
-const SHED_X = 7;
-const SPRING = 5;
-const CROWN = 8;
+const IRON = "#1b1f28";
+const IRON_D = "#101319";
+const BRASS = "#c9a45c";
+const BRASS_L = "#e4c88a";
+const ROOF = "#1d2029";
+
+const add3 = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot3 = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const mean3 = (l: V3[]): V3 => {
+  const s: V3 = [0, 0, 0];
+  for (const p of l) for (let i = 0; i < 3; i++) s[i] += p[i] / l.length;
+  return s;
+};
+const norm3 = (a: V3): V3 | null => {
+  const l = Math.hypot(a[0], a[1], a[2]);
+  return l < 1e-9 ? null : [a[0] / l, a[1] / l, a[2] / l];
+};
+const LIGHT = norm3([0.3, 1, 0.8]) as V3;
+
+function parseHex(s: string): [number, number, number] | null {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s.trim());
+  if (!m) return null;
+  let h = m[1];
+  if (h.length === 3) h = h.split("").map((ch) => ch + ch).join("");
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+/** 色を k 倍の明るさに（読めない色なら null） */
+function tint(col: string, k: number): string | null {
+  const c = parseHex(col);
+  if (!c) return null;
+  const f = (v: number) => Math.round(clamp(v * k, 0, 255));
+  return `rgb(${f(c[0])},${f(c[1])},${f(c[2])})`;
+}
+
+/* ─── カメラ（three/hero.ts の fitFront と同じ置き方） ─── */
+
+type Cam = { W: number; k: number; t: number; aspect: number; pos: V3; sp: number; cp: number; F: number };
 
 function camFor(W: number): Cam {
-  const t = clamp((W - 400) / 880, 0, 1);
-  const unit = 91 + 45 * t; // 電車の鼻先での 1 の大きさ（px）
-  const zt = 1.5;
-  const yV = 288 - 24 * t;
-  const yRail = 560;
-  return { W, H: HERO_VB_H, cx: W / 2, yV, f: unit * zt, Hc: (yRail - yV) / unit, zt, unit, yRail };
+  const aspect = W / HERO_VB_H;
+  const k = clamp((aspect - 0.55) / (1.6 - 0.55), 0, 1);
+  const V = (lerp(78, 56, k) * Math.PI) / 180;
+  const h = lerp(4.2, 5.0, k); // デッキからの目の高さ
+  const p = (lerp(27, 31, k) * Math.PI) / 180; // 見下ろす角度
+  const t = Math.tan(V / 2);
+  const base = p + Math.atan((0.94 - 0.5) * 2 * t);
+  const g = h / Math.tan(base);
+  return { W, k, t, aspect, pos: [0, DECK_Y + h, GATE_FRONT_Z + g], sp: Math.sin(p), cp: Math.cos(p), F: HERO_VB_H / 2 / t };
+}
+const depthOf = (c: Cam, p: V3) => -(p[1] - c.pos[1]) * c.sp - (p[2] - c.pos[2]) * c.cp;
+function prj(c: Cam, p: V3): HeroPoint {
+  const dy = p[1] - c.pos[1];
+  const dz = p[2] - c.pos[2];
+  const d = Math.max(0.05, -dy * c.sp - dz * c.cp);
+  const up = dy * c.cp - dz * c.sp;
+  return [c.W / 2 + ((p[0] - c.pos[0]) * c.F) / d, HERO_VB_H / 2 - (up * c.F) / d];
+}
+/** 画面の割合の点から、上の階の床に当たる所 */
+function deckHit(c: Cam, fx: number, fy: number): V3 | null {
+  const a = (2 * fx - 1) * c.t * c.aspect;
+  const b = (1 - 2 * fy) * c.t;
+  const dir: V3 = [a, b * c.cp - c.sp, -b * c.sp - c.cp];
+  if (dir[1] >= 0) return null;
+  const s = (DECK_Y - c.pos[1]) / dir[1];
+  return add3(c.pos, [dir[0] * s, dir[1] * s, dir[2] * s]);
 }
 
-const proj = (c: Cam, X: number, Y: number, z: number): HeroPoint => [c.cx + (X * c.f) / z, c.yV + ((c.Hc - Y) * c.f) / z];
+const ringZ = (x: number, y: number, z: number, r: number, n: number): V3[] =>
+  Array.from({ length: n }, (_, i) => [x + Math.cos((2 * Math.PI * i) / n) * r, y + Math.sin((2 * Math.PI * i) / n) * r, z] as V3);
+const ringY = (x: number, y: number, z: number, r: number, n: number, rz = r): V3[] =>
+  Array.from({ length: n }, (_, i) => [x + Math.cos((2 * Math.PI * i) / n) * r, y, z + Math.sin((2 * Math.PI * i) / n) * rz] as V3);
 
-/** 箱を描く（手前の面・上の面・内側の面） */
-function box(c: Cam, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, fills: { front?: string; top?: string; side?: string }, key: string, extra?: JSX.Element) {
-  const P = (X: number, Y: number, z: number) => proj(c, X, Y, z);
-  const sideX = x1 < 0 ? x1 : x0 > 0 ? x0 : null;
-  return (
-    <g key={key}>
-      {fills.top && <polygon points={pts([P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)])} style={{ fill: fills.top }} />}
-      {fills.side && sideX !== null && <polygon points={pts([P(sideX, y0, z0), P(sideX, y1, z0), P(sideX, y1, z1), P(sideX, y0, z1)])} style={{ fill: fills.side }} />}
-      {fills.front && <polygon points={pts([P(x0, y0, z0), P(x1, y0, z0), P(x1, y1, z0), P(x0, y1, z0)])} style={{ fill: fills.front }} />}
-      {extra}
-    </g>
-  );
-}
+type FaceOpt = { flat?: boolean; noCaps?: boolean; top?: string; stroke?: string; sw?: number; className?: string; opacity?: number };
 
-function ellipseArc(c: Cam, X0: number, X1: number, Ys: number, rise: number, z: number) {
-  const a = proj(c, X0, Ys, z);
-  const b = proj(c, X1, Ys, z);
-  const rx = (((X1 - X0) / 2) * c.f) / z;
-  const ry = (rise * c.f) / z;
-  return `M${r1(a[0])} ${r1(a[1])} A${r1(rx)} ${r1(ry)} 0 0 1 ${r1(b[0])} ${r1(b[1])}`;
+/** 図形をためる道具（1つの物＝1つの g） */
+class Draw {
+  els: JSX.Element[] = [];
+  private n = 0;
+  constructor(readonly c: Cam) {}
+  k() {
+    return `e${this.n++}`;
+  }
+  P(p: V3) {
+    return prj(this.c, p);
+  }
+  px(world: number, at: V3, min = 0.5) {
+    return Math.max(min, (world * this.c.F) / Math.max(0.05, depthOf(this.c, at)));
+  }
+  poly(p: V3[], fill: string, o: FaceOpt = {}) {
+    this.els.push(
+      <polygon key={this.k()} points={pts(p.map((q) => this.P(q)))} style={{ fill }} stroke={o.stroke} strokeWidth={o.sw} opacity={o.opacity} className={o.className} />,
+    );
+  }
+  line(a: V3, b: V3, stroke: string, sw: number, opacity?: number) {
+    const A = this.P(a);
+    const B = this.P(b);
+    this.els.push(<line key={this.k()} x1={r1(A[0])} y1={r1(A[1])} x2={r1(B[0])} y2={r1(B[1])} stroke={stroke} strokeWidth={r1(sw)} opacity={opacity} />);
+  }
+  glow(at: V3, rWorld: number, fill: string, className?: string, opacity?: number) {
+    const p = this.P(at);
+    this.els.push(<circle key={this.k()} cx={r1(p[0])} cy={r1(p[1])} r={r1(this.px(rWorld, at))} fill={fill} className={className} opacity={opacity} />);
+  }
+  face(f: V3[], col: string, n: V3 | null, o: FaceOpt) {
+    const lit = n ? 0.26 + 0.74 * Math.max(0, dot3(n, LIGHT)) : 1;
+    const t = n ? tint(col, lit) : col;
+    if (t) this.poly(f, t, o);
+    else {
+      this.poly(f, col, o);
+      if (n) this.poly(f, "#000", { opacity: 1 - lit });
+    }
+  }
+  /** 凸の底面を ext だけ押し出した柱。こちらを向いた面だけ、光の向きで陰をつけて描く */
+  prism(base: V3[], ext: V3, col: string, o: FaceOpt = {}) {
+    const top = base.map((p) => add3(p, ext));
+    const C = mean3([...base, ...top]);
+    const faces: V3[][] = o.noCaps ? [] : [base, top];
+    for (let i = 0; i < base.length; i++) {
+      const j = (i + 1) % base.length;
+      faces.push([base[i], base[j], top[j], top[i]]);
+    }
+    for (const f of faces) {
+      const fc = mean3(f);
+      let n = norm3(cross3(sub3(f[1], f[0]), sub3(f[2], f[0])));
+      if (!n) continue;
+      if (dot3(n, sub3(fc, C)) < 0) n = [-n[0], -n[1], -n[2]];
+      if (dot3(n, sub3(this.c.pos, fc)) <= 0) continue;
+      this.face(f, f === top && o.top ? o.top : col, o.flat ? null : n, o);
+    }
+  }
+  box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, col: string, o?: FaceOpt) {
+    this.prism([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, y1 - y0, 0], col, o);
+  }
+  cylZ(x: number, y: number, r: number, z0: number, z1: number, col: string, n = 14, o?: FaceOpt) {
+    this.prism(ringZ(x, y, z0, r, n), [0, 0, z1 - z0], col, o);
+  }
+  cylY(x: number, z: number, r: number, y0: number, y1: number, col: string, n = 10, o?: FaceOpt) {
+    this.prism(ringY(x, y0, z, r, n), [0, y1 - y0, 0], col, o);
+  }
+  g(key: string) {
+    return <g key={key}>{this.els}</g>;
+  }
 }
 
 type Ids = Record<string, string>;
+type Obj = { key: string; d: number; el: JSX.Element };
 
-function buildFront(c: Cam, fcNew: boolean, ytNew: boolean, fcColor: string, ytColor: string, id: Ids) {
-  const P = (X: number, Y: number, z: number) => proj(c, X, Y, z);
-  const { W, H, cx, yV, f, zt } = c;
-  const anchors: HeroAnchors = {};
-  const back: JSX.Element[] = [];
-  const objects: Shape[] = [];
+/* ─── 止まっている電車（先頭がこちら向き。three/train.ts の寸法を写す） ─── */
+function buildTrain(c: Cam, key: string, tx: number, paint: string, lit: boolean, id: Ids) {
+  const d = new Draw(c);
+  const W = (mx: number, my: number, mz: number): V3 => [tx + mz * TS, RAIL_TOP + my * TS, TRAIN_Z0 - mx * TS];
+  const mbox = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, col: string, o?: FaceOpt) =>
+    d.box(tx + (cz - sz / 2) * TS, tx + (cz + sz / 2) * TS, RAIL_TOP + (cy - sy / 2) * TS, RAIL_TOP + (cy + sy / 2) * TS, TRAIN_Z0 - (cx + sx / 2) * TS, TRAIN_Z0 - (cx - sx / 2) * TS, col, o);
+  const mcylX = (x0: number, x1: number, my: number, mz: number, r: number, col: string, n = 16, o?: FaceOpt) =>
+    d.cylZ(tx + mz * TS, RAIL_TOP + my * TS, r * TS, TRAIN_Z0 - x0 * TS, TRAIN_Z0 - x1 * TS, col, n, o);
+  const mcylY = (mx: number, mz: number, r: number, y0: number, y1: number, col: string, n = 10, o?: FaceOpt) =>
+    d.cylY(tx + mz * TS, TRAIN_Z0 - mx * TS, r * TS, RAIL_TOP + y0 * TS, RAIL_TOP + y1 * TS, col, n, o);
+  const disc = (mx: number, my: number, mz: number, r: number, fill: string, o?: FaceOpt, n = 18) => d.poly(ringZ(tx + mz * TS, RAIL_TOP + my * TS, TRAIN_Z0 - mx * TS, r * TS, n), fill, o);
+  // 町の中心（x=0）を向いた横腹
+  const vis = tx < 0 ? 1 : -1;
+  const paintD = tint(paint, 0.6) ?? paint;
+  const win = `url(#${id.window})`;
+  const sideQuad = (sx: number, mx0: number, mx1: number, my0: number, my1: number, fill: string) =>
+    d.poly([[sx, RAIL_TOP + my0 * TS, TRAIN_Z0 - mx0 * TS], [sx, RAIL_TOP + my0 * TS, TRAIN_Z0 - mx1 * TS], [sx, RAIL_TOP + my1 * TS, TRAIN_Z0 - mx1 * TS], [sx, RAIL_TOP + my1 * TS, TRAIN_Z0 - mx0 * TS]], fill);
 
-  /* 奥の妻面（大きな扇形の窓の向こうに夜空） */
-  const endTop = P(0, CROWN, Z_FAR);
-  const endL = P(-SHED_X, 0, Z_FAR);
-  const endR = P(SHED_X, 0, Z_FAR);
-  const endSpringL = P(-SHED_X, SPRING, Z_FAR);
-  const endPath = `M${r1(endL[0])} ${r1(endL[1])} L${r1(endSpringL[0])} ${r1(endSpringL[1])} ${ellipseArc(c, -SHED_X, SHED_X, SPRING, CROWN - SPRING, Z_FAR).replace(/^M[^A]+/, "")} L${r1(endR[0])} ${r1(endR[1])} Z`;
-  back.push(<path key="end-sky" d={endPath} fill={`url(#${id.sky})`} />);
-  const hub = P(0, 0.6, Z_FAR);
-  back.push(<ellipse key="end-glow" cx={hub[0]} cy={hub[1]} rx={(9 * f) / Z_FAR} ry={(4 * f) / Z_FAR} fill={`url(#${id.cityGlow})`} />);
-  // 星（決まった位置）
-  [[-4.6, 6.1], [-2.2, 7.3], [1.4, 7.6], [3.9, 6.6], [-0.6, 6.8], [5.2, 5.6], [-5.6, 5.3], [2.6, 5.9]].forEach(([sx, sy], i) =>
-    back.push(<circle key={`star${i}`} cx={P(sx, sy, Z_FAR)[0]} cy={P(sx, sy, Z_FAR)[1]} r={i % 3 === 0 ? 1.1 : 0.7} fill="#e9e1cc" opacity={0.55} />),
-  );
-  // 扇形の窓の桟
-  const fanC = P(0, SPRING - 1.2, Z_FAR);
-  for (let k = 0; k <= 8; k++) {
-    const a = Math.PI * (k / 8);
-    const e = P(-Math.cos(a) * SHED_X, SPRING + Math.sin(a) * (CROWN - SPRING), Z_FAR);
-    back.push(<line key={`fan${k}`} x1={fanC[0]} y1={fanC[1]} x2={e[0]} y2={e[1]} stroke="#2a3348" strokeWidth={1.2} />);
-  }
-  [-4.6, -2.3, 2.3, 4.6].forEach((mx, i) => {
-    const a = P(mx, 0, Z_FAR);
-    const b = P(mx, SPRING + 0.6, Z_FAR);
-    back.push(<line key={`mul${i}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#2a3348" strokeWidth={1.2} />);
-  });
-  back.push(<path key="end-frame" d={endPath} fill="none" stroke="#3a4560" strokeWidth={2} />);
-
-  /* 屋根（ガラスの面と、奥へ並ぶ鉄のアーチ） */
-  const zRoofNear = 1.05;
-  // 縦の桁（奥の妻面へ集まる）
-  for (let k = 1; k < 12; k++) {
-    const a = Math.PI * (k / 12);
-    const X = -Math.cos(a) * SHED_X;
-    const Y = SPRING + Math.sin(a) * (CROWN - SPRING);
-    const p0 = P(X, Y, zRoofNear);
-    const p1 = P(X, Y, Z_FAR);
-    back.push(<line key={`purlin${k}`} x1={p0[0]} y1={p0[1]} x2={p1[0]} y2={p1[1]} stroke="#1a2234" strokeWidth={1.4} opacity={0.9} />);
-  }
-  for (let z = 1.2; z < Z_FAR; z *= 1.24) {
-    const w = clamp((5.2 * f) / z / 40, 0.8, 7);
-    back.push(<path key={`rib${z.toFixed(2)}`} d={ellipseArc(c, -SHED_X, SHED_X, SPRING, CROWN - SPRING, z)} fill="none" stroke="#252e42" strokeWidth={w} />);
-    back.push(<path key={`ribh${z.toFixed(2)}`} d={ellipseArc(c, -SHED_X + 0.25, SHED_X - 0.25, SPRING, CROWN - SPRING - 0.25, z)} fill="none" stroke="#3b4357" strokeWidth={Math.max(0.5, w * 0.18)} opacity={0.7} />);
-  }
-  back.unshift(<rect key="bg" x={0} y={0} width={W} height={H} fill={`url(#${id.roof})`} />);
-
-  /* 横の壁（アーチの窓が奥へ並ぶ） */
-  for (const s of [-1, 1]) {
-    const X = s * SHED_X;
-    const wall = [P(X, 0, 1.1), P(X, SPRING, 1.1), P(X, SPRING, Z_FAR), P(X, 0, Z_FAR)];
-    back.push(<polygon key={`wall${s}`} points={pts(wall)} fill={`url(#${id.wall})`} />);
-    for (let z = 2; z < Z_FAR - 0.5; z *= 1.32) {
-      const z1 = z * 1.12;
-      const a = P(X, 1.1, z);
-      const b = P(X, 1.1, z1);
-      const tA = P(X, 3.6, z);
-      const tB = P(X, 3.6, z1);
-      const top = P(X, 4.3, (z + z1) / 2);
-      back.push(
-        <path key={`win${s}${z.toFixed(2)}`} d={`M${r1(a[0])} ${r1(a[1])} L${r1(tA[0])} ${r1(tA[1])} Q${r1(top[0])} ${r1(top[1] - 4)} ${r1(tB[0])} ${r1(tB[1])} L${r1(b[0])} ${r1(b[1])} Z`} fill="#1e2029" stroke="#323a4e" strokeWidth={0.8} opacity={0.95} />,
-      );
-      back.push(<path key={`winl${s}${z.toFixed(2)}`} d={`M${r1(a[0])} ${r1(a[1])} L${r1(tA[0])} ${r1(tA[1])} Q${r1(top[0])} ${r1(top[1] - 4)} ${r1(tB[0])} ${r1(tB[1])} L${r1(b[0])} ${r1(b[1])} Z`} fill={`url(#${id.winGlow})`} />);
-    }
+  if (lit) {
+    // 灯った時は、先頭の前の線路に光がこぼれる
+    d.poly(ringY(tx, RAIL_TOP + 0.02, NOSE_Z + 0.6, 2.6, 18, 2.2), `url(#${id.headGlow})`, { opacity: 0.85, className: "st-hero-glow" });
   }
 
-  /* 下の階の床（砂利・乗り場・線路） */
-  const zNear = 1.08;
-  back.push(<polygon key="ballast" points={pts([P(-SHED_X, 0, zNear), P(SHED_X, 0, zNear), P(SHED_X, 0, Z_FAR), P(-SHED_X, 0, Z_FAR)])} fill={`url(#${id.ballast})`} />);
-  PLAT_X.forEach((px, i) => {
-    const hw = 0.4;
-    back.push(<polygon key={`plat${i}`} points={pts([P(px - hw, 0, zNear), P(px + hw, 0, zNear), P(px + hw, 0, Z_FAR), P(px - hw, 0, Z_FAR)])} fill={`url(#${id.plat})`} />);
-    // 乗り場の縁の白線（石の縁）
-    for (const e of [px - hw, px + hw]) {
-      const a = P(e, 0, zNear);
-      const b = P(e, 0, Z_FAR);
-      back.push(<line key={`pe${i}${e}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#8c7a55" strokeWidth={1.3} opacity={0.75} />);
-    }
-  });
-  TRACK_X.forEach((tx, i) => {
-    // 枕木（手前ほど間が広い）
-    for (let z = zNear; z < Z_FAR; z += 0.34) {
-      const a = P(tx - 0.46, 0, z);
-      const b = P(tx + 0.46, 0, z);
-      back.push(<line key={`sl${i}${z.toFixed(2)}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#1b1712" strokeWidth={clamp((0.09 * f * c.Hc) / (z * z), 0.4, 6)} opacity={0.9} />);
-    }
-    for (const g of [-0.3, 0.3]) {
-      const a = P(tx + g, 0, zNear);
-      const b = P(tx + g, 0, Z_FAR);
-      back.push(<line key={`rail${i}${g}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={`url(#${id.rail})`} strokeWidth={1.6} />);
-    }
-  });
+  // 客車（奥から）
+  for (let ci = 2; ci >= 0; ci--) {
+    const cx = 5.6 + ci * 5.95;
+    mbox(cx, 0.58, 0, 5.6, 0.26, 1.3, IRON_D);
+    mbox(cx, 1.55, 0, 5.6, 1.6, 1.9, paint);
+    mbox(cx, 0.92, 0, 5.62, 0.34, 1.92, paintD);
+    const zN = TRAIN_Z0 - (cx - 2.95) * TS;
+    const zF = TRAIN_Z0 - (cx + 2.95) * TS;
+    const sec = [[-1.02, 0], [-0.9, 0.13], [-0.5, 0.24], [0, 0.28], [0.5, 0.24], [0.9, 0.13], [1.02, 0]].map(([u, v]) => [tx + u * TS, RAIL_TOP + (2.35 + v) * TS, zN] as V3);
+    d.prism(sec, [0, 0, zF - zN], ROOF);
+    // 屋根の上の明かり取り（細い暖色の線）
+    d.line(W(cx - 2.4, 2.64, 0), W(cx + 2.4, 2.64, 0), "#e6b56e", d.px(0.06, W(cx, 2.64, 0)), 0.35);
+    const sx = tx + vis * (0.962 * TS + 0.006);
+    for (const wx of [-2.1, -1.26, -0.42, 0.42, 1.26, 2.1]) sideQuad(sx, cx + wx - 0.28, cx + wx + 0.28, 1.41, 2.03, win);
+    for (const ly of [1.12, 2.3]) d.line([sx, RAIL_TOP + ly * TS, TRAIN_Z0 - (cx - 2.8) * TS], [sx, RAIL_TOP + ly * TS, TRAIN_Z0 - (cx + 2.8) * TS], BRASS, 0.8, 0.6);
+  }
 
-  /* 乗り場の灯り（柱・ランプ・床に落ちる光） */
-  const lampZ = [2.7, 4.3, 6.6, 10.2, 14.5];
-  PLAT_X.forEach((px, i) => {
-    lampZ.forEach((z, j) => {
-      if ((i === 0 || i === 6) && j < 1) return;
-      const foot = P(px, 0, z);
-      const head = P(px, 2.45, z);
-      const s = f / z;
-      objects.push({
-        key: `lamp${i}-${j}`,
-        z,
-        el: (
-          <g key={`lamp${i}-${j}`}>
-            <ellipse cx={foot[0]} cy={foot[1]} rx={1.1 * s} ry={(1.1 * s * c.Hc) / z} fill={`url(#${id.pool})`} />
-            <line x1={foot[0]} y1={foot[1]} x2={head[0]} y2={head[1]} stroke="#141924" strokeWidth={Math.max(0.8, 0.07 * s)} />
-            <rect x={head[0] - 0.09 * s} y={head[1] - 0.12 * s} width={0.18 * s} height={0.24 * s} fill="#ffd89a" stroke="#6b5530" strokeWidth={Math.max(0.4, 0.02 * s)} />
-            <path d={`M${r1(head[0] - 0.12 * s)} ${r1(head[1] - 0.12 * s)} L${r1(head[0])} ${r1(head[1] - 0.24 * s)} L${r1(head[0] + 0.12 * s)} ${r1(head[1] - 0.12 * s)} Z`} fill="#1a1f2a" />
-          </g>
-        ),
-      });
-      objects.push({ key: `glow${i}-${j}`, z: -1, el: <circle key={`glow${i}-${j}`} cx={head[0]} cy={head[1]} r={0.9 * s} fill={`url(#${id.lampGlow})`} /> });
-    });
-  });
-
-  /* 工事中の柵（外側の4本の線路）。狭い画面では奥へずらして画面に入れる */
-  const half = W / 2;
-  const fitsRow = (5.05 * f) / (0.94 * half) <= zt + 0.4;
-  // 横一列に入らない幅では、内側の柵を手前の端に、外側の柵を奥に置き、札どうしと電車の札が重ならないようにする
-  const zInner = fitsRow ? zt + 0.4 : (2.7 * f) / (half - 0.093 * W);
-  const zOuter = fitsRow ? zInner : (4.5 * f) / (half - 0.155 * W);
-  const cons: [string, number, number][] = [
-    ["cons-tv", TRACK_X[0], zOuter],
-    ["cons-radio", TRACK_X[1], zInner],
-    ["cons-magazine", TRACK_X[4], zInner],
-    ["cons-ameblo", TRACK_X[5], zOuter],
+  // 機関車
+  mbox(-0.1, 0.62, 0, 5.4, 0.3, 1.25, IRON_D);
+  mbox(1.45, 1.55, 0, 1.5, 1.5, 1.5, paint);
+  mbox(1.45, 0.92, 0, 1.52, 0.24, 1.52, paintD);
+  {
+    // 運転室の前窓・横窓
+    const zf = TRAIN_Z0 - 0.695 * TS;
+    for (const wz of [-0.35, 0.35])
+      d.poly([[tx + (wz - 0.17) * TS, RAIL_TOP + 1.72 * TS, zf], [tx + (wz + 0.17) * TS, RAIL_TOP + 1.72 * TS, zf], [tx + (wz + 0.17) * TS, RAIL_TOP + 2.08 * TS, zf], [tx + (wz - 0.17) * TS, RAIL_TOP + 2.08 * TS, zf]], win, { stroke: BRASS, sw: 0.7 });
+    sideQuad(tx + vis * (0.755 * TS + 0.006), 1.14, 1.76, 1.6, 2.1, win);
+  }
+  mbox(1.4, 2.34, 0, 1.75, 0.08, 1.8, ROOF);
+  mbox(-0.95, 0.86, 0, 4.0, 0.05, 1.45, IRON_D);
+  d.line(W(-2.95, 0.89, vis * 0.73), W(1.05, 0.89, vis * 0.73), BRASS, 0.9, 0.7);
+  // ボイラーと真鍮の帯
+  mcylX(-2.5, 0.6, 1.36, 0, 0.56, paint);
+  for (const bx of [-2.0, -0.95, 0.1]) mcylX(bx - 0.035, bx + 0.035, 1.36, 0, 0.575, BRASS, 16, { noCaps: true });
+  mcylY(0.25, 0, 0.14, 1.85, 2.02, BRASS, 8, { top: BRASS_L });
+  mcylY(-0.95, 0, 0.27, 1.8, 2.1, BRASS, 10, { top: BRASS_L });
+  // 煙室と扉
+  mcylX(-2.75, -2.13, 1.36, 0, 0.6, IRON);
+  disc(-2.76, 1.36, 0, 0.5, IRON_D);
+  disc(-2.765, 1.36, 0, 0.55, "none", { stroke: BRASS, sw: d.px(0.035, W(-2.76, 1.36, 0), 0.7) });
+  {
+    const cC = W(-2.77, 1.36, 0);
+    const h = 0.18 * TS;
+    const sw = d.px(0.03, cC, 0.6);
+    d.line([cC[0] - h, cC[1], cC[2]], [cC[0] + h, cC[1], cC[2]], "#8a7448", sw);
+    d.line([cC[0], cC[1] - h, cC[2]], [cC[0], cC[1] + h, cC[2]], "#8a7448", sw);
+    const py = cC[1] + 0.32 * TS;
+    d.poly([[cC[0] - 0.18 * TS, py - 0.05 * TS, cC[2]], [cC[0] + 0.18 * TS, py - 0.05 * TS, cC[2]], [cC[0] + 0.18 * TS, py + 0.05 * TS, cC[2]], [cC[0] - 0.18 * TS, py + 0.05 * TS, cC[2]]], BRASS);
+  }
+  // 煙突
+  mcylY(-2.35, 0, 0.17, 1.85, 2.55, IRON);
+  mcylY(-2.35, 0, 0.23, 2.55, 2.66, BRASS, 10, { top: BRASS });
+  d.poly(ringY(tx, RAIL_TOP + 2.665 * TS, TRAIN_Z0 + 2.35 * TS, 0.15 * TS, 10), "#06080c");
+  // 緩衝梁と緩衝器
+  mbox(-2.85, 0.62, 0, 0.12, 0.5, 1.5, paintD);
+  d.line(W(-2.915, 0.85, -0.72), W(-2.915, 0.85, 0.72), BRASS, d.px(0.02, W(-2.9, 0.85, 0), 0.6), 0.6);
+  for (const bz of [-0.5, 0.5]) {
+    mcylX(-3.2, -2.91, 0.66, bz, 0.09, IRON, 8);
+    disc(-3.22, 0.66, bz, 0.14, "#8a6a34", { stroke: BRASS, sw: 0.6 }, 12);
+  }
+  // 前照灯（新しい情報がある時は灯る）
+  const lamps: [number, number, number, number][] = [
+    [-2.95, 2.0, 0, 0.09],
+    [-2.92, 0.99, -0.5, 0.065],
+    [-2.92, 0.99, 0.5, 0.065],
   ];
-  cons.forEach(([key, tx, z]) => {
-    const s = f / z;
-    const L = P(tx - 0.52, 0, z);
-    const R = P(tx + 0.52, 0, z);
-    const bars = [
-      [0.52, 0.72],
-      [0.18, 0.38],
-    ];
-    const clipId = `${id.base}-c${key}`;
-    objects.push({
-      key,
-      z,
-      el: (
-        <g key={key}>
-          <defs>
-            <clipPath id={clipId}>
-              {bars.map(([b0, b1], i) => {
-                const a = P(tx - 0.56, b1, z);
-                return <rect key={i} x={a[0]} y={a[1]} width={1.12 * s} height={(b1 - b0) * s} rx={0.04 * s} />;
-              })}
-            </clipPath>
-          </defs>
-          {[L, R].map((p, i) => (
-            <rect key={i} x={p[0] - 0.045 * s} y={p[1] - 0.86 * s} width={0.09 * s} height={0.86 * s} fill="#2c3446" />
-          ))}
-          <g clipPath={`url(#${clipId})`}>
-            <rect x={L[0] - 0.1 * s} y={L[1] - 0.8 * s} width={1.3 * s} height={0.8 * s} fill="#1a1f2b" />
-            {Array.from({ length: 9 }, (_, k) => {
-              const x = L[0] - 0.2 * s + k * 0.16 * s;
-              return <polygon key={k} points={pts([[x, L[1]], [x + 0.08 * s, L[1]], [x + 0.08 * s + 0.8 * s, L[1] - 0.8 * s], [x + 0.8 * s, L[1] - 0.8 * s]])} fill="#b8924f" />;
-            })}
-          </g>
-          {bars.map(([b0, b1], i) => {
-            const a = P(tx - 0.56, b1, z);
-            return <rect key={`o${i}`} x={a[0]} y={a[1]} width={1.12 * s} height={(b1 - b0) * s} rx={0.04 * s} fill="none" stroke="#e4c88a" strokeOpacity={0.35} strokeWidth={Math.max(0.4, 0.015 * s)} />;
-          })}
-          <circle cx={P(tx, 0.96, z)[0]} cy={P(tx, 0.96, z)[1]} r={0.07 * s} fill="#c2503c" />
-          <circle cx={P(tx, 0.96, z)[0]} cy={P(tx, 0.96, z)[1]} r={0.32 * s} fill={`url(#${id.redGlow})`} />
-        </g>
-      ),
-    });
-    anchors[key] = P(tx, 1.2, z);
+  for (const [lx, ly, lz, lr] of lamps) {
+    mbox(lx, ly, lz, 0.2, lr * 2.4, lr * 2.4, IRON_D);
+    disc(lx - 0.105, ly, lz, lr, lit ? "#fff0c8" : "#4a4030", { className: lit ? "st-hero-lamp" : undefined }, 12);
+  }
+  if (lit) {
+    // 灯った時は、先頭全体が暖かい光に包まれ、前照灯の光の輪が大きく広がる
+    d.glow(W(-3.4, 1.3, 0), 2.1, `url(#${id.headGlow})`, "st-hero-glow", 0.5);
+    for (const [lx, ly, lz, lr] of lamps) d.glow(W(lx - 0.2, ly, lz), lr * 14, `url(#${id.headGlow})`, "st-hero-glow");
+  }
+  // 蒸気（煙突から上と奥へ）
+  const ch = W(-2.35, 2.75, 0);
+  for (let i = 0; i < 6; i++) d.glow([ch[0] + 0.12 * i * -vis, ch[1] + 0.3 + 0.62 * i, ch[2] - 0.5 * i], 0.32 + 0.24 * i, `url(#${id.steam})`, undefined, 0.5 - 0.06 * i);
+
+  return { el: d.g(key), anchor: prj(c, W(-2.1, 3.55, 0)), d: depthOf(c, W(-3.2, 1, 0)) };
+}
+
+/* ─── 前側の組み立て ─── */
+function buildFront(c: Cam, fcNew: boolean, ytNew: boolean, fcColor: string, ytColor: string, id: Ids, pxPerVb: number) {
+  const W = c.W;
+  const anchors: HeroAnchors = {};
+  const yH = HERO_VB_H / 2 - (c.F * c.sp) / c.cp; // 地平線
+  const yEdge = prj(c, [0, DECK_Y, -0.25])[1]; // 上の階の床の縁
+
+  /* 奥（夜の空・屋根の鉄骨・横の石の壁） */
+  const back = new Draw(c);
+  back.els.push(<rect key="bg" x={0} y={0} width={W} height={HERO_VB_H} fill={`url(#${id.night})`} />);
+  const arcAt = (th: number, z: number, r = ARC_R): V3 => [r * Math.sin(th), ARC_CY + r * Math.cos(th), z];
+  const arcPts = (z: number, r = ARC_R, n = 16) => Array.from({ length: n + 1 }, (_, i) => arcAt(-TH0 + (2 * TH0 * i) / n, z, r));
+  {
+    // 奥の妻面: 下は夜の外へ開き、上は扇形のガラスの衝立
+    const end = [[-HALF_W, 0, Z_END] as V3, ...arcPts(Z_END), [HALF_W, 0, Z_END] as V3];
+    back.poly(end, `url(#${id.sky})`);
+    const glowC = prj(c, [0, 1, Z_END]);
+    back.els.push(<ellipse key="cityglow" cx={r1(glowC[0])} cy={r1(glowC[1])} rx={r1(back.px(34, [0, 1, Z_END]))} ry={r1(back.px(9, [0, 1, Z_END]))} fill={`url(#${id.cityGlow})`} />);
+    [[-24, 22], [-12, 27], [6, 29], [18, 24], [-3, 25], [28, 18], [-30, 16], [12, 20]].forEach(([sx, sy], i) => back.glow([sx, sy, Z_END], i % 3 === 0 ? 0.28 : 0.18, "#e9e1cc", undefined, 0.5));
+    const sw = back.px(0.35, [0, 10, Z_END], 0.8);
+    back.line([-HALF_W, 9, Z_END], [HALF_W, 9, Z_END], IRON, back.px(0.6, [0, 9, Z_END], 1));
+    for (let i = 1; i < 12; i++) back.line([0, 9, Z_END], arcAt(-TH0 + (2 * TH0 * i) / 12, Z_END), IRON, sw);
+    for (const mx of [-26, -13, 13, 26]) back.line([mx, 0, Z_END], [mx, 9, Z_END], IRON, sw);
+  }
+  // 横の壁（アーチの窓に灯り）
+  for (const s of [-1, 1]) {
+    const X = s * HALF_W;
+    back.poly([[X, 0, -2], [X, SPRING_Y, -2], [X, SPRING_Y, Z_END], [X, 0, Z_END]], `url(#${id.wall})`);
+    for (let zc = -28; zc > Z_END + 6; zc -= 12) {
+      const sh: V3[] = [[X, 2.5, zc + 3.2], [X, 11, zc + 3.2]];
+      for (let i = 1; i < 8; i++) {
+        const a = (Math.PI * i) / 8;
+        sh.push([X, 11 + Math.sin(a) * 3.2, zc + Math.cos(a) * 3.2]);
+      }
+      sh.push([X, 11, zc - 3.2], [X, 2.5, zc - 3.2]);
+      back.poly(sh, `url(#${id.winGlow})`, { stroke: "#2d2a24", sw: 0.8 });
+    }
+  }
+  // 屋根の鉄骨（奥へ並ぶアーチ・柱・母屋）
+  const trussZ: number[] = [];
+  for (let z = -10; z > Z_END; z -= 12) trussZ.push(z);
+  for (let i = 0; i <= 8; i++) {
+    const th = -TH0 + (2 * TH0 * i) / 8;
+    back.line(arcAt(th, trussZ[0], ARC_R - 0.2), arcAt(th, Z_END, ARC_R - 0.2), "#141821", 1.2, 0.9);
+  }
+  for (const z of trussZ) {
+    const a = arcPts(z).map((p) => prj(c, p));
+    const b = arcPts(z, ARC_R - 1.8, 12).map((p) => prj(c, p));
+    const sw = back.px(0.55, [0, 20, z], 0.7);
+    back.els.push(<polyline key={`tr${z}`} points={pts(a)} fill="none" stroke="#1a1f2b" strokeWidth={r1(sw)} />);
+    back.els.push(<polyline key={`tb${z}`} points={pts(b)} fill="none" stroke="#2a3040" strokeWidth={r1(sw * 0.4)} />);
+    for (const s of [-1, 1]) back.line([s * (HALF_W - 0.4), 0, z], [s * (HALF_W - 0.4), SPRING_Y, z], "#151922", back.px(0.9, [s * 39.6, 8, z], 0.8));
+  }
+  // 吊り灯（屋根の鉄骨から下がる）
+  for (const z of trussZ.slice(0, 10))
+    for (const x of [-27, -15, 15, 27]) {
+      const p: V3 = [x, DECK_Y + 8.5, z];
+      back.line(p, [x, DECK_Y + 11, z], "#151922", 0.8);
+      back.glow(p, 1.6, `url(#${id.lampGlow})`);
+      back.glow(p, 0.22, "#ffd89a");
+    }
+
+  /* 下の階の床（砂利・線路・乗り場） */
+  const ground = new Draw(c);
+  ground.poly([[-HALF_W, 0, -1], [HALF_W, 0, -1], [HALF_W, 0, Z_END], [-HALF_W, 0, Z_END]], `url(#${id.ballast})`);
+  // 前の電車の顔を照らす灯の明るみ
+  ground.poly(ringY(0, 0.02, -15, 11, 20, 9), `url(#${id.pool})`, { opacity: 0.8 });
+  TRACK_X.forEach((tx, i) => {
+    let dPath = "";
+    for (let z = -2; z > -110; z -= 1.2) {
+      const q = [prj(c, [tx - 1.3, 0.06, z + 0.13]), prj(c, [tx + 1.3, 0.06, z + 0.13]), prj(c, [tx + 1.3, 0.06, z - 0.13]), prj(c, [tx - 1.3, 0.06, z - 0.13])];
+      if (Math.abs(q[0][1] - q[3][1]) < 0.4) break;
+      dPath += `M${q.map(([x, y]) => `${r1(x)} ${r1(y)}`).join("L")}Z`;
+    }
+    ground.els.push(<path key={`sl${i}`} d={dPath} fill="#1b1611" />);
+    for (const g of [-GAUGE, GAUGE]) ground.poly([[tx + g - 0.045, RAIL_TOP, -1], [tx + g + 0.045, RAIL_TOP, -1], [tx + g + 0.045, RAIL_TOP, Z_END], [tx + g - 0.045, RAIL_TOP, Z_END]], `url(#${id.rail})`);
+  });
+  PLAT_X.forEach((px, i) => {
+    const hw = PLAT_W[i] / 2;
+    ground.box(px - hw, px + hw, 0, PLAT_H, Z_END, -1, "#4a4740", { top: "#3b3832" });
+    // 石の目地
+    let jd = "";
+    for (let z = -3; z > -70; z -= 2.4) {
+      const a = prj(c, [px - hw, PLAT_H, z]);
+      const b = prj(c, [px + hw, PLAT_H, z]);
+      jd += `M${r1(a[0])} ${r1(a[1])}L${r1(b[0])} ${r1(b[1])}`;
+    }
+    ground.els.push(<path key={`pj${i}`} d={jd} stroke="#201e1a" strokeWidth={0.8} fill="none" opacity={0.7} />);
+    // 乗り場の縁の線（古い真鍮色）
+    for (const s of [-1, 1]) {
+      const e = px + s * (hw - 0.25);
+      ground.poly([[e - 0.07, PLAT_H + 0.01, -1], [e + 0.07, PLAT_H + 0.01, -1], [e + 0.07, PLAT_H + 0.01, Z_END], [e - 0.07, PLAT_H + 0.01, Z_END]], "#a8935f", { opacity: 0.65 });
+    }
   });
 
-  /* 止まっている2本の電車（鼻先がこちら向き） */
-  const trains: [string, number, string, boolean][] = [
+  /* 物（乗り場の灯柱・工事中の柵・電車）。遠い物から描く */
+  const objects: Obj[] = [];
+  const glows = new Draw(c);
+  PLAT_X.forEach((px, i) => {
+    for (let z = -9; z > -95; z -= 10) {
+      const d = new Draw(c);
+      const head: V3 = [px, 4.4, z];
+      d.poly(ringY(px, PLAT_H + 0.01, z, 1.8, 14, 2.6), `url(#${id.pool})`);
+      const w = 0.07;
+      d.poly([[px - w, PLAT_H, z], [px + w, PLAT_H, z], [px + w, 4.4, z], [px - w, 4.4, z]], "#11141b");
+      if (depthOf(c, head) < 45) {
+        d.cylY(px, z, 0.17, 4.4, 4.85, "#ffd89a", 6, { flat: true, stroke: "#5c4a2a", sw: 0.5 });
+        d.cylY(px, z, 0.24, 4.85, 4.97, "#1a1f2a", 6, { top: "#8a6a34" });
+      } else d.glow([px, 4.6, z], 0.18, "#ffd89a");
+      objects.push({ key: `lamp${i}${z}`, d: depthOf(c, head), el: d.g(`lamp${i}${z}`) });
+      glows.glow([px, 4.6, z], 1.5, `url(#${id.lampGlow})`);
+    }
+  });
+
+  // 止まっている2本の電車
+  for (const [key, tx, paint, lit] of [
     ["train-fc", TRACK_X[2], fcColor, fcNew],
     ["train-youtube", TRACK_X[3], ytColor, ytNew],
+  ] as [string, number, string, boolean][]) {
+    const t = buildTrain(c, key, tx, paint, lit, id);
+    objects.push({ key, d: t.d, el: t.el });
+    anchors[key] = t.anchor;
+  }
+
+  // 工事中の柵（外側の4本。外の2本は少し奥。横長の画面では手前へ寄せる＝立体の舞台と同じ）。
+  // 細い画面・低い画面では、柵が画面の端で切れず、札（本番の札の大きさの見込み）が電車の札・隣の柵の札に重ならない深さまで奥へずらす
+  const wide = W * pxPerVb >= 700;
+  const plateBox = (p: HeroPoint, train: boolean): [number, number, number, number] => {
+    const hw = (train ? (wide ? 64 : 43) : 31) / pxPerVb;
+    const h = (train ? 48 : 39) / pxPerVb;
+    return [p[0] - hw, p[1] - h, p[0] + hw, p[1]];
+  };
+  const hits = (a: [number, number, number, number], b: [number, number, number, number]) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  const zFor = (bx: number, z0: number, avoid: [number, number, number, number][]) => {
+    const need = Math.max((Math.abs(bx) * c.F) / (0.36 * W), ((Math.abs(bx) + 1.5) * c.F) / (0.48 * W));
+    let z = Math.min(z0, c.pos[2] - (need + (1 - c.pos[1]) * c.sp) / c.cp);
+    for (let i = 0; i < 60 && avoid.some((b) => hits(plateBox(prj(c, [bx, 2.51, z]), false), b)); i++) z -= 0.5;
+    return z;
+  };
+  const trainBoxes = ["train-fc", "train-youtube"].map((k) => plateBox(anchors[k], true));
+  const zRadio = zFor(TRACK_X[1], lerp(-25, -13, c.k), trainBoxes);
+  const zMag = zFor(TRACK_X[4], lerp(-25, -13, c.k), trainBoxes);
+  const innerBoxes = [plateBox(prj(c, [TRACK_X[1], 2.51, zRadio]), false), plateBox(prj(c, [TRACK_X[4], 2.51, zMag]), false)];
+  const cons: [string, number, number][] = [
+    ["cons-tv", TRACK_X[0], zFor(TRACK_X[0], lerp(-38, -22, c.k), [...trainBoxes, ...innerBoxes])],
+    ["cons-radio", TRACK_X[1], zRadio],
+    ["cons-magazine", TRACK_X[4], zMag],
+    ["cons-ameblo", TRACK_X[5], zFor(TRACK_X[5], lerp(-38, -22, c.k), [...trainBoxes, ...innerBoxes])],
   ];
-  const trainEls: JSX.Element[] = [];
-  trains.forEach(([key, tc, paint, lit]) => {
-    const parts: JSX.Element[] = [];
-    const sideX = tc < 0 ? tc + 0.55 : tc - 0.55;
-    // 客車（奥から）
-    for (let k = 2; k >= 0; k--) {
-      const z0 = zt + 2.85 + k * 4.25;
-      const z1 = z0 + 4;
-      parts.push(box(c, tc - 0.55, tc + 0.55, 0.22, 1.42, z0, z1, { front: "#141822", top: "#1d2230", side: paint }, `car${k}`));
-      // 屋根の明かり取りと、横の金の線・窓
-      const ls = [P(tc - 0.18, 1.5, z0 + 0.2), P(tc + 0.18, 1.5, z0 + 0.2), P(tc + 0.18, 1.5, z1 - 0.2), P(tc - 0.18, 1.5, z1 - 0.2)];
-      parts.push(<polygon key={`lan${k}`} points={pts(ls)} fill="#262c3b" />);
-      parts.push(<polygon key={`shade${k}`} points={pts([P(sideX, 0.22, z0), P(sideX, 1.42, z0), P(sideX, 1.42, z1), P(sideX, 0.22, z1)])} fill={`url(#${id.sideShade})`} />);
-      for (const ly of [0.7, 1.3]) {
-        const a = P(sideX, ly, z0);
-        const b = P(sideX, ly, z1);
-        parts.push(<line key={`lin${k}${ly}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#c9a45c" strokeOpacity={0.55} strokeWidth={0.8} />);
-      }
-      for (let j = 0; j < 6; j++) {
-        const wz0 = z0 + 0.32 + j * 0.62;
-        const wz1 = wz0 + 0.4;
-        parts.push(<polygon key={`w${k}${j}`} points={pts([P(sideX, 0.82, wz0), P(sideX, 1.22, wz0), P(sideX, 1.22, wz1), P(sideX, 0.82, wz1)])} fill={`url(#${id.window})`} />);
-      }
-    }
-    // 運転台
-    const cab0 = zt + 2.0;
-    const cab1 = zt + 2.75;
-    parts.push(box(c, tc - 0.56, tc + 0.56, 0.3, 1.62, cab0, cab1, { front: paint, top: "#1a1f2b", side: paint }, "cab"));
-    parts.push(<polygon key="cabshade" points={pts([P(tc - 0.56, 0.3, cab0), P(tc + 0.56, 0.3, cab0), P(tc + 0.56, 1.62, cab0), P(tc - 0.56, 1.62, cab0)])} fill="#000" opacity={0.22} />);
-    for (const wx of [-0.3, 0.3]) {
-      const p = P(tc + wx, 1.3, cab0);
-      parts.push(<circle key={`spec${wx}`} cx={p[0]} cy={p[1]} r={(0.12 * f) / cab0} fill={`url(#${id.window})`} stroke="#c9a45c" strokeOpacity={0.6} strokeWidth={0.8} />);
-    }
-    parts.push(box(c, tc - 0.62, tc + 0.62, 1.62, 1.68, cab0 - 0.08, cab1 + 0.05, { front: "#2a3042", top: "#232838" }, "cabroof"));
-    // 歩み板と下回り
-    parts.push(box(c, tc - 0.56, tc + 0.56, 0.2, 0.52, zt + 0.06, cab0, { top: "#1f2433", side: "#10131b" }, "frame"));
-    parts.push(box(c, tc - 0.24, tc + 0.24, 0.52, 0.78, zt + 0.22, zt + 0.9, { front: "#0f121a", top: "#151923" }, "saddle"));
-    // ボイラー（円筒）
-    const bz0 = zt + 0.2;
-    const bz1 = cab0;
-    const R = 0.42;
-    const Yc = 1.0;
-    const arc = (z: number) => Array.from({ length: 13 }, (_, i) => P(tc - Math.cos((Math.PI * i) / 12) * R, Yc + Math.sin((Math.PI * i) / 12) * R, z));
-    parts.push(<polygon key="boiler" points={pts([...arc(bz0), ...arc(bz1).reverse()])} style={{ fill: paint }} />);
-    parts.push(<polygon key="boilershade" points={pts([...arc(bz0), ...arc(bz1).reverse()])} fill={`url(#${id.boilerShade})`} />);
-    for (const bz of [zt + 0.75, zt + 1.35]) parts.push(<polyline key={`band${bz}`} points={pts(arc(bz))} fill="none" stroke="#c9a45c" strokeOpacity={0.8} strokeWidth={(0.035 * f) / bz} />);
-    // 蒸気溜め（真鍮）と煙突
-    const dome = P(tc, Yc + R + 0.1, zt + 1.25);
-    parts.push(<ellipse key="dome" cx={dome[0]} cy={dome[1]} rx={(0.17 * f) / (zt + 1.25)} ry={(0.2 * f) / (zt + 1.25)} fill={`url(#${id.brass})`} />);
-    const chz = zt + 0.48;
-    const chB = P(tc, Yc + R - 0.04, chz);
-    const chT = P(tc, 1.86, chz);
-    const chw = (0.11 * f) / chz;
-    parts.push(<rect key="chimney" x={chB[0] - chw} y={chT[1]} width={chw * 2} height={chB[1] - chT[1]} fill="#12161f" />);
-    parts.push(<ellipse key="chimcap" cx={chT[0]} cy={chT[1]} rx={chw * 1.35} ry={chw * 0.45} fill="#c9a45c" />);
-    parts.push(<ellipse key="chimhole" cx={chT[0]} cy={chT[1]} rx={chw * 0.9} ry={chw * 0.28} fill="#06080c" />);
-    // 煙室の扉（正面の丸）
-    const sb = P(tc, Yc, bz0);
-    const sr = (R * f) / bz0;
-    parts.push(<circle key="smokebox" cx={sb[0]} cy={sb[1]} r={sr} fill="#131720" stroke="#6b5a3a" strokeWidth={Math.max(0.8, sr * 0.06)} />);
-    parts.push(<circle key="door" cx={sb[0]} cy={sb[1]} r={sr * 0.74} fill="#1b202b" />);
-    parts.push(<path key="handle" d={`M${r1(sb[0] - sr * 0.3)} ${r1(sb[1])} H${r1(sb[0] + sr * 0.3)} M${r1(sb[0])} ${r1(sb[1] - sr * 0.3)} V${r1(sb[1] + sr * 0.3)}`} stroke="#8a7448" strokeWidth={Math.max(0.8, sr * 0.06)} />);
-    parts.push(<rect key="numplate" x={sb[0] - sr * 0.32} y={sb[1] - sr * 0.62} width={sr * 0.64} height={sr * 0.2} rx={sr * 0.04} fill="#b8924f" />);
-    // 緩衝梁と緩衝器
-    parts.push(box(c, tc - 0.6, tc + 0.6, 0.2, 0.5, zt, zt + 0.08, { front: "#5a1d1a", top: "#3e1513" }, "beam"));
-    const beamTL = P(tc - 0.56, 0.46, zt);
-    const beamBR = P(tc + 0.56, 0.24, zt);
-    parts.push(<rect key="beamline" x={beamTL[0]} y={beamTL[1]} width={beamBR[0] - beamTL[0]} height={beamBR[1] - beamTL[1]} fill="none" stroke="#c9a45c" strokeOpacity={0.55} strokeWidth={0.8} />);
-    for (const bx of [-0.42, 0.42]) {
-      const p = P(tc + bx, 0.33, zt - 0.16);
-      const rr = (0.1 * f) / (zt - 0.16);
-      parts.push(<circle key={`buf${bx}`} cx={p[0]} cy={p[1]} r={rr} fill="#1a1e28" stroke="#5d5a52" strokeWidth={Math.max(0.6, rr * 0.18)} />);
-    }
-    // 前照灯（新しい情報がある時は灯る）
-    const lamps: [number, number, number][] = [
-      [tc, Yc + R + 0.08, bz0 + 0.02],
-      [tc - 0.3, 0.6, zt - 0.02],
-      [tc + 0.3, 0.6, zt - 0.02],
+  cons.forEach(([key, bx, z]) => {
+    const d = new Draw(c);
+    const clipId = `${id.base}-c${key}`;
+    const planks: [number, number, number][] = [
+      [1.4, 1.52, 1.96],
+      [1.15, 0.92, 1.22],
     ];
-    lamps.forEach(([lx, ly, lz], i) => {
-      const p = P(lx, ly, lz);
-      const s = f / lz;
-      parts.push(<rect key={`lb${i}`} x={p[0] - 0.09 * s} y={p[1] - 0.1 * s} width={0.18 * s} height={0.2 * s} rx={0.03 * s} fill="#161a23" />);
-      parts.push(<circle key={`ll${i}`} cx={p[0]} cy={p[1]} r={0.065 * s} fill={lit ? "#fff0c8" : "#4a4030"} className={lit ? "st-hero-lamp" : undefined} />);
-      if (lit) parts.push(<circle key={`lg${i}`} cx={p[0]} cy={p[1]} r={0.75 * s} fill={`url(#${id.headGlow})`} className="st-hero-glow" />);
-    });
-    if (lit) {
-      // 灯った時は、線路の上に光がこぼれる
-      const g = P(tc, 0, zt + 0.02);
-      parts.push(<ellipse key="spill" cx={g[0]} cy={g[1]} rx={(1.2 * f) / zt} ry={(0.35 * f) / zt} fill={`url(#${id.headGlow})`} opacity={0.6} className="st-hero-glow" />);
-    }
-    trainEls.push(<g key={key}>{parts}</g>);
-    anchors[key] = P(tc, 2.12, zt + 0.48);
-  });
-
-  objects.sort((a, b) => b.z - a.z);
-  const farObjects = objects.filter((o) => o.z >= 0).map((o) => o.el);
-  const glows = objects.filter((o) => o.z < 0).map((o) => o.el);
-
-  /* 手前: 手すり・上の階の床・改札 */
-  const front: JSX.Element[] = [];
-  const yR = c.yRail;
-  front.push(<rect key="void" x={0} y={yR} width={W} height={50} fill={`url(#${id.void})`} />);
-  front.push(<rect key="rail-low" x={0} y={yR + 44} width={W} height={6} fill="#6e5a34" />);
-  for (let x = 6; x < W; x += 22) front.push(<rect key={`bal${x}`} x={x} y={yR + 3} width={3} height={42} fill="#1c2230" />);
-  for (let x = 6; x < W; x += 22) front.push(<rect key={`balh${x}`} x={x} y={yR + 3} width={1} height={42} fill="#c9a45c" opacity={0.45} />);
-  front.push(<rect key="rail-top" x={0} y={yR - 4} width={W} height={8} fill={`url(#${id.brassBar})`} />);
-  // 上の階の床（石の目地が消える点へ集まる）
-  const yF = yR + 50;
-  front.push(<rect key="deck" x={0} y={yF} width={W} height={H - yF} fill={`url(#${id.deck})`} />);
-  front.push(<rect key="deck-edge" x={0} y={yF} width={W} height={2} fill="#c9a45c" opacity={0.55} />);
-  for (let k = -14; k <= 14; k++) {
-    const bx = cx + k * (W / 9);
-    const t0 = (yF - yV) / (H + 40 - yV);
-    front.push(<line key={`fl${k}`} x1={cx + (bx - cx) * t0} y1={yF} x2={bx} y2={H + 40} stroke="#0c1019" strokeWidth={1} opacity={0.7} />);
-  }
-  for (let k = 1; k < 7; k++) {
-    const y = yF + (H - yF) * Math.pow(k / 7, 1.5);
-    front.push(<line key={`fh${k}`} x1={0} y1={y} x2={W} y2={y} stroke="#0c1019" strokeWidth={1} opacity={0.6} />);
-  }
-  // 改札（4台・右寄り。左の下は案内端末のボタンのために空ける）
-  const span = Math.min(0.66 * W, 620);
-  const gx0 = Math.max(0.3 * W, cx - span * 0.42);
-  const pitch = span / 4;
-  const gw = Math.max(22, pitch * 0.36);
-  const gy0 = 0.74 * H;
-  const gy1 = 0.94 * H;
-  const toward = (p: HeroPoint, k: number): HeroPoint => [cx + (p[0] - cx) * k, yV + (p[1] - yV) * k];
-  const K = 0.9;
-  for (let i = 0; i <= 4; i++) {
-    // 通路の低い扉（真鍮の横木）
-    if (i < 4) {
-      const ax0 = gx0 + i * pitch + (pitch + gw) / 2;
-      const ax1 = gx0 + (i + 1) * pitch + (pitch - gw) / 2;
-      if (ax1 > ax0 && i < 3) {
-        const yb = gy0 + (gy1 - gy0) * 0.34;
-        const lw = (ax1 - ax0) * 0.44;
-        const lh = (gy1 - gy0) * 0.2;
-        for (const lx of [ax0, ax1 - lw]) {
-          front.push(<rect key={`flap${i}${lx}`} x={lx} y={yb} width={lw} height={lh} rx={2} fill="#121722" fillOpacity={0.85} stroke="#c9a45c" strokeOpacity={0.75} strokeWidth={1.4} />);
-          front.push(<line key={`flapb${i}${lx}`} x1={lx + 3} y1={yb + lh / 2} x2={lx + lw - 3} y2={yb + lh / 2} stroke="#c9a45c" strokeOpacity={0.4} strokeWidth={1} />);
-        }
-      }
-    }
-  }
-  for (let i = 0; i < 4; i++) {
-    const x0 = gx0 + i * pitch + (pitch - gw) / 2;
-    const x1 = x0 + gw;
-    const ftl: HeroPoint = [x0, gy0];
-    const ftr: HeroPoint = [x1, gy0];
-    const btl = toward(ftl, K);
-    const btr = toward(ftr, K);
-    const fbl: HeroPoint = [x0, gy1];
-    const fbr: HeroPoint = [x1, gy1];
-    const sideLeft = (x0 + x1) / 2 > cx;
-    const side = sideLeft ? [ftl, btl, toward(fbl, K), fbl] : [ftr, btr, toward(fbr, K), fbr];
-    const lamp = toward([(x0 + x1) / 2, gy0 - 0.12 * gw], 0.95);
-    front.push(
-      <g key={`gate${i}`}>
-        <ellipse cx={(x0 + x1) / 2} cy={gy1 + 3} rx={gw * 0.9} ry={4} fill="#000" opacity={0.45} />
-        <polygon points={pts(side)} fill="#0f131c" />
-        <rect x={x0} y={gy0} width={gw} height={gy1 - gy0} fill={`url(#${id.gateFace})`} />
-        <rect x={x0 + gw * 0.16} y={gy0 + (gy1 - gy0) * 0.16} width={gw * 0.68} height={(gy1 - gy0) * 0.62} fill="none" stroke="#c9a45c" strokeOpacity={0.5} strokeWidth={1} />
-        <rect x={x0 + gw * 0.3} y={gy0 + (gy1 - gy0) * 0.22} width={gw * 0.4} height={(gy1 - gy0) * 0.12} fill="#0a0d14" stroke="#6b5a3a" strokeWidth={0.8} />
-        <polygon points={pts([ftl, ftr, btr, btl])} fill={`url(#${id.brass})`} />
-        <rect x={x0} y={gy1 - (gy1 - gy0) * 0.08} width={gw} height={(gy1 - gy0) * 0.08} fill="#6e5a34" />
-        <rect x={lamp[0] - gw * 0.1} y={lamp[1] - gw * 0.28} width={gw * 0.2} height={gw * 0.28} rx={gw * 0.04} fill="#ffd89a" stroke="#6b5530" strokeWidth={0.8} />
-        <circle cx={lamp[0]} cy={lamp[1] - gw * 0.14} r={gw * 0.9} fill={`url(#${id.lampGlow})`} />
+    const pq = (hw: number, y0: number, y1: number): V3[] => [[bx - hw, y0, z], [bx + hw, y0, z], [bx + hw, y1, z], [bx - hw, y1, z]];
+    d.poly(ringY(bx, 0.05, z + 0.4, 1.9, 12, 1.2), "#000", { opacity: 0.35 });
+    for (const lx of [-1.05, 1.05]) d.poly([[bx + lx - 0.07, 0.05, z - 0.04], [bx + lx + 0.07, 0.05, z - 0.04], [bx + lx + 0.07, 2.05, z - 0.04], [bx + lx - 0.07, 2.05, z - 0.04]], "#2a241c");
+    d.els.push(
+      <defs key="defs">
+        <clipPath id={clipId}>
+          {planks.map(([hw, y0, y1], i) => (
+            <polygon key={i} points={pts(pq(hw, y0, y1).map((p) => prj(c, p)))} />
+          ))}
+        </clipPath>
+      </defs>,
+    );
+    const stripes: JSX.Element[] = [<polygon key="base" points={pts(pq(1.5, 0.9, 2.0).map((p) => prj(c, p)))} fill="#7a2c22" />];
+    for (let s = -2.4; s < 1.6; s += 0.5) stripes.push(<polygon key={s} points={pts(([[bx + s, 0.9, z], [bx + s + 0.25, 0.9, z], [bx + s + 1.35, 2.0, z], [bx + s + 1.1, 2.0, z]] as V3[]).map((p) => prj(c, p)))} fill="#c4b48e" />);
+    d.els.push(
+      <g key="stripes" clipPath={`url(#${clipId})`}>
+        {stripes}
       </g>,
     );
+    planks.forEach(([hw, y0, y1]) => d.poly(pq(hw, y0, y1), "none", { stroke: "#e4c88a", sw: 0.6, opacity: 0.35 }));
+    d.glow([bx, 2.16, z], 0.11, "#d0503a");
+    d.glow([bx, 2.16, z], 0.55, `url(#${id.redGlow})`);
+    objects.push({ key, d: depthOf(c, [bx, 1, z]), el: d.g(key) });
+    anchors[key] = prj(c, [bx, 2.51, z]);
+  });
+  objects.sort((a, b) => b.d - a.d);
+
+  /* 手前: 上の階の床・手すり・改札 */
+  const deck = new Draw(c);
+  deck.els.push(<rect key="deck" x={0} y={r1(yEdge)} width={W} height={r1(HERO_VB_H - yEdge + 2)} fill={`url(#${id.deck})`} />);
+  {
+    const zN = c.pos[2] - 0.4;
+    let jd = "";
+    for (let x = -30; x <= 30; x += 1.5) {
+      const a = prj(c, [x, DECK_Y, -0.25]);
+      const b = prj(c, [x, DECK_Y, zN]);
+      jd += `M${r1(a[0])} ${r1(a[1])}L${r1(b[0])} ${r1(b[1])}`;
+    }
+    for (let z = 1.25; z < zN; z += 1.5) {
+      const a = prj(c, [-30, DECK_Y, z]);
+      const b = prj(c, [30, DECK_Y, z]);
+      jd += `M${r1(a[0])} ${r1(a[1])}L${r1(b[0])} ${r1(b[1])}`;
+    }
+    deck.els.push(<path key="joints" d={jd} stroke="#07090d" strokeWidth={1} fill="none" opacity={0.75} />);
+  }
+  // 手すり（鉄の柱・ガラス・真鍮の笠木）
+  deck.poly([[-HALF_W, DECK_Y, -0.27], [HALF_W, DECK_Y, -0.27], [HALF_W, DECK_Y, -0.2], [-HALF_W, DECK_Y, -0.2]], BRASS, { opacity: 0.5 });
+  deck.poly([[-HALF_W, DECK_Y + 0.1, 0.05], [HALF_W, DECK_Y + 0.1, 0.05], [HALF_W, DECK_Y + 1.09, 0.05], [-HALF_W, DECK_Y + 1.09, 0.05]], `url(#${id.glass})`);
+  deck.box(-HALF_W, HALF_W, DECK_Y, DECK_Y + 0.1, 0.02, 0.08, IRON);
+  for (let x = -HALF_W + 1; x <= HALF_W - 1; x += 2.4) {
+    const sx = prj(c, [x, DECK_Y + 0.5, 0.05])[0];
+    if (sx < -20 || sx > W + 20) continue;
+    deck.box(x - 0.03, x + 0.03, DECK_Y, DECK_Y + 1.1, 0.02, 0.08, IRON);
+  }
+  deck.box(-HALF_W, HALF_W, DECK_Y + 1.09, DECK_Y + 1.15, 0.02, 0.08, "#8a6a34", { top: "#b8924f" });
+
+  // 改札（4台。左の下は案内端末のボタンのために空ける。three/hero.ts と同じ合わせ方）
+  const gates = new Draw(c);
+  {
+    const cxs = lerp(0.635, 0.6, c.k);
+    const wantW = lerp(0.64, 0.4, c.k);
+    let sc = 1;
+    let gx = 0;
+    let gz = 0;
+    for (let it = 0; it < 4; it++) {
+      const hit = deckHit(c, cxs, 0.94);
+      if (!hit) break;
+      gx = hit[0];
+      gz = hit[2] - (CAB_D * sc) / 2;
+      let x0 = 1;
+      let x1 = 0;
+      let y0 = 1;
+      for (const bx of [-0.5, 0.5])
+        for (const by of [0, 1.15])
+          for (const bz of [-0.5, 0.5]) {
+            const p = prj(c, [gx + bx * GATES_W * sc, DECK_Y + by * sc, gz + bz * CAB_D * sc]);
+            x0 = Math.min(x0, p[0] / W);
+            x1 = Math.max(x1, p[0] / W);
+            y0 = Math.min(y0, p[1] / HERO_VB_H);
+          }
+      const f = Math.min(wantW / (x1 - x0), 0.2 / (0.94 - y0));
+      if (Math.abs(f - 1) < 0.01) break;
+      sc *= f;
+    }
+    const zA = gz - (CAB_D / 2) * sc;
+    const zB = gz + (CAB_D / 2) * sc;
+    gates.poly(ringY(gx, DECK_Y + 0.005, gz, (GATES_W / 2 + 0.6) * sc, 18, (CAB_D / 2 + 0.6) * sc), "#000", { opacity: 0.4 });
+    gates.poly(ringY(gx, DECK_Y + 0.006, gz + 1.2 * sc, (GATES_W / 2 + 1.6) * sc, 18, 2.2 * sc), `url(#${id.pool})`, { opacity: 0.9 });
+    const cabs = Array.from({ length: 4 }, (_, i) => gx + (-GATES_W / 2 + i * (CAB_W + LANE)) * sc);
+    const order = cabs.map((x, i) => ({ x, i, d: Math.abs(x + (CAB_W * sc) / 2 - c.pos[0]) })).sort((a, b) => b.d - a.d);
+    for (const { x } of order) {
+      const x1 = x + CAB_W * sc;
+      gates.box(x, x1, DECK_Y, DECK_Y + 0.965 * sc, zA, zB, "#232a3a");
+      gates.box(x - 0.02 * sc, x1 + 0.02 * sc, DECK_Y + 0.965 * sc, DECK_Y + 1.0 * sc, zA - 0.02 * sc, zB + 0.02 * sc, "#5e4a2a", { top: "#9c7d45" });
+      const yT = DECK_Y + 1.001 * sc;
+      gates.poly([[x + 0.03 * sc, yT, gz - 0.1 * sc], [x1 - 0.03 * sc, yT, gz - 0.1 * sc], [x1 - 0.03 * sc, yT, gz + 0.1 * sc], [x + 0.03 * sc, yT, gz + 0.1 * sc]], "#0a0d14");
+      const lamp: V3 = [(x + x1) / 2, DECK_Y + 0.8 * sc, zB + 0.005];
+      gates.glow(lamp, 0.035 * sc, "#ffb060");
+      gates.glow(lamp, 0.5 * sc, `url(#${id.lampGlow})`);
+    }
+    // 通路の扉（短いガラスと真鍮）
+    for (let j = 0; j < 3; j++) {
+      const a = cabs[j] + CAB_W * sc;
+      const b = cabs[j + 1];
+      for (const [f0, f1] of [
+        [a, a + 0.3 * sc],
+        [b - 0.3 * sc, b],
+      ])
+        gates.poly([[f0, DECK_Y + 0.42 * sc, gz], [f1, DECK_Y + 0.42 * sc, gz], [f1, DECK_Y + 0.72 * sc, gz], [f0, DECK_Y + 0.72 * sc, gz]], "#6a5434", { opacity: 0.55, stroke: BRASS, sw: 1 });
+    }
   }
 
-  return { back, farObjects, trainEls, glows, front, anchors };
+  return { back: back.els, ground: ground.els, objects: objects.map((o) => o.el), glows: glows.els, deck: deck.els, gates: gates.els, anchors, yH, yEdge, haze: prj(c, [0, 0, -50])[1] };
 }
 
 export function HeroFrontArt({ fcNew, ytNew, fcColor, ytColor }: { fcNew: boolean; ytNew: boolean; fcColor: string; ytColor: string }) {
@@ -474,125 +623,106 @@ export function HeroFrontArt({ fcNew, ytNew, fcColor, ytColor }: { fcNew: boolea
   const vbW = heroVbWidth(size.w, size.h);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const id = useMemo(() => {
-    const names = ["night", "sky", "cityGlow", "roof", "wall", "winGlow", "ballast", "plat", "rail", "pool", "lampGlow", "redGlow", "headGlow", "window", "sideShade", "boilerShade", "brass", "brassBar", "void", "deck", "gateFace", "vignette"];
-    const o: Ids = { base: `sth${uid}` };
-    names.forEach((n) => (o[n] = `sth${uid}-${n}`));
+    const names = ["night", "sky", "cityGlow", "wall", "winGlow", "ballast", "rail", "pool", "lampGlow", "redGlow", "headGlow", "window", "steam", "glass", "deck", "haze", "vignette"];
+    const o: Ids = { base: `sthd${uid}` };
+    names.forEach((n) => (o[n] = `sthd${uid}-${n}`));
     return o;
   }, [uid]);
   const cam = useMemo(() => camFor(vbW), [vbW]);
-  const g = useMemo(() => buildFront(cam, fcNew, ytNew, fcColor, ytColor, id), [cam, fcNew, ytNew, fcColor, ytColor, id]);
+  // 絵の 1 単位が画面の何 px か（札の大きさの見込みに使う）
+  const pxPerVb = Math.round(Math.max(size.w / vbW, size.h / HERO_VB_H) * 100) / 100;
+  const g = useMemo(() => buildFront(cam, fcNew, ytNew, fcColor, ytColor, id, pxPerVb), [cam, fcNew, ytNew, fcColor, ytColor, id, pxPerVb]);
   useHeroAnchors(ref, size, vbW, g.anchors);
+  const hz = (v: number) => clamp(v, 0, 1);
+  const hazeTop = g.yH - 80;
+  const hazeSpan = Math.max(1, g.yEdge - hazeTop);
 
   return (
     <svg ref={ref} className="st-hero-svg" viewBox={`0 0 ${vbW} ${HERO_VB_H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id={id.night} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#070b16" />
-          <stop offset="0.45" stopColor="#0e1628" />
-          <stop offset="1" stopColor="#0b1222" />
+          <stop offset="0" stopColor="#05070b" />
+          <stop offset="1" stopColor="#0a0d14" />
         </linearGradient>
         <linearGradient id={id.sky} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#101c3a" />
-          <stop offset="0.7" stopColor="#1d2b4c" />
-          <stop offset="1" stopColor="#4a3c2c" />
+          <stop offset="0" stopColor="#0c1426" />
+          <stop offset="0.75" stopColor="#18213a" />
+          <stop offset="1" stopColor="#3a3124" />
         </linearGradient>
         <radialGradient id={id.cityGlow}>
-          <stop offset="0" stopColor="#ffcf8a" stopOpacity="0.45" />
+          <stop offset="0" stopColor="#ffcf8a" stopOpacity="0.4" />
           <stop offset="1" stopColor="#ffcf8a" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id={id.roof} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#0a1020" />
-          <stop offset="0.6" stopColor="#142038" />
-          <stop offset="1" stopColor="#1a2640" />
-        </linearGradient>
         <linearGradient id={id.wall} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#111827" />
-          <stop offset="1" stopColor="#1a1e28" />
+          <stop offset="0" stopColor="#0d1017" />
+          <stop offset="1" stopColor="#1a1915" />
         </linearGradient>
         <linearGradient id={id.winGlow} x1="0" y1="1" x2="0" y2="0">
-          <stop offset="0" stopColor="#ffcf8a" stopOpacity="0.2" />
-          <stop offset="1" stopColor="#ffcf8a" stopOpacity="0.02" />
+          <stop offset="0" stopColor="#4a3a22" />
+          <stop offset="1" stopColor="#15130f" />
         </linearGradient>
-        <linearGradient id={id.ballast} x1="0" y1="1" x2="0" y2="0">
-          <stop offset="0" stopColor="#141820" />
-          <stop offset="1" stopColor="#0d111a" />
+        <linearGradient id={id.ballast} gradientUnits="userSpaceOnUse" x1="0" y1={r1(g.yH)} x2="0" y2={r1(g.yEdge)}>
+          <stop offset="0" stopColor="#0a0c10" />
+          <stop offset="1" stopColor="#17181b" />
         </linearGradient>
-        <linearGradient id={id.plat} x1="0" y1="1" x2="0" y2="0">
-          <stop offset="0" stopColor="#3a3a3e" />
-          <stop offset="0.5" stopColor="#2c2d33" />
-          <stop offset="1" stopColor="#1d2029" />
-        </linearGradient>
-        <linearGradient id={id.rail} gradientUnits="userSpaceOnUse" x1="0" y1={c2(cam.yRail + 80)} x2="0" y2={c2(cam.yV)}>
-          <stop offset="0" stopColor="#9aa0ad" />
-          <stop offset="1" stopColor="#3d4352" />
+        <linearGradient id={id.rail} gradientUnits="userSpaceOnUse" x1="0" y1={r1(g.yEdge)} x2="0" y2={r1(g.yH)}>
+          <stop offset="0" stopColor="#a3a7b0" />
+          <stop offset="1" stopColor="#353a45" />
         </linearGradient>
         <radialGradient id={id.pool}>
-          <stop offset="0" stopColor="#ffcf8a" stopOpacity="0.32" />
-          <stop offset="1" stopColor="#ffcf8a" stopOpacity="0" />
+          <stop offset="0" stopColor="#ffc983" stopOpacity="0.34" />
+          <stop offset="1" stopColor="#ffc983" stopOpacity="0" />
         </radialGradient>
         <radialGradient id={id.lampGlow}>
           <stop offset="0" stopColor="#ffd89a" stopOpacity="0.55" />
-          <stop offset="0.35" stopColor="#ffcf8a" stopOpacity="0.18" />
+          <stop offset="0.35" stopColor="#ffcf8a" stopOpacity="0.16" />
           <stop offset="1" stopColor="#ffcf8a" stopOpacity="0" />
         </radialGradient>
         <radialGradient id={id.redGlow}>
-          <stop offset="0" stopColor="#e0604a" stopOpacity="0.35" />
+          <stop offset="0" stopColor="#e0604a" stopOpacity="0.4" />
           <stop offset="1" stopColor="#e0604a" stopOpacity="0" />
         </radialGradient>
         <radialGradient id={id.headGlow}>
-          <stop offset="0" stopColor="#fff0c8" stopOpacity="0.85" />
+          <stop offset="0" stopColor="#fff0c8" stopOpacity="0.9" />
           <stop offset="0.25" stopColor="#ffcf8a" stopOpacity="0.35" />
           <stop offset="1" stopColor="#ffcf8a" stopOpacity="0" />
         </radialGradient>
         <linearGradient id={id.window} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#ffe2a8" />
-          <stop offset="1" stopColor="#d9893e" />
+          <stop offset="1" stopColor="#c97a34" />
         </linearGradient>
-        <linearGradient id={id.sideShade} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff" stopOpacity="0.1" />
-          <stop offset="0.5" stopColor="#000" stopOpacity="0" />
-          <stop offset="1" stopColor="#000" stopOpacity="0.45" />
-        </linearGradient>
-        <linearGradient id={id.boilerShade} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#000" stopOpacity="0.45" />
-          <stop offset="0.45" stopColor="#fff" stopOpacity="0.14" />
-          <stop offset="1" stopColor="#000" stopOpacity="0.5" />
-        </linearGradient>
-        <linearGradient id={id.brass} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#e4c88a" />
-          <stop offset="1" stopColor="#8a6a34" />
-        </linearGradient>
-        <linearGradient id={id.brassBar} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#f0d9a2" />
-          <stop offset="0.45" stopColor="#c9a45c" />
-          <stop offset="1" stopColor="#6e5a34" />
-        </linearGradient>
-        <linearGradient id={id.void} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#05070c" stopOpacity="0.55" />
-          <stop offset="1" stopColor="#05070c" stopOpacity="0.92" />
+        <radialGradient id={id.steam}>
+          <stop offset="0" stopColor="#ddd8ce" stopOpacity="0.7" />
+          <stop offset="0.6" stopColor="#bfb9ae" stopOpacity="0.24" />
+          <stop offset="1" stopColor="#bfb9ae" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={id.glass} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#c9d6e2" stopOpacity="0.1" />
+          <stop offset="0.15" stopColor="#0a0d12" stopOpacity="0.12" />
+          <stop offset="1" stopColor="#05070b" stopOpacity="0.4" />
         </linearGradient>
         <linearGradient id={id.deck} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#1b2131" />
-          <stop offset="1" stopColor="#262c3a" />
+          <stop offset="0" stopColor="#121419" />
+          <stop offset="1" stopColor="#1e2027" />
         </linearGradient>
-        <linearGradient id={id.gateFace} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#262d3e" />
-          <stop offset="0.5" stopColor="#1c2230" />
-          <stop offset="1" stopColor="#141924" />
+        <linearGradient id={id.haze} gradientUnits="userSpaceOnUse" x1="0" y1={r1(hazeTop)} x2="0" y2={r1(g.yEdge)}>
+          <stop offset="0" stopColor="#06080c" stopOpacity="0" />
+          <stop offset={hz((g.yH - hazeTop) / hazeSpan)} stopColor="#06080c" stopOpacity="0.85" />
+          <stop offset={hz((g.haze - hazeTop) / hazeSpan)} stopColor="#06080c" stopOpacity="0" />
         </linearGradient>
-        <radialGradient id={id.vignette} cx="0.5" cy="0.45" r="0.75">
-          <stop offset="0.6" stopColor="#000" stopOpacity="0" />
-          <stop offset="1" stopColor="#000" stopOpacity="0.55" />
+        <radialGradient id={id.vignette} cx="0.5" cy="0.5" r="0.75">
+          <stop offset="0.55" stopColor="#000" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.6" />
         </radialGradient>
       </defs>
       {g.back}
-      {g.farObjects}
-      {g.trainEls}
+      {g.ground}
+      {g.objects}
+      <rect x={0} y={r1(hazeTop)} width={vbW} height={r1(hazeSpan)} fill={`url(#${id.haze})`} />
       <g className="st-hero-glows">{g.glows}</g>
-      {g.front}
+      {g.deck}
+      {g.gates}
       <rect x={0} y={0} width={vbW} height={HERO_VB_H} fill={`url(#${id.vignette})`} pointerEvents="none" />
     </svg>
   );
 }
-
-const c2 = (v: number) => r1(v);

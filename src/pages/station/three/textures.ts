@@ -29,7 +29,6 @@ export interface TextureKit {
   wood: THREE.Texture; // 木目
   gravel: THREE.Texture; // 線路の砂利
   stripes: THREE.Texture; // 赤とクリームの斜め縞（使い込み）
-  awning: THREE.Texture; // 日よけの縦縞（白黒、色は素材側で掛ける）
   glass: THREE.Texture; // 屋根ガラスの格子
   screen: THREE.Texture; // 案内端末の画面（文字なしの淡いグラデーション）
   window: THREE.Texture; // 暖かい窓明かり
@@ -236,15 +235,6 @@ function stripesTex(): THREE.CanvasTexture {
       img.data[i + 3] = 255;
     }
   g.putImageData(img, 0, 0);
-  return tex(c, true, false);
-}
-
-function awningTex(): THREE.CanvasTexture {
-  const [c, g] = makeCanvas(256, 8);
-  for (let i = 0; i < 8; i++) {
-    g.fillStyle = i % 2 ? "#e9dfc8" : "#ffffff";
-    g.fillRect(i * 32, 0, 32, 8);
-  }
   return tex(c, true, false);
 }
 
@@ -488,7 +478,6 @@ export function createTextureKit(): TextureKit {
     wood: woodTex(),
     gravel: gravelTex(),
     stripes: stripesTex(),
-    awning: awningTex(),
     glass: glassTex(),
     screen: screenTex(),
     window: windowTex(),

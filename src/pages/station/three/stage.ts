@@ -144,6 +144,14 @@ export function createStationStage(
   // 最初の1画面の場面は、前側を描いた後の手の空いた時に、まだ映っていない物（振り向いた先の店など）の描き方も先に用意しておく。
   // 用意していないと、初めて振り向いた瞬間に準備が重なって画面が止まる（パソコンの幅で 0.5 秒止まったのを測った）
   let warmed = new WeakSet<THREE.Object3D>();
+  // 下ごしらえの予約（止める時・文脈を失った時に取り消す）
+  const warmJobs: { id: number; idle: boolean }[] = [];
+  const cancelWarm = () => {
+    for (const j of warmJobs.splice(0)) {
+      if (j.idle && "cancelIdleCallback" in window) cancelIdleCallback(j.id);
+      else window.clearTimeout(j.id);
+    }
+  };
   let lostTimer = 0;
   const maxRatio = () => (quality === "low" ? 1 : Math.min(window.devicePixelRatio || 1, 1.75));
 
@@ -428,21 +436,34 @@ export function createStationStage(
         const go = () => {
           if (disposed || lost) return;
           for (const [sc, cam] of jobs) {
-            renderer.compileAsync(sc, cam).catch(() => {});
-            // 模様（テクスチャ）も先に描く部品へ送っておく
+            // compileAsync は中で同期の準備も走るので、投げられた時も残りを続けられるよう包む
+            try {
+              renderer.compileAsync(sc, cam).catch(() => {});
+            } catch {
+              /* 準備は初めて描く時にもう一度走るので、ここで失敗しても見た目は変わらない */
+            }
+            // 模様（テクスチャ）も先に描く部品へ送っておく（自作の材質の uniforms の中も見る）
             const seen = new Set<THREE.Texture>();
             sc.traverse((o) => {
               const m = (o as THREE.Mesh).material;
               if (!m) return;
               for (const mat of Array.isArray(m) ? m : [m]) {
-                for (const v of Object.values(mat)) if (v instanceof THREE.Texture && !seen.has(v)) seen.add(v);
+                for (const v of Object.values(mat)) if (v instanceof THREE.Texture) seen.add(v);
+                const u = (mat as THREE.ShaderMaterial).uniforms;
+                if (u) for (const k in u) if (u[k]?.value instanceof THREE.Texture) seen.add(u[k].value);
               }
             });
-            for (const t of seen) renderer.initTexture(t);
+            for (const t of seen) {
+              try {
+                renderer.initTexture(t);
+              } catch {
+                /* 同上 */
+              }
+            }
           }
         };
-        if ("requestIdleCallback" in window) requestIdleCallback(go, { timeout: 2000 });
-        else setTimeout(go, 600);
+        if ("requestIdleCallback" in window) warmJobs.push({ id: requestIdleCallback(go, { timeout: 2000 }), idle: true });
+        else warmJobs.push({ id: globalThis.setTimeout(go, 600) as unknown as number, idle: false });
       }
       if (snapping && e.snap && e.snap.stable >= 2 && pw > 0 && ph > 0) {
         const sn = e.snap;
@@ -468,10 +489,19 @@ export function createStationStage(
     if (document.hidden) {
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
+      // 隠れている間は戻るのを待つ時計を止める（別のアプリにいる間に失って、戻った時に戻る端末があるため）
+      window.clearTimeout(lostTimer);
     } else {
       last = performance.now();
+      if (lost) startLostTimer();
       schedule();
     }
+  }
+  function startLostTimer() {
+    window.clearTimeout(lostTimer);
+    lostTimer = window.setTimeout(() => {
+      if (lost && !disposed) opts.onUnavailable?.();
+    }, 3000);
   }
   document.addEventListener("visibilitychange", onVis);
 
@@ -481,12 +511,11 @@ export function createStationStage(
   function onLost(ev: Event) {
     ev.preventDefault();
     lost = true;
+    cancelWarm();
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     window.clearTimeout(lostTimer);
-    lostTimer = window.setTimeout(() => {
-      if (lost && !disposed) opts.onUnavailable?.();
-    }, 3000);
+    if (!document.hidden) startLostTimer();
   }
   function onRestored() {
     warmed = new WeakSet();
@@ -550,6 +579,7 @@ export function createStationStage(
     dispose(release = false) {
       if (disposed) return;
       disposed = true;
+      cancelWarm();
       if (raf) cancelAnimationFrame(raf);
       window.clearTimeout(lostTimer);
       document.removeEventListener("visibilitychange", onVis);

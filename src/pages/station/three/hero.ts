@@ -203,7 +203,15 @@ function release(shared: Shared) {
 // ---- 札の置き場所（HTML）を書く ----
 const lastPos = new WeakMap<HTMLElement, string>();
 const _v = new THREE.Vector3();
+// 札は横の真ん中を点に合わせるが、画面の端からは EDGE px 離す（端に貼り付いて切れて見えないように）
+export const ANCHOR_EDGE = 12;
+export function clampAnchorX(x: number, half: number, w: number) {
+  if (half * 2 + ANCHOR_EDGE * 2 >= w) return w / 2;
+  return Math.min(Math.max(x, half + ANCHOR_EDGE), w - half - ANCHOR_EDGE);
+}
 function writeAnchors(root: HTMLElement, cam: THREE.Camera, w: number, h: number, points: Map<string, THREE.Vector3>) {
+  // 先に全部の幅を読んでから書く（読む・書くを交互にすると、札の数だけ組み直しが走る）
+  const todo: [HTMLElement, number, number, boolean, string][] = [];
   for (const a of root.querySelectorAll<HTMLElement>("[data-3d-anchor]")) {
     const p = points.get(a.dataset["3dAnchor"] ?? "");
     if (!p) continue;
@@ -211,9 +219,13 @@ function writeAnchors(root: HTMLElement, cam: THREE.Camera, w: number, h: number
     const x = Math.round(((_v.x + 1) / 2) * w * 2) / 2;
     const y = Math.round(((1 - _v.y) / 2) * h * 2) / 2;
     const vis = _v.z < 1 && x >= 0 && x <= w && y >= 0 && y <= h;
-    const key = `${x}|${y}|${vis}`;
+    const half = a.offsetWidth / 2;
+    const key = `${x}|${y}|${vis}|${half}|${w}`;
     if (lastPos.get(a) === key) continue;
     lastPos.set(a, key);
+    todo.push([a, clampAnchorX(x, half, w), y, vis, key]);
+  }
+  for (const [a, x, y, vis] of todo) {
     a.style.left = `${x}px`;
     a.style.top = `${y}px`;
     a.dataset.visible = vis ? "true" : "false";
@@ -358,7 +370,7 @@ export function createHeroFrontType(shared: Shared): ElementType {
             (tr.headHalo.material as THREE.SpriteMaterial).opacity = isNew ? 0.95 : 0.15;
             tr.headHalo.scale.setScalar(isNew ? 1.6 : 0.7);
           }
-          const pulse = isNew && !f.reduced ? 0.85 + 0.15 * Math.sin(time * 1.6) : 1;
+          const pulse = isNew && !f.reduced && !f.lite ? 0.85 + 0.15 * Math.sin(time * 1.6) : 1;
           (tr.glow.material as THREE.SpriteMaterial).opacity = isNew ? 0.5 * pulse : 0;
           tr.lamp.intensity = isNew ? 9 * pulse : 0;
           // 新着の列車だけ、煙突からゆっくり湯気

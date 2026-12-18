@@ -204,6 +204,7 @@ export default function StationPage() {
   const [side, setSide] = useState<"front" | "back">(() => (window.history.state?.stationSide === "back" ? "back" : "front"));
   const [turning, setTurning] = useState<null | { to: "front" | "back"; dir: "left" | "right" }>(null);
   const turningNow = useRef(false);
+  const afterTurn = useRef<(() => void) | null>(null);
   turningNow.current = !!turning;
   useEffect(() => {
     const st = window.history.state;
@@ -261,12 +262,13 @@ export default function StationPage() {
       const hadFocus = document.activeElement instanceof HTMLElement && !!document.activeElement.closest(".st-face");
       window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
       const finish = () => {
-        setSide(target);
-        setTurning(null);
-        requestAnimationFrame(() => {
+        // 振り向いた先の面が画面に出てから（React が書き換えた後で）続きをする。先にやると、まだ隠れている面へは送れない
+        afterTurn.current = () => {
           if (hadFocus) (target === "back" ? backRabbit : frontRabbit).current?.focus({ preventScroll: true });
           opts?.then?.();
-        });
+        };
+        setSide(target);
+        setTurning(null);
       };
       if (reduced) {
         finish();
@@ -280,6 +282,13 @@ export default function StationPage() {
   useEffect(() => () => {
     if (turnTimer.current) clearTimeout(turnTimer.current);
   }, []);
+  useEffect(() => {
+    if (turning || !afterTurn.current) return;
+    const fn = afterTurn.current;
+    afterTurn.current = null;
+    const id = requestAnimationFrame(fn);
+    return () => cancelAnimationFrame(id);
+  }, [side, turning]);
 
   // 画面を横に払うと振り向く（指でもマウスでも）。横に送れる所（名前タブ）・窓・端から始めた払いは数えない
   const swipe = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
@@ -356,7 +365,11 @@ export default function StationPage() {
   }, []);
 
   // 1回の払いで1度だけ振り向く。振り向いたら鍵を掛け、横の動きが300ms途切れたら外す（指を離した後の惰性で何度も振り向かない）
-  const wheelAcc = useRef({ v: 0, t: 0, locked: false });
+  const wheelAcc = useRef({ v: 0, t: 0, locked: false, endAt: -1e9 });
+  // 振り向きが終わった時刻。詰まって溜まった惰性が1つにまとめられて届いても、終わってすぐは新しい払いと数えない
+  useEffect(() => {
+    if (!turning) wheelAcc.current.endAt = performance.now();
+  }, [turning]);
   useEffect(() => {
     const onWheel = (e: WheelEvent) => {
       if (overlayOpen.current || (e.target as HTMLElement | null)?.closest?.("[data-noswipe]")) return;
@@ -375,7 +388,7 @@ export default function StationPage() {
         a.v = 0;
         return;
       }
-      if (a.locked) return;
+      if (a.locked || t - a.endAt < 300) return;
       a.v += e.deltaX;
       if (Math.abs(a.v) > 160) {
         a.locked = true;
@@ -576,6 +589,17 @@ export default function StationPage() {
             </p>
           </header>
 
+          {/* 押せる物の並び（Tab の順）を、画面の真ん中の行き先表示 → 下の案内端末とうさぎ、にそろえる */}
+          <div className="st-plates">
+            <TrainPlate anchor="train-fc" name={UI.boardFc} isNew={fcArrived} color="var(--st-mint)" onOpen={() => setSheet({ type: "list", line: "fc" })} />
+            <TrainPlate anchor="train-youtube" name={UI.boardYoutube} isNew={ytArrived} color="var(--st-peach)" onOpen={() => setSheet({ type: "list", line: "youtube" })} />
+            {(["tv", "radio", "magazine", "ameblo"] as const).map((k) => (
+              <div key={k} className="st-plate is-cons" data-3d-anchor={`cons-${k}`} role="group" aria-label={`${UI.lines[k]}（${UI.underConstruction}）`}>
+                <span className="st-plate-name" aria-hidden="true">{UI.lines[k]}</span>
+                <span className="st-plate-state" aria-hidden="true">{UI.underConstruction}</span>
+              </div>
+            ))}
+          </div>
           <div className="st-concourse">
             <RabbitLane
               lines={frontLines}
@@ -601,16 +625,6 @@ export default function StationPage() {
               }
             >
             </RabbitLane>
-          </div>
-          <div className="st-plates">
-            <TrainPlate anchor="train-fc" name={UI.boardFc} isNew={fcArrived} color="var(--st-mint)" onOpen={() => setSheet({ type: "list", line: "fc" })} />
-            <TrainPlate anchor="train-youtube" name={UI.boardYoutube} isNew={ytArrived} color="var(--st-peach)" onOpen={() => setSheet({ type: "list", line: "youtube" })} />
-            {(["tv", "radio", "magazine", "ameblo"] as const).map((k) => (
-              <div key={k} className="st-plate is-cons" data-3d-anchor={`cons-${k}`} role="group" aria-label={`${UI.lines[k]}（${UI.underConstruction}）`}>
-                <span className="st-plate-name" aria-hidden="true">{UI.lines[k]}</span>
-                <span className="st-plate-state" aria-hidden="true">{UI.underConstruction}</span>
-              </div>
-            ))}
           </div>
           </div>
 
@@ -816,8 +830,17 @@ export default function StationPage() {
       {sheet?.type === "list" && (
         <Sheet title={sheet.line === "fc" ? UI.boardFc : UI.boardYoutube} labelId="st-sheet-list" onClose={() => setSheet(null)} closerRef={sheetCloser}>
           {tab.kind !== "all" && <p className="st-sheet-sub">{tab.kind === "group" ? `${tab.group} ${UI.groupAll}` : tab.label}</p>}
-          <FullList line={sheet.line} fc={cur.fc} videos={cur.videos} now={now} newSince={newSince} />
-          <Link className="st-board-go is-sheet" to={sheet.line === "fc" ? "/fc-ticket" : "/youtube"}>
+          {(() => {
+            // 電車はいつでも押せるので、読み込み中・失敗・0件の時は発車案内と同じ文を窓にも出す
+            const st = sheet.line === "fc" ? fcStatus : ytStatus;
+            const n = sheet.line === "fc" ? cur.fc.length : cur.videos.length;
+            if (st === "loading") return <p className="st-sheet-msg">{UI.boardLoading}</p>;
+            if (st === "error") return <p className="st-sheet-msg">{UI.boardError}</p>;
+            if (n === 0) return <p className="st-sheet-msg">{emptyText}</p>;
+            return <FullList line={sheet.line} fc={cur.fc} videos={cur.videos} now={now} newSince={newSince} />;
+          })()}
+          {/* 窓を開いた時の履歴の1段を置き換えて移る（戻るで駅の窓の跡に止まらない） */}
+          <Link className="st-board-go is-sheet" replace to={sheet.line === "fc" ? "/fc-ticket" : "/youtube"}>
             {sheet.line === "fc" ? UI.homeFc : UI.homeYoutube} <span aria-hidden="true">→</span>
           </Link>
         </Sheet>

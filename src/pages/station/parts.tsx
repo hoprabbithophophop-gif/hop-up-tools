@@ -135,6 +135,8 @@ export function Board({
   // 読み上げの名前は「FC締切 全部見る（26件）」だけにし、中の行は説明として読ませる
   return (
     <div className="st-board-wrap" id={id}>
+      {/* 読み上げで見出しから見出しへ飛べるように、見えない見出しを置く */}
+      <h2 className="st-visually-hidden">{title}</h2>
       <span className="st-wires" aria-hidden="true" />
       <button
         type="button"
