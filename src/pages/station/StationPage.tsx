@@ -1,14 +1,15 @@
 // トップページ「架空の駅」。
-// 前側（改札の中）: 路線と電車・吊り下げた発車案内・改札の左の案内端末・駅員うさぎ
-// 後ろ側（改札の外）: 店6軒と掲示板・駅員うさぎ
+// 前側（改札の中）: 路線と電車・吊り下げた発車案内・改札の中の壁際の案内端末・駅員うさぎ
+// 後ろ側（振り向いた先）: 手前に改札、その向こうに店6軒と掲示板・駅員うさぎ
 // 軸と決まりは docs/station-top/concept.md、完成の判定は docs/station-top/definition-of-done.md、決めたことは docs/station-top/decisions.md
-import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, Fragment } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ContactModal from "@/components/ContactModal";
 import IconCredit from "@/components/IconCredit";
 import { useBackClose } from "@/hooks/useBackClose";
 import { usePageReady } from "@/lib/pageReady";
-import { HeroBackArt, HeroFrontArt, Kiosk } from "./art";
+import { SHOP_SHOTS } from "./shopShots";
+import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
 import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_FRONT, SHOPS, SITE, UI, type GuideLine } from "./copy";
 import {
   GROUP_ORDER,
@@ -43,6 +44,10 @@ import "./three-slots.css";
 
 const CONTACT_HASH = "#contact";
 const TURN_MS = 640;
+
+function easeInOutCubic(x: number): number {
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
 
 interface Tab {
   key: string;
@@ -204,6 +209,9 @@ export default function StationPage() {
   const [side, setSide] = useState<"front" | "back">(() => (window.history.state?.stationSide === "back" ? "back" : "front"));
   const [turning, setTurning] = useState<null | { to: "front" | "back"; dir: "left" | "right" }>(null);
   const turningNow = useRef(false);
+  // 平面の絵の店の写真は、初めて振り向き始めた時から読む（最初の1画面の読み込みに載せない）
+  const [backSeen, setBackSeen] = useState(side === "back");
+  if (!backSeen && (side === "back" || turning)) setBackSeen(true);
   const afterTurn = useRef<(() => void) | null>(null);
   turningNow.current = !!turning;
   useEffect(() => {
@@ -289,6 +297,46 @@ export default function StationPage() {
     const id = requestAnimationFrame(fn);
     return () => cancelAnimationFrame(id);
   }, [side, turning]);
+
+  // 振り向きの間は、うさぎは1匹だけ。出ていく側のうさぎの所から、着く側のうさぎの所へ、ぴょんと跳ねて移る。
+  // 両側のうさぎ（とその立体）は振り向きの間だけ隠し、この跳ねるうさぎだけを見せる（動きを減らす設定では振り向き自体がその場の切り替え）
+  const hopRef = useRef<HTMLDivElement>(null);
+  const [hopFacing, setHopFacing] = useState<"left" | "right">("right");
+  useLayoutEffect(() => {
+    if (!turning) return;
+    const root = rootRef.current;
+    const el = hopRef.current;
+    const fromBtn = (turning.to === "back" ? frontRabbit : backRabbit).current;
+    const toBtn = (turning.to === "back" ? backRabbit : frontRabbit).current;
+    if (!root || !el || !fromBtn || !toBtn) return;
+    const box = (b: HTMLElement) => {
+      const rr = root.getBoundingClientRect();
+      const r = b.getBoundingClientRect();
+      return { x: r.left - rr.left, b: r.bottom - rr.top, w: r.width };
+    };
+    const a = box(fromBtn);
+    const b0 = box(toBtn);
+    setHopFacing(b0.x + b0.w / 2 < a.x + a.w / 2 ? "left" : "right");
+    const lift = Math.min(96, window.innerHeight * 0.16);
+    const t0 = performance.now();
+    let id = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, Math.max(0, (now - t0) / TURN_MS));
+      // 着く側のうさぎは、その面が出た直後に位置が決まることがあるので、毎コマ測り直す
+      const b = box(toBtn);
+      const e = easeInOutCubic(k);
+      const w = a.w + (b.w - a.w) * e;
+      const x = a.x + (b.x - a.x) * e;
+      const bottom = a.b + (b.b - a.b) * e - Math.sin(Math.PI * k) * lift;
+      el.style.width = `${w}px`;
+      el.style.left = `${x}px`;
+      el.style.top = `${bottom - (w * 110) / 80}px`;
+      if (k < 1) id = requestAnimationFrame(step);
+    };
+    step(t0);
+    id = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(id);
+  }, [turning]);
 
   // 画面を横に払うと振り向く（指でもマウスでも）。横に送れる所（名前タブ）・窓・端から始めた払いは数えない
   const swipe = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
@@ -577,7 +625,7 @@ export default function StationPage() {
       <div className={`st-stage${turning ? " is-turning" : ""}`}>
         {/* ───────── 前側（改札の中） ───────── */}
         <section className={`st-face st-front${faceClass("front")}`} hidden={!showFront} inert={!frontLive || overlayOpenNow ? true : undefined} aria-label="改札の中">
-          {/* 開いた最初の1画面は、まるごと駅の視界（2階の改札の手前から、1階のホームと停まっている電車を見下ろす） */}
+          {/* 開いた最初の1画面は、まるごと駅の視界（2階の改札を通った先の手すりから、1階のホームと停まっている電車を見下ろす） */}
           <div className="st-hero is-front" data-3d="hero-front" data-fc-new={fcArrived ? "true" : "false"} data-youtube-new={ytArrived ? "true" : "false"} data-fc-color={FC_PAINT} data-youtube-color={YT_PAINT}>
           {no3d && <HeroFrontArt fcNew={fcArrived} ytNew={ytArrived} fcColor={FC_PAINT} ytColor={YT_PAINT} />}
           <header className="st-head">
@@ -600,7 +648,7 @@ export default function StationPage() {
               </div>
             ))}
           </div>
-          <div className="st-concourse">
+          <div className="st-concourse" data-3d-off={turning ? "" : undefined}>
             <RabbitLane
               lines={frontLines}
               onGo={onGuide}
@@ -704,8 +752,8 @@ export default function StationPage() {
         <section className={`st-face st-back${faceClass("back")}`} hidden={!showBack} inert={!backLive || overlayOpenNow ? true : undefined} aria-label="改札の外">
           {/* 振り向いた最初の1画面は、店が横一列に並ぶ駅の視界 */}
           <div className="st-hero is-back" data-3d="hero-back" data-shop-colors={SHOPS.map((s) => s.paint).join(",")}>
-            {no3d && <HeroBackArt colors={SHOPS.map((s) => s.paint)} />}
-            <div className="st-concourse is-back">
+            {no3d && <HeroBackArt colors={SHOPS.map((s) => s.paint)} shots={backSeen ? SHOPS.map((s) => SHOP_SHOTS[s.key] ?? "") : null} />}
+            <div className="st-concourse is-back" data-3d-off={turning ? "" : undefined}>
               <RabbitLane lines={backLines} onGo={onGuide} onTurn={() => turn("front")} turnLabel={UI.turnFront} reduced={reduced} active={side === "back" && !turning} rabbitRef={backRabbit} />
             </div>
             <ul className="st-plates is-shops" aria-label={UI.shopsTitle}>
@@ -826,6 +874,12 @@ export default function StationPage() {
           </div>
         </section>
       </div>
+
+      {turning && !reduced && (
+        <div ref={hopRef} className="st-hop" aria-hidden="true" data-3d="rabbit" data-facing={hopFacing} data-walking="false" data-hop="true">
+          {no3d ? <Rabbit facing={hopFacing} walking={false} /> : <span className="st-rabbit-space" />}
+        </div>
+      )}
 
       {sheet?.type === "list" && (
         <Sheet title={sheet.line === "fc" ? UI.boardFc : UI.boardYoutube} labelId="st-sheet-list" onClose={() => setSheet(null)} closerRef={sheetCloser}>

@@ -1,8 +1,9 @@
-// 玄関（最初の1画面）：上のデッキの改札の手前に立ち、手すり越しに下のホームを見下ろす（表）。
-// 振り返ると、デッキの上に店が横1列に並ぶ（裏）。表と裏は同じ1つの世界を、別のカメラで見る。
+// 玄関（最初の1画面）：上のデッキの改札を通った先（改札の中）に立ち、手すり越しに下のホームを見下ろす（表）。
+// 振り返ると、手前に改札、その向こうのデッキの上に店が横1列に並ぶ（裏）。表と裏は同じ1つの世界で、
+// 振り向きの途中は1つのカメラがその場で向き・画角をなめらかに変えて、表の構図から裏の構図へつなぐ。
 // 列車の行き先札・柵の札・店の名札は HTML で、ここでは置き場所（data-3d-anchor）の座標だけ書く
 import * as THREE from "three";
-import { avoidPlateOverlaps, bubbleFloor } from "../plateLayout";
+import { aspectK, avoidPlateOverlaps, bubbleBox, bubbleCeil, plateBand, frontFracsFor, frontView, shopFeetFrac, shopPlateStack, type FrontFracs } from "../plateLayout";
 import { createBackdrop, HERO, type Backdrop } from "./backdrop";
 import { Bag, KEY_COLOR, makeHalo, setColorSafe, type ElementInstance, type ElementType, type FrameInfo, type Shared } from "./common";
 import { GATES_DEPTH, GATES_TOTAL_W, type GatesType } from "./gates";
@@ -11,16 +12,11 @@ import type { BarrierType } from "./barrier";
 import { SHOP_H, SHOP_W, type ShopType } from "./shop";
 
 const DECK_Y = HERO.DECK_Y;
-const GATE_FRONT_Z = 1.95; // 改札の手前の面（手すりは z=0）
 const TRAIN_SCALE = HERO.TRAIN_SCALE;
-const TRAIN_NOSE_Z = -10.5; // 列車の先頭（デッキの縁に隠れない所）
-const SHOP_ROW_Z = HERO.SHOP_Z - 6; // 店の並び（2階建ての前のデッキの上）
+const TRAIN_NOSE_Z = -10.5; // 列車の先頭（デッキの縁に隠れない所。plateLayout の VIEW.NOSE_Z と同じ）
 const SHOP_GAP = 0.12; // 店と店の間（店の幅に対して）
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
-// 縦長 375×700（0.54）から横長 1280×800（1.6）までを 0〜1 に
-const aspectK = (aspect: number) => clamp01((aspect - 0.55) / (1.6 - 0.55));
 
 interface Puff {
   s: THREE.Sprite;
@@ -49,10 +45,17 @@ interface HeroWorld {
   gates: THREE.Group;
   gateLights: THREE.Sprite[];
   trains: HeroTrain[];
-  barriers: { key: string; animate(t: number): void; anchor: THREE.Vector3; place(k: number): void }[];
+  barriers: { key: string; x: number; z0: number; zWide: number; animate(t: number): void; anchor: THREE.Vector3; place(z: number): void }[];
   shops: { root: THREE.Object3D; applyColor(c: string): void; animate(t: number): void; anchor: THREE.Vector3 }[];
+  shopLight: THREE.PointLight;
   bag: Bag;
   lastT: number;
+  // 表と裏の構図を決めるために測った、最後の画面の置き方（隠れている側は、前に測った値を使う）
+  lay: { front: { top: number; bottom: number } | null; backBubble: number; backStack: number };
+  // 表と裏の構図のカメラ（振り向きの途中は、この2つの間をつなぐ）
+  camF: THREE.PerspectiveCamera;
+  camB: THREE.PerspectiveCamera;
+  poseKey: string;
 }
 
 const worlds = new WeakMap<Shared, { w: HeroWorld; refs: number }>();
@@ -68,9 +71,11 @@ function buildWorld(shared: Shared): HeroWorld {
   const backdrop = createBackdrop(kit, shared.env, { hero: true });
   const scene = backdrop.scene;
 
-  // ---- 改札（手前） ----
+  // ---- 改札（裏の手前。表のカメラの後ろにある） ----
   const gm = get<GatesType>("gates").buildModel(bag);
   scene.add(gm.group);
+  // 表示灯のある面をこちら（店の並びを見る側）へ向ける
+  gm.group.rotation.y = Math.PI;
   const gateLight = new THREE.PointLight(KEY_COLOR, 6, 9, 1.6);
   gm.group.add(gateLight);
   gateLight.position.set(-0.8, 2.6, 2.2);
@@ -150,12 +155,11 @@ function buildWorld(shared: Shared): HeroWorld {
     b.group.position.set(d.x, 0.06, d.z);
     scene.add(b.group);
     const anchor = new THREE.Vector3(d.x, 0.06 + 1.0 * BS + 0.35, d.z);
-    const place = (k: number) => {
-      const z = lerp(d.z, d.zWide, k);
+    const place = (z: number) => {
       b.group.position.z = z;
       anchor.z = z;
     };
-    return { key: d.key, animate: b.animate, anchor, place };
+    return { key: d.key, x: d.x, z0: d.z, zWide: d.zWide, animate: b.animate, anchor, place };
   });
 
   // ---- 店（裏。デッキの上に横1列） ----
@@ -170,10 +174,25 @@ function buildWorld(shared: Shared): HeroWorld {
   });
   // 店の正面を照らす灯（店の模型は自分の灯を持たない）
   const shopLight = new THREE.PointLight(KEY_COLOR, 14, 14, 1.4);
-  shopLight.position.set(0, DECK_Y + 4.5, SHOP_ROW_Z - 4);
+  shopLight.position.set(0, DECK_Y + 4.5, 16);
   scene.add(shopLight);
 
-  return { scene, backdrop, gates: gm.group, gateLights: gm.lights, trains, barriers, shops, bag, lastT: -1 };
+  return {
+    scene,
+    backdrop,
+    gates: gm.group,
+    gateLights: gm.lights,
+    trains,
+    barriers,
+    shops,
+    shopLight,
+    bag,
+    lastT: -1,
+    lay: { front: null, backBubble: NaN, backStack: 60 },
+    camF: new THREE.PerspectiveCamera(60, 0.5, 0.1, 400),
+    camB: new THREE.PerspectiveCamera(60, 0.5, 0.1, 400),
+    poseKey: "",
+  };
 }
 
 // 表と裏が同じコマに両方見えても（振り向きの途中）、世界の時計は1回だけ進める
@@ -224,8 +243,8 @@ function writeAnchors(root: HTMLElement, cam: THREE.Camera, w: number, h: number
     const pw = a.offsetWidth;
     all.push({ a, x: clampAnchorX(x, pw / 2, w), y, vis, w: pw, h: a.offsetHeight, key });
   }
-  // 低い画面で札どうし・吹き出しのしっぽと重なる時は、少しずらして避ける
-  const moved = avoidPlateOverlaps(all, bubbleFloor(root));
+  // 低い画面で札どうしが重なる時・札が吹き出しにかかる時は、少しずらして避ける
+  const moved = avoidPlateOverlaps(all, plateBand(root));
   for (const e of all) {
     const y = moved.get(e.key) ?? e.y;
     const k = `${e.x}|${y}|${e.vis}`;
@@ -246,75 +265,70 @@ function clearAnchors(root: HTMLElement) {
 }
 
 // ---- カメラ ----
-const _ray = new THREE.Raycaster();
-const _deck = new THREE.Plane(new THREE.Vector3(0, 1, 0), -DECK_Y);
-const _hit = new THREE.Vector3();
-const _ndc = new THREE.Vector2();
+const _pm = new THREE.Matrix4();
 
-/** 表：改札の後ろから少し高く、下のホームを見下ろす。改札の手前の足元が画面の下 94% に来るように置く */
-function fitFront(cam: THREE.PerspectiveCamera, aspect: number, w: HeroWorld) {
-  const gates = w.gates;
-  const k = aspectK(aspect);
-  for (const b of w.barriers) b.place(k);
-  const V = lerp(78, 56, k);
-  const h = lerp(4.2, 5.0, k); // デッキからの目の高さ
-  const p = THREE.MathUtils.degToRad(lerp(27, 31, k)); // 見下ろす角度
-  const t = Math.tan(THREE.MathUtils.degToRad(V / 2));
-  const base = p + Math.atan((0.94 - 0.5) * 2 * t);
-  const g = h / Math.tan(base);
-  cam.fov = V;
+/** 表：改札の中、手すりの手前から下のホームを見下ろす。電車の先頭の足元が吹き出しのすぐ上に来る位置まで前へ出る */
+function fitFront(cam: THREE.PerspectiveCamera, aspect: number, w: HeroWorld, lh: number) {
+  const fr: FrontFracs = frontFracsFor(w.lay.front, lh);
+  const v = frontView(aspect, fr);
+  cam.fov = v.fov;
   cam.aspect = aspect;
   cam.near = 0.1;
   cam.far = 400;
   cam.updateProjectionMatrix();
-  cam.position.set(0, DECK_Y + h, GATE_FRONT_Z + g);
-  cam.rotation.set(-p, 0, 0, "YXZ");
+  cam.position.set(0, DECK_Y + v.h, v.z);
+  cam.rotation.set(THREE.MathUtils.degToRad(-v.pitch), 0, 0, "YXZ");
   cam.updateMatrixWorld();
-  // 改札は画面の右寄り（左の 28% は案内端末のボタン）。手前の足元を下 94% に置き、
-  // 横幅（縦長の画面）か高さ（横長の画面）が決めた割合に収まる大きさにする
-  const cx = lerp(0.635, 0.6, k);
-  const wantW = lerp(0.64, 0.4, k);
-  const wantH = 0.2;
-  let sc = 1;
-  for (let i = 0; i < 3; i++) {
-    _ndc.set(2 * cx - 1, -(2 * 0.94 - 1));
-    _ray.setFromCamera(_ndc, cam);
-    if (!_ray.ray.intersectPlane(_deck, _hit)) return;
-    gates.scale.setScalar(sc);
-    gates.position.set(_hit.x, DECK_Y, _hit.z - (GATES_DEPTH * sc) / 2);
-    gates.updateMatrixWorld(true);
-    // 箱の8隅を画面へ写して、今の大きさを測る
-    let x0 = 1;
-    let x1 = 0;
-    let y0 = 1;
-    for (const bx of [-0.5, 0.5])
-      for (const by of [0, 1.15])
-        for (const bz of [-0.5, 0.5]) {
-          _v.set(bx * GATES_TOTAL_W, by, bz * GATES_DEPTH).applyMatrix4(gates.matrixWorld).project(cam);
-          x0 = Math.min(x0, (_v.x + 1) / 2);
-          x1 = Math.max(x1, (_v.x + 1) / 2);
-          y0 = Math.min(y0, (1 - _v.y) / 2);
-        }
-    const f = Math.min(wantW / (x1 - x0), wantH / (0.94 - y0));
-    if (Math.abs(f - 1) < 0.01) break;
-    sc *= f;
-  }
+  placeBarriers(cam, w, lh * aspect, lh, v.k);
+  return v;
 }
 
-/** 裏：店の並びが画面の幅の 92% に収まり、店の足元が上から 68% に来るように、水平のまま枠を合わせる */
-function fitBack(cam: THREE.PerspectiveCamera, aspect: number, w: HeroWorld) {
+/** 工事中の柵（外側の4本）。横長の画面では手前へ寄せる。細い画面・高い画面では、柵が画面の端で切れず、
+ *  札（本番の札の大きさの見込み）が電車の札・隣の柵の札に重ならない深さまで奥へずらす（平面の絵の HeroFront.tsx と同じ決まり） */
+const _p = new THREE.Vector3();
+function placeBarriers(cam: THREE.PerspectiveCamera, w: HeroWorld, lw: number, lh: number, k: number) {
+  const wide = lw >= 700;
+  const px = (p: THREE.Vector3) => {
+    _p.copy(p).project(cam);
+    return [((_p.x + 1) / 2) * lw, ((1 - _p.y) / 2) * lh] as const;
+  };
+  type Box = [number, number, number, number];
+  const plateBox = (p: THREE.Vector3, train: boolean): Box => {
+    const [x, y] = px(p);
+    const hw = train ? (wide ? 64 : 43) : 31;
+    const h = train ? 48 : 39;
+    return [x - hw, y - h, x + hw, y];
+  };
+  const hits = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  const trainBoxes = w.trains.map((t) => plateBox(t.anchor, true));
+  const fit = (b: HeroWorld["barriers"][number], avoid: Box[]) => {
+    let z = lerp(b.z0, b.zWide, k);
+    for (let i = 0; i < 80; i++) {
+      b.place(z);
+      const [cx] = px(_p.set(b.x, 1, z));
+      const [ex] = px(_p.set(b.x + Math.sign(b.x) * 1.5, 1, z));
+      const inView = Math.abs(cx - lw / 2) <= 0.36 * lw && Math.abs(ex - lw / 2) <= 0.48 * lw;
+      if (inView && !avoid.some((a) => hits(plateBox(b.anchor, false), a))) break;
+      z -= 0.5;
+    }
+    return plateBox(b.anchor, false);
+  };
+  const byKey = new Map(w.barriers.map((b) => [b.key, b]));
+  const inner = ["cons-radio", "cons-magazine"].map((key) => fit(byKey.get(key)!, trainBoxes));
+  for (const key of ["cons-tv", "cons-ameblo"]) fit(byKey.get(key)!, [...trainBoxes, ...inner]);
+}
+
+/** 裏：表と同じ場所・同じ目の高さで振り向き、水平のまま枠を合わせる。
+ *  店の並びが画面の幅の 92% に収まり、店の足元が「名札の束が吹き出しの上に収まる高さ」に来る。改札は店の手前、画面の下の端に立つ */
+function fitBack(cam: THREE.PerspectiveCamera, aspect: number, w: HeroWorld, lh: number, zc: number, hB: number) {
   const k = aspectK(aspect);
+  const feet = shopFeetFrac(lh, w.lay.backBubble, w.lay.backStack);
   const D = lerp(14, 17, k); // 店の並びまでの距離
-  const zc = SHOP_ROW_Z - D;
   const S = lerp(1.4, 0.95, k); // 縦の見込み（tan の幅）
-  const Fh = D * S;
-  const Fw = Fh * aspect;
-  const rowW = Fw * 0.92;
-  const sw = rowW / (6 + 5 * SHOP_GAP);
-  const sh = sw * lerp(2.5, 1.05, k); // 縦長の画面では細長い店先にする
-  const yc = DECK_Y + 1.8;
-  const top = DECK_Y + 0.68 * Fh;
-  const bot = DECK_Y - 0.32 * Fh;
+  const Sw = S * aspect; // 横の見込み
+  const T = feet * S - hB / D; // 上の端の tan（店の足元が feet に来る）
+  const B = T - S;
+  const yc = DECK_Y + hB;
   cam.aspect = aspect;
   cam.position.set(0, yc, zc);
   cam.rotation.set(0, Math.PI, 0, "YXZ");
@@ -322,17 +336,72 @@ function fitBack(cam: THREE.PerspectiveCamera, aspect: number, w: HeroWorld) {
   const n = 0.1;
   cam.near = n;
   cam.far = 400;
-  cam.projectionMatrix.makePerspective((-Fw / 2 / D) * n, (Fw / 2 / D) * n, ((top - yc) / D) * n, ((bot - yc) / D) * n, n, cam.far);
+  cam.projectionMatrix.makePerspective((-Sw / 2) * n, (Sw / 2) * n, T * n, B * n, n, cam.far);
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   // 店を並べる（画面の左＝world の +x）
+  const shopZ = zc + D;
+  const rowW = Sw * D * 0.92;
+  const sw = rowW / (6 + 5 * SHOP_GAP);
+  const sh = sw * lerp(2.5, 1.05, k); // 縦長の画面では細長い店先にする
   const sx = sw / SHOP_W;
   const sy = sh / SHOP_H;
   w.shops.forEach((s, i) => {
     const x = rowW / 2 - sw / 2 - i * sw * (1 + SHOP_GAP);
-    s.root.position.set(x, DECK_Y, SHOP_ROW_Z);
+    s.root.position.set(x, DECK_Y, shopZ);
     s.root.scale.set(sx, sy, sx);
-    s.anchor.set(x, DECK_Y, SHOP_ROW_Z - 0.12 * sx);
+    s.anchor.set(x, DECK_Y, shopZ - 0.12 * sx);
   });
+  w.shopLight.position.set(0, DECK_Y + 4.5, shopZ - 4);
+  // 改札：手前の足元を画面の下 gateBase に置き、横幅が決めた割合に収まる大きさにする
+  const gateBase = lerp(0.985, 0.97, k);
+  const dg = Math.max(2.6, hB / Math.max(0.05, gateBase * S - T));
+  const sc = (lerp(0.66, 0.34, k) * Sw * dg) / GATES_TOTAL_W;
+  w.gates.scale.setScalar(sc);
+  w.gates.position.set(0, DECK_Y, zc + dg + (GATES_DEPTH * sc) / 2);
+  w.gates.updateMatrixWorld(true);
+}
+
+/** 表と裏の構図を、今の画面の大きさで決める（どちらの面が呼んでも同じ結果。同じコマで2回は計算しない） */
+function computePoses(w: HeroWorld, lw: number, lh: number) {
+  const key = `${lw}x${lh}|${w.lay.front?.top}|${w.lay.front?.bottom}|${w.lay.backBubble}|${w.lay.backStack}`;
+  if (key === w.poseKey) return;
+  w.poseKey = key;
+  const aspect = lw / lh;
+  const v = fitFront(w.camF, aspect, w, lh);
+  fitBack(w.camB, aspect, w, lh, v.z, v.h);
+}
+
+/** 振り向きの途中：表のカメラから裏のカメラへ、位置・向き・画角をつなぐ（回る向きは yaw の符号のまま） */
+function blendCamera(out: THREE.PerspectiveCamera, a: THREE.PerspectiveCamera, b: THREE.PerspectiveCamera, yaw: number) {
+  const yN = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+  const u = Math.abs(yN) / Math.PI;
+  out.position.lerpVectors(a.position, b.position, u);
+  out.rotation.set(a.rotation.x * (1 - u) + b.rotation.x * u, yN, 0, "YXZ");
+  out.updateMatrixWorld();
+  const pa = a.projectionMatrix.elements;
+  const pb = b.projectionMatrix.elements;
+  const po = _pm.elements;
+  for (let i = 0; i < 16; i++) po[i] = pa[i] + (pb[i] - pa[i]) * u;
+  out.projectionMatrix.copy(_pm);
+  out.projectionMatrixInverse.copy(_pm).invert();
+}
+
+/** この面のカメラ：振り向きの途中は2つの間、そうでなければ自分の側の構図 */
+function applyCamera(out: THREE.PerspectiveCamera, w: HeroWorld, side: "front" | "back", f: FrameInfo) {
+  if (f.turn) {
+    blendCamera(out, w.camF, w.camB, f.turn.yaw);
+    return;
+  }
+  const src = side === "front" ? w.camF : w.camB;
+  out.position.copy(src.position);
+  out.rotation.copy(src.rotation);
+  out.fov = src.fov;
+  out.aspect = src.aspect;
+  out.near = src.near;
+  out.far = src.far;
+  out.projectionMatrix.copy(src.projectionMatrix);
+  out.projectionMatrixInverse.copy(src.projectionMatrixInverse);
+  out.updateMatrixWorld();
 }
 
 export function createHeroFrontType(shared: Shared): ElementType {
@@ -347,12 +416,16 @@ export function createHeroFrontType(shared: Shared): ElementType {
       scene: w.scene,
       camera,
       layer: "hero",
+      heroSide: "front",
       update(f: FrameInfo) {
-        // 振り向きの途中は面が傾いて見える。カメラと札は、傾く前の大きさ（レイアウトの大きさ）で合わせる
+        // カメラと札は、レイアウトの大きさで合わせる
         const lw = el.clientWidth || f.w;
         const lh = el.clientHeight || f.h;
-        fitFront(camera, lw / lh, w);
-        stepWorld(w, f, camera.fov);
+        const bb = bubbleBox(el);
+        if (bb) w.lay.front = bb;
+        computePoses(w, lw, lh);
+        applyCamera(camera, w, "front", f);
+        stepWorld(w, f, w.camF.fov);
         if (!f.reduced) time += f.dt;
         // 改札の表示灯とランタンのちらつき
         if (!f.reduced) {
@@ -390,7 +463,8 @@ export function createHeroFrontType(shared: Shared): ElementType {
             (p.s.material as THREE.SpriteMaterial).opacity = 0.7 * Math.sin(Math.PI * Math.min(1, ph * 1.3)) * (1 - ph);
           }
         }
-        writeAnchors(el, camera, lw, lh, points);
+        // 札は、振り向きの途中でも着いた時の位置に置く（文字の層は振り向きの間は薄く消えている）
+        writeAnchors(el, w.camF, lw, lh, points);
       },
       dispose() {
         clearAnchors(el);
@@ -413,10 +487,17 @@ export function createHeroBackType(shared: Shared): ElementType {
       scene: w.scene,
       camera,
       layer: "hero",
+      heroSide: "back",
       update(f: FrameInfo) {
         const lw = el.clientWidth || f.w;
         const lh = el.clientHeight || f.h;
-        fitBack(camera, lw / lh, w);
+        const bt = bubbleCeil(el);
+        if (Number.isFinite(bt)) {
+          w.lay.backBubble = bt;
+          w.lay.backStack = shopPlateStack(el);
+        }
+        computePoses(w, lw, lh);
+        applyCamera(camera, w, "back", f);
         stepWorld(w, f, 60);
         const c = el.dataset.shopColors ?? "";
         if (c !== colors) {
@@ -428,7 +509,7 @@ export function createHeroBackType(shared: Shared): ElementType {
           time += f.dt;
           for (const s of w.shops) s.animate(time);
         }
-        writeAnchors(el, camera, lw, lh, points);
+        writeAnchors(el, w.camB, lw, lh, points);
       },
       dispose() {
         clearAnchors(el);

@@ -1,8 +1,8 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type RefObject } from "react";
 import "./hero.css";
-import { avoidPlateOverlaps, bubbleFloor } from "../plateLayout";
+import { avoidPlateOverlaps, bubbleBox, plateBand, frontFracsFor, frontView, type FrontFracs } from "../plateLayout";
 
-/* 立体が使えない時の、開いた画面いっぱいの平面の絵（前側: 改札の前の上の階から、手すり越しに下のホームを見下ろす）。
+/* 立体が使えない時の、開いた画面いっぱいの平面の絵（前側: 改札を通った先の上の階から、手すり越しに下のホームを見下ろす）。
    立体の舞台と同じ寸法・同じカメラ（高さ・見下ろす角度・画角）で、平面の図形を透視図に描く。
    絵の横幅は親の縦横比に合わせて作り直す（高さは 800 で固定） */
 
@@ -35,6 +35,29 @@ export function useHeroSize(ref: RefObject<SVGSVGElement | null>) {
   return size;
 }
 
+/** 吹き出しの位置から、電車の先頭と床の縁を置く高さ（絵の高さに対する割合）を測る。絵は高さで合わせて切り取るので、画面の割合がそのまま使える */
+function useFrontFracs(ref: RefObject<SVGSVGElement | null>, size: { w: number; h: number }) {
+  const [f, setF] = useState<FrontFracs>({ nose: 0.68, edge: 0.81 });
+  useLayoutEffect(() => {
+    const parent = ref.current?.parentElement;
+    if (!parent) return;
+    const read = () => {
+      const bb = bubbleBox(parent);
+      if (!bb) return;
+      const v = frontFracsFor(bb, size.h);
+      const r = (x: number) => Math.round(x * 400) / 400;
+      const n = { nose: r(v.nose), edge: r(v.edge) };
+      setF((o) => (o.nose === n.nose && o.edge === n.edge ? o : n));
+    };
+    read();
+    const b = parent.querySelector(".st-bubble-wrap");
+    const ro = new ResizeObserver(read);
+    if (b) ro.observe(b);
+    return () => ro.disconnect();
+  }, [ref, size]);
+  return f;
+}
+
 /** 絵の横幅（高さ 800 に対して）。極端に細い・広い画面は切り取りに任せる */
 export const heroVbWidth = (w: number, h: number) => Math.round(HERO_VB_H * clamp(w / h, 0.42, 2.4));
 
@@ -61,8 +84,8 @@ export function useHeroAnchors(ref: RefObject<SVGSVGElement | null>, size: { w: 
         const cx = half * 2 + edge * 2 >= size.w ? size.w / 2 : Math.min(Math.max(x, half + edge), size.w - half - edge);
         all.push({ el, key, x: Math.round(cx), y: Math.round(y), w: pw, h: el.offsetHeight, vis: x >= 0 && x <= size.w && y >= 0 && y <= size.h });
       }
-      // 低い画面で札どうし・吹き出しのしっぽと重なる時は、少しずらして避ける（立体の舞台と同じ決まり）
-      const moved = avoidPlateOverlaps(all, bubbleFloor(parent));
+      // 低い画面で札どうしが重なる時・札が吹き出しにかかる時は、少しずらして避ける（立体の舞台と同じ決まり）
+      const moved = avoidPlateOverlaps(all, plateBand(parent));
       for (const e of all) {
         e.el.style.left = `${e.x}px`;
         e.el.style.top = `${Math.round(moved.get(e.key) ?? e.y)}px`;
@@ -81,7 +104,6 @@ export function useHeroAnchors(ref: RefObject<SVGSVGElement | null>, size: { w: 
 
 type V3 = [number, number, number];
 const DECK_Y = 9;
-const GATE_FRONT_Z = 1.95;
 const TRACK_X = [-13.4, -10.2, -3.4, 3.4, 10.2, 13.4];
 const PLAT_X = [-17, -6.8, 0, 6.8, 17];
 const PLAT_W = [3, 3, 3.6, 3, 3];
@@ -97,10 +119,6 @@ const ARC_CY = -34;
 const TH0 = Math.asin(HALF_W / ARC_R);
 const SPRING_Y = ARC_CY + ARC_R * Math.cos(TH0);
 const Z_END = -200;
-const CAB_W = 0.24;
-const LANE = 0.82;
-const CAB_D = 1.2;
-const GATES_W = CAB_W * 4 + LANE * 3;
 
 const IRON = "#1b1f28";
 const IRON_D = "#101319";
@@ -142,16 +160,13 @@ function tint(col: string, k: number): string | null {
 
 type Cam = { W: number; k: number; t: number; aspect: number; pos: V3; sp: number; cp: number; F: number };
 
-function camFor(W: number): Cam {
+function camFor(W: number, fr: FrontFracs): Cam {
   const aspect = W / HERO_VB_H;
-  const k = clamp((aspect - 0.55) / (1.6 - 0.55), 0, 1);
-  const V = (lerp(78, 56, k) * Math.PI) / 180;
-  const h = lerp(4.2, 5.0, k); // デッキからの目の高さ
-  const p = (lerp(27, 31, k) * Math.PI) / 180; // 見下ろす角度
+  const v = frontView(aspect, fr);
+  const V = (v.fov * Math.PI) / 180;
+  const p = (v.pitch * Math.PI) / 180;
   const t = Math.tan(V / 2);
-  const base = p + Math.atan((0.94 - 0.5) * 2 * t);
-  const g = h / Math.tan(base);
-  return { W, k, t, aspect, pos: [0, DECK_Y + h, GATE_FRONT_Z + g], sp: Math.sin(p), cp: Math.cos(p), F: HERO_VB_H / 2 / t };
+  return { W, k: v.k, t, aspect, pos: [0, DECK_Y + v.h, v.z], sp: Math.sin(p), cp: Math.cos(p), F: HERO_VB_H / 2 / t };
 }
 const depthOf = (c: Cam, p: V3) => -(p[1] - c.pos[1]) * c.sp - (p[2] - c.pos[2]) * c.cp;
 function prj(c: Cam, p: V3): HeroPoint {
@@ -161,16 +176,6 @@ function prj(c: Cam, p: V3): HeroPoint {
   const up = dy * c.cp - dz * c.sp;
   return [c.W / 2 + ((p[0] - c.pos[0]) * c.F) / d, HERO_VB_H / 2 - (up * c.F) / d];
 }
-/** 画面の割合の点から、上の階の床に当たる所 */
-function deckHit(c: Cam, fx: number, fy: number): V3 | null {
-  const a = (2 * fx - 1) * c.t * c.aspect;
-  const b = (1 - 2 * fy) * c.t;
-  const dir: V3 = [a, b * c.cp - c.sp, -b * c.sp - c.cp];
-  if (dir[1] >= 0) return null;
-  const s = (DECK_Y - c.pos[1]) / dir[1];
-  return add3(c.pos, [dir[0] * s, dir[1] * s, dir[2] * s]);
-}
-
 const ringZ = (x: number, y: number, z: number, r: number, n: number): V3[] =>
   Array.from({ length: n }, (_, i) => [x + Math.cos((2 * Math.PI * i) / n) * r, y + Math.sin((2 * Math.PI * i) / n) * r, z] as V3);
 const ringY = (x: number, y: number, z: number, r: number, n: number, rz = r): V3[] =>
@@ -538,7 +543,7 @@ function buildFront(c: Cam, fcNew: boolean, ytNew: boolean, fcColor: string, ytC
   });
   objects.sort((a, b) => b.d - a.d);
 
-  /* 手前: 上の階の床・手すり・改札 */
+  /* 手前: 上の階の床・手すり（改札はこちらの後ろ。振り向くと見える） */
   const deck = new Draw(c);
   deck.els.push(<rect key="deck" x={0} y={r1(yEdge)} width={W} height={r1(HERO_VB_H - yEdge + 2)} fill={`url(#${id.deck})`} />);
   {
@@ -567,63 +572,7 @@ function buildFront(c: Cam, fcNew: boolean, ytNew: boolean, fcColor: string, ytC
   }
   deck.box(-HALF_W, HALF_W, DECK_Y + 1.09, DECK_Y + 1.15, 0.02, 0.08, "#8a6a34", { top: "#b8924f" });
 
-  // 改札（4台。左の下は案内端末のボタンのために空ける。three/hero.ts と同じ合わせ方）
-  const gates = new Draw(c);
-  {
-    const cxs = lerp(0.635, 0.6, c.k);
-    const wantW = lerp(0.64, 0.4, c.k);
-    let sc = 1;
-    let gx = 0;
-    let gz = 0;
-    for (let it = 0; it < 4; it++) {
-      const hit = deckHit(c, cxs, 0.94);
-      if (!hit) break;
-      gx = hit[0];
-      gz = hit[2] - (CAB_D * sc) / 2;
-      let x0 = 1;
-      let x1 = 0;
-      let y0 = 1;
-      for (const bx of [-0.5, 0.5])
-        for (const by of [0, 1.15])
-          for (const bz of [-0.5, 0.5]) {
-            const p = prj(c, [gx + bx * GATES_W * sc, DECK_Y + by * sc, gz + bz * CAB_D * sc]);
-            x0 = Math.min(x0, p[0] / W);
-            x1 = Math.max(x1, p[0] / W);
-            y0 = Math.min(y0, p[1] / HERO_VB_H);
-          }
-      const f = Math.min(wantW / (x1 - x0), 0.2 / (0.94 - y0));
-      if (Math.abs(f - 1) < 0.01) break;
-      sc *= f;
-    }
-    const zA = gz - (CAB_D / 2) * sc;
-    const zB = gz + (CAB_D / 2) * sc;
-    gates.poly(ringY(gx, DECK_Y + 0.005, gz, (GATES_W / 2 + 0.6) * sc, 18, (CAB_D / 2 + 0.6) * sc), "#000", { opacity: 0.4 });
-    gates.poly(ringY(gx, DECK_Y + 0.006, gz + 1.2 * sc, (GATES_W / 2 + 1.6) * sc, 18, 2.2 * sc), `url(#${id.pool})`, { opacity: 0.9 });
-    const cabs = Array.from({ length: 4 }, (_, i) => gx + (-GATES_W / 2 + i * (CAB_W + LANE)) * sc);
-    const order = cabs.map((x, i) => ({ x, i, d: Math.abs(x + (CAB_W * sc) / 2 - c.pos[0]) })).sort((a, b) => b.d - a.d);
-    for (const { x } of order) {
-      const x1 = x + CAB_W * sc;
-      gates.box(x, x1, DECK_Y, DECK_Y + 0.965 * sc, zA, zB, "#232a3a");
-      gates.box(x - 0.02 * sc, x1 + 0.02 * sc, DECK_Y + 0.965 * sc, DECK_Y + 1.0 * sc, zA - 0.02 * sc, zB + 0.02 * sc, "#5e4a2a", { top: "#9c7d45" });
-      const yT = DECK_Y + 1.001 * sc;
-      gates.poly([[x + 0.03 * sc, yT, gz - 0.1 * sc], [x1 - 0.03 * sc, yT, gz - 0.1 * sc], [x1 - 0.03 * sc, yT, gz + 0.1 * sc], [x + 0.03 * sc, yT, gz + 0.1 * sc]], "#0a0d14");
-      const lamp: V3 = [(x + x1) / 2, DECK_Y + 0.8 * sc, zB + 0.005];
-      gates.glow(lamp, 0.035 * sc, "#ffb060");
-      gates.glow(lamp, 0.5 * sc, `url(#${id.lampGlow})`);
-    }
-    // 通路の扉（短いガラスと真鍮）
-    for (let j = 0; j < 3; j++) {
-      const a = cabs[j] + CAB_W * sc;
-      const b = cabs[j + 1];
-      for (const [f0, f1] of [
-        [a, a + 0.3 * sc],
-        [b - 0.3 * sc, b],
-      ])
-        gates.poly([[f0, DECK_Y + 0.42 * sc, gz], [f1, DECK_Y + 0.42 * sc, gz], [f1, DECK_Y + 0.72 * sc, gz], [f0, DECK_Y + 0.72 * sc, gz]], "#6a5434", { opacity: 0.55, stroke: BRASS, sw: 1 });
-    }
-  }
-
-  return { back: back.els, ground: ground.els, objects: objects.map((o) => o.el), glows: glows.els, deck: deck.els, gates: gates.els, anchors, yH, yEdge, haze: prj(c, [0, 0, -50])[1] };
+  return { back: back.els, ground: ground.els, objects: objects.map((o) => o.el), glows: glows.els, deck: deck.els, anchors, yH, yEdge, haze: prj(c, [0, 0, -50])[1] };
 }
 
 export function HeroFrontArt({ fcNew, ytNew, fcColor, ytColor }: { fcNew: boolean; ytNew: boolean; fcColor: string; ytColor: string }) {
@@ -637,7 +586,9 @@ export function HeroFrontArt({ fcNew, ytNew, fcColor, ytColor }: { fcNew: boolea
     names.forEach((n) => (o[n] = `sthd${uid}-${n}`));
     return o;
   }, [uid]);
-  const cam = useMemo(() => camFor(vbW), [vbW]);
+  // 電車の先頭の足元を吹き出しの上の端のすぐ上、上の階の床の縁を吹き出しの下の端に置く（立体の舞台と同じ置き方）
+  const fracs = useFrontFracs(ref, size);
+  const cam = useMemo(() => camFor(vbW, fracs), [vbW, fracs]);
   // 絵の 1 単位が画面の何 px か（札の大きさの見込みに使う）
   const pxPerVb = Math.round(Math.max(size.w / vbW, size.h / HERO_VB_H) * 100) / 100;
   const g = useMemo(() => buildFront(cam, fcNew, ytNew, fcColor, ytColor, id, pxPerVb), [cam, fcNew, ytNew, fcColor, ytColor, id, pxPerVb]);
@@ -730,7 +681,6 @@ export function HeroFrontArt({ fcNew, ytNew, fcColor, ytColor }: { fcNew: boolea
       <rect x={0} y={r1(hazeTop)} width={vbW} height={r1(hazeSpan)} fill={`url(#${id.haze})`} />
       <g className="st-hero-glows">{g.glows}</g>
       {g.deck}
-      {g.gates}
       <rect x={0} y={0} width={vbW} height={HERO_VB_H} fill={`url(#${id.vignette})`} pointerEvents="none" />
     </svg>
   );

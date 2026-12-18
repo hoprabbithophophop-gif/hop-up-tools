@@ -445,6 +445,30 @@ export function FullList({ line, fc, videos, now, newSince }: { line: LineKey; f
   );
 }
 
+/** グループ名の折り返してよい所に <wbr> を入れる（ひらがな→カタカナの境目と、長いカタカナの「ー」の後）。それ以外の所では折らない */
+function withBreaks(name: string): ReactNode {
+  const cuts = new Set<number>();
+  for (let i = 1; i < name.length; i++) {
+    if (/[\u3041-\u309f]/.test(name[i - 1]) && /[\u30a0-\u30ff]/.test(name[i])) cuts.add(i);
+  }
+  const kana = name.match(/[\u30a0-\u30ff]{8,}/);
+  if (kana && kana.index !== undefined) {
+    const mid = kana.index + kana[0].length / 2;
+    let best = -1;
+    for (let i = kana.index + 1; i < kana.index + kana[0].length - 1; i++) if (name[i - 1] === "ー" && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+    if (best > 0) cuts.add(best);
+  }
+  if (!cuts.size) return name;
+  const out: ReactNode[] = [];
+  let last = 0;
+  for (const c of [...cuts].sort((x, y) => x - y)) {
+    out.push(name.slice(last, c), <wbr key={c} />);
+    last = c;
+  }
+  out.push(name.slice(last));
+  return out;
+}
+
 export function KioskPicker({
   groups,
   membersOf,
@@ -487,7 +511,7 @@ export function KioskPicker({
             <li key={g.name}>
               <button type="button" className="st-pick-btn" onClick={() => choose(g.name)} data-autofocus={g.name === groups[0]?.name ? true : undefined}>
                 <span className="st-dot" style={{ background: g.color }} aria-hidden="true" />
-                {g.name}
+                <span>{withBreaks(g.name)}</span>
               </button>
             </li>
           ))}

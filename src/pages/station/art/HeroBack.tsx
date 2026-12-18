@@ -1,17 +1,71 @@
-import { useId, useMemo, useRef, type JSX } from "react";
-import { HERO_VB_H, heroVbWidth, pts, useHeroAnchors, useHeroSize, type HeroAnchors } from "./HeroFront";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type RefObject } from "react";
+import { HERO_VB_H, heroVbWidth, useHeroAnchors, useHeroSize, type HeroAnchors } from "./HeroFront";
+import { aspectK, bubbleCeil, shopFeetFrac, shopPlateStack } from "../plateLayout";
 import "./hero.css";
 
-/* 立体が使えない時の、振り向いた画面の平面の絵（同じ上の階で振り向くと、店が横一列に6軒並ぶ）。
-   店の看板は暗く落ち着かせ、店の名前は HTML の札が店の下に出る */
+/* 立体が使えない時の、振り向いた画面の平面の絵（同じ上の階で振り向くと、手前に改札、その向こうに店が横一列に6軒並ぶ）。
+   店の看板は暗く落ち着かせ、店の名前は HTML の札が店の下に出る。
+   店の足元の高さは立体の舞台と同じ決まり（名札の束が吹き出しの上に収まる高さ。plateLayout.ts の shopFeetFrac） */
 
-const SHOP_TOP = 0.32 * HERO_VB_H;
-const SHOP_BASE = 0.68 * HERO_VB_H;
-const FLOOR_Y = 0.7 * HERO_VB_H;
+const H = HERO_VB_H;
+
+/** 店の足元の高さ（画面の上から 0〜1）を、吹き出しと名札の大きさから測る */
+function useShopFeet(ref: RefObject<SVGSVGElement | null>, size: { w: number; h: number }) {
+  const [f, setF] = useState(0.6);
+  useLayoutEffect(() => {
+    const parent = ref.current?.parentElement;
+    if (!parent) return;
+    const read = () => {
+      const bt = bubbleCeil(parent);
+      if (!Number.isFinite(bt)) return;
+      const v = Math.round(shopFeetFrac(size.h, bt, shopPlateStack(parent)) * 400) / 400;
+      setF((o) => (o === v ? o : v));
+    };
+    read();
+    const ro = new ResizeObserver(read);
+    const b = parent.querySelector(".st-bubble-wrap");
+    if (b) ro.observe(b);
+    for (const p of parent.querySelectorAll(".st-plate.is-shop")) ro.observe(p);
+    return () => ro.disconnect();
+  }, [ref, size]);
+  return f;
+}
+
+/** 手前の改札（4台を正面から。表示灯のある面がこちら向き）。足元は画面の下の端の近く */
+function gatesFront(W: number, k: number): JSX.Element {
+  const total = W * (0.66 + (0.34 - 0.66) * k);
+  const cabW = total * (0.24 / 3.42);
+  const lane = total * (0.82 / 3.42);
+  const base = H * (0.985 + (0.97 - 0.985) * k);
+  const cabH = Math.min(H * 0.17, cabW * 4);
+  const x0 = W / 2 - total / 2;
+  const els: JSX.Element[] = [];
+  els.push(<ellipse key="gsh" cx={W / 2} cy={base} rx={total * 0.62} ry={H * 0.03} fill="#000" opacity={0.4} />);
+  els.push(<ellipse key="gpool" cx={W / 2} cy={base - H * 0.04} rx={total * 0.5} ry={H * 0.05} fill="#ffc983" opacity={0.07} />);
+  for (let i = 0; i < 4; i++) {
+    const x = x0 + i * (cabW + lane);
+    const top = base - cabH;
+    els.push(
+      <g key={`gc${i}`}>
+        {/* 通路の扉（短いガラスと真鍮） */}
+        {i < 3 &&
+          [x + cabW, x + cabW + lane - lane * 0.36].map((fx, j) => (
+            <rect key={j} x={fx} y={top + cabH * 0.36} width={lane * 0.36} height={cabH * 0.3} fill="#6a5434" opacity={0.55} stroke="#c9a45c" strokeWidth={1} />
+          ))}
+        <rect x={x} y={top + cabH * 0.05} width={cabW} height={cabH * 0.95} fill="#232a3a" stroke="#05080f" strokeWidth={1} />
+        <rect x={x - cabW * 0.08} y={top} width={cabW * 1.16} height={cabH * 0.06} fill="#9c7d45" />
+        <rect x={x + cabW * 0.12} y={top + cabH * 0.86} width={cabW * 0.76} height={cabH * 0.04} fill="#c9a45c" opacity={0.7} />
+        <circle cx={x + cabW / 2} cy={top + cabH * 0.2} r={Math.max(1.6, cabW * 0.12)} fill="#ffb060" />
+        <circle cx={x + cabW / 2} cy={top + cabH * 0.2} r={cabW * 0.6} fill="#ffcf8a" opacity={0.08} />
+      </g>,
+    );
+  }
+  return <g key="gates">{els}</g>;
+}
 
 type Ids = Record<string, string>;
 
-function shopFront(x: number, w: number, paint: string, i: number, id: Ids): JSX.Element {
+function shopFront(x: number, w: number, paint: string, i: number, id: Ids, SHOP_TOP: number, SHOP_BASE: number, shot?: string): JSX.Element {
   const y0 = SHOP_TOP;
   const h = SHOP_BASE - SHOP_TOP;
   const pil = Math.max(4, w * 0.085);
@@ -51,7 +105,9 @@ function shopFront(x: number, w: number, paint: string, i: number, id: Ids): JSX
       {/* 灯った飾り窓 */}
       <path d={winPath} fill={`url(#${id.shopGlass})`} />
       <g clipPath={`url(#${clipId})`}>
-        {shelves.map((sy, k) => (
+        {/* 道具を遊んでいる時の画面（振り向いた後で読む）。夜の店先らしく少し暗く、ガラスの照り返しを重ねる */}
+        {shot && <image href={shot} x={win0} y={winTop} width={ww} height={riserTop - 3 - winTop} preserveAspectRatio="xMidYMid slice" opacity={0.82} />}
+        {!shot && shelves.map((sy, k) => (
           <g key={k}>
             <rect x={win0} y={sy} width={ww} height={2} fill="#3a2a1a" opacity={0.75} />
             {Array.from({ length: Math.max(2, Math.floor(ww / 14)) }, (_, j) => {
@@ -67,7 +123,7 @@ function shopFront(x: number, w: number, paint: string, i: number, id: Ids): JSX
       {/* 窓の桟 */}
       <path d={winPath} fill="none" style={{ stroke: paint }} strokeWidth={2.5} />
       <path d={winPath} fill="none" stroke="#c9a45c" strokeOpacity={0.5} strokeWidth={0.8} />
-      {ww > 40 && <rect x={(win0 + win1) / 2 - 1} y={winTop + arcR * 0.3} width={2} height={riserTop - winTop - arcR * 0.3} style={{ fill: paint }} />}
+      {ww > 40 && !shot && <rect x={(win0 + win1) / 2 - 1} y={winTop + arcR * 0.3} width={2} height={riserTop - winTop - arcR * 0.3} style={{ fill: paint }} />}
       {/* 扉 */}
       {hasDoor && (
         <g>
@@ -84,23 +140,28 @@ function shopFront(x: number, w: number, paint: string, i: number, id: Ids): JSX
   );
 }
 
-function buildBack(W: number, colors: string[], id: Ids) {
-  const H = HERO_VB_H;
+function buildBack(W: number, colors: string[], id: Ids, feet: number, shots: string[] | null) {
+  // 店の足元と上の端・床の始まり
+  // 名札の点（足元の 8 下）が、立体と同じ足元の高さに来るようにする
+  const SHOP_BASE = feet * H - 8;
+  const SHOP_TOP = Math.max(0.1 * H, SHOP_BASE - 0.36 * H);
+  const FLOOR_Y = SHOP_BASE + 0.02 * H;
   const cx = W / 2;
-  const yV = 0.47 * H;
+  const yV = SHOP_BASE - 0.21 * H;
+  const ceilH = SHOP_TOP - 0.08 * H;
   const anchors: HeroAnchors = {};
   const els: JSX.Element[] = [];
 
   /* 天井（ガラスの屋根と鉄骨。奥から手前へ広がる） */
-  els.push(<rect key="ceil" x={0} y={0} width={W} height={0.24 * H} fill={`url(#${id.ceil})`} />);
+  els.push(<rect key="ceil" x={0} y={0} width={W} height={ceilH} fill={`url(#${id.ceil})`} />);
   for (let k = -16; k <= 16; k++) {
     const x = cx + k * (W / 7);
-    els.push(<line key={`cb${k}`} x1={cx + (x - cx) * 0.62} y1={0.24 * H} x2={x} y2={-10} stroke="#1c2436" strokeWidth={1.5} />);
+    els.push(<line key={`cb${k}`} x1={cx + (x - cx) * 0.62} y1={ceilH} x2={x} y2={-10} stroke="#1c2436" strokeWidth={1.5} />);
   }
-  [0.05, 0.12, 0.18, 0.225].forEach((t, k) => els.push(<rect key={`ch${k}`} x={0} y={t * H} width={W} height={2 + (3 - k)} fill="#232b3e" />));
+  [0.21, 0.5, 0.75, 0.94].forEach((t, k) => els.push(<rect key={`ch${k}`} x={0} y={t * ceilH} width={W} height={2 + (3 - k)} fill="#232b3e" />));
 
   /* 壁（店の並ぶアーケード。灯りで温かく照らされている） */
-  const wallTop = 0.24 * H;
+  const wallTop = ceilH;
   els.push(<rect key="wall" x={0} y={wallTop} width={W} height={FLOOR_Y - wallTop} fill={`url(#${id.wall})`} />);
   els.push(<rect key="frieze" x={0} y={wallTop} width={W} height={10} fill="#262c3b" />);
   els.push(<rect key="frieze-l" x={0} y={wallTop + 10} width={W} height={2} fill="#c9a45c" opacity={0.55} />);
@@ -134,7 +195,7 @@ function buildBack(W: number, colors: string[], id: Ids) {
   for (let i = 0; i < 6; i++) {
     const x = bx0 + i * bay + gap;
     const w = bay - gap * 2;
-    els.push(shopFront(x, w, colors[i] ?? "#2a3566", i, id));
+    els.push(shopFront(x, w, colors[i] ?? "#2a3566", i, id, SHOP_TOP, SHOP_BASE, shots?.[i]));
     // 1軒おきに一段下げるのは名札の見た目の側（station.css の .is-low）で行う。立体と同じ基準点にそろえる
     anchors[`shop-${i}`] = [x + w / 2, SHOP_BASE + 8];
   }
@@ -158,10 +219,13 @@ function buildBack(W: number, colors: string[], id: Ids) {
     const y = FLOOR_Y + (H - FLOOR_Y) * Math.pow(k / 7, 1.5);
     els.push(<line key={`fh${k}`} x1={0} y1={y} x2={W} y2={y} stroke="#0b0f17" strokeWidth={1} opacity={0.6} />);
   }
+  // 手前の改札（振り向いた所のすぐ先。表のカメラの後ろにある）
+  els.push(gatesFront(W, aspectK(W / H)));
   return { els, anchors };
 }
 
-export function HeroBackArt({ colors }: { colors: string[] }) {
+/** shots: 店ごとの遊ぶ画面の写真。振り向いた後で渡す（最初の1画面の読み込みに載せない） */
+export function HeroBackArt({ colors, shots = null }: { colors: string[]; shots?: string[] | null }) {
   const ref = useRef<SVGSVGElement>(null);
   const size = useHeroSize(ref);
   const vbW = heroVbWidth(size.w, size.h);
@@ -173,7 +237,9 @@ export function HeroBackArt({ colors }: { colors: string[] }) {
     return o;
   }, [uid]);
   const key = colors.join("|");
-  const g = useMemo(() => buildBack(vbW, key.split("|"), id), [vbW, key, id]);
+  const feet = useShopFeet(ref, size);
+  const shotKey = shots ? shots.join("|") : "";
+  const g = useMemo(() => buildBack(vbW, key.split("|"), id, feet, shotKey ? shotKey.split("|") : null), [vbW, key, id, feet, shotKey]);
   useHeroAnchors(ref, size, vbW, g.anchors);
 
   return (

@@ -15,6 +15,9 @@ export interface Backdrop {
   dispose(): void;
 }
 
+// ホームの上のガラスの上屋を描くか（2026-12-19 から外して試している）
+const PLATFORM_CANOPY = false;
+
 export interface BackdropOptions {
   // 玄関（最初の1画面）用の配置：線路6本・ホーム5本、遠くの列車なし、店の並びは奥へ下げる
   hero?: boolean;
@@ -27,7 +30,7 @@ export const HERO = {
   PLAT_X: [-17, -6.8, 0, 6.8, 17],
   PLAT_W: [3, 3, 3.6, 3, 3],
   TRAIN_SCALE: 1.3, // 列車の模型の倍率（レールの幅もこれに合わせる）
-  SHOP_Z: 44, // 店の並び（2階建て）の正面
+  SHOP_Z: 28, // 店の並び（2階建て）の正面。手前の6軒は、振り向いた所から14〜17m先に並ぶ
   RAIL_TOP: 0.15,
 };
 
@@ -237,7 +240,9 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
   // 両側の壁
   for (const sx of [-1, 1]) addBox(wall, sx * (HALF_W + 0.5), SPRING_Y / 2, (Z_FAR + DECK_Z1) / 2, 1, SPRING_Y, DECK_Z1 - Z_FAR);
 
-  // ---- ガラスの上屋（ホームごと、長く低い。下から灯で照らす） ----
+  // ---- ホームの灯（灯柱・柱ごとの灯・ホームに落ちる光だまり） ----
+  // ホームの上のガラスの上屋は、発車案内が見えにくくなるので外して試す（Hop の言葉 2026-12-19「無くていいかも」。確定ではない）。
+  // 戻す時は PLATFORM_CANOPY を true にする。上屋が無い時は、平面の絵と同じく細い灯柱がホームに立つ
   const CAN_Y = hero ? 4.6 : 4.4;
   const CAN_Z0 = -3;
   const CAN_Z1 = -150;
@@ -251,25 +256,30 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
     PLAT_X.forEach((px, pi) => {
       const CAN_W = platW(pi) + (hero ? 0.8 : 1.2);
       const PLAT_W = platW(pi);
-      for (let z = CAN_Z0 - 2; z > CAN_Z1; z -= 10) cols.push(at(px, (PLAT_H + CAN_Y) / 2, z, 0.18, CAN_Y - PLAT_H, 0.18));
-      for (let z = CAN_Z0; z >= CAN_Z1; z -= 5) {
-        for (const sx of [-1, 1]) {
-          q.setFromAxisAngle(v3.set(0, 0, 1), sx * tilt);
-          arms.push(at(px + sx * (CAN_W / 4), CAN_Y + (CAN_W / 4) * Math.sin(tilt), z, CAN_W / 2, 0.08, 0.08, q.clone()));
+      if (PLATFORM_CANOPY) {
+        for (let z = CAN_Z0 - 2; z > CAN_Z1; z -= 10) cols.push(at(px, (PLAT_H + CAN_Y) / 2, z, 0.18, CAN_Y - PLAT_H, 0.18));
+        for (let z = CAN_Z0; z >= CAN_Z1; z -= 5) {
+          for (const sx of [-1, 1]) {
+            q.setFromAxisAngle(v3.set(0, 0, 1), sx * tilt);
+            arms.push(at(px + sx * (CAN_W / 4), CAN_Y + (CAN_W / 4) * Math.sin(tilt), z, CAN_W / 2, 0.08, 0.08, q.clone()));
+          }
         }
+        for (const sx of [-1, 1]) edges.push(at(px + sx * (CAN_W / 2), CAN_Y + (CAN_W / 2) * Math.sin(tilt), canZ, 0.1, 0.12, canLen));
+        edges.push(at(px, CAN_Y - 0.05, canZ, 0.2, 0.2, canLen)); // 背骨
+        // ガラス2面
+        for (const sx of [-1, 1]) {
+          const g = new THREE.Mesh(box, canopyGlass);
+          g.position.set(px + sx * (CAN_W / 4), CAN_Y + 0.06 + (CAN_W / 4) * Math.sin(tilt), canZ);
+          g.rotation.z = sx * tilt;
+          g.scale.set(CAN_W / 2, 0.02, canLen);
+          scene.add(g);
+        }
+        // 背骨の下の灯の帯（上から見るとガラス越しに暖かい線）
+        addBox(lightStrip, px, CAN_Y - 0.18, canZ, 0.3, 0.05, canLen);
+      } else {
+        // 上屋の代わりの細い灯柱（灯の高さは上屋の下の灯と同じ）
+        for (let z = CAN_Z0 - 2; z > CAN_Z1; z -= 10) cols.push(at(px, (PLAT_H + CAN_Y) / 2, z, 0.12, CAN_Y - PLAT_H, 0.12));
       }
-      for (const sx of [-1, 1]) edges.push(at(px + sx * (CAN_W / 2), CAN_Y + (CAN_W / 2) * Math.sin(tilt), canZ, 0.1, 0.12, canLen));
-      edges.push(at(px, CAN_Y - 0.05, canZ, 0.2, 0.2, canLen)); // 背骨
-      // ガラス2面
-      for (const sx of [-1, 1]) {
-        const g = new THREE.Mesh(box, canopyGlass);
-        g.position.set(px + sx * (CAN_W / 4), CAN_Y + 0.06 + (CAN_W / 4) * Math.sin(tilt), canZ);
-        g.rotation.z = sx * tilt;
-        g.scale.set(CAN_W / 2, 0.02, canLen);
-        scene.add(g);
-      }
-      // 背骨の下の灯の帯（上から見るとガラス越しに暖かい線）
-      addBox(lightStrip, px, CAN_Y - 0.18, canZ, 0.3, 0.05, canLen);
       // ホームに落ちる光だまり
       const pool = new THREE.Mesh(bag.add(new THREE.PlaneGeometry(PLAT_W * 1.05, canLen)), poolMat);
       pool.rotation.x = -Math.PI / 2;
@@ -283,9 +293,9 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
         scene.add(h);
       }
     });
-    inst(box, iron, cols);
-    inst(box, iron, arms);
-    inst(box, iron, edges);
+    if (cols.length) inst(box, iron, cols);
+    if (arms.length) inst(box, iron, arms);
+    if (edges.length) inst(box, iron, edges);
     // 光だまりの繰り返し（10m ごと）
     const pm = kit.pool.clone();
     pm.repeat.set(1, canLen / 10);

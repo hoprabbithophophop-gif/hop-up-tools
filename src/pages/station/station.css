@@ -104,8 +104,6 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 .st-stage.is-turning {
-  perspective: 1200px;
-  perspective-origin: 50% 320px;
   overflow: hidden;
 }
 /* 駅を開いている間はページの地とスクロールバーも夜の色にする（端に白が見えないように） */
@@ -116,22 +114,35 @@ html:has(.station) { color-scheme: dark; background-color: #0b1222; }
 .st-face[hidden] {
   display: none !important;
 }
-.st-face {
-  backface-visibility: hidden;
-  transform-origin: 50% 320px;
-}
+/* 振り向き: 面は動かさず、着く側の面を上に重ねる。景色は立体の1つのカメラがその場で振り向いて見せる（平面の絵は前と後ろを
+   1枚の横長の絵としてつなげて送る）。札・吹き出し・案内端末などの文字の層は、振り向きの間だけ薄く消して、着いた側で出す */
 .st-face.is-in {
   position: absolute;
   inset: 0 0 auto 0;
 }
-.st-face.is-out.to-left { animation: st-out-left 640ms cubic-bezier(0.5, 0, 0.3, 1) forwards; }
-.st-face.is-out.to-right { animation: st-out-right 640ms cubic-bezier(0.5, 0, 0.3, 1) forwards; }
-.st-face.is-in.from-right { animation: st-in-from-right 640ms cubic-bezier(0.5, 0, 0.3, 1) both; }
-.st-face.is-in.from-left { animation: st-in-from-left 640ms cubic-bezier(0.5, 0, 0.3, 1) both; }
-@keyframes st-out-left { to { transform: translateX(-38%) rotateY(58deg); opacity: 0; } }
-@keyframes st-out-right { to { transform: translateX(38%) rotateY(-58deg); opacity: 0; } }
-@keyframes st-in-from-right { from { transform: translateX(38%) rotateY(-58deg); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes st-in-from-left { from { transform: translateX(-38%) rotateY(58deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.st-face.is-out .st-hero > :not(svg), .st-face.is-out .st-below { animation: st-layer-out 160ms ease forwards; }
+.st-face.is-in .st-hero > :not(svg), .st-face.is-in .st-below { animation: st-layer-in 200ms ease 440ms both; }
+@keyframes st-layer-out { to { opacity: 0; } }
+@keyframes st-layer-in { from { opacity: 0; } }
+/* 両側のうさぎは振り向きの間は隠す（跳ねて移るうさぎ1匹だけを見せる） */
+.st-stage.is-turning .st-rabbitbtn { visibility: hidden; }
+/* 平面の絵: 出ていく絵と着く絵を、端と端をつないだ1枚の帯として横に送る（立体の振り向きと同じ速さの変わり方） */
+.st-face.is-out.to-left .st-hero > svg { animation: st-strip-to-left 640ms cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+.st-face.is-out.to-right .st-hero > svg { animation: st-strip-to-right 640ms cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+.st-face.is-in.from-right .st-hero > svg { animation: st-strip-from-right 640ms cubic-bezier(0.65, 0, 0.35, 1) both; }
+.st-face.is-in.from-left .st-hero > svg { animation: st-strip-from-left 640ms cubic-bezier(0.65, 0, 0.35, 1) both; }
+@keyframes st-strip-to-left { to { transform: translateX(-100%); } }
+@keyframes st-strip-to-right { to { transform: translateX(100%); } }
+@keyframes st-strip-from-right { from { transform: translateX(100%); } }
+@keyframes st-strip-from-left { from { transform: translateX(-100%); } }
+/* 振り向きの間だけ出る、跳ねて移るうさぎ（位置と幅は StationPage が毎コマ書く） */
+.st-hop {
+  position: absolute;
+  z-index: 5;
+  width: 60px;
+  pointer-events: none;
+}
+.st-hop > svg, .st-hop > .st-rabbit-space { display: block; width: 100%; }
 
 /* ─── サイトの名前と一言 ─── */
 .st-head {
@@ -946,15 +957,18 @@ a.st-full-row:hover { box-shadow: inset 0 0 0 1px rgba(228, 200, 138, 0.7); }
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* どの行も一番背の高いボタンにそろえる（名前が2行になるボタンだけ大きくならないように） */
+  grid-auto-rows: 1fr;
   gap: 8px;
 }
+.st-pick > li { display: flex; }
 .st-pick-btn {
   width: 100%;
   min-height: 52px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
+  gap: 8px;
+  padding: 8px 10px;
   border-radius: 3px;
   border: 2px solid rgba(201, 164, 92, 0.38);
   background: var(--st-night-3);
@@ -963,6 +977,8 @@ a.st-full-row:hover { box-shadow: inset 0 0 0 1px rgba(228, 200, 138, 0.7); }
   font-weight: 700;
   text-align: left;
   cursor: pointer;
+  /* 名前は決めた区切り（<wbr>）でだけ折る。それでも入らない時だけ、どこでも折る */
+  word-break: keep-all;
   overflow-wrap: anywhere;
 }
 .st-pick-btn:hover { border-color: rgba(228, 200, 138, 0.75); }
@@ -997,7 +1013,8 @@ a.st-full-row:hover { box-shadow: inset 0 0 0 1px rgba(228, 200, 138, 0.7); }
   .st-tagline { font-size: 14px; }
   .st-concourse { margin: 0 24px; }
   .st-concourse.is-back { margin: 24px 24px 0; }
-  .st-kiosk-art { width: 56px; }
+  /* 案内端末のボタンを、うさぎの床より高くしない（吹き出しをうさぎの頭のすぐ上に置くため） */
+  .st-kiosk-art { width: 32px; }
   .st-platforms, .st-shops, .st-bulletin { margin-left: 24px; margin-right: 24px; }
   .st-bubble { font-size: 15px; }
   .st-unofficial.is-front { margin: 0 24px; }
@@ -1018,7 +1035,7 @@ a.st-full-row:hover { box-shadow: inset 0 0 0 1px rgba(228, 200, 138, 0.7); }
 
 /* 動きを減らす設定: 振り向きと電車の入線は動かさずに切り替える（合図そのものは出す） */
 @media (prefers-reduced-motion: reduce) {
-  .st-face.is-in, .st-face.is-out { animation: none !important; }
+  .st-face.is-in, .st-face.is-out, .st-face .st-hero > *, .st-face .st-below { animation: none !important; }
   .st-trainbox, .st-rabbitbtn, .st-bubble-tail, .st-track { transition: none !important; }
   .st-bubble-text, .st-sheet, .st-sheet-back { animation: none !important; }
   .st-shopcard, .st-kioskbtn { transition: none; }
@@ -1046,10 +1063,11 @@ a.st-full-row:hover { box-shadow: inset 0 0 0 1px rgba(228, 200, 138, 0.7); }
   margin: 0 auto;
   box-sizing: border-box;
 }
-/* 吹き出しは上、案内端末とうさぎの床は下。間は電車が見えるよう空けて、押せる物は行き先表示だけにする */
+/* 吹き出しと、案内端末とうさぎの床は下。上は電車が見えるよう空けて、押せる物は行き先表示だけにする。
+   吹き出しは札の層より上に置き、行き先表示の見えない押せる所（下の電車まで伸びる）に吹き出しを取られないようにする */
 .st-hero > .st-concourse {
   position: relative;
-  z-index: 2;
+  z-index: 4;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -1062,7 +1080,8 @@ a.st-full-row:hover { box-shadow: inset 0 0 0 1px rgba(228, 200, 138, 0.7); }
 }
 .st-hero > .st-concourse.is-back { margin-top: 0; padding-top: 14px; }
 .st-hero .st-lane { flex: 1; }
-.st-hero .st-lane-row { margin-top: auto; }
+/* 吹き出しは、うさぎの床のすぐ上に出す（しっぽがうさぎの頭を指す）。札はこれより上に置く（plateLayout.ts） */
+.st-hero .st-bubble-wrap { margin-top: auto; }
 .st-hero .st-bubble-wrap, .st-hero .st-lane-row { pointer-events: auto; }
 .st-hero .st-floor { pointer-events: auto; }
 
@@ -1163,10 +1182,6 @@ button.st-plate, a.st-plate { cursor: pointer; }
 .st-plate.is-shop { margin-top: 6px; }
 @media (max-width: 699px) {
   .st-plate.is-shop.is-low { margin-top: 52px; }
-  /* 低い画面（iPhone SE など）では、後ろ側のうさぎを小さくして、下の段の名札にうさぎの頭がかぶらないようにする */
-  @media (max-height: 640px) {
-    .st-hero.is-back .st-rabbitbtn { width: 46px; }
-  }
   .st-plate.is-shop.is-low::before { height: 52px; }
 }
 .st-plate.is-shop:hover, .st-plate.is-train:hover { border-color: var(--st-brass-l); }

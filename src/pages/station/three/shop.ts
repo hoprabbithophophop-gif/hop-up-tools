@@ -17,6 +17,7 @@ import {
   type FrameInfo,
   type Shared,
 } from "./common";
+import { SHOP_SHOT_BY_PAINT } from "../shopShots";
 
 const W = 1.6;
 const H = 1.5; // 160:150
@@ -24,6 +25,23 @@ const FLOOR = 0.05; // 下5%は床（影を落とす）
 const BASE_DIR = new THREE.Vector3(0, 0.12, 1).normalize();
 // 上からの割合 t を高さ y に
 const Y = (t: number) => H - t * H;
+
+// ショーウィンドウの写真：画像は店ごとに1回だけ取る。取れなければ null（今の看板のまま）
+const shotImages = new Map<string, Promise<HTMLImageElement | null>>();
+function loadShot(url: string): Promise<HTMLImageElement | null> {
+  let p = shotImages.get(url);
+  if (!p) {
+    p = new Promise((resolve) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+    shotImages.set(url, p);
+  }
+  return p;
+}
 
 export const SHOP_W = W;
 export const SHOP_H = H;
@@ -113,12 +131,61 @@ export function createShopType(shared: Shared): ShopType {
     const sh2 = Y(sT) - Y(sB);
     const sy = (Y(sT) + Y(sB)) / 2;
     box(paint, 0, sy, -0.005, sw + 0.05, sh2 + 0.05, 0.04); // 額縁
-    box(sign, 0, sy, 0.012, sw, sh2, 0.02);
+    const signMesh = box(sign, 0, sy, 0.012, sw, sh2, 0.02);
     const bw = 0.01;
     box(M.brass, 0, Y(sT), 0.024, sw, bw, 0.006);
     box(M.brass, 0, Y(sB), 0.024, sw, bw, 0.006);
     for (const sx of [-1, 1]) box(M.brass, sx * (sw / 2), sy, 0.024, bw, sh2, 0.006);
     for (const sx of [-1, 1]) for (const t of [sT, sB]) box(M.brassLight, sx * (sw / 2), Y(t), 0.03, 1.4, 1.4, 1.4, G.knob);
+    // 看板の面の奥に、その道具を遊んでいる時の画面の写真を映す（読み込めた後だけ見える。夜なので暗めに、ガラス越しにほのかに光る）
+    const shotMat = ibag.add(new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveIntensity: 0.5, roughness: 0.3 }));
+    const shotPane = new THREE.Mesh(ibag.add(new THREE.PlaneGeometry(sw - 0.03, sh2 - 0.03)), shotMat);
+    shotPane.position.set(0, sy, 0.0245);
+    shotPane.visible = false;
+    lift.add(shotPane);
+    const glassSheen = new THREE.Mesh(
+      ibag.add(new THREE.PlaneGeometry(sw - 0.03, sh2 - 0.03)),
+      ibag.add(new THREE.MeshBasicMaterial({ color: 0x0a1424, transparent: true, opacity: 0.26, depthWrite: false })),
+    );
+    glassSheen.position.set(0, sy, 0.0255);
+    glassSheen.visible = false;
+    lift.add(glassSheen);
+    const shotGlow = makeHalo(kit, ibag, 0xcfdcff, 1.0, 0.16);
+    shotGlow.position.set(0, sy, 0.08);
+    shotGlow.scale.set(sw * 1.25, sh2 * 1.2, 1);
+    shotGlow.visible = false;
+    lift.add(shotGlow);
+    // 写真は引き伸ばさず、窓の縦横比に収まる大きさで中央に映す（店の縦横比は画面の幅で変わる。余りは暗い看板の面のまま）
+    const SHOT_ASPECT = 280 / 400;
+    const fitShot = () => {
+      const m = lift.matrixWorld.elements;
+      const aspect = ((sw - 0.03) * Math.hypot(m[0], m[1], m[2])) / ((sh2 - 0.03) * Math.hypot(m[4], m[5], m[6]));
+      const kx = Math.min(1, SHOT_ASPECT / aspect);
+      const ky = Math.min(1, aspect / SHOT_ASPECT);
+      shotPane.scale.set(kx, ky, 1);
+      glassSheen.scale.set(kx, ky, 1);
+      shotPane.updateMatrixWorld();
+      glassSheen.updateMatrixWorld();
+    };
+    shotPane.onBeforeRender = fitShot;
+    // 看板の面が初めて画面に描かれる時（＝振り向いて店が見えた時）に、写真を取りに行く。最初の1画面の読み込みには載せない
+    let shotStarted = false;
+    signMesh.onBeforeRender = () => {
+      if (shotStarted) return;
+      const url = SHOP_SHOT_BY_PAINT[colorKey.toLowerCase()];
+      if (!url) return; // 色がまだ決まっていない（次のコマで見る）
+      shotStarted = true;
+      void loadShot(url).then((img) => {
+        if (!img) return;
+        const t = ibag.add(new THREE.Texture(img));
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        t.needsUpdate = true;
+        shotMat.emissiveMap = t;
+        shotMat.needsUpdate = true;
+        shotPane.visible = glassSheen.visible = shotGlow.visible = true;
+      });
+    };
     // 下の窓（暖かい光と棚の品物、桟で3枚）
     const wT = 0.795;
     const wB = 0.925;

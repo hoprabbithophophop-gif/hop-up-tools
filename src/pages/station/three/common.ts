@@ -35,6 +35,8 @@ export interface ElementInstance {
   under?: { scene: THREE.Scene; camera: THREE.Camera } | null;
   // "hero" は画面いっぱいの玄関の場面：ほかの物より先に描き、画面を覆う間は背景を描かない
   layer?: "hero";
+  // 玄関の場面の向き。前と後ろの2枚が同時に置かれている時（振り向きの途中）は、1枚だけを描く
+  heroSide?: "front" | "back";
   // 毎フレーム。属性を読んで動かす
   update(f: FrameInfo): void;
   dispose(): void;
@@ -53,6 +55,8 @@ export interface FrameInfo {
   // 描画域が親の枠に広がっている時の、要素の枠から親の枠までの距離（CSS px。左・右・上・下）
   ext: { l: number; r: number; t: number; b: number } | null;
   lite: boolean; // 軽い段（湯気などを止める）
+  // 振り向きの途中だけ：今の向き（0=前、±π=後ろ。回る向きで符号が変わる）
+  turn?: { yaw: number } | null;
 }
 
 // 種類ごとの工場（共有資源を持つ）

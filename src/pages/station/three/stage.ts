@@ -256,7 +256,8 @@ export function createStationStage(
     let sig = `${width}x${height}|${scrollY}|${yaw}`;
     for (const el of els) {
       const kind = el.dataset["3d"] ?? "";
-      if (el.closest("[hidden]")) continue;
+      // 隠れている面の物・振り向きの間だけ消す物（文字の層の中の案内端末とうさぎ）は描かない
+      if (el.closest("[hidden], [data-3d-off]")) continue;
       const r = el.getBoundingClientRect();
       if (r.width < 1 || r.height < 1) continue;
       const clipEl = el.parentElement?.closest<HTMLElement>("[data-3d-clip]") ?? null;
@@ -279,6 +280,8 @@ export function createStationStage(
       ({ e, r }) =>
         e.inst.layer === "hero" && r.top <= 0.5 && r.bottom >= height - 0.5 && r.left <= rootRect.left + 0.5 && r.right >= rootRect.left + width - 0.5,
     );
+    // 前と後ろの玄関の場面が両方置かれている時（振り向きの途中・その前後の1コマ）は、今向いている側の1枚だけを描く。
+    // 振り向きの途中はどちらの面も同じ1つのカメラ（表と裏の間）で描くので、どちらを描いても同じ絵になる
     // 外れた要素の後片付け
     for (const e of live) if (!e.el.isConnected) dropEntry(e);
 
@@ -295,6 +298,11 @@ export function createStationStage(
         tween = null;
       }
     }
+
+    const heroSides = new Set(_rects.filter(({ e }) => e.inst.heroSide).map(({ e }) => e.inst.heroSide));
+    const drawSide: Side = Math.cos(yaw) < 0 ? "back" : "front";
+    const pickHero = heroSides.size > 1;
+    const turnInfo = tween ? { yaw } : null;
 
     // 動きを減らす設定では、変化があった時だけ描き直す
     const animating = !reduced || tween !== null;
@@ -370,8 +378,10 @@ export function createStationStage(
         e.lastX = r.left;
         continue;
       }
-      // 軽い段の玄関の場面：止まっている間は写した絵を貼るだけ
-      const snapping = quality === "low" && e.inst.layer === "hero";
+      // 描かない側の玄関の場面も、世界の置き方と札の位置のために動かしておく
+      const skipHero = pickHero && !!e.inst.heroSide && e.inst.heroSide !== drawSide;
+      // 軽い段の玄関の場面：止まっている間は写した絵を貼るだけ（振り向きの途中は毎コマ描く）
+      const snapping = quality === "low" && e.inst.layer === "hero" && !tween && !skipHero;
       let px0 = 0;
       let py0 = 0;
       let pw = 0;
@@ -414,8 +424,10 @@ export function createStationStage(
         orbitPitch: THREE.MathUtils.degToRad(-3) * k,
         ext: full ? { l: r.left - full.left, r: full.right - r.right, t: r.top - full.top, b: full.bottom - r.bottom } : null,
         lite: quality === "low",
+        turn: e.inst.layer === "hero" ? turnInfo : null,
       });
       e.lastX = r.left;
+      if (skipHero) continue;
       renderer.setViewport(x, y, vr.width, vr.height);
       renderer.setScissor(sx0, height - sy1, sx1 - sx0, sy1 - sy0);
       renderer.clearDepth();

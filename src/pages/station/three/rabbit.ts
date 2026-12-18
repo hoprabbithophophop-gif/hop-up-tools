@@ -199,6 +199,18 @@ export function createRabbitType(shared: Shared): ElementType {
           walkPhase += f.dt * 9 * walkAmt;
         }
         root.rotation.y = yaw;
+        // 振り向きの間の跳ねるうさぎ：脚を後ろへ縮め、腕を少し前へ（動きを減らす設定では跳ねるうさぎは出ない）
+        if (el.dataset.hop === "true") {
+          legs[0].rotation.x = legs[1].rotation.x = -0.75;
+          arms[0].rotation.x = -0.5;
+          arms[1].rotation.x = -0.35;
+          lantern.rotation.x = 0.35;
+          body.position.y = 0;
+          body.rotation.z = 0;
+          ears[0].rotation.x = ears[1].rotation.x = -0.4;
+          return;
+        }
+        ears[0].rotation.x = ears[1].rotation.x = -0.12;
         const s = Math.sin(walkPhase);
         // 歩き：脚と腕を交互に、体を上下
         legs[0].rotation.x = s * 0.55 * walkAmt;
