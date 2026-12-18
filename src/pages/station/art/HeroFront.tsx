@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type RefObject } from "react";
 import "./hero.css";
+import { avoidPlateOverlaps, bubbleFloor } from "../plateLayout";
 
 /* 立体が使えない時の、開いた画面いっぱいの平面の絵（前側: 改札の前の上の階から、手すり越しに下のホームを見下ろす）。
    立体の舞台と同じ寸法・同じカメラ（高さ・見下ろす角度・画角）で、平面の図形を透視図に描く。
@@ -47,17 +48,25 @@ export function useHeroAnchors(ref: RefObject<SVGSVGElement | null>, size: { w: 
       const ox = (size.w - vbW * scale) / 2;
       const oy = (size.h - HERO_VB_H * scale) / 2;
       // 先に幅を全部読んでから書く。札は画面の端から12px離す（立体の舞台と同じ決まり）
-      const els = [...parent.querySelectorAll<HTMLElement>("[data-3d-anchor]")].map((el) => [el, el.offsetWidth / 2] as const);
-      for (const [el, half] of els) {
-        const p = anchors[el.getAttribute("data-3d-anchor") ?? ""];
+      const all: { el: HTMLElement; key: string; x: number; y: number; w: number; h: number; vis: boolean }[] = [];
+      for (const el of parent.querySelectorAll<HTMLElement>("[data-3d-anchor]")) {
+        const key = el.getAttribute("data-3d-anchor") ?? "";
+        const p = anchors[key];
         if (!p) continue;
         const x = ox + p[0] * scale;
         const y = oy + p[1] * scale;
+        const pw = el.offsetWidth;
+        const half = pw / 2;
         const edge = 12;
         const cx = half * 2 + edge * 2 >= size.w ? size.w / 2 : Math.min(Math.max(x, half + edge), size.w - half - edge);
-        el.style.left = `${Math.round(cx)}px`;
-        el.style.top = `${Math.round(y)}px`;
-        el.dataset.visible = x >= 0 && x <= size.w && y >= 0 && y <= size.h ? "true" : "false";
+        all.push({ el, key, x: Math.round(cx), y: Math.round(y), w: pw, h: el.offsetHeight, vis: x >= 0 && x <= size.w && y >= 0 && y <= size.h });
+      }
+      // 低い画面で札どうし・吹き出しのしっぽと重なる時は、少しずらして避ける（立体の舞台と同じ決まり）
+      const moved = avoidPlateOverlaps(all, bubbleFloor(parent));
+      for (const e of all) {
+        e.el.style.left = `${e.x}px`;
+        e.el.style.top = `${Math.round(moved.get(e.key) ?? e.y)}px`;
+        e.el.dataset.visible = e.vis ? "true" : "false";
       }
     };
     place();

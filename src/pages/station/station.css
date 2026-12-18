@@ -745,7 +745,6 @@ html:has(.station) { color-scheme: dark; background-color: #0b1222; }
 .st-shopcard:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgba(228, 200, 138, 0.75), 0 0 18px rgba(255, 207, 138, 0.12); }
 .st-shopcard:active { transform: translateY(1px); }
 .st-shopcard:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
-/* 店の絵（ひさし・柱・カウンター）の空いた所に、店の名前を重ねる。空き場所は絵の上29%・左右11%・下30%の内側 */
 /* 広い画面でも店の絵は260pxまで。札が広がった分は絵の左右の余白にする（発車案内より店が目立たないように） */
 .st-shop-front { position: relative; display: block; width: 100%; max-width: 260px; margin: 0 auto; }
 .st-shop-art { display: block; line-height: 0; }

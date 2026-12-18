@@ -2,6 +2,7 @@
 // 振り返ると、デッキの上に店が横1列に並ぶ（裏）。表と裏は同じ1つの世界を、別のカメラで見る。
 // 列車の行き先札・柵の札・店の名札は HTML で、ここでは置き場所（data-3d-anchor）の座標だけ書く
 import * as THREE from "three";
+import { avoidPlateOverlaps, bubbleFloor } from "../plateLayout";
 import { createBackdrop, HERO, type Backdrop } from "./backdrop";
 import { Bag, KEY_COLOR, makeHalo, setColorSafe, type ElementInstance, type ElementType, type FrameInfo, type Shared } from "./common";
 import { GATES_DEPTH, GATES_TOTAL_W, type GatesType } from "./gates";
@@ -210,25 +211,29 @@ export function clampAnchorX(x: number, half: number, w: number) {
   return Math.min(Math.max(x, half + ANCHOR_EDGE), w - half - ANCHOR_EDGE);
 }
 function writeAnchors(root: HTMLElement, cam: THREE.Camera, w: number, h: number, points: Map<string, THREE.Vector3>) {
-  // 先に全部の幅を読んでから書く（読む・書くを交互にすると、札の数だけ組み直しが走る）
-  const todo: [HTMLElement, number, number, boolean, string][] = [];
+  // 先に全部の大きさを読んでから書く（読む・書くを交互にすると、札の数だけ組み直しが走る）
+  const all: { a: HTMLElement; x: number; y: number; vis: boolean; w: number; h: number; key: string }[] = [];
   for (const a of root.querySelectorAll<HTMLElement>("[data-3d-anchor]")) {
-    const p = points.get(a.dataset["3dAnchor"] ?? "");
+    const key = a.dataset["3dAnchor"] ?? "";
+    const p = points.get(key);
     if (!p) continue;
     _v.copy(p).project(cam);
     const x = Math.round(((_v.x + 1) / 2) * w * 2) / 2;
     const y = Math.round(((1 - _v.y) / 2) * h * 2) / 2;
     const vis = _v.z < 1 && x >= 0 && x <= w && y >= 0 && y <= h;
-    const half = a.offsetWidth / 2;
-    const key = `${x}|${y}|${vis}|${half}|${w}`;
-    if (lastPos.get(a) === key) continue;
-    lastPos.set(a, key);
-    todo.push([a, clampAnchorX(x, half, w), y, vis, key]);
+    const pw = a.offsetWidth;
+    all.push({ a, x: clampAnchorX(x, pw / 2, w), y, vis, w: pw, h: a.offsetHeight, key });
   }
-  for (const [a, x, y, vis] of todo) {
-    a.style.left = `${x}px`;
-    a.style.top = `${y}px`;
-    a.dataset.visible = vis ? "true" : "false";
+  // 低い画面で札どうし・吹き出しのしっぽと重なる時は、少しずらして避ける
+  const moved = avoidPlateOverlaps(all, bubbleFloor(root));
+  for (const e of all) {
+    const y = moved.get(e.key) ?? e.y;
+    const k = `${e.x}|${y}|${e.vis}`;
+    if (lastPos.get(e.a) === k) continue;
+    lastPos.set(e.a, k);
+    e.a.style.left = `${e.x}px`;
+    e.a.style.top = `${y}px`;
+    e.a.dataset.visible = e.vis ? "true" : "false";
   }
 }
 function clearAnchors(root: HTMLElement) {
