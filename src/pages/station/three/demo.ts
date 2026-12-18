@@ -1,8 +1,8 @@
 // 試験ページ：React なしで舞台を載せる
-import { createStationStage, stageMemory, type StageApi } from "./stage";
+import { createStationStage, runQualityLadder, stageMemory, type StageApi, type StageOptions } from "./stage";
 
 const root = document.getElementById("root") as HTMLElement;
-const canvas = document.getElementById("stage3d") as HTMLCanvasElement;
+let canvas = document.getElementById("stage3d") as HTMLCanvasElement;
 const params = new URLSearchParams(location.search);
 if (params.get("outline") === "1") root.classList.add("outline");
 // ?bare=1 で背景だけ（中身の文字と置き場を外す）
@@ -30,7 +30,18 @@ for (const [c, name] of shops) {
 
 let reduced = params.get("reduced") === "1" || matchMedia("(prefers-reduced-motion: reduce)").matches;
 let side: "front" | "back" = params.get("side") === "back" ? "back" : "front";
-let stage: StageApi | null = createStationStage(canvas, root, { reduced, side });
+// 立体をやめた時（文脈が戻らない・段を下りきった）
+const unavailable = () => {
+  window.__unavailable = true;
+  stage?.dispose(true);
+  stage = null;
+  window.__stage = null;
+  canvas.style.display = "none";
+  console.info("stage unavailable");
+};
+const make = (o: Partial<StageOptions> = {}) =>
+  createStationStage(canvas, root, { reduced, side, onUnavailable: unavailable, ...o });
+let stage: StageApi | null = make();
 if (!stage) document.body.insertAdjacentHTML("afterbegin", "<p>WebGL が使えません</p>");
 
 declare global {
@@ -39,6 +50,11 @@ declare global {
     __perf?: { avgMs: number; frames: number; renderer: string };
     __toggleSide: () => void;
     __mem: () => ReturnType<typeof stageMemory>;
+    __unavailable?: boolean;
+    __ladder?: { tier: number; ms: number }[];
+    __ladderEnd?: number;
+    __loseContext: (restoreAfterMs: number | null) => boolean;
+    __events: string[];
   }
 }
 window.__stage = stage;
@@ -67,9 +83,56 @@ document.getElementById("readd")?.addEventListener("click", () => {
 });
 document.getElementById("recreate")?.addEventListener("click", () => {
   stage?.dispose();
-  stage = createStationStage(canvas, root, { reduced, side });
+  stage = make();
   window.__stage = stage;
 });
+
+// 文脈の喪失を起こす（restoreAfterMs が null なら戻さない）
+window.__events = [];
+const watchCanvas = (c: HTMLCanvasElement) => {
+  c.addEventListener("webglcontextlost", () => window.__events.push(`lost ${Math.round(performance.now())}`));
+  c.addEventListener("webglcontextrestored", () => window.__events.push(`restored ${Math.round(performance.now())}`));
+};
+watchCanvas(canvas);
+window.__loseContext = (restoreAfterMs) => {
+  const gl = (canvas.getContext("webgl2") ?? canvas.getContext("webgl")) as WebGLRenderingContext | null;
+  const ext = gl?.getExtension("WEBGL_lose_context");
+  if (!ext) return false;
+  ext.loseContext();
+  if (restoreAfterMs !== null) setTimeout(() => ext.restoreContext(), restoreAfterMs);
+  return true;
+};
+
+// ?ladder=1 で画質の段を試す（段2はキャンバスを取り替えて antialias を外す）
+if (params.get("ladder") === "1" && stage) {
+  window.__ladder = [];
+  void runQualityLadder({
+    stage: () => stage,
+    reduced: () => reduced,
+    cancelled: () => false,
+    recreateWithoutAntialias: async () => {
+      stage?.dispose(true);
+      const fresh = canvas.cloneNode(false) as HTMLCanvasElement;
+      fresh.removeAttribute("style");
+      fresh.setAttribute("style", canvas.getAttribute("style") ?? "");
+      canvas.replaceWith(fresh);
+      canvas = fresh;
+      watchCanvas(canvas);
+      stage = make({ quality: "low", antialias: false });
+      window.__stage = stage;
+      return stage;
+    },
+    fail: unavailable,
+    log: (tier, ms) => {
+      window.__ladder?.push({ tier, ms });
+      console.info(`ladder tier ${tier}: median ${ms.toFixed(1)}ms`);
+    },
+    // ?limit=25 のように境目を下げて、段の移り変わりを試せる（本番は 50）
+  }, { settle: 2000, frames: 40, limit: Number(params.get("limit") ?? 50) }).then((end) => {
+    window.__ladderEnd = end;
+    console.info(`ladder ended on tier ${end}`);
+  });
+}
 
 // 駅長うさぎを左右に歩かせる
 const rabbit = document.getElementById("rabbit") as HTMLElement;

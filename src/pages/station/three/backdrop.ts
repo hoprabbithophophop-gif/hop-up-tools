@@ -9,7 +9,7 @@ import { rng, type TextureKit } from "./textures";
 export interface Backdrop {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
-  update(o: { dt: number; t: number; scrollY: number; yaw: number; aspect: number; reduced: boolean }): void;
+  update(o: { dt: number; t: number; scrollY: number; yaw: number; aspect: number; reduced: boolean; lite: boolean }): void;
   dispose(): void;
 }
 
@@ -539,7 +539,10 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture): Backdrop {
   let time = 0;
   let lastAspect = 0;
 
-  function update(o: { dt: number; t: number; scrollY: number; yaw: number; aspect: number; reduced: boolean }) {
+  function update(o: { dt: number; t: number; scrollY: number; yaw: number; aspect: number; reduced: boolean; lite: boolean }) {
+    // 軽い段では塵と湯気を描かない
+    dust.visible = !o.lite;
+    for (const p of puffs) p.s.visible = !o.lite;
     if (o.aspect !== lastAspect) {
       lastAspect = o.aspect;
       camera.aspect = o.aspect;

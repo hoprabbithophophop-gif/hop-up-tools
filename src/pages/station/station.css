@@ -136,6 +136,8 @@ html:has(.station) { color-scheme: dark; background-color: #0b1222; }
 /* ─── サイトの名前と一言 ─── */
 .st-head {
   padding: 10px 12px 6px;
+  /* 背景の吊りランプが字の後ろに来ても読めるよう、字の周りだけ夜の色でぼかして沈める（箱の縁は見せない） */
+  background: radial-gradient(ellipse 70% 100% at 30% 50%, rgba(11, 18, 34, 0.82) 0%, rgba(11, 18, 34, 0.55) 60%, rgba(11, 18, 34, 0) 100%);
 }
 .st-site {
   margin: 0;

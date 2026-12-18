@@ -12,10 +12,24 @@ import { createShopType } from "./shop";
 
 export type Side = "front" | "back";
 
+export type Quality = "high" | "low";
+
 export interface StageApi {
   setSide(side: Side, opts: { animate: boolean; dir: "left" | "right" }): void;
   setReduced(r: boolean): void;
-  dispose(): void;
+  // 画質の段：low は画素を1倍にし、塵・湯気・スクロールの回り込みを止め、背景は変化した時だけ描き直す
+  setQuality(q: Quality): void;
+  // release=true で描画の文脈も手放す（キャンバスを捨てる時。同じキャンバスで作り直す時は false）
+  dispose(release?: boolean): void;
+}
+
+export interface StageOptions {
+  reduced: boolean;
+  side: Side;
+  quality?: Quality;
+  antialias?: boolean;
+  // 文脈が失われて3秒以内に戻らなかった時
+  onUnavailable?: () => void;
 }
 
 const TYPE_FACTORIES: Record<string, (s: Shared) => ElementType> = {
@@ -58,11 +72,12 @@ function isSoftwareRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext):
 export function createStationStage(
   canvas: HTMLCanvasElement,
   root: HTMLElement,
-  opts: { reduced: boolean; side: Side },
+  opts: StageOptions,
 ): StageApi | null {
   let renderer: THREE.WebGLRenderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+    // alpha: 軽い段で描画面を写し取る時、写し先（RGBA）と形式をそろえるため。消す色は不透明なので見た目は変わらない
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: opts.antialias ?? true, alpha: true, powerPreference: "high-performance" });
     if (!renderer.getContext()) return null;
   } catch {
     return null;
@@ -83,7 +98,7 @@ export function createStationStage(
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.setPixelRatio(opts.quality === "low" ? 1 : Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.autoClear = false;
   renderer.setClearColor(PAL.night, 1);
 
@@ -99,9 +114,9 @@ export function createStationStage(
 
   const bag = new Bag();
   const kit = createTextureKit();
-  const env = makeEnvMap(renderer, bag);
+  let env = makeEnvMap(renderer, bag);
   const shared: Shared = { kit, env };
-  let backdrop: Backdrop = createBackdrop(kit, env);
+  const backdrop: Backdrop = createBackdrop(kit, env);
 
   const types = new Map<string, ElementType>();
   const byEl = new WeakMap<HTMLElement, Entry>();
@@ -119,6 +134,10 @@ export function createStationStage(
   let elapsed = 0;
   let disposed = false;
   let lastSig = "";
+  let quality: Quality = opts.quality ?? "high";
+  let lost = false;
+  let lostTimer = 0;
+  const maxRatio = () => (quality === "low" ? 1 : Math.min(window.devicePixelRatio || 1, 1.75));
 
   function getType(kind: string): ElementType | null {
     let t = types.get(kind);
@@ -148,6 +167,7 @@ export function createStationStage(
       if (!t) return null;
       const inst = t.create(el);
       inst.scene.environment = env;
+      if (inst.under) inst.under.scene.environment = env;
       e = { el, kind, inst, lastX: null };
       byEl.set(el, e);
       live.add(e);
@@ -169,6 +189,34 @@ export function createStationStage(
 
   const _rects: { e: Entry; r: DOMRect; clip: DOMRect | null }[] = [];
 
+  // 軽い段の背景：描いた絵を写し取っておき、スクロール・向き・大きさが変わった時だけ描き直す（毎コマは1枚貼るだけ）
+  let backTex: THREE.FramebufferTexture | null = null;
+  let backSig = ""; // 直近のコマの背景の条件
+  let backValid = false; // 写した絵が今の条件のものか
+  let backStable = 0; // 条件が変わらず続いたコマ数（スクロール中は写さず普通に描く）
+  const _buf = new THREE.Vector2();
+  // 写した絵は色の変換済みなので、そのまま貼る（変換を2度かけない）
+  const blitMat = bag.add(
+    new THREE.ShaderMaterial({
+      uniforms: { map: { value: null } },
+      vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+      fragmentShader: "uniform sampler2D map; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(map, vUv).rgb, 1.0); }",
+      toneMapped: false,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  const blitScene = new THREE.Scene();
+  blitScene.add(new THREE.Mesh(bag.add(new THREE.PlaneGeometry(2, 2)), blitMat));
+  const blitCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  function dropBackTex(contextGone = false) {
+    // 文脈が失われた後は、もう無い文脈の物を消そうとしないよう参照だけ外す
+    if (!contextGone) backTex?.dispose();
+    backTex = null;
+    backSig = "";
+    backValid = false;
+  }
+
   function frame(now: number) {
     raf = 0;
     if (disposed) return;
@@ -188,11 +236,14 @@ export function createStationStage(
       if (el.closest("[hidden]")) continue;
       const r = el.getBoundingClientRect();
       if (r.width < 1 || r.height < 1) continue;
-      if (r.bottom < 0 || r.top > height || r.right < rootRect.left || r.left > rootRect.left + width) continue;
       const clipEl = el.parentElement?.closest<HTMLElement>("[data-3d-clip]") ?? null;
       const clip = clipEl ? clipEl.getBoundingClientRect() : null;
+      const off = (q: DOMRect) => q.bottom < 0 || q.top > height || q.right < rootRect.left || q.left > rootRect.left + width;
+      // 線路のように親の枠いっぱいに描く物は、本体が画面の外でも親が見えていれば描く
+      if (off(r) && (!clip || off(clip) || kind !== "train")) continue;
       const e = entryFor(el, kind);
       if (!e) continue;
+      if (e.inst.viewport !== "clip" && off(r)) continue;
       _rects.push({ e, r, clip });
       sig += `|${kind}${r.left.toFixed(1)},${r.top.toFixed(1)},${r.width.toFixed(1)},${r.height.toFixed(1)}`;
       sig += `${el.dataset.facing ?? ""}${el.dataset.walking ?? ""}${el.dataset.glow ?? ""}${el.dataset.hover ?? ""}${el.dataset.color ?? ""}`;
@@ -226,19 +277,51 @@ export function createStationStage(
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, width, height);
     renderer.clear(true, true, true);
-    backdrop.update({ dt, t: elapsed, scrollY, yaw, aspect: width / height, reduced });
-    renderer.render(backdrop.scene, backdrop.camera);
+    if (quality === "low") {
+      const bsig = `${width}x${height}|${scrollY}|${yaw}`;
+      renderer.getDrawingBufferSize(_buf);
+      if (backTex && (backTex.image.width !== _buf.x || backTex.image.height !== _buf.y)) dropBackTex();
+      if (bsig !== backSig) {
+        backSig = bsig;
+        backValid = false;
+        backStable = 0;
+      } else {
+        backStable++;
+      }
+      if (backValid && backTex) {
+        renderer.render(blitScene, blitCam);
+      } else {
+        backdrop.update({ dt, t: elapsed, scrollY, yaw, aspect: width / height, reduced, lite: true });
+        renderer.render(backdrop.scene, backdrop.camera);
+        // 止まって2コマ続いたら写し取る（動いている間は写す手間をかけない）
+        if (backStable >= 2) {
+          if (!backTex) {
+            backTex = new THREE.FramebufferTexture(_buf.x, _buf.y);
+            // 描画面（RGBA・色変換済み）と同じ形式で写す。色の変換はかけない
+            blitMat.uniforms.map.value = backTex;
+          }
+          renderer.copyFramebufferToTexture(backTex);
+          backValid = true;
+        }
+      }
+    } else {
+      backdrop.update({ dt, t: elapsed, scrollY, yaw, aspect: width / height, reduced, lite: false });
+      renderer.render(backdrop.scene, backdrop.camera);
+    }
 
     // ---- 各要素 ----
     renderer.setScissorTest(true);
     for (const { e, r, clip } of _rects) {
-      const x = r.left - rootRect.left;
-      const y = height - r.bottom;
+      // 親の枠いっぱいに描く種類は、描画域を親の枠にし、要素の位置は投影のずらしで合わせる
+      const full = e.inst.viewport === "clip" && clip ? clip : null;
+      const vr = full ?? r;
+      const x = vr.left - rootRect.left;
+      const y = height - vr.bottom;
       // はさみ（切り抜き）は要素の枠と親の枠の重なり。描画域は要素の枠のまま（滑り込みを潰さない）
       let sx0 = x;
-      let sy0 = r.top;
-      let sx1 = x + r.width;
-      let sy1 = r.bottom;
+      let sy0 = vr.top;
+      let sx1 = x + vr.width;
+      let sy1 = vr.bottom;
       if (clip) {
         sx0 = Math.max(sx0, clip.left - rootRect.left);
         sx1 = Math.min(sx1, clip.right - rootRect.left);
@@ -255,7 +338,7 @@ export function createStationStage(
       }
       // スクロールで少し回り込む：要素が画面の下→上へ動くにつれて
       const cy = (r.top + r.height / 2) / height; // 0=上 1=下
-      const k = Math.min(1, Math.max(-1, (cy - 0.5) * 2));
+      const k = quality === "low" ? 0 : Math.min(1, Math.max(-1, (cy - 0.5) * 2));
       e.inst.update({
         dt,
         t: elapsed,
@@ -266,11 +349,18 @@ export function createStationStage(
         reduced,
         orbitYaw: THREE.MathUtils.degToRad(8) * k,
         orbitPitch: THREE.MathUtils.degToRad(-3) * k,
+        ext: full ? { l: r.left - full.left, r: full.right - r.right, t: r.top - full.top, b: full.bottom - r.bottom } : null,
+        lite: quality === "low",
       });
       e.lastX = r.left;
-      renderer.setViewport(x, y, r.width, r.height);
+      renderer.setViewport(x, y, vr.width, vr.height);
       renderer.setScissor(sx0, height - sy1, sx1 - sx0, sy1 - sy0);
       renderer.clearDepth();
+      const under = e.inst.under;
+      if (under) {
+        renderer.render(under.scene, under.camera);
+        renderer.clearDepth();
+      }
       renderer.render(e.inst.scene, e.inst.camera);
     }
     renderer.setScissorTest(false);
@@ -278,7 +368,7 @@ export function createStationStage(
   }
 
   function schedule() {
-    if (!raf && !disposed && !document.hidden) raf = requestAnimationFrame(frame);
+    if (!raf && !disposed && !lost && !document.hidden) raf = requestAnimationFrame(frame);
   }
 
   function onVis() {
@@ -292,16 +382,34 @@ export function createStationStage(
   }
   document.addEventListener("visibilitychange", onVis);
 
-  // 文脈の喪失（端末のメモリ不足など）：戻ったら背景を作り直す
+  // 文脈の喪失（端末のメモリ不足など）：3秒以内に戻らなければ立体をやめる。
+  // 戻ったら、中身が消える物（映り込みの下地）だけ作り直す。形・模様・材質は three.js が次の描画で積み直す
+  // （古い物を捨てると、もう無い文脈の番号を消そうとして警告が出るので、背景は作り直さない）
   function onLost(ev: Event) {
     ev.preventDefault();
+    lost = true;
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
+    window.clearTimeout(lostTimer);
+    lostTimer = window.setTimeout(() => {
+      if (lost && !disposed) opts.onUnavailable?.();
+    }, 3000);
   }
   function onRestored() {
-    backdrop.dispose();
-    backdrop = createBackdrop(kit, env);
+    window.clearTimeout(lostTimer);
+    lost = false;
+    env = makeEnvMap(renderer, bag);
+    shared.env = env;
+    backdrop.scene.environment = env;
+    dropBackTex(true);
+    for (const e of live) {
+      e.inst.scene.environment = env;
+      if (e.inst.under) e.inst.under.scene.environment = env;
+    }
+    resetPixelStore();
+    width = 0; // 大きさを設定し直す
     lastSig = "";
+    last = performance.now();
     schedule();
   }
   canvas.addEventListener("webglcontextlost", onLost);
@@ -327,6 +435,15 @@ export function createStationStage(
       targetYaw = to;
       schedule();
     },
+    setQuality(q) {
+      if (q === quality) return;
+      quality = q;
+      dropBackTex();
+      renderer.setPixelRatio(maxRatio());
+      width = 0;
+      lastSig = "";
+      schedule();
+    },
     setReduced(r) {
       reduced = r;
       if (r && tween) {
@@ -336,9 +453,11 @@ export function createStationStage(
       lastSig = "";
       schedule();
     },
-    dispose() {
+    dispose(release = false) {
+      if (disposed) return;
       disposed = true;
       if (raf) cancelAnimationFrame(raf);
+      window.clearTimeout(lostTimer);
       document.removeEventListener("visibilitychange", onVis);
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
@@ -346,12 +465,75 @@ export function createStationStage(
       for (const t of types.values()) t.dispose();
       types.clear();
       backdrop.dispose();
+      dropBackTex();
       kit.dispose();
       bag.dispose();
       renderer.dispose();
-      resetPixelStore();
+      if (release && !lost) renderer.forceContextLoss();
+      else resetPixelStore();
     },
   };
   debugRenderers.set(api, renderer);
   return api;
+}
+
+// ---- 画質の段 ----
+// 落ち着いてから frames コマの間隔を測り、真ん中の値を返す（画面が隠れている間は待つ）
+export function measureMedianFrame(frames = 40, isCancelled: () => boolean = () => false): Promise<number> {
+  return new Promise((resolve) => {
+    const gaps: number[] = [];
+    let prev = 0;
+    const tick = (t: number) => {
+      if (isCancelled()) return resolve(0);
+      if (prev) gaps.push(t - prev);
+      prev = t;
+      if (gaps.length < frames) {
+        requestAnimationFrame(tick);
+        return;
+      }
+      gaps.sort((a, b) => a - b);
+      resolve(gaps[Math.floor(frames / 2)]);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+const wait = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
+
+export interface LadderHost {
+  stage(): StageApi | null;
+  reduced(): boolean;
+  cancelled(): boolean;
+  // 段2：滑らかにする処理（antialias）を外して、新しいキャンバスで作り直す。作れなければ null
+  recreateWithoutAntialias(): Promise<StageApi | null>;
+  // 最後の段：平面の絵へ
+  fail(): void;
+  log?(tier: number, medianMs: number): void;
+}
+
+/** 段0（そのまま）→ 段1（画素1倍・塵と湯気と回り込みなし）→ 段2（段1＋antialiasなし）→ 平面。
+ *  各段で40コマの真ん中の値を測り、limit を超えた時だけ次へ進む。動きを減らす設定の時は測らない */
+export async function runQualityLadder(h: LadderHost, o = { settle: 2000, frames: 40, limit: 50 }): Promise<number> {
+  await wait(o.settle);
+  for (let tier = 0; ; tier++) {
+    if (h.cancelled() || !h.stage() || h.reduced()) return tier;
+    const med = await measureMedianFrame(o.frames, h.cancelled);
+    if (h.cancelled()) return tier;
+    h.log?.(tier, med);
+    if (med <= o.limit || h.reduced()) return tier;
+    if (tier === 0) {
+      h.stage()?.setQuality("low");
+      await wait(800);
+    } else if (tier === 1) {
+      const s = await h.recreateWithoutAntialias();
+      if (!s) {
+        h.fail();
+        return 3;
+      }
+      await wait(1200);
+    } else {
+      h.fail();
+      return 3;
+    }
+  }
 }

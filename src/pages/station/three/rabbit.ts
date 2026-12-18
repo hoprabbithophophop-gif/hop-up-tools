@@ -7,6 +7,7 @@ import {
   lathe,
   makeContactShadow,
   makeFloorPatch,
+  polishFloor,
   makeHalo,
   makeMaterials,
   orbitDir,
@@ -164,7 +165,8 @@ export function createRabbitType(shared: Shared): ElementType {
     badge.rotation.x = -0.18;
 
     // 足元の影
-    const floor = makeFloorPatch(kit, ibag, FRAME_W * 0.94, 2.2, 0.5);
+    // 改札のデッキと同じ磨いた石。重なっても目立たないよう薄く
+    const floor = polishFloor(makeFloorPatch(kit, ibag, FRAME_W * 0.94, 2.0, 1.0), 0.6);
     scene.add(floor);
     const shadow = makeContactShadow(kit, ibag, 1.1, 0.9, 0.95);
     shadow.position.y = 0.002;

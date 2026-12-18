@@ -13,3 +13,5 @@
 /* 立体をやめた時は、空のキャンバスを残さない（残ると地の色を隠す） */
 .st-stage3d { display: block; }
 .station.is-no3d .st-stage3d { display: none; }
+/* 立体ありの時は、平面の点線の線路を隠す（線路は立体の電車の場面が描く） */
+.station:not(.is-no3d) .st-home .st-rails { display: none; }

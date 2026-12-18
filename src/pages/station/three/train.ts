@@ -6,7 +6,6 @@ import {
   addElementRig,
   fitCamera,
   makeContactShadow,
-  makeFloorPatch,
   makeHalo,
   makeMaterials,
   orbitDir,
@@ -19,7 +18,11 @@ import {
 const FRAME_W = 13.0;
 const FRAME_H = FRAME_W / (320 / 96);
 const TARGET = new THREE.Vector3(2.75, 1.45, 0);
-const BASE_DIR = new THREE.Vector3(0.12, 0.22, 1).normalize();
+// 真横から少し見下ろす。線路が画面で水平に見えるよう x の向きは付けない（電車が滑っても車輪がレールから外れない）
+const BASE_DIR = new THREE.Vector3(0, 0.22, 1).normalize();
+const GAUGE = 0.63; // レールの中心（車輪は ±0.6〜0.66）
+const TRACK_L = 90;
+const SLEEPER_GAP = 0.62;
 
 export function createTrainType(shared: Shared): ElementType {
   const { kit } = shared;
@@ -103,6 +106,40 @@ export function createTrainType(shared: Shared): ElementType {
     new THREE.ExtrudeGeometry(cabRoofShape, { depth: 1.6, bevelEnabled: false, curveSegments: 8 }).rotateY(Math.PI / 2),
   );
   const shadowProto = { w: 12.5, d: 1.7 };
+
+  // ---- 線路（ホームの枠いっぱいに伸び、電車と一緒には動かない） ----
+  const ballastMat = bag.add(
+    new THREE.MeshStandardMaterial({ color: 0x9a948c, map: kit.gravel, emissive: 0x2a2219, emissiveMap: kit.gravel, roughness: 0.95, metalness: 0 }),
+  );
+  const sleeperMat = bag.add(new THREE.MeshStandardMaterial({ color: 0x5a4230, map: kit.wood, emissive: 0x140d08, roughness: 0.85, metalness: 0 }));
+  const railMat = bag.add(new THREE.MeshStandardMaterial({ color: 0x3a3f4a, metalness: 0.85, roughness: 0.45, envMapIntensity: 0.8 }));
+  const railHeadMat = bag.add(
+    new THREE.MeshStandardMaterial({ color: 0xb8bcc6, metalness: 1, roughness: 0.22, envMapIntensity: 1.4, emissive: 0x5a4a32 }),
+  );
+  const ballastShape = new THREE.Shape();
+  ballastShape.moveTo(-1.7, -0.4);
+  ballastShape.lineTo(1.7, -0.4);
+  ballastShape.lineTo(1.2, -0.17);
+  ballastShape.lineTo(-1.2, -0.17);
+  ballastShape.closePath();
+  const ballastGeo = bag.add(
+    new THREE.ExtrudeGeometry(ballastShape, { depth: TRACK_L, bevelEnabled: false, UVGenerator: undefined })
+      .rotateY(Math.PI / 2)
+      .translate(-TRACK_L / 2, 0, 0),
+  );
+  // 砂利の模様は 1.2 単位ごとに繰り返す
+  {
+    const pos = ballastGeo.getAttribute("position") as THREE.BufferAttribute;
+    const uv = ballastGeo.getAttribute("uv") as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / 1.2, (pos.getZ(i) + pos.getY(i) * 0.6) / 1.2);
+    uv.needsUpdate = true;
+  }
+  const sleeperGeo = bag.add(new THREE.BoxGeometry(0.24, 0.08, 1.95));
+  const railWebGeo = bag.add(new THREE.BoxGeometry(TRACK_L, 0.1, 0.035));
+  const railFootGeo = bag.add(new THREE.BoxGeometry(TRACK_L, 0.02, 0.13));
+  const railHeadGeo = bag.add(new THREE.BoxGeometry(TRACK_L, 0.04, 0.075));
+  const plateGeo = bag.add(new THREE.BoxGeometry(0.2, 0.015, 0.2));
+  const nSleepers = Math.floor(TRACK_L / SLEEPER_GAP);
 
   function create(el: HTMLElement): ElementInstance {
     const ibag = new Bag();
@@ -220,10 +257,41 @@ export function createTrainType(shared: Shared): ElementType {
     // 台車の側枠
     for (const bx of [cx - 1.6, cx + 1.6]) add(G.box, M.ironDark, bx, 0.38, 0.72, 1.4, 0.16, 0.06);
 
-    // 足元の影（線路は描かない：要素ごと動くので端が見えてしまう）
-    const floor = makeFloorPatch(kit, ibag, FRAME_W * 0.94, 1.8, 0.9);
-    floor.position.set(2.7, 0, 0);
-    train.add(floor);
+    // 線路は別の場面に置き、ホームの枠に対して止めて描く（電車の場面より先に描く）
+    const trackScene = new THREE.Scene();
+    const trackCam = new THREE.PerspectiveCamera(camera.fov, 3.3, camera.near, camera.far);
+    const trackRig = addElementRig(trackScene);
+    const track = new THREE.Group();
+    track.position.x = TARGET.x;
+    trackScene.add(track);
+    track.add(new THREE.Mesh(ballastGeo, ballastMat));
+    const sleepers = new THREE.InstancedMesh(sleeperGeo, sleeperMat, nSleepers);
+    const plates = new THREE.InstancedMesh(plateGeo, M.ironDark, nSleepers * 2);
+    const _m = new THREE.Matrix4();
+    for (let i = 0; i < nSleepers; i++) {
+      const x = -TRACK_L / 2 + (i + 0.5) * SLEEPER_GAP;
+      _m.makeTranslation(x, -0.13, 0);
+      sleepers.setMatrixAt(i, _m);
+      _m.makeTranslation(x, -0.085, GAUGE);
+      plates.setMatrixAt(i * 2, _m);
+      _m.makeTranslation(x, -0.085, -GAUGE);
+      plates.setMatrixAt(i * 2 + 1, _m);
+    }
+    track.add(sleepers, plates);
+    for (const z of [-GAUGE, GAUGE]) {
+      const foot = new THREE.Mesh(railFootGeo, railMat);
+      foot.position.set(0, -0.07, z);
+      const web = new THREE.Mesh(railWebGeo, railMat);
+      web.position.set(0, -0.045, z);
+      const head = new THREE.Mesh(railHeadGeo, railHeadMat);
+      head.position.set(0, -0.02, z);
+      track.add(foot, web, head);
+    }
+    const trackShadow = makeContactShadow(kit, ibag, TRACK_L, 3.0, 0.5);
+    trackShadow.position.y = -0.395;
+    track.add(trackShadow);
+    const underLayer = { scene: trackScene, camera: trackCam };
+
     const shadow = makeContactShadow(kit, ibag, shadowProto.w, shadowProto.d, 0.85);
     shadow.position.set(2.7, 0.0, 0);
     scene.add(shadow);
@@ -256,16 +324,30 @@ export function createTrainType(shared: Shared): ElementType {
     let angle = 0;
     const dir = new THREE.Vector3();
 
-    return {
+    const inst: ElementInstance = {
       scene,
       camera,
+      viewport: "clip",
+      under: null,
       update(f: FrameInfo) {
         applyColor();
         const aspect = f.w / f.h;
-        orbitDir(BASE_DIR, f.orbitYaw, f.orbitPitch, dir);
-        fitCamera(camera, aspect, FRAME_W, FRAME_H, TARGET, dir);
+        // 横の回り込みはしない（線路が傾くと車輪がレールから浮く）
+        orbitDir(BASE_DIR, 0, f.orbitPitch, dir);
+        const ext = f.ext;
+        fitCamera(camera, aspect, FRAME_W, FRAME_H, TARGET, dir, ext ? { ...ext, w: f.w } : null);
         camera.updateMatrixWorld();
         rig.align(camera, TARGET);
+        // 線路：同じ位置のカメラで、窓だけホームの枠の真ん中に置いたまま描く。電車の窓だけが左右に動く
+        if (ext) {
+          const m = (ext.l + ext.r) / 2;
+          fitCamera(trackCam, aspect, FRAME_W, FRAME_H, TARGET, dir, { l: m, r: m, t: ext.t, b: ext.b, w: f.w });
+          trackCam.updateMatrixWorld();
+          trackRig.align(trackCam, TARGET);
+          inst.under = underLayer;
+        } else {
+          inst.under = null;
+        }
 
         // 動きの検出（前フレームとの位置の差）
         const raw = lastX === null || f.dt <= 0 ? 0 : (f.x - lastX) / f.dt;
@@ -274,10 +356,11 @@ export function createTrainType(shared: Shared): ElementType {
         const moving = Math.abs(speed) > 8;
         if (!f.reduced) {
           const v = (speed * FRAME_W) / Math.max(1, f.w); // world/s
+          const steamOn = !f.lite;
           angle -= (v / 0.55) * f.dt;
           for (const w of wheels) w.g.rotation.z = (w.g.rotation.y ? -1 : 1) * angle * (0.55 / w.r);
           // 湯気
-          spawnAcc += f.dt * (moving ? 9 : 1.4);
+          spawnAcc += steamOn ? f.dt * (moving ? 9 : 1.4) : 0;
           while (spawnAcc > 1) {
             spawnAcc -= 1;
             spawn(moving, Math.sign(speed) || 1);
@@ -311,6 +394,7 @@ export function createTrainType(shared: Shared): ElementType {
         ibag.dispose();
       },
     };
+    return inst;
   }
 
   return {

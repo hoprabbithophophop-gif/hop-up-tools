@@ -29,6 +29,10 @@ export class Bag {
 export interface ElementInstance {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
+  // "clip" なら描画域を data-3d-clip の親の枠に広げる（線路のように親いっぱいに続く物）
+  viewport?: "clip";
+  // 本体より先に、同じ描画域へ描く下敷き（線路など。本体とは奥行きを分ける）
+  under?: { scene: THREE.Scene; camera: THREE.Camera } | null;
   // 毎フレーム。属性を読んで動かす
   update(f: FrameInfo): void;
   dispose(): void;
@@ -44,6 +48,9 @@ export interface FrameInfo {
   reduced: boolean;
   orbitYaw: number; // スクロールで回り込む角度（ラジアン）
   orbitPitch: number;
+  // 描画域が親の枠に広がっている時の、要素の枠から親の枠までの距離（CSS px。左・右・上・下）
+  ext: { l: number; r: number; t: number; b: number } | null;
+  lite: boolean; // 軽い段（湯気などを止める）
 }
 
 // 種類ごとの工場（共有資源を持つ）
@@ -151,6 +158,7 @@ export function fitCamera(
   frameH: number,
   target: THREE.Vector3,
   dir: THREE.Vector3, // 対象から見たカメラ方向（正規化済み）。y が見下ろしの度合い
+  ext?: { l: number; r: number; t: number; b: number; w: number } | null, // 描画域を要素の外へ広げる時（px）
 ) {
   const t = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
   // 枠は対象を通る垂直面で測る
@@ -168,12 +176,18 @@ export function fitCamera(
   const top = n * (t - rise);
   const bottom = n * (-t - rise);
   const half = n * t * aspect;
-  cam.projectionMatrix.makePerspective(-half, half, top, bottom, n, cam.far);
+  // 要素の枠の外まで同じ縮尺で広げる（要素の中の見え方は変えない）
+  const k = ext ? (2 * half) / Math.max(1, ext.w) : 0;
+  const L = -half - (ext ? ext.l * k : 0);
+  const R = half + (ext ? ext.r * k : 0);
+  const T = top + (ext ? ext.t * k : 0);
+  const B = bottom - (ext ? ext.b * k : 0);
+  cam.projectionMatrix.makePerspective(L, R, T, B, n, cam.far);
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
 }
 
 // 足元の床（石の模様が外側へ溶けて背景になじむ）
-export function makeFloorPatch(kit: TextureKit, bag: Bag, w: number, d: number, tile = 0.8): THREE.Mesh {
+export function makeFloorPatch(kit: TextureKit, bag: Bag, w: number, d: number, tile = 0.8, fade?: THREE.Texture): THREE.Mesh {
   const geo = bag.add(new THREE.PlaneGeometry(w, d));
   const uv = geo.getAttribute("uv") as THREE.BufferAttribute;
   const uv2 = new Float32Array(uv.count * 2);
@@ -193,7 +207,7 @@ export function makeFloorPatch(kit: TextureKit, bag: Bag, w: number, d: number, 
       roughnessMap: kit.stoneRough,
       roughness: 0.55,
       metalness: 0.05,
-      alphaMap: kit.fade,
+      alphaMap: fade ?? kit.fade,
       transparent: true,
       depthWrite: false,
     }),
@@ -264,4 +278,98 @@ export function setColorSafe(c: THREE.Color, s: string | undefined, fallback: nu
   } catch {
     c.set(fallback);
   }
+}
+
+// 左右の端で溶かす（世界座標の x の絶対値が half を超える手前から）。透明の材質に使う
+export function fadeX(mat: THREE.Material, half: number, start = 0.75) {
+  mat.transparent = true;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uFadeH = { value: half };
+    sh.uniforms.uFadeS = { value: start };
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying float vFadeX;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFadeX = (modelMatrix * vec4(transformed, 1.0)).x;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vFadeX;\nuniform float uFadeH;\nuniform float uFadeS;")
+      .replace("#include <alphatest_fragment>", "diffuseColor.a *= 1.0 - smoothstep(uFadeH * uFadeS, uFadeH, abs(vFadeX));\n#include <alphatest_fragment>");
+  };
+  return mat;
+}
+
+// 磨いた石の床にする（改札とうさぎで同じ見た目にそろえる）
+export function polishFloor(floor: THREE.Mesh, opacity = 1): THREE.Mesh {
+  const fm = floor.material as THREE.MeshStandardMaterial;
+  fm.color.setHex(0xb8b2a8);
+  fm.roughness = 0.26;
+  fm.metalness = 0.12;
+  fm.envMapIntensity = 0.9;
+  fm.emissive.setHex(0x86704f);
+  fm.opacity = opacity;
+  return floor;
+}
+
+// デッキ：磨いた石の床と、奥の縁のガラスの手すり（真鍮の笠木）。左右の端で溶けて背景になじむ
+export function makeDeck(
+  kit: TextureKit,
+  bag: Bag,
+  o: { w: number; near: number; edge: number; railH: number; tile?: number; floorOnly?: boolean; opacity?: number },
+): THREE.Group {
+  const g = new THREE.Group();
+  const d = o.near - o.edge;
+  const floor = polishFloor(makeFloorPatch(kit, bag, o.w, d, o.tile ?? 0.7, kit.deckFade), o.opacity ?? 1);
+  floor.position.set(0, 0, (o.near + o.edge) / 2);
+  g.add(floor);
+  if (o.floorOnly) return g;
+
+  const half = o.w / 2;
+  const brass = bag.add(
+    fadeX(new THREE.MeshStandardMaterial({ color: 0xc9a45c, metalness: 1, roughness: 0.32, envMapIntensity: 1.2, emissive: 0x3a2608 }), half, 0.72),
+  );
+  const iron = bag.add(fadeX(new THREE.MeshStandardMaterial({ color: 0x1f2533, metalness: 0.6, roughness: 0.4 }), half, 0.72));
+  const glass = bag.add(
+    fadeX(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x8ea4c8,
+        metalness: 0,
+        roughness: 0.08,
+        transparent: true,
+        opacity: 0.16,
+        clearcoat: 1,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+      half,
+      0.72,
+    ),
+  );
+  const box = bag.add(new THREE.BoxGeometry(1, 1, 1));
+  const z = o.edge;
+  // 縁の鉄の帯と真鍮の線
+  const kerb = new THREE.Mesh(box, iron);
+  kerb.scale.set(o.w, 0.05, 0.12);
+  kerb.position.set(0, 0.025, z);
+  g.add(kerb);
+  const inlay = new THREE.Mesh(box, brass);
+  inlay.scale.set(o.w, 0.012, 0.02);
+  inlay.position.set(0, 0.052, z + 0.07);
+  g.add(inlay);
+  // ガラスの板
+  const pane = new THREE.Mesh(box, glass);
+  pane.scale.set(o.w, o.railH - 0.08, 0.012);
+  pane.position.set(0, 0.05 + (o.railH - 0.08) / 2, z);
+  pane.renderOrder = 1;
+  g.add(pane);
+  // 真鍮の笠木と柱
+  const capGeo = bag.add(new THREE.CylinderGeometry(0.022, 0.022, o.w, 12).rotateZ(Math.PI / 2));
+  const cap = new THREE.Mesh(capGeo, brass);
+  cap.position.set(0, o.railH, z);
+  g.add(cap);
+  const postGeo = bag.add(new THREE.CylinderGeometry(0.012, 0.012, o.railH - 0.05, 8));
+  const n = Math.max(2, Math.round(o.w / 0.6));
+  for (let i = 0; i <= n; i++) {
+    const p = new THREE.Mesh(postGeo, brass);
+    p.position.set(-half + (i * o.w) / n, 0.05 + (o.railH - 0.05) / 2, z);
+    g.add(p);
+  }
+  return g;
 }

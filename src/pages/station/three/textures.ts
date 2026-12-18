@@ -27,6 +27,7 @@ export interface TextureKit {
   stone: THREE.Texture; // 石畳の色
   stoneRough: THREE.Texture;
   wood: THREE.Texture; // 木目
+  gravel: THREE.Texture; // 線路の砂利
   stripes: THREE.Texture; // 赤とクリームの斜め縞（使い込み）
   awning: THREE.Texture; // 日よけの縦縞（白黒、色は素材側で掛ける）
   glass: THREE.Texture; // 屋根ガラスの格子
@@ -39,6 +40,7 @@ export interface TextureKit {
   carWindows: THREE.Texture; // 遠くの列車の窓の列
   pool: THREE.Texture; // 床に落ちる光だまり（縦長）
   fade: THREE.Texture; // 中心が白く外へ黒く溶ける（透明度用）
+  deckFade: THREE.Texture; // デッキ用：手前は濃く、左右の端と奥で溶ける（透明度用）
   dispose(): void;
 }
 
@@ -178,6 +180,31 @@ function woodTex(): THREE.CanvasTexture {
       img.data[i + 3] = 255;
     }
   g.putImageData(img, 0, 0);
+  return tex(c, true, true);
+}
+
+function gravelTex(): THREE.CanvasTexture {
+  const S = 256;
+  const [c, g] = makeCanvas(S, S);
+  const r = rng(77);
+  g.fillStyle = "#26252a";
+  g.fillRect(0, 0, S, S);
+  // 小石を重ねる（端をまたぐ物は反対側にも描いて継ぎ目を消す）
+  for (let i = 0; i < 2600; i++) {
+    const x = r() * S;
+    const y = r() * S;
+    const rad = 1.5 + r() * 3.2;
+    const v = 40 + r() * 70;
+    const warm = r() * 14;
+    g.fillStyle = `rgb(${v + warm | 0},${v + warm * 0.6 | 0},${v | 0})`;
+    for (const dx of [-S, 0, S])
+      for (const dy of [-S, 0, S]) {
+        if (x + dx < -8 || x + dx > S + 8 || y + dy < -8 || y + dy > S + 8) continue;
+        g.beginPath();
+        g.ellipse(x + dx, y + dy, rad, rad * (0.6 + r() * 0.4), r() * Math.PI, 0, Math.PI * 2);
+        g.fill();
+      }
+  }
   return tex(c, true, true);
 }
 
@@ -415,6 +442,28 @@ function fadeTex(): THREE.CanvasTexture {
   return tex(c, false, false);
 }
 
+function deckFadeTex(): THREE.CanvasTexture {
+  const S = 128;
+  const [c, g] = makeCanvas(S, S);
+  const img = g.createImageData(S, S);
+  const sm = (a: number, b: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const u = x / (S - 1);
+      const v = 1 - y / (S - 1); // v=1 が奥
+      // 左右の端と手前の端で溶かす。奥の縁（手すり側）は最後まで濃い
+      const a = sm(0, 0.22, u) * sm(1, 0.78, u) * sm(0, 0.18, v) * sm(1, 0.985, v);
+      const i = (y * S + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = a * 255;
+      img.data[i + 3] = 255;
+    }
+  g.putImageData(img, 0, 0);
+  return tex(c, false, false);
+}
+
 function grimeTex(): THREE.CanvasTexture {
   const S = 128;
   const [c, g] = makeCanvas(S, S);
@@ -437,6 +486,7 @@ export function createTextureKit(): TextureKit {
     stone,
     stoneRough,
     wood: woodTex(),
+    gravel: gravelTex(),
     stripes: stripesTex(),
     awning: awningTex(),
     glass: glassTex(),
@@ -449,6 +499,7 @@ export function createTextureKit(): TextureKit {
     carWindows: carWindowsTex(),
     pool: poolTex(),
     fade: fadeTex(),
+    deckFade: deckFadeTex(),
   };
   return {
     ...kit,

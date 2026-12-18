@@ -6,7 +6,7 @@ import {
   addElementRig,
   fitCamera,
   makeContactShadow,
-  makeFloorPatch,
+  makeDeck,
   makeHalo,
   makeMaterials,
   orbitDir,
@@ -72,10 +72,8 @@ export function createGatesType(shared: Shared): ElementType {
       g.add(m);
       return m;
     };
-    // デッキの床と影
-    const floor = makeFloorPatch(kit, ibag, FRAME_W * 0.94, CAB_D + 3.0);
-    floor.position.set(0, 0, 0.1);
-    scene.add(floor);
+    // デッキの床と、奥の縁のガラスの手すり（その先に下のホームが見える）
+    scene.add(makeDeck(kit, ibag, { w: FRAME_W * 0.95, near: 0.9, edge: -0.95, railH: 0.62 }));
     const shAll = makeContactShadow(kit, ibag, TOTAL + 0.6, CAB_D + 0.9, 0.6);
     shAll.position.y = 0.004;
     scene.add(shAll);
