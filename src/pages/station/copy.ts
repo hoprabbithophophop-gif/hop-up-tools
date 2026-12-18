@@ -1,0 +1,116 @@
+// 駅のトップページの文言の置き場（ここ1か所だけ）。
+//
+// Hop が決める4種類（うさぎの台詞・サイトの名前と一言・店の一言・間違いがあり得る断り）は、
+// 確認用の画面で Hop が見て直すまで「仮」。kari: true の物は、画面に「仮」の札を付けて出す。
+// 直す時は文を書き換えて kari を false にする（または消す）。
+// それ以外（ボタンの名前・読み上げの名前・建設中などの状態の言葉）は作る側が決めた物。
+
+export interface Copy {
+  text: string;
+  kari?: boolean;
+}
+
+const kari = (text: string): Copy => ({ text, kari: true });
+
+/** サイトの名前と一言（前側の一番上） */
+export const SITE = {
+  name: kari("HOP-UP TOOLS"),
+  tagline: kari("ハロー！プロジェクトの新しい情報が、電車に乗って届く駅"),
+};
+
+/** 間違いがあり得る断り（全部を出した画面の下の1行） */
+export const DISCLAIMER_SHORT = kari("機械で集めた情報なので、間違いや抜けがあるかもしれません。最新の情報は公式のページで確かめてください。");
+
+/** 掲示板の「機械で集めた情報について」の貼り紙（詳しい説明） */
+export const DISCLAIMER_LONG = {
+  title: kari("機械で集めた情報について"),
+  body: [
+    kari("発車案内の情報は、公式のサイトに出ている情報を、決まった時刻に機械で読み取って並べています。"),
+    kari("読み取りの時刻の間に出た情報は、次の読み取りまで出ません。題名の書き方によっては、日時や名前を読み違えることがあります。"),
+    kari("推しメンで絞る時は、題名（YouTube は説明文の初めも）にフルネームが書いてある情報だけを拾っています。名前が書いていない情報は、グループ全体のタブで見てください。"),
+    kari("申し込みやお支払いの前には、必ず公式のページで日時を確かめてください。"),
+  ],
+};
+
+/** 店（後ろ側）。並びは推し転が先頭（すでに決まっている形） */
+export const SHOPS: { key: string; name: string; fullName?: string; to: string; external?: boolean; line: Copy; color: string; colorDark: string }[] = [
+  { key: "oshiten", name: "推し転", fullName: "推しに転生（一時的）したので、ヲタク知識でお見送り会300枚を乗り切る", to: "/oshiten/", external: true, line: kari("お見送り会を、アイドルの側から体験するゲーム"), color: "var(--st-rose)", colorDark: "var(--st-rose-d)" },
+  { key: "hi-tension", name: "ハイ！テンション", to: "/hi-tension", line: kari("曲の中で手を挙げる所を、動画に合わせて練習する"), color: "var(--st-lemon)", colorDark: "var(--st-lemon-d)" },
+  { key: "hai-to-diamond", name: "灰toダイヤモンド", to: "/hai-to-diamond", line: kari("ライブ映像に合わせて、メンバーカラーの宝石を飛ばす"), color: "var(--st-lav)", colorDark: "var(--st-lav-d)" },
+  { key: "arigato-beat", name: "ありがとビート", to: "/arigato-beat", line: kari("コールの中身とタイミングを、動画を見ながら練習する"), color: "var(--st-peach)", colorDark: "var(--st-peach-d)" },
+  { key: "crossword", name: "クロスワード", to: "/crossword", line: kari("ハロプロのクロスワードを解く・作る"), color: "var(--st-mint)", colorDark: "var(--st-mint-d)" },
+  { key: "the-ballad", name: "The Ballad", to: "/the-ballad", line: kari("2020年の The Ballad 公演で歌われた曲を探す"), color: "var(--st-sky)", colorDark: "var(--st-sky-d)" },
+];
+
+/** FC締切の種類の言い方（軸4: 何の締切かが分かる説明を添える。添える言葉は Hop が決めるので仮） */
+export const FC_KIND: Record<string, { label: string; hint: Copy }> = {
+  apply_end: { label: "申込締切", hint: kari("チケットの申し込み") },
+  payment: { label: "入金締切", hint: kari("当選したチケットのお支払い") },
+  goods_sale_end: { label: "通販締切", hint: kari("グッズの通信販売") },
+  sale_end: { label: "販売締切", hint: kari("販売の受付") },
+};
+
+/** うさぎの吹き出し。to は押した時に行く先（下の GuideTarget） */
+export type GuideTarget = "kiosk" | "board-fc" | "board-youtube" | "turn" | "bulletin" | "shops" | "front";
+export interface GuideLine extends Copy { to: GuideTarget }
+
+/** 前側のうさぎ。kiosk は初めての人・推しメンを選んでいない人に最初に言う */
+export const GUIDE_FRONT: Record<string, GuideLine> = {
+  kiosk: { ...kari("改札の左の案内端末で推しメンを選ぶと、発車案内がその子の情報に絞れるよ"), to: "kiosk" },
+  kioskChange: { ...kari("推しメンを変える時は、改札の左の案内端末へどうぞ"), to: "kiosk" },
+  fc: { ...kari("FC締切の発車案内で、もうすぐ来る締切を見てね"), to: "board-fc" },
+  youtube: { ...kari("YouTube のホームには、新しい動画が来てるよ"), to: "board-youtube" },
+  newTrain: { ...kari("新しい情報を乗せた電車が着いたよ"), to: "board-fc" },
+  turn: { ...kari("ぼくを押すか、横に払うと後ろを向けるよ。改札の外は遊べるお店だよ"), to: "turn" },
+  bulletin: { ...kari("お知らせや規約は、改札の外の掲示板に貼ってあるよ"), to: "bulletin" },
+};
+
+/** 後ろ側のうさぎ */
+export const GUIDE_BACK: Record<string, GuideLine> = {
+  shops: { ...kari("お店は6軒。どれも押すと入れるよ"), to: "shops" },
+  bulletin: { ...kari("掲示板には、お知らせと規約と問い合わせの貼り紙があるよ"), to: "bulletin" },
+  back: { ...kari("ぼくを押すか、横に払うと改札の方へ戻れるよ"), to: "front" },
+};
+
+/** 作る側が決めた言葉（Hop が決める4種類の外） */
+export const UI = {
+  kioskLabel: "案内端末",
+  kioskOpen: "推しメンを選ぶ",
+  kioskChosen: (name: string) => `${name}を表示中`,
+  kioskTitle: "推しメンを選ぶ",
+  kioskClear: "選ぶのをやめる",
+  kioskClose: "閉じる",
+  kioskGroupStep: "グループ",
+  kioskMemberStep: "メンバー",
+  kioskBackToGroups: "グループを選び直す",
+  groupAll: "グループ全体",
+  tabsLabel: "表示する情報",
+  boardFc: "FC締切",
+  boardYoutube: "YouTube",
+  boardOpenAll: "全部見る",
+  boardEmpty: "いま案内できる情報はありません",
+  boardEmptyMember: (name: string) => `${name}の名前が入った情報は、いまはありません`,
+  boardLoading: "読み込み中",
+  boardError: "情報を読み込めませんでした",
+  homeFc: "FC締切リマインダーへ",
+  homeYoutube: "HELLO! VIDEO へ",
+  newMark: "新着",
+  underConstruction: "建設中",
+  lines: { tv: "テレビ", radio: "ラジオ", magazine: "雑誌", ameblo: "アメブロ" },
+  sheetClose: "閉じる",
+  sheetOfficial: "公式のページへ",
+  turnBack: "後ろを向く（店と掲示板）",
+  turnFront: "改札の方を向く（発車案内）",
+  shopsTitle: "店",
+  bulletinTitle: "掲示板",
+  bulletinNews: "お知らせ",
+  bulletinNotice: "お知らせ：再生回数の件について",
+  bulletinTerms: "利用規約",
+  bulletinPrivacy: "プライバシーポリシー",
+  bulletinContact: "お問い合わせ",
+  bulletinHave: "持つもの・持たないもの",
+  bulletinHaveSoon: "準備中",
+  unofficial: "非公式のファンツールです。株式会社アップフロントグループとは関係がありません。",
+  badgeLabel: "新しい情報あり",
+  kariMark: "仮",
+};

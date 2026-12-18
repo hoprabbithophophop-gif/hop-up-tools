@@ -1,0 +1,837 @@
+/* 駅のトップページの見た目。スマホの幅を先に作り、広い画面では同じ並びのまま横に広げる。
+   揃えの決まり（docs/station-top/decisions.md）:
+   - 左右の端: 画面の端から 12px（広い画面は最大 1120px の中で同じ）
+   - 角丸: 大きい面 18px / 板 14px / 小さい札 6px / 押す丸い物 999px
+   - 文字: 発車案内の時刻 17px・題名 15px（スマホでも 15px 未満にしない）・補足 12px 以上
+   - 押せる物の大きさ: 縦 44px 以上 */
+
+.station-art {
+  --st-ink: #3a3550;
+  --st-cream: #fbf6ef;
+  --st-white: #ffffff;
+  --st-mint: #bfe8d6;
+  --st-mint-d: #7fcfb0;
+  --st-sky: #cfe6f8;
+  --st-sky-d: #86bde6;
+  --st-lemon: #fff1b0;
+  --st-lemon-d: #f0cf62;
+  --st-peach: #ffdccb;
+  --st-peach-d: #f3a588;
+  --st-lav: #e2dafa;
+  --st-lav-d: #a99be6;
+  --st-rose: #fbd8e4;
+  --st-rose-d: #ee9fb8;
+  --st-board: #2f3557;
+}
+
+.station {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background:
+    radial-gradient(120% 60% at 50% 0%, #eef4ff 0%, rgba(238, 244, 255, 0) 70%),
+    var(--st-cream);
+  color: var(--st-ink);
+  font-family: Inter, "Noto Sans JP", sans-serif;
+  touch-action: pan-y;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+/* 押す物の文字は周りに合わせる（:where で強さを0にして、部品ごとの色を上書きしない） */
+:where(.station, .station-art) :where(button) {
+  font-family: inherit;
+  color: inherit;
+}
+.st-visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* 仮の文の札 */
+.st-kari {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #6b4a00;
+  background: #ffe9a3;
+  border: 1px dashed #c79a12;
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-right: 5px;
+  vertical-align: 0.15em;
+  letter-spacing: 0;
+}
+
+/* ─── 舞台（前と後ろ） ─── */
+.st-stage {
+  position: relative;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.st-stage.is-turning {
+  perspective: 1200px;
+  perspective-origin: 50% 320px;
+  overflow: hidden;
+}
+.st-face[hidden] {
+  display: none !important;
+}
+.st-face {
+  backface-visibility: hidden;
+  transform-origin: 50% 320px;
+}
+.st-face.is-in {
+  position: absolute;
+  inset: 0 0 auto 0;
+}
+.st-face.is-out.to-left { animation: st-out-left 640ms cubic-bezier(0.5, 0, 0.3, 1) forwards; }
+.st-face.is-out.to-right { animation: st-out-right 640ms cubic-bezier(0.5, 0, 0.3, 1) forwards; }
+.st-face.is-in.from-right { animation: st-in-from-right 640ms cubic-bezier(0.5, 0, 0.3, 1) both; }
+.st-face.is-in.from-left { animation: st-in-from-left 640ms cubic-bezier(0.5, 0, 0.3, 1) both; }
+@keyframes st-out-left { to { transform: translateX(-38%) rotateY(58deg); opacity: 0; } }
+@keyframes st-out-right { to { transform: translateX(38%) rotateY(-58deg); opacity: 0; } }
+@keyframes st-in-from-right { from { transform: translateX(38%) rotateY(-58deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes st-in-from-left { from { transform: translateX(-38%) rotateY(58deg); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ─── サイトの名前と一言 ─── */
+.st-head {
+  padding: 20px 16px 10px;
+}
+.st-site {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+.st-tagline {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #5b5570;
+}
+
+/* ─── 改札の前（案内端末・改札・うさぎ） ─── */
+.st-concourse {
+  margin: 0 12px;
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  gap: 8px;
+  padding: 12px 10px 0;
+  border-radius: 18px 18px 0 0;
+  background:
+    linear-gradient(180deg, rgba(226, 218, 250, 0.75) 0%, rgba(226, 218, 250, 0.35) 62%, rgba(255, 241, 176, 0.45) 62.2%, rgba(255, 241, 176, 0.25) 100%);
+  position: relative;
+}
+.st-concourse.is-back {
+  grid-template-columns: 1fr;
+  background:
+    linear-gradient(180deg, rgba(207, 230, 248, 0.8) 0%, rgba(207, 230, 248, 0.35) 62%, rgba(191, 232, 214, 0.45) 62.2%, rgba(191, 232, 214, 0.2) 100%);
+  border-radius: 18px;
+  margin-top: 16px;
+}
+.st-kioskbtn {
+  align-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px 10px;
+  margin-bottom: 8px;
+  border: 2px solid rgba(58, 53, 80, 0.14);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.72);
+  cursor: pointer;
+  min-height: 44px;
+  transition: transform 0.15s, background 0.15s;
+}
+.st-kioskbtn:hover { background: #fff; }
+.st-kioskbtn:active { transform: scale(0.97); }
+.st-kioskbtn:disabled { cursor: default; opacity: 0.7; }
+.st-kiosk-art { width: 46px; display: block; }
+.st-kiosk-label { font-size: 11px; font-weight: 700; color: #5b5570; }
+.st-kiosk-state {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.st-kioskbtn.is-set .st-kiosk-state { color: var(--st-ink); }
+
+.st-lane {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.st-bubble {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 80px;
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.55;
+  background: var(--st-white);
+  border: 2px solid var(--st-ink);
+  border-radius: 16px;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(58, 53, 80, 0.12);
+}
+.st-bubble:hover { background: #fffdf6; }
+.st-bubble-text { display: block; animation: st-fade 0.35s ease; }
+@keyframes st-fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.st-bubble-tail {
+  position: absolute;
+  left: -8px;
+  bottom: -9px;
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
+  transition-property: transform;
+  transition-timing-function: linear;
+}
+.st-bubble-tail::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--st-white);
+  border-right: 2px solid var(--st-ink);
+  border-bottom: 2px solid var(--st-ink);
+  transform: rotate(45deg);
+}
+.st-floor {
+  position: relative;
+  height: 112px;
+  margin-top: 12px;
+}
+.is-back .st-floor { height: 96px; }
+.st-gatebox {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  max-width: 380px;
+  margin: 0 auto;
+  display: block;
+  pointer-events: none;
+}
+.st-rabbitbtn {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 60px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition-property: transform;
+  transition-timing-function: linear;
+  z-index: 2;
+}
+.st-rabbitbtn:focus-visible { outline: 3px solid var(--st-sky-d); outline-offset: 2px; border-radius: 12px; }
+
+/* ─── 名前タブ ─── */
+.st-tabs-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: rgba(251, 246, 239, 0.94);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border-bottom: 1px solid rgba(58, 53, 80, 0.08);
+}
+.st-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 10px 12px;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.st-tabs::-webkit-scrollbar { display: none; }
+.st-tab {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 2px solid rgba(58, 53, 80, 0.16);
+  background: var(--st-white);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.st-tab.is-on {
+  background: var(--st-ink);
+  border-color: var(--st-ink);
+  color: #fff;
+}
+.st-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #f0705a;
+  box-shadow: 0 0 0 2px #fff;
+}
+.st-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  box-shadow: inset 0 0 0 1px rgba(58, 53, 80, 0.3);
+}
+
+/* ─── ホームと発車案内 ─── */
+.st-platforms {
+  margin: 0 12px;
+  padding: 6px 0 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 6px solid var(--st-lemon-d);
+}
+.st-home {
+  display: block;
+  text-decoration: none;
+  color: var(--st-ink);
+  border-radius: 18px;
+  padding-top: 10px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0.35) 100%);
+  overflow: hidden;
+  transition: background 0.15s;
+}
+.st-home:hover { background: rgba(255, 255, 255, 0.9); }
+.st-home:focus-visible { outline: 3px solid var(--st-sky-d); outline-offset: 2px; }
+.st-home-plate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px;
+  min-height: 32px;
+}
+.st-home-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.st-home-name::before {
+  content: "";
+  width: 22px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line-d);
+}
+.st-home-go {
+  font-size: 13px;
+  font-weight: 700;
+  color: #5b5570;
+  text-align: right;
+}
+.st-track {
+  position: relative;
+  display: block;
+  height: calc(min(100vw - 40px, 520px) * 0.3 + 18px);
+  transition: height 0.35s ease;
+}
+/* 電車が来ていないホームは線路を低くたたむ（空白で発車案内が下へ押し出されないように。軸1） */
+.st-home.is-empty .st-track { height: 30px; }
+.st-trainbox {
+  position: absolute;
+  left: 8px;
+  bottom: 12px;
+  width: min(calc(100vw - 40px), 520px);
+  display: block;
+  transition: transform 1.7s cubic-bezier(0.16, 0.84, 0.3, 1);
+  will-change: transform;
+}
+.st-trainbox-out { transform: translateX(calc(100vw + 20px)); }
+.st-trainbox-in { transform: none; }
+.st-trainbox-leaving { transform: translateX(calc(-100% - 40px)); transition-duration: 1.1s; transition-timing-function: cubic-bezier(0.6, 0, 0.84, 0.4); }
+.st-trainbox.is-instant { transition: none; }
+.st-rails {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 14px;
+  background:
+    linear-gradient(var(--st-ink), var(--st-ink)) 0 3px / 100% 2px no-repeat,
+    linear-gradient(var(--st-ink), var(--st-ink)) 0 9px / 100% 2px no-repeat,
+    repeating-linear-gradient(90deg, rgba(58, 53, 80, 0.28) 0 6px, transparent 6px 22px);
+  opacity: 0.55;
+}
+
+.st-board-wrap {
+  position: relative;
+  padding-top: 26px;
+  margin: 6px 0 14px;
+}
+.st-wires {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 26px;
+  pointer-events: none;
+}
+.st-wires::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 8%;
+  right: 8%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--st-lav-d);
+}
+.st-wires::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 22%;
+  right: 22%;
+  height: 24px;
+  border-left: 2px solid rgba(58, 53, 80, 0.55);
+  border-right: 2px solid rgba(58, 53, 80, 0.55);
+}
+.st-board {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px 6px;
+  border-radius: 14px;
+  border: 3px solid #252a47;
+  background: var(--st-board);
+  color: #fffaf0;
+  box-shadow: 0 6px 0 rgba(58, 53, 80, 0.14);
+  cursor: pointer;
+}
+.st-board[aria-disabled="true"] { cursor: default; }
+.st-board:focus-visible { outline: 3px solid var(--st-sky-d); outline-offset: 3px; }
+.st-board-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+}
+.st-board-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.st-board-title::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--st-mint-d);
+}
+.st-line-youtube .st-board-title::before { background: var(--st-peach-d); }
+.st-board-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #e9e4ff;
+  min-height: 32px;
+}
+.st-board-count {
+  min-width: 26px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.st-board-msg {
+  display: block;
+  padding: 14px 0 16px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #e9e4ff;
+}
+.st-rows { display: block; }
+.st-row {
+  display: block;
+  padding: 10px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.13);
+}
+.st-row-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.st-row-time {
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--st-lemon);
+}
+.st-row-time.is-soon { color: #ffbfa8; }
+.st-row-time.is-plain { font-size: 14px; color: #e9e4ff; }
+.st-kind {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--st-mint);
+  color: var(--st-ink);
+}
+.st-row-channel {
+  font-size: 13px;
+  color: #e9e4ff;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 60%;
+}
+.st-new {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--st-lemon);
+  color: var(--st-ink);
+}
+.st-row-hint {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: #d9d3f0;
+}
+.st-row-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 3px;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* 建設中のホーム */
+.st-cons-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+.st-cons {
+  border-radius: 16px;
+  padding: 12px 10px 8px;
+  background: rgba(255, 255, 255, 0.5);
+  text-align: center;
+}
+.st-cons-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: #545a78;
+  color: #fffaf0;
+}
+.st-cons-name { font-size: 15px; font-weight: 800; }
+.st-cons-state { font-size: 12px; color: var(--st-lemon); font-weight: 700; }
+.st-cons-art { display: block; width: 82%; margin: 8px auto 0; }
+
+/* ─── 店 ─── */
+.st-h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.st-shops { margin: 20px 12px 0; }
+.st-shop-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 12px;
+}
+.st-shop-grid > li { display: flex; }
+.st-shopcard {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 8px 12px;
+  text-decoration: none;
+  color: var(--st-ink);
+  background: rgba(255, 255, 255, 0.62);
+  border-radius: 18px;
+  transition: transform 0.15s, background 0.15s;
+}
+.st-shopcard:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.92); }
+.st-shopcard:active { transform: translateY(1px); }
+.st-shopcard:focus-visible { outline: 3px solid var(--st-sky-d); outline-offset: 2px; }
+/* 店の絵（ひさし・柱・カウンター）の空いた所に、店の名前を重ねる。空き場所は絵の上29%・左右11%・下30%の内側 */
+.st-shop-front { position: relative; display: block; }
+.st-shop-art { display: block; line-height: 0; }
+.st-shop-name {
+  position: absolute;
+  inset: 29% 11% 30% 11%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.st-shop-line {
+  display: block;
+  padding: 6px 4px 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #4f4966;
+}
+
+/* ─── 掲示板 ─── */
+.st-bulletin { margin: 24px 12px 0; padding-bottom: 40px; }
+.st-cork {
+  list-style: none;
+  margin: 0;
+  padding: 16px 14px;
+  border-radius: 18px;
+  border: 6px solid #c9a274;
+  background:
+    radial-gradient(rgba(120, 80, 40, 0.18) 1px, transparent 1.4px) 0 0 / 9px 9px,
+    #e9cfa4;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+.st-cork > li { display: flex; }
+.st-paper {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 64px;
+  padding: 16px 10px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: #fffdf7;
+  color: var(--st-ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 2px 3px rgba(58, 53, 80, 0.18);
+}
+.st-paper::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 50%;
+  background: var(--st-rose-d);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+}
+.st-cork > li:nth-child(3n + 2) .st-paper { transform: rotate(-1deg); }
+.st-cork > li:nth-child(3n) .st-paper { transform: rotate(0.8deg); }
+.st-cork > li:nth-child(2) .st-paper::before { background: var(--st-sky-d); }
+.st-cork > li:nth-child(3) .st-paper::before { background: var(--st-mint-d); }
+.st-cork > li:nth-child(4) .st-paper::before { background: var(--st-lemon-d); }
+.st-cork > li:nth-child(5) .st-paper::before { background: var(--st-lav-d); }
+.st-paper.is-long { background: #fff6dc; }
+.st-paper:hover { background: #fff; }
+.st-paper:focus-visible { outline: 3px solid var(--st-sky-d); outline-offset: 2px; }
+.st-paper.is-blank {
+  cursor: default;
+  background: rgba(255, 253, 247, 0.55);
+  border: 2px dashed rgba(58, 53, 80, 0.3);
+  box-shadow: none;
+  font-weight: 600;
+}
+.st-paper-soon { font-size: 12px; font-weight: 600; color: #6b6680; margin-top: 2px; }
+.st-unofficial {
+  margin: 14px 2px 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #6b6680;
+}
+
+/* ─── 窓 ─── */
+.st-sheet-back {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(58, 53, 80, 0.45);
+  animation: st-dim 0.2s ease;
+}
+@keyframes st-dim { from { opacity: 0; } }
+.st-sheet {
+  width: 100%;
+  max-width: 640px;
+  max-height: 86vh;
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--st-cream);
+  color: var(--st-ink);
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -8px 30px rgba(58, 53, 80, 0.2);
+  animation: st-up 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
+  font-family: Inter, "Noto Sans JP", sans-serif;
+}
+@keyframes st-up { from { transform: translateY(40px); opacity: 0; } }
+.st-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 10px;
+}
+.st-sheet-title { margin: 0; font-size: 17px; font-weight: 800; }
+.st-sheet-close {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 2px solid rgba(58, 53, 80, 0.2);
+  background: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.st-sheet-body {
+  overflow-y: auto;
+  padding: 0 16px calc(24px + env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+.st-sheet-sub { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #5b5570; }
+.st-full { list-style: none; margin: 0; padding: 0; }
+.st-full-row {
+  display: block;
+  margin-bottom: 8px;
+  padding: 12px 12px 10px;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--st-ink);
+  text-decoration: none;
+  box-shadow: 0 2px 0 rgba(58, 53, 80, 0.08);
+}
+.st-full-row:focus-visible { outline: 3px solid var(--st-sky-d); outline-offset: 2px; }
+.st-full .st-row-time { color: var(--st-ink); }
+.st-full .st-row-time.is-soon { color: #c2410c; }
+.st-full .st-row-time.is-plain { color: #5b5570; }
+.st-full .st-row-channel { color: #5b5570; }
+.st-full .st-row-hint { color: #5b5570; }
+.st-full-go { display: block; margin-top: 6px; font-size: 12px; font-weight: 700; color: #5b5570; }
+.st-disclaimer { margin: 14px 2px 4px; font-size: 12px; line-height: 1.6; color: #5b5570; }
+.st-about p { margin: 0 0 12px; font-size: 14px; line-height: 1.8; }
+.st-step { margin: 4px 0 8px; font-size: 13px; font-weight: 700; color: #5b5570; }
+.st-pick {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.st-pick-btn {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 2px solid rgba(58, 53, 80, 0.12);
+  background: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.st-pick-btn:hover { border-color: rgba(58, 53, 80, 0.35); }
+.st-pick-btn.is-on { border-color: var(--st-ink); background: var(--st-lemon); }
+.st-text-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 700;
+  color: #5b5570;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.st-text-btn.is-back { margin: 0 0 4px; }
+
+/* ─── 広い画面: 同じ並びのまま横に広げる ─── */
+@media (min-width: 700px) {
+  .st-head { padding: 28px 24px 14px; }
+  .st-site { font-size: 26px; }
+  .st-tagline { font-size: 14px; }
+  .st-concourse { margin: 0 24px; grid-template-columns: 120px 1fr; }
+  .st-concourse.is-back { margin: 24px 24px 0; }
+  .st-kiosk-art { width: 56px; }
+  .st-platforms, .st-shops, .st-bulletin { margin-left: 24px; margin-right: 24px; }
+  .st-bubble { font-size: 15px; max-width: 640px; }
+  .st-cons-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .st-shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .st-cork { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .st-tabs { padding: 10px 24px; }
+}
+@media (min-width: 900px) {
+  .st-board { padding: 14px 20px 8px; }
+  .st-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+  .st-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* 動きを減らす設定: 振り向きと電車の入線は動かさずに切り替える（合図そのものは出す） */
+@media (prefers-reduced-motion: reduce) {
+  .st-face.is-in, .st-face.is-out { animation: none !important; }
+  .st-trainbox, .st-rabbitbtn, .st-bubble-tail, .st-track { transition: none !important; }
+  .st-bubble-text, .st-sheet, .st-sheet-back { animation: none !important; }
+  .st-shopcard, .st-kioskbtn { transition: none; }
+}

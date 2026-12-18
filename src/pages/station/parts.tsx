@@ -1,0 +1,509 @@
+// 駅のトップページの部品（発車案内・ホーム・うさぎ・窓）。絵そのものは ./art にある。
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Link } from "react-router-dom";
+import { useDialog } from "../crossword/components/useDialog";
+import { useBackClose } from "@/hooks/useBackClose";
+import { cleanFcTitle } from "@/lib/icsCore";
+import { Rabbit, Train } from "./art";
+import { DISCLAIMER_SHORT, FC_KIND, UI, type Copy, type GuideLine } from "./copy";
+import type { FcItem, Member, VideoItem } from "./data";
+
+/** 仮の文。Hop が確認用の画面で直すまで、画面に「仮」の札を付けて出す */
+export function CopyText({ c, className }: { c: Copy; className?: string }) {
+  return (
+    <span className={className}>
+      {c.kari && (
+        <span className="st-kari" aria-hidden="true">
+          {UI.kariMark}
+        </span>
+      )}
+      {c.text}
+    </span>
+  );
+}
+
+// ─── 日時の書き方 ───────────────────────────────
+const WD = ["日", "月", "火", "水", "木", "金", "土"];
+function dayStart(t: number): number {
+  const d = new Date(t);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+const hm = (d: Date) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+/** 締切: 今日・明日はそう書く。それ以外は 12/20(日) 23:59 */
+export function fmtDeadline(t: number, now: number): string {
+  const d = new Date(t);
+  const days = Math.round((dayStart(t) - dayStart(now)) / 86400000);
+  if (days === 0) return `今日 ${hm(d)}`;
+  if (days === 1) return `明日 ${hm(d)}`;
+  return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]}) ${hm(d)}`;
+}
+export function fmtPublished(t: number): string {
+  const d = new Date(t);
+  return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]}) ${hm(d)}`;
+}
+
+// ─── 発車案内の1行 ───────────────────────────────
+function FcRowBody({ item, now, isNew }: { item: FcItem; now: number; isNew: boolean }) {
+  const kind = FC_KIND[item.kind];
+  const soon = item.deadlineAt - now < 86400000 * 2;
+  return (
+    <>
+      <span className="st-row-top">
+        <span className={`st-row-time${soon ? " is-soon" : ""}`}>{fmtDeadline(item.deadlineAt, now)}</span>
+        <span className="st-kind">{kind?.label ?? item.kind}</span>
+        {isNew && <span className="st-new">{UI.newMark}</span>}
+      </span>
+      {kind && <CopyText c={kind.hint} className="st-row-hint" />}
+      <span className="st-row-title">{cleanFcTitle(item.title)}</span>
+    </>
+  );
+}
+function VideoRowBody({ item, isNew }: { item: VideoItem; isNew: boolean }) {
+  return (
+    <>
+      <span className="st-row-top">
+        <span className="st-row-time is-plain">{fmtPublished(item.publishedAt)}</span>
+        <span className="st-row-channel">{item.channel}</span>
+        {isNew && <span className="st-new">{UI.newMark}</span>}
+      </span>
+      <span className="st-row-title">{item.title}</span>
+    </>
+  );
+}
+
+export type LineKey = "fc" | "youtube";
+
+/** 天井から吊り下げた発車案内。押すと全部が出る。中の「次の数本」はここでは押せない（全部の画面から公式へ飛ぶ） */
+export function Board({
+  id,
+  line,
+  title,
+  fc,
+  videos,
+  rows,
+  now,
+  newSince,
+  status,
+  emptyText,
+  onOpenAll,
+}: {
+  id: string;
+  line: LineKey;
+  title: string;
+  fc?: FcItem[];
+  videos?: VideoItem[];
+  rows: number;
+  now: number;
+  newSince: number;
+  status: "loading" | "ok" | "error";
+  emptyText: string;
+  onOpenAll: () => void;
+}) {
+  const items = line === "fc" ? fc ?? [] : videos ?? [];
+  const shown = items.slice(0, rows);
+  const total = items.length;
+  let body: ReactNode;
+  if (status === "loading") body = <span className="st-board-msg">{UI.boardLoading}</span>;
+  else if (status === "error") body = <span className="st-board-msg">{UI.boardError}</span>;
+  else if (total === 0) body = <span className="st-board-msg">{emptyText}</span>;
+  else
+    body = (
+      <span className="st-rows">
+        {line === "fc"
+          ? (shown as FcItem[]).map((it) => (
+              <span className="st-row" key={it.id}>
+                <FcRowBody item={it} now={now} isNew={it.enteredAt > newSince} />
+              </span>
+            ))
+          : (shown as VideoItem[]).map((it) => (
+              <span className="st-row" key={it.id}>
+                <VideoRowBody item={it} isNew={it.enteredAt > newSince} />
+              </span>
+            ))}
+      </span>
+    );
+  const canOpen = status === "ok" && total > 0;
+  return (
+    <div className="st-board-wrap" id={id}>
+      <span className="st-wires" aria-hidden="true" />
+      <button type="button" className={`st-board st-line-${line}`} onClick={canOpen ? onOpenAll : undefined} aria-disabled={!canOpen} data-board={line}>
+        <span className="st-board-head">
+          <span className="st-board-title">{title}</span>
+          {canOpen && (
+            <span className="st-board-all">
+              {UI.boardOpenAll}
+              <span className="st-board-count">{total}</span>
+            </span>
+          )}
+        </span>
+        {body}
+      </button>
+    </div>
+  );
+}
+
+/** 建設中のホーム（押しても何も起きない。壊れない） */
+export function ConstructionHome({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="st-cons" role="group" aria-label={`${label}（${UI.underConstruction}）`}>
+      <span className="st-cons-board" aria-hidden="true">
+        <span className="st-cons-name">{label}</span>
+        <span className="st-cons-state">{UI.underConstruction}</span>
+      </span>
+      <span className="st-cons-art" aria-hidden="true">
+        {children}
+      </span>
+    </div>
+  );
+}
+
+// ─── ホーム（電車の入るところ）。押すと道具が開く ───────────────
+type TrainPos = "out" | "in" | "leaving";
+function useTrainPos(arrived: boolean, reduced: boolean): [TrainPos, boolean, () => void] {
+  const [pos, setPos] = useState<TrainPos>(reduced && arrived ? "in" : "out");
+  const [instant, setInstant] = useState(true);
+  const first = useRef(true);
+  useEffect(() => {
+    if (reduced) {
+      setInstant(true);
+      setPos(arrived ? "in" : "out");
+      return;
+    }
+    // 最初の入線は、画面が出てから少し待つ（波が引くのと重ならないように）
+    const delay = first.current ? 700 : 60;
+    first.current = false;
+    if (arrived) {
+      setInstant(true);
+      setPos("out");
+      const t = setTimeout(() => {
+        setInstant(false);
+        setPos("in");
+      }, delay);
+      return () => clearTimeout(t);
+    }
+    setPos((p) => {
+      if (p === "in") {
+        setInstant(false);
+        return "leaving";
+      }
+      return p;
+    });
+  }, [arrived, reduced]);
+  // 出ていった電車は、見えない所で右の入口へ戻しておく（次はまた右から入ってくる）
+  const onEnd = () => {
+    setPos((p) => {
+      if (p !== "leaving") return p;
+      setInstant(true);
+      return "out";
+    });
+  };
+  return [pos, instant, onEnd];
+}
+
+export function TrainHome({
+  to,
+  name,
+  goLabel,
+  color,
+  colorDark,
+  arrived,
+  reduced,
+}: {
+  to: string;
+  name: string;
+  goLabel: string;
+  color: string;
+  colorDark: string;
+  arrived: boolean;
+  reduced: boolean;
+}) {
+  const [pos, instant, onEnd] = useTrainPos(arrived, reduced);
+  return (
+    <Link to={to} className={`st-home${pos === "out" && !arrived ? " is-empty" : ""}`} style={{ ["--line" as string]: color, ["--line-d" as string]: colorDark }}>
+      <span className="st-home-plate">
+        <span className="st-home-name">{name}</span>
+        <span className="st-home-go">{goLabel} →</span>
+      </span>
+      <span className="st-track" aria-hidden="true">
+        <span className={`st-trainbox st-trainbox-${pos}${instant ? " is-instant" : ""}`} onTransitionEnd={onEnd}>
+          <Train color={color} colorDark={colorDark} arrived={pos === "in"} />
+        </span>
+        <span className="st-rails" />
+      </span>
+      {arrived && <span className="st-visually-hidden">{UI.badgeLabel}</span>}
+    </Link>
+  );
+}
+
+// ─── 駅員うさぎ ───────────────────────────────
+const RABBIT_W = 60;
+const SPEED = 46; // px/秒
+
+export function RabbitLane({
+  lines,
+  onGo,
+  onTurn,
+  turnLabel,
+  reduced,
+  active,
+  rabbitRef,
+  children,
+}: {
+  lines: GuideLine[];
+  onGo: (line: GuideLine) => void;
+  onTurn: () => void;
+  turnLabel: string;
+  reduced: boolean;
+  active: boolean;
+  rabbitRef: RefObject<HTMLButtonElement | null>;
+  children?: ReactNode;
+}) {
+  const laneRef = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(0);
+  const [x, setX] = useState(0);
+  const [dur, setDur] = useState(0);
+  const [walking, setWalking] = useState(false);
+  const [facing, setFacing] = useState<"left" | "right">("left");
+  const [idx, setIdx] = useState(0);
+  const [hold, setHold] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = laneRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    ro.observe(el);
+    setW(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+
+  // 居場所の初めは右寄り。動きを減らす設定では、そこに立ったまま案内する
+  useEffect(() => {
+    if (w <= 0) return;
+    setX((cur) => (cur === 0 ? Math.max(0, (w - RABBIT_W) * 0.62) : Math.min(cur, w - RABBIT_W)));
+  }, [w]);
+
+  // ウロウロ歩く（見えている側だけ）
+  useEffect(() => {
+    if (reduced || !active || w <= RABBIT_W + 40) {
+      setWalking(false);
+      return;
+    }
+    let alive = true;
+    let t: ReturnType<typeof setTimeout>;
+    let cur = x;
+    const step = () => {
+      if (!alive) return;
+      const max = w - RABBIT_W;
+      let next = Math.random() * max;
+      if (Math.abs(next - cur) < 50) next = cur > max / 2 ? Math.max(0, cur - 80) : Math.min(max, cur + 80);
+      const d = Math.abs(next - cur) / SPEED;
+      setFacing(next < cur ? "left" : "right");
+      setDur(d);
+      setWalking(true);
+      setX(next);
+      cur = next;
+      t = setTimeout(() => {
+        if (!alive) return;
+        setWalking(false);
+        t = setTimeout(step, 1400 + Math.random() * 2200);
+      }, d * 1000);
+    };
+    t = setTimeout(step, 1600);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+    // x は歩き始めの位置としてだけ使う
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduced, active, w]);
+
+  // 案内を切り替え続ける。読んでいる間（指やマウスが乗っている・選んでいる間）は止める
+  const linesKey = lines.map((l) => l.text).join("|");
+  useEffect(() => setIdx(0), [linesKey]);
+  useEffect(() => {
+    if (!active || hold || lines.length < 2) return;
+    const t = setTimeout(() => setIdx((i) => (i + 1) % lines.length), reduced ? 8000 : 6000);
+    return () => clearTimeout(t);
+  }, [idx, active, hold, lines.length, reduced, linesKey]);
+
+  const line = lines[Math.min(idx, lines.length - 1)];
+  const tailX = Math.max(18, Math.min(w - 18, x + RABBIT_W / 2));
+  const moveStyle = { transitionDuration: `${dur}s` };
+
+  return (
+    <div className="st-lane" ref={laneRef}>
+      {line && (
+        <button
+          type="button"
+          className="st-bubble"
+          onClick={() => onGo(line)}
+          onPointerEnter={() => setHold(true)}
+          onPointerLeave={() => setHold(false)}
+          onFocus={() => setHold(true)}
+          onBlur={() => setHold(false)}
+        >
+          <CopyText c={line} key={idx + linesKey} className="st-bubble-text" />
+          <span className="st-bubble-tail" style={{ transform: `translateX(${tailX}px)`, ...moveStyle }} aria-hidden="true" />
+        </button>
+      )}
+      <div className="st-floor">
+        {children}
+        <button
+          type="button"
+          ref={rabbitRef}
+          className="st-rabbitbtn"
+          style={{ transform: `translateX(${x}px)`, ...moveStyle }}
+          onClick={onTurn}
+          aria-label={turnLabel}
+          data-noswipe
+        >
+          <Rabbit facing={facing} walking={walking} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── 窓（下から出る） ───────────────────────────────
+export function Sheet({
+  title,
+  onClose,
+  children,
+  labelId,
+  closerRef,
+}: {
+  title: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+  labelId: string;
+  closerRef?: { current: (() => void) | null };
+}) {
+  const close = useBackClose(onClose);
+  useEffect(() => {
+    if (!closerRef) return;
+    closerRef.current = close;
+    return () => {
+      closerRef.current = null;
+    };
+  }, [closerRef, close]);
+  const ref = useDialog<HTMLDivElement>({ onClose: close });
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+  return (
+    <div className="st-sheet-back station-art" onClick={close} data-noswipe>
+      <div className="st-sheet" role="dialog" aria-modal="true" aria-labelledby={labelId} ref={ref} onClick={(e) => e.stopPropagation()}>
+        <div className="st-sheet-head">
+          <h2 id={labelId} className="st-sheet-title">
+            {title}
+          </h2>
+          <button type="button" className="st-sheet-close" onClick={close}>
+            {UI.sheetClose}
+          </button>
+        </div>
+        <div className="st-sheet-body">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export function FullList({ line, fc, videos, now, newSince }: { line: LineKey; fc: FcItem[]; videos: VideoItem[]; now: number; newSince: number }) {
+  return (
+    <>
+      <ul className="st-full">
+        {line === "fc"
+          ? fc.map((it) => (
+              <li key={it.id}>
+                <a className="st-full-row" href={it.url} target="_blank" rel="noopener noreferrer">
+                  <FcRowBody item={it} now={now} isNew={it.enteredAt > newSince} />
+                  <span className="st-full-go">{UI.sheetOfficial} ↗</span>
+                </a>
+              </li>
+            ))
+          : videos.map((it) => (
+              <li key={it.id}>
+                <a className="st-full-row" href={it.url} target="_blank" rel="noopener noreferrer">
+                  <VideoRowBody item={it} isNew={it.enteredAt > newSince} />
+                  <span className="st-full-go">{UI.sheetOfficial} ↗</span>
+                </a>
+              </li>
+            ))}
+      </ul>
+      <p className="st-disclaimer">
+        <CopyText c={DISCLAIMER_SHORT} />
+      </p>
+    </>
+  );
+}
+
+export function KioskPicker({
+  groups,
+  membersOf,
+  current,
+  onPick,
+  onClear,
+}: {
+  groups: { name: string; color: string }[];
+  membersOf: (group: string) => Member[];
+  current: { group: string; name: string } | null;
+  onPick: (m: Member) => void;
+  onClear: () => void;
+}) {
+  const [group, setGroup] = useState<string | null>(current?.group ?? null);
+  if (!group) {
+    return (
+      <>
+        <p className="st-step">{UI.kioskGroupStep}</p>
+        <ul className="st-pick">
+          {groups.map((g) => (
+            <li key={g.name}>
+              <button type="button" className="st-pick-btn" onClick={() => setGroup(g.name)} data-autofocus={g.name === groups[0]?.name ? true : undefined}>
+                <span className="st-dot" style={{ background: g.color }} aria-hidden="true" />
+                {g.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {current && (
+          <button type="button" className="st-text-btn" onClick={onClear}>
+            {UI.kioskClear}
+          </button>
+        )}
+      </>
+    );
+  }
+  const list = membersOf(group);
+  return (
+    <>
+      <button type="button" className="st-text-btn is-back" onClick={() => setGroup(null)}>
+        ← {UI.kioskBackToGroups}
+      </button>
+      <p className="st-step">
+        {group} の{UI.kioskMemberStep}
+      </p>
+      <ul className="st-pick is-members">
+        {list.map((m) => {
+          const on = current?.group === m.group && current?.name === m.name;
+          return (
+            <li key={m.name}>
+              <button type="button" className={`st-pick-btn${on ? " is-on" : ""}`} aria-pressed={on} onClick={() => onPick(m)}>
+                <span className="st-dot" style={{ background: m.color ?? "var(--st-lav)" }} aria-hidden="true" />
+                {m.name}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {current && (
+        <button type="button" className="st-text-btn" onClick={onClear}>
+          {UI.kioskClear}
+        </button>
+      )}
+    </>
+  );
+}

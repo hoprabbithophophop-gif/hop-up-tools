@@ -1,0 +1,195 @@
+/* 架空の駅の絵の部品。色は .station-art に置き、呼ぶ側も同じ変数を使う */
+.station-art {
+  --st-ink: #3a3550;
+  --st-cream: #fbf6ef;
+  --st-white: #ffffff;
+  --st-mint: #bfe8d6;
+  --st-mint-d: #7fcfb0;
+  --st-sky: #cfe6f8;
+  --st-sky-d: #86bde6;
+  --st-lemon: #fff1b0;
+  --st-lemon-d: #f0cf62;
+  --st-peach: #ffdccb;
+  --st-peach-d: #f3a588;
+  --st-lav: #e2dafa;
+  --st-lav-d: #a99be6;
+  --st-rose: #fbd8e4;
+  --st-rose-d: #ee9fb8;
+}
+
+.st-svg {
+  display: block;
+  overflow: hidden;
+}
+
+/* 線 */
+.st-line {
+  stroke: var(--st-ink, #3a3550);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.st-line-thin {
+  stroke: var(--st-ink, #3a3550);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  fill: none;
+}
+.st-shadow {
+  fill: var(--st-ink, #3a3550);
+  opacity: 0.12;
+}
+
+/* 塗り */
+.st-f-none { fill: none; }
+.st-f-ink { fill: var(--st-ink, #3a3550); }
+.st-f-cream { fill: var(--st-cream, #fbf6ef); }
+.st-f-white { fill: var(--st-white, #ffffff); }
+.st-f-mint { fill: var(--st-mint, #bfe8d6); }
+.st-f-mint-d { fill: var(--st-mint-d, #7fcfb0); }
+.st-f-sky { fill: var(--st-sky, #cfe6f8); }
+.st-f-sky-d { fill: var(--st-sky-d, #86bde6); }
+.st-f-lemon { fill: var(--st-lemon, #fff1b0); }
+.st-f-lemon-d { fill: var(--st-lemon-d, #f0cf62); }
+.st-f-peach { fill: var(--st-peach, #ffdccb); }
+.st-f-peach-d { fill: var(--st-peach-d, #f3a588); }
+.st-f-lav { fill: var(--st-lav, #e2dafa); }
+.st-f-lav-d { fill: var(--st-lav-d, #a99be6); }
+.st-f-rose { fill: var(--st-rose, #fbd8e4); }
+.st-f-train { fill: var(--st-train, var(--st-mint, #bfe8d6)); }
+.st-f-train-d { fill: var(--st-train-d, var(--st-mint-d, #7fcfb0)); }
+.st-f-shop { fill: var(--st-shop, var(--st-peach, #ffdccb)); }
+.st-f-shop-d { fill: var(--st-shop-d, var(--st-peach-d, #f3a588)); }
+
+.st-stop-white { stop-color: var(--st-white, #ffffff); }
+.st-stop-cream { stop-color: var(--st-cream, #fbf6ef); }
+.st-stop-sky { stop-color: var(--st-sky, #cfe6f8); }
+
+/* ---------- うさぎ ---------- */
+.st-r-eyes,
+.st-r-ear-tw {
+  transform-box: fill-box;
+}
+.st-r-eyes { transform-origin: 50% 50%; }
+.st-r-ear-tw { transform-origin: 50% 100%; }
+.st-r-leg-a { transform-origin: 34.5px 85px; }
+.st-r-leg-b { transform-origin: 46.5px 85px; }
+.st-r-arm-back { transform-origin: 26px 64px; }
+.st-r-arm-front { transform-origin: 54px 64px; }
+
+.st-r-eyes { animation: st-r-blink 5s infinite; }
+.st-r-ear-tw { animation: st-r-ear 7s infinite 1.3s; }
+
+.st-rabbit--walking .st-r-bob { animation: st-r-bob 0.28s ease-in-out infinite; }
+.st-rabbit--walking .st-r-shadow-pulse {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: st-r-shadow 0.28s ease-in-out infinite;
+}
+.st-rabbit--walking .st-r-leg-a { animation: st-r-step 0.56s ease-in-out infinite; }
+.st-rabbit--walking .st-r-leg-b { animation: st-r-step 0.56s ease-in-out infinite -0.28s; }
+.st-rabbit--walking .st-r-arm-back { animation: st-r-swing 0.56s ease-in-out infinite -0.28s; }
+.st-rabbit--walking .st-r-arm-front { animation: st-r-swing 0.56s ease-in-out infinite; }
+
+/* 手を振る姿勢は止めても上がったまま */
+.st-rabbit--waving .st-r-arm-front {
+  transform: rotate(-120deg);
+  animation: st-r-wave 0.9s ease-in-out infinite;
+}
+
+@keyframes st-r-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  95.5% { transform: scaleY(0.1); }
+  97% { transform: scaleY(1); }
+}
+@keyframes st-r-ear {
+  0%, 90%, 100% { transform: rotate(0deg); }
+  91.5% { transform: rotate(14deg); }
+  93% { transform: rotate(0deg); }
+  94.5% { transform: rotate(8deg); }
+  96% { transform: rotate(0deg); }
+}
+@keyframes st-r-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+@keyframes st-r-shadow {
+  0%, 100% { transform: scaleX(1); }
+  50% { transform: scaleX(0.9); }
+}
+@keyframes st-r-step {
+  0%, 100% { transform: rotate(14deg); }
+  50% { transform: rotate(-14deg); }
+}
+@keyframes st-r-swing {
+  0%, 100% { transform: rotate(-12deg); }
+  50% { transform: rotate(12deg); }
+}
+@keyframes st-r-wave {
+  0%, 100% { transform: rotate(-120deg); }
+  50% { transform: rotate(-92deg); }
+}
+
+/* ---------- 電車 ---------- */
+.st-t-wheel {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.st-train--arrived .st-t-wheel {
+  animation: st-t-roll 1.4s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.st-train--arrived .st-t-glint {
+  animation: st-t-glint 1.1s ease-in-out 0.9s both;
+}
+@keyframes st-t-roll {
+  from { transform: rotate(-300deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes st-t-glint {
+  from { transform: translateX(0); }
+  to { transform: translateX(420px); }
+}
+
+/* ---------- 改札 ---------- */
+.st-g-halo {
+  opacity: 0.45;
+  animation: st-g-lamp 2.8s ease-in-out infinite;
+}
+@keyframes st-g-lamp {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 0.75; }
+}
+
+/* ---------- 案内端末 ---------- */
+.st-k-halo,
+.st-k-flash {
+  opacity: 0;
+}
+.st-kiosk--glow .st-k-halo {
+  opacity: 0.45;
+  animation: st-k-halo 2s ease-in-out infinite;
+}
+.st-kiosk--glow .st-k-flash {
+  opacity: 0.15;
+  animation: st-k-flash 2s ease-in-out infinite;
+}
+@keyframes st-k-halo {
+  0%, 100% { opacity: 0.12; }
+  50% { opacity: 0.8; }
+}
+@keyframes st-k-flash {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 0.4; }
+}
+
+/* 動きを減らす設定では全部止める（止めた姿勢も絵として正しい） */
+@media (prefers-reduced-motion: reduce) {
+  .st-svg,
+  .st-svg * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
