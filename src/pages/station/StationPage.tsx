@@ -7,7 +7,6 @@ import { Link, useLocation } from "react-router-dom";
 import ContactModal from "@/components/ContactModal";
 import IconCredit from "@/components/IconCredit";
 import { useBackClose } from "@/hooks/useBackClose";
-import { usePageReady } from "@/lib/pageReady";
 import { SHOP_SHOTS } from "./shopShots";
 import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
 import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_FRONT, SHOPS, SITE, UI, type GuideLine } from "./copy";
@@ -123,10 +122,14 @@ export default function StationPage() {
   const rows = wide ? 6 : 3;
 
   // ─── 情報 ───
+  // 取り寄せは最初の描画の時に出す（立体の読み込みや準備より先に出ていくように）。
+  // ページ移動の波は情報を待たずに引かせ、届くまでは発車案内に読み込み中の文を出す
+  const loading = useRef<Promise<StationData> | null>(null);
+  if (!loading.current) loading.current = loadStation();
   const [data, setData] = useState<StationData | null>(null);
   useEffect(() => {
     let alive = true;
-    loadStation().then((d) => {
+    loading.current?.then((d) => {
       if (alive) setData(d);
     });
     return () => {
@@ -137,7 +140,6 @@ export default function StationPage() {
   const partStatus = (ok: boolean | undefined): "loading" | "ok" | "error" => (!data ? "loading" : ok ? "ok" : "error");
   const fcStatus = partStatus(data?.fc.ok);
   const ytStatus = partStatus(data?.videos.ok);
-  usePageReady(status !== "loading");
 
   // 開いている間に締切を過ぎた物は、その場で消す（1分ごとに見直す）
   const [now, setNow] = useState(() => Date.now());
@@ -607,8 +609,50 @@ export default function StationPage() {
   const emptyText = tab.kind === "member" && tab.name ? UI.boardEmptyMember(tab.name) : UI.boardEmpty;
   // 振り向きの途中は、出ていく面を押せなくする（入ってくる面だけが生きている）
   const frontLive = turning ? turning.to === "front" : side === "front";
-  // 立体が使えない端末（WebGL が無い等）の時だけ、平面の絵を代わりに出す
+  // 立体が使えない端末（WebGL が無い等）の時は、平面の絵を代わりに出す
   const [no3d, setNo3d] = useState(false);
+  // 立体を描ける端末でも、最初は平面の絵（立体と同じ構図）を出して押せるようにしておき、立体は裏で準備する。
+  // 準備が済んで平面の絵の下に立体を描けたら、平面の絵を外す（暗くならない・明滅しない）。振り向きの途中は入れ替えない
+  const [stageReady, setStageReady] = useState(false);
+  const [shown3d, setShown3d] = useState(false);
+  useEffect(() => {
+    if (stageReady && !turning && !shown3d && !no3d) setShown3d(true);
+  }, [stageReady, turning, shown3d, no3d]);
+  const flat = no3d || !shown3d;
+  // 平面の絵から立体へ替わる時は、平面の絵の写しを 0.4 秒かけて薄くしてから外す（一度に切り替わって見えないように）。
+  // 写しは包みの中に置くので、札の位置は書き換えない（札は立体が書く）
+  const [flatFade, setFlatFade] = useState(false);
+  useEffect(() => {
+    if (!shown3d || no3d || reduced) return;
+    setFlatFade(true);
+    const t = window.setTimeout(() => setFlatFade(false), 450);
+    return () => window.clearTimeout(t);
+  }, [shown3d, no3d, reduced]);
+  // 平面の絵の後ろ側は、見える時か、立体を描けない端末で手の空いた時に組み立てる（立体の準備中に、隠れた面の絵を組み立てない）
+  const [backArtIdle, setBackArtIdle] = useState(false);
+  useEffect(() => {
+    if (!no3d || backArtIdle) return;
+    const ric = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 300));
+    const cic = window.cancelIdleCallback ?? window.clearTimeout;
+    const id = ric(() => setBackArtIdle(true), { timeout: 3000 });
+    return () => cic(id);
+  }, [no3d, backArtIdle]);
+  // 立体の読み込みと準備は、情報が届いて発車案内を描いた後の手の空いた時に始める（届かなくても 2.5 秒で始める）
+  const [start3d, setStart3d] = useState(false);
+  useEffect(() => {
+    if (start3d) return;
+    const go = () => setStart3d(true);
+    const ric = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 50));
+    const cic = window.cancelIdleCallback ?? window.clearTimeout;
+    let idle = 0;
+    const raf = data ? requestAnimationFrame(() => (idle = ric(go, { timeout: 1000 }))) : 0;
+    const t = window.setTimeout(go, 2500);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (idle) cic(idle);
+      window.clearTimeout(t);
+    };
+  }, [data, start3d]);
   const backLive = turning ? turning.to === "back" : side === "back";
   const showFront = side === "front" || !!turning;
   const showBack = side === "back" || !!turning;
@@ -619,15 +663,33 @@ export default function StationPage() {
   };
 
   return (
-    <No3dContext.Provider value={no3d}>
-    <div ref={rootRef} className={`station station-art${no3d ? " is-no3d" : ""}`} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipe.current = null)} onClickCapture={onClickCapture} onDragStart={(e) => e.preventDefault()}>
-      <Stage3D rootRef={rootRef} side={side} turning={turning} reduced={reduced} onUnavailable={() => setNo3d(true)} />
+    <No3dContext.Provider value={flat}>
+    <div ref={rootRef} className={`station station-art${no3d ? " is-no3d" : flat ? " is-flat" : ""}`} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipe.current = null)} onClickCapture={onClickCapture} onDragStart={(e) => e.preventDefault()}>
+      <Stage3D
+        rootRef={rootRef}
+        side={side}
+        turning={turning}
+        reduced={reduced}
+        start={start3d}
+        shown={shown3d && !no3d}
+        onReady={() => setStageReady(true)}
+        onRewarm={() => {
+          setStageReady(false);
+          setShown3d(false);
+        }}
+        onUnavailable={() => setNo3d(true)}
+      />
       <div className={`st-stage${turning ? " is-turning" : ""}`}>
         {/* ───────── 前側（改札の中） ───────── */}
         <section className={`st-face st-front${faceClass("front")}`} hidden={!showFront} inert={!frontLive || overlayOpenNow ? true : undefined} aria-label="改札の中">
           {/* 開いた最初の1画面は、まるごと駅の視界（2階の改札を通った先の手すりから、1階のホームと停まっている電車を見下ろす） */}
           <div className="st-hero is-front" data-3d="hero-front" data-fc-new={fcArrived ? "true" : "false"} data-youtube-new={ytArrived ? "true" : "false"} data-fc-color={FC_PAINT} data-youtube-color={YT_PAINT}>
-          {no3d && <HeroFrontArt fcNew={fcArrived} ytNew={ytArrived} fcColor={FC_PAINT} ytColor={YT_PAINT} />}
+          {flat && <HeroFrontArt fcNew={fcArrived} ytNew={ytArrived} fcColor={FC_PAINT} ytColor={YT_PAINT} />}
+          {!flat && flatFade && (
+            <div className="st-flat-fade" aria-hidden="true">
+              <HeroFrontArt fcNew={fcArrived} ytNew={ytArrived} fcColor={FC_PAINT} ytColor={YT_PAINT} />
+            </div>
+          )}
           <header className="st-head">
             <h1 className="st-site">
               <CopyText c={SITE.name} />
@@ -665,7 +727,7 @@ export default function StationPage() {
                   disabled={status === "loading" || groups.length === 0}
                 >
                   <span className="st-kiosk-art" aria-hidden="true" data-3d="kiosk" data-glow={oshi ? "false" : "true"}>
-                    {no3d && <Kiosk glow={!oshi} />}
+                    {flat && <Kiosk glow={!oshi} />}
                   </span>
                   <span className="st-kiosk-label">{UI.kioskLabel}</span>
                   <span className="st-kiosk-state">{oshi ? oshi.name : UI.kioskOpen}</span>
@@ -752,7 +814,7 @@ export default function StationPage() {
         <section className={`st-face st-back${faceClass("back")}`} hidden={!showBack} inert={!backLive || overlayOpenNow ? true : undefined} aria-label="改札の外">
           {/* 振り向いた最初の1画面は、店が横一列に並ぶ駅の視界 */}
           <div className="st-hero is-back" data-3d="hero-back" data-shop-colors={SHOPS.map((s) => s.paint).join(",")}>
-            {no3d && <HeroBackArt colors={SHOPS.map((s) => s.paint)} shots={backSeen ? SHOPS.map((s) => SHOP_SHOTS[s.key] ?? "") : null} />}
+            {flat && (showBack || backArtIdle) && <HeroBackArt colors={SHOPS.map((s) => s.paint)} shots={backSeen ? SHOPS.map((s) => SHOP_SHOTS[s.key] ?? "") : null} />}
             <div className="st-concourse is-back" data-3d-off={turning ? "" : undefined}>
               <RabbitLane lines={backLines} onGo={onGuide} onTurn={() => turn("front")} turnLabel={UI.turnFront} reduced={reduced} active={side === "back" && !turning} rabbitRef={backRabbit} />
             </div>
@@ -877,7 +939,7 @@ export default function StationPage() {
 
       {turning && !reduced && (
         <div ref={hopRef} className="st-hop" aria-hidden="true" data-3d="rabbit" data-facing={hopFacing} data-walking="false" data-hop="true">
-          {no3d ? <Rabbit facing={hopFacing} walking={false} /> : <span className="st-rabbit-space" />}
+          {flat ? <Rabbit facing={hopFacing} walking={false} /> : <span className="st-rabbit-space" />}
         </div>
       )}
 

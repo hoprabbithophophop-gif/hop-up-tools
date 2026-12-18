@@ -39,6 +39,8 @@ export interface ElementInstance {
   heroSide?: "front" | "back";
   // 毎フレーム。属性を読んで動かす
   update(f: FrameInfo): void;
+  // 札（HTML）の置き場所を、今のカメラで書く（平面の絵から立体へ入れ替えたコマで使う）
+  place?(): void;
   dispose(): void;
 }
 
@@ -57,6 +59,8 @@ export interface FrameInfo {
   lite: boolean; // 軽い段（湯気などを止める）
   // 振り向きの途中だけ：今の向き（0=前、±π=後ろ。回る向きで符号が変わる）
   turn?: { yaw: number } | null;
+  // false の間は、札（HTML）の置き場所を書かない（平面の絵が置いている）
+  place?: boolean;
 }
 
 // 種類ごとの工場（共有資源を持つ）

@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type RefObject } from "react";
-import { HERO_VB_H, heroVbWidth, useHeroAnchors, useHeroSize, type HeroAnchors } from "./HeroFront";
+import { HERO_VB_H, NO_ANCHORS, heroVbWidth, useHeroAnchors, useHeroSize, type HeroAnchors } from "./HeroFront";
 import { aspectK, bubbleCeil, shopFeetFrac, shopPlateStack } from "../plateLayout";
 import "./hero.css";
 
@@ -239,8 +239,10 @@ export function HeroBackArt({ colors, shots = null }: { colors: string[]; shots?
   const key = colors.join("|");
   const feet = useShopFeet(ref, size);
   const shotKey = shots ? shots.join("|") : "";
-  const g = useMemo(() => buildBack(vbW, key.split("|"), id, feet, shotKey ? shotKey.split("|") : null), [vbW, key, id, feet, shotKey]);
-  useHeroAnchors(ref, size, vbW, g.anchors);
+  const g = useMemo(() => (size.ok ? buildBack(vbW, key.split("|"), id, feet, shotKey ? shotKey.split("|") : null) : null), [size.ok, vbW, key, id, feet, shotKey]);
+  useHeroAnchors(ref, size, vbW, g?.anchors ?? NO_ANCHORS);
+  // 測る前（最初の描画）は空の絵だけ置く。測った直後の描き直しで組み立てる（画面に出る前に済む）
+  if (!g) return <svg ref={ref} className="st-hero-svg" viewBox={`0 0 ${vbW} ${HERO_VB_H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" />;
 
   return (
     <svg ref={ref} className="st-hero-svg" viewBox={`0 0 ${vbW} ${HERO_VB_H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">

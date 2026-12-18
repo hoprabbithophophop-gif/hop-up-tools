@@ -468,6 +468,54 @@ function grimeTex(): THREE.CanvasTexture {
   return tex(c, true, true);
 }
 
+/** 模様を1枚作るごとに breathe を待つ（画面を止めない）。breathe が false を返したら作るのをやめて、作った物を捨てる */
+export async function createTextureKitSliced(breathe: () => Promise<boolean>): Promise<TextureKit | null> {
+  const made: THREE.Texture[] = [];
+  const step = async <T extends THREE.Texture | THREE.Texture[]>(f: () => T): Promise<T | null> => {
+    const v = f();
+    made.push(...(Array.isArray(v) ? v : [v]));
+    return (await breathe()) ? v : null;
+  };
+  const drop = () => {
+    for (const t of made) t.dispose();
+    return null;
+  };
+  const st = await step(() => stoneTex());
+  if (!st) return drop();
+  const [stone, stoneRough] = st;
+  const parts: Partial<Record<keyof Omit<TextureKit, "dispose" | "stone" | "stoneRough">, () => THREE.Texture>> = {
+    glow: glowTex,
+    smoke: smokeTex,
+    wood: woodTex,
+    gravel: gravelTex,
+    stripes: stripesTex,
+    glass: glassTex,
+    screen: screenTex,
+    window: windowTex,
+    shopWindow: shopWindowTex,
+    grime: grimeTex,
+    roof: roofTex,
+    skyGlass: skyGlassTex,
+    carWindows: carWindowsTex,
+    pool: poolTex,
+    fade: fadeTex,
+    deckFade: deckFadeTex,
+  };
+  const kit: Record<string, THREE.Texture> = { stone, stoneRough };
+  for (const [k, f] of Object.entries(parts)) {
+    const t = await step(f!);
+    if (!t) return drop();
+    kit[k] = t;
+  }
+  const all = { ...kit } as unknown as Omit<TextureKit, "dispose">;
+  return {
+    ...all,
+    dispose() {
+      for (const t of Object.values(kit)) t.dispose();
+    },
+  };
+}
+
 export function createTextureKit(): TextureKit {
   const [stone, stoneRough] = stoneTex();
   const kit = {

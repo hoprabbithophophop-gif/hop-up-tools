@@ -8,7 +8,7 @@ import { Rabbit } from "./art";
 import { DISCLAIMER_SHORT, FC_KIND, UI, type Copy, type GuideLine } from "./copy";
 import type { FcItem, Member, VideoItem } from "./data";
 
-/** 立体（Three.js）が使えない端末の時だけ true。その時は平面の絵を代わりに出す */
+/** 平面の絵を出している間 true（立体が使えない端末と、立体の準備が済むまでの間） */
 export const No3dContext = createContext(false);
 
 /** 仮の文。Hop が確認用の画面で直すまで、画面に「仮」の札を付けて出す */
@@ -410,12 +410,38 @@ export function Sheet({
   );
 }
 
+// 窓を開いた時は、最初に見える分だけ並べて窓を早く出す。残りは窓が上がり切ってから、手の空いた時に少しずつ足す
+const LIST_FIRST = 12;
+const LIST_STEP = 30;
+const LIST_AFTER_MS = 320; // 窓が下から上がる動き（0.28秒）の後
+function useGrowingCount(total: number): number {
+  const [n, setN] = useState(LIST_FIRST);
+  useEffect(() => {
+    if (n >= total) return;
+    let idle = 0;
+    const ric = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 16));
+    const cic = window.cancelIdleCallback ?? window.clearTimeout;
+    const t = window.setTimeout(
+      () => {
+        idle = ric(() => setN((x) => Math.min(total, x + LIST_STEP)), { timeout: 200 });
+      },
+      n === LIST_FIRST ? LIST_AFTER_MS : 0,
+    );
+    return () => {
+      window.clearTimeout(t);
+      if (idle) cic(idle);
+    };
+  }, [n, total]);
+  return Math.min(n, total);
+}
+
 export function FullList({ line, fc, videos, now, newSince }: { line: LineKey; fc: FcItem[]; videos: VideoItem[]; now: number; newSince: number }) {
+  const count = useGrowingCount(line === "fc" ? fc.length : videos.length);
   return (
     <>
       <ul className="st-full">
         {line === "fc"
-          ? fc.map((it) => (
+          ? fc.slice(0, count).map((it) => (
               <li key={it.id}>
                 {it.url ? (
                   <a className="st-full-row" href={it.url} target="_blank" rel="noopener noreferrer">
@@ -429,7 +455,7 @@ export function FullList({ line, fc, videos, now, newSince }: { line: LineKey; f
                 )}
               </li>
             ))
-          : videos.map((it) => (
+          : videos.slice(0, count).map((it) => (
               <li key={it.id}>
                 <a className="st-full-row" href={it.url} target="_blank" rel="noopener noreferrer">
                   <VideoRowBody item={it} isNew={it.enteredAt > newSince} />

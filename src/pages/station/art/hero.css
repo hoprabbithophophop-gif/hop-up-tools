@@ -18,3 +18,6 @@
 @media (prefers-reduced-motion: reduce) {
   .st-hero-glow, .st-hero-lamp { animation: none; }
 }
+/* 平面の絵から立体へ替わる時の、平面の絵の写し（0.4 秒で薄くなって消える） */
+.st-flat-fade { position: absolute; inset: 0; z-index: 0; pointer-events: none; animation: st-flat-out 0.4s ease-out forwards; }
+@keyframes st-flat-out { from { opacity: 1; } to { opacity: 0; } }

@@ -255,13 +255,10 @@ function writeAnchors(root: HTMLElement, cam: THREE.Camera, w: number, h: number
     e.a.dataset.visible = e.vis ? "true" : "false";
   }
 }
-function clearAnchors(root: HTMLElement) {
-  for (const a of root.querySelectorAll<HTMLElement>("[data-3d-anchor]")) {
-    a.style.removeProperty("left");
-    a.style.removeProperty("top");
-    delete a.dataset.visible;
-    lastPos.delete(a);
-  }
+// 札の位置は消さない（舞台を手放した後は平面の絵が上書きする。消すと、その間だけ札が決まりの位置へ跳ぶ）。
+// 覚えていた位置だけ忘れて、次にこの舞台が書く時は必ず書き直す
+function forgetAnchors(root: HTMLElement) {
+  for (const a of root.querySelectorAll<HTMLElement>("[data-3d-anchor]")) lastPos.delete(a);
 }
 
 // ---- カメラ ----
@@ -412,15 +409,25 @@ export function createHeroFrontType(shared: Shared): ElementType {
     for (const t of w.trains) points.set(t.key, t.anchor);
     for (const b of w.barriers) points.set(b.key, b.anchor);
     let time = 0;
+    let placing = false;
+    let lw = 0;
+    let lh = 0;
+    const place = () => {
+      if (!lw || !lh) return;
+      if (!placing) forgetAnchors(el);
+      placing = true;
+      writeAnchors(el, w.camF, lw, lh, points);
+    };
     return {
       scene: w.scene,
       camera,
       layer: "hero",
       heroSide: "front",
+      place,
       update(f: FrameInfo) {
         // カメラと札は、レイアウトの大きさで合わせる
-        const lw = el.clientWidth || f.w;
-        const lh = el.clientHeight || f.h;
+        lw = el.clientWidth || f.w;
+        lh = el.clientHeight || f.h;
         const bb = bubbleBox(el);
         if (bb) w.lay.front = bb;
         computePoses(w, lw, lh);
@@ -464,10 +471,11 @@ export function createHeroFrontType(shared: Shared): ElementType {
           }
         }
         // 札は、振り向きの途中でも着いた時の位置に置く（文字の層は振り向きの間は薄く消えている）
-        writeAnchors(el, w.camF, lw, lh, points);
+        if (f.place !== false) place();
+        else placing = false;
       },
       dispose() {
-        clearAnchors(el);
+        forgetAnchors(el);
         release(shared);
       },
     };
@@ -483,14 +491,24 @@ export function createHeroBackType(shared: Shared): ElementType {
     w.shops.forEach((s, i) => points.set(`shop-${i}`, s.anchor));
     let colors = "-";
     let time = 0;
+    let placing = false;
+    let lw = 0;
+    let lh = 0;
+    const place = () => {
+      if (!lw || !lh) return;
+      if (!placing) forgetAnchors(el);
+      placing = true;
+      writeAnchors(el, w.camB, lw, lh, points);
+    };
     return {
       scene: w.scene,
       camera,
       layer: "hero",
       heroSide: "back",
+      place,
       update(f: FrameInfo) {
-        const lw = el.clientWidth || f.w;
-        const lh = el.clientHeight || f.h;
+        lw = el.clientWidth || f.w;
+        lh = el.clientHeight || f.h;
         const bt = bubbleCeil(el);
         if (Number.isFinite(bt)) {
           w.lay.backBubble = bt;
@@ -509,10 +527,11 @@ export function createHeroBackType(shared: Shared): ElementType {
           time += f.dt;
           for (const s of w.shops) s.animate(time);
         }
-        writeAnchors(el, w.camB, lw, lh, points);
+        if (f.place !== false) place();
+        else placing = false;
       },
       dispose() {
-        clearAnchors(el);
+        forgetAnchors(el);
         release(shared);
       },
     };

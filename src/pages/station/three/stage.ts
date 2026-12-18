@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { createBackdrop, type Backdrop } from "./backdrop";
 import { Bag, PAL, makeEnvMap, type ElementInstance, type ElementType, type Shared } from "./common";
-import { createTextureKit } from "./textures";
+import { createTextureKit, createTextureKitSliced, type TextureKit } from "./textures";
 import { createGatesType } from "./gates";
 import { createRabbitType } from "./rabbit";
 import { createKioskType } from "./kiosk";
@@ -10,6 +10,7 @@ import { createTrainType } from "./train";
 import { createBarrierType } from "./barrier";
 import { createShopType } from "./shop";
 import { createHeroBackType, createHeroFrontType } from "./hero";
+import { SOFTWARE_RENDERER } from "./probe";
 
 export type Side = "front" | "back";
 
@@ -20,6 +21,8 @@ export interface StageApi {
   setReduced(r: boolean): void;
   // 画質の段：low は画素を1倍にし、塵・湯気・スクロールの回り込みを止め、背景は変化した時だけ描き直す
   setQuality(q: Quality): void;
+  // true の間だけ、札（HTML）の置き場所をこの舞台が書く。平面の絵を出している間は false（札は平面の絵が置く）
+  setPresent(on: boolean): void;
   // release=true で描画の文脈も手放す（キャンバスを捨てる時。同じキャンバスで作り直す時は false）
   dispose(release?: boolean): void;
 }
@@ -31,6 +34,12 @@ export interface StageOptions {
   antialias?: boolean;
   // 文脈が失われて3秒以内に戻らなかった時
   onUnavailable?: () => void;
+  // true: すぐには描かず、描き方の部品（シェーダー）と模様の準備を、画面を止めない小分けで先に済ませる。
+  // 済んで2コマ描いたら onReady を呼ぶ（それまでは平面の絵が上に出ている。札も平面の絵が置く）
+  deferred?: boolean;
+  onReady?: () => void;
+  // 先に作って確かめた描画の文脈（probe.ts）。あればそれを使う
+  context?: WebGL2RenderingContext;
 }
 
 const TYPE_FACTORIES: Record<string, (s: Shared) => ElementType> = {
@@ -71,7 +80,7 @@ function easeInOutCubic(x: number): number {
 function isSoftwareRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
   const ext = gl.getExtension("WEBGL_debug_renderer_info");
   const name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
-  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+  return SOFTWARE_RENDERER.test(name);
 }
 
 export function createStationStage(
@@ -82,7 +91,7 @@ export function createStationStage(
   let renderer: THREE.WebGLRenderer;
   try {
     // alpha: 軽い段で描画面を写し取る時、写し先（RGBA）と形式をそろえるため。消す色は不透明なので見た目は変わらない
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: opts.antialias ?? true, alpha: true, powerPreference: "high-performance" });
+    renderer = new THREE.WebGLRenderer({ canvas, context: opts.context, antialias: opts.antialias ?? true, alpha: true, powerPreference: "high-performance" });
     if (!renderer.getContext()) return null;
   } catch {
     return null;
@@ -118,10 +127,20 @@ export function createStationStage(
   canvas.setAttribute("aria-hidden", "true");
 
   const bag = new Bag();
-  const kit = createTextureKit();
-  let env = makeEnvMap(renderer, bag);
-  const shared: Shared = { kit, env, getType: (k) => getType(k) };
-  const backdrop: Backdrop = createBackdrop(kit, env);
+  // 模様・映り込み・背景は、deferred の時は描く前の準備の中で小分けに作る（作るのに画面が止まるほど時間がかかるため）
+  let kit: TextureKit | null = null;
+  let env: THREE.Texture = null as unknown as THREE.Texture;
+  let shared: Shared = null as unknown as Shared;
+  let backdrop: Backdrop = null as unknown as Backdrop;
+  const setupBase = (k: TextureKit) => {
+    kit = k;
+    env = makeEnvMap(renderer, bag);
+    shared = { kit: k, env, getType: (t) => getType(t) };
+  };
+  if (!opts.deferred) {
+    setupBase(createTextureKit());
+    backdrop = createBackdrop(kit!, env);
+  }
 
   const types = new Map<string, ElementType>();
   const byEl = new WeakMap<HTMLElement, Entry>();
@@ -153,7 +172,13 @@ export function createStationStage(
     }
   };
   let lostTimer = 0;
-  const maxRatio = () => (quality === "low" ? 1 : Math.min(window.devicePixelRatio || 1, 1.75));
+  // 描く前の準備の段（deferred の時だけ "prep" から始まる）。"prep" の間は描かない
+  let phase: "prep" | "live" = opts.deferred ? "prep" : "live";
+  let present = !opts.deferred;
+  let liveFrames = 0;
+  let readySent = false;
+  let lateWarmQueued = false;
+  const maxRatio =() => (quality === "low" ? 1 : Math.min(window.devicePixelRatio || 1, 1.75));
 
   function getType(kind: string): ElementType | null {
     let t = types.get(kind);
@@ -240,9 +265,30 @@ export function createStationStage(
     }
   }
 
-  function frame(now: number) {
+  // 今の画面で描く置き場所（data-3d）を並べる。場面はまだ作らない
+  function targets(rootRect: DOMRect) {
+    const out: { el: HTMLElement; kind: string; r: DOMRect; clip: DOMRect | null; offR: boolean }[] = [];
+    const off = (q: DOMRect) => q.bottom < 0 || q.top > height || q.right < rootRect.left || q.left > rootRect.left + width;
+    for (const el of root.querySelectorAll<HTMLElement>("[data-3d]")) {
+      const kind = el.dataset["3d"] ?? "";
+      // 隠れている面の物・振り向きの間だけ消す物（文字の層の中の案内端末とうさぎ）は描かない
+      if (el.closest("[hidden], [data-3d-off]")) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      const clipEl = el.parentElement?.closest<HTMLElement>("[data-3d-clip]") ?? null;
+      const clip = clipEl ? clipEl.getBoundingClientRect() : null;
+      // 線路のように親の枠いっぱいに描く物は、本体が画面の外でも親が見えていれば描く
+      if (off(r) && (!clip || off(clip) || kind !== "train")) continue;
+      out.push({ el, kind, r, clip, offR: off(r) });
+    }
+    return out;
+  }
+
+  // dry: 描かずに、場面を動かす（札の位置・カメラ）だけ。描く前の準備で使う
+  function frame(now: number, dry = false) {
     raf = 0;
     if (disposed) return;
+    if (phase === "prep" && !dry) return;
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     elapsed += dt;
@@ -252,22 +298,11 @@ export function createStationStage(
     const rootRect = root.getBoundingClientRect();
     const scrollY = window.scrollY;
     _rects.length = 0;
-    const els = root.querySelectorAll<HTMLElement>("[data-3d]");
     let sig = `${width}x${height}|${scrollY}|${yaw}`;
-    for (const el of els) {
-      const kind = el.dataset["3d"] ?? "";
-      // 隠れている面の物・振り向きの間だけ消す物（文字の層の中の案内端末とうさぎ）は描かない
-      if (el.closest("[hidden], [data-3d-off]")) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width < 1 || r.height < 1) continue;
-      const clipEl = el.parentElement?.closest<HTMLElement>("[data-3d-clip]") ?? null;
-      const clip = clipEl ? clipEl.getBoundingClientRect() : null;
-      const off = (q: DOMRect) => q.bottom < 0 || q.top > height || q.right < rootRect.left || q.left > rootRect.left + width;
-      // 線路のように親の枠いっぱいに描く物は、本体が画面の外でも親が見えていれば描く
-      if (off(r) && (!clip || off(clip) || kind !== "train")) continue;
+    for (const { el, kind, r, clip, offR } of targets(rootRect)) {
       const e = entryFor(el, kind);
       if (!e) continue;
-      if (e.inst.viewport !== "clip" && off(r)) continue;
+      if (e.inst.viewport !== "clip" && offR) continue;
       let ds = "";
       for (const k in el.dataset) ds += `${k}=${el.dataset[k]};`;
       _rects.push({ e, r, clip, ds });
@@ -306,13 +341,37 @@ export function createStationStage(
 
     // 動きを減らす設定では、変化があった時だけ描き直す
     const animating = !reduced || tween !== null;
-    if (!animating && !resized && sig === lastSig) {
+    // （準備の後に知らせるまでは、変化が無くても描く。描いたコマを数えて知らせるため）
+    if (!dry && !animating && !resized && sig === lastSig && (readySent || !opts.deferred)) {
       schedule();
       return;
     }
     lastSig = sig;
 
     // ---- 背景 ----
+    if (dry) {
+      // 描く前の準備：札の位置とカメラだけ動かす（描かない）
+      for (const { e, r, clip } of _rects) {
+        const full = e.inst.viewport === "clip" && clip ? clip : null;
+        e.inst.update({
+          dt: 0,
+          t: elapsed,
+          el: e.el,
+          w: r.width,
+          h: r.height,
+          x: r.left,
+          reduced,
+          orbitYaw: 0,
+          orbitPitch: 0,
+          ext: full ? { l: r.left - full.left, r: full.right - r.right, t: r.top - full.top, b: full.bottom - r.bottom } : null,
+          lite: quality === "low",
+          turn: e.inst.layer === "hero" ? turnInfo : null,
+          place: false,
+        });
+      }
+      lastSig = "";
+      return;
+    }
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, width, height);
     renderer.clear(true, true, true);
@@ -425,6 +484,7 @@ export function createStationStage(
         ext: full ? { l: r.left - full.left, r: full.right - r.right, t: r.top - full.top, b: full.bottom - r.bottom } : null,
         lite: quality === "low",
         turn: e.inst.layer === "hero" ? turnInfo : null,
+        place: present,
       });
       e.lastX = r.left;
       if (skipHero) continue;
@@ -437,46 +497,6 @@ export function createStationStage(
         renderer.clearDepth();
       }
       renderer.render(e.inst.scene, e.inst.camera);
-      if (e.inst.layer === "hero" && !warmed.has(e.inst.scene)) {
-        warmed.add(e.inst.scene);
-        // 振り向く途中や下へ送った時は、最初の1画面の後ろの背景も描く。どちらも初めての時に止まらないよう、先に用意する
-        const jobs: [THREE.Object3D, THREE.Camera][] = [[e.inst.scene, e.inst.camera]];
-        if (!warmed.has(backdrop.scene)) {
-          warmed.add(backdrop.scene);
-          jobs.push([backdrop.scene, backdrop.camera]);
-        }
-        const go = () => {
-          if (disposed || lost) return;
-          for (const [sc, cam] of jobs) {
-            // compileAsync は中で同期の準備も走るので、投げられた時も残りを続けられるよう包む
-            try {
-              renderer.compileAsync(sc, cam).catch(() => {});
-            } catch {
-              /* 準備は初めて描く時にもう一度走るので、ここで失敗しても見た目は変わらない */
-            }
-            // 模様（テクスチャ）も先に描く部品へ送っておく（自作の材質の uniforms の中も見る）
-            const seen = new Set<THREE.Texture>();
-            sc.traverse((o) => {
-              const m = (o as THREE.Mesh).material;
-              if (!m) return;
-              for (const mat of Array.isArray(m) ? m : [m]) {
-                for (const v of Object.values(mat)) if (v instanceof THREE.Texture) seen.add(v);
-                const u = (mat as THREE.ShaderMaterial).uniforms;
-                if (u) for (const k in u) if (u[k]?.value instanceof THREE.Texture) seen.add(u[k].value);
-              }
-            });
-            for (const t of seen) {
-              try {
-                renderer.initTexture(t);
-              } catch {
-                /* 同上 */
-              }
-            }
-          }
-        };
-        if ("requestIdleCallback" in window) warmJobs.push({ id: requestIdleCallback(go, { timeout: 2000 }), idle: true });
-        else warmJobs.push({ id: globalThis.setTimeout(go, 600) as unknown as number, idle: false });
-      }
       if (snapping && e.snap && e.snap.stable >= 2 && pw > 0 && ph > 0) {
         const sn = e.snap;
         if (sn.tex && (sn.tex.image.width !== pw || sn.tex.image.height !== ph)) {
@@ -490,11 +510,182 @@ export function createStationStage(
       }
     }
     renderer.setScissorTest(false);
+    liveFrames++;
+    // 最初の1画面を描いた後の手の空いた時に、まだ用意していない場面（下へ送った時の背景・後から出た物）の描き方も先に用意しておく。
+    // 用意していないと、初めて描く瞬間に準備が重なって画面が止まる（パソコンの幅で 0.5 秒止まったのを測った）
+    if (!lateWarmQueued && liveFrames >= 2) {
+      lateWarmQueued = true;
+      const go = () => {
+        const jobs: [THREE.Object3D, THREE.Camera][] = [];
+        for (const e of live) {
+          if (!warmed.has(e.inst.scene)) jobs.push([e.inst.scene, e.inst.camera]);
+          if (e.inst.under && !warmed.has(e.inst.under.scene)) jobs.push([e.inst.under.scene, e.inst.under.camera]);
+        }
+        if (!warmed.has(backdrop.scene)) jobs.push([backdrop.scene, backdrop.camera]);
+        void warmScenes(jobs);
+      };
+      if ("requestIdleCallback" in window) warmJobs.push({ id: requestIdleCallback(go, { timeout: 2000 }), idle: true });
+      else warmJobs.push({ id: globalThis.setTimeout(go, 600) as unknown as number, idle: false });
+    }
+    // 準備を済ませた後、2コマ描いて画面に出てから知らせる（平面の絵を外すと、もう描いてある立体が見える）
+    if (!readySent && opts.deferred && liveFrames >= 3) {
+      readySent = true;
+      opts.onReady?.();
+    }
     schedule();
   }
 
   function schedule() {
-    if (!raf && !disposed && !lost && !document.hidden) raf = requestAnimationFrame(frame);
+    if (!raf && !disposed && !lost && !document.hidden && phase === "live") raf = requestAnimationFrame(frame);
+  }
+
+  // ---- 描く前の準備（描き方の部品と模様を、画面を止めない小分けで用意する） ----
+  // 1回にこれだけの時間を使ったら、いったん手を空けて、押す・送るなどの操作を先に通す
+  const SLICE_MS = 8;
+  const yieldTask = () =>
+    new Promise<void>((resolve) => {
+      const ch = new MessageChannel();
+      ch.port1.onmessage = () => resolve();
+      ch.port2.postMessage(0);
+    });
+  const alive = () => !disposed && !lost;
+  type ProgramLike = { isReady(): boolean; getUniforms(): unknown };
+
+  /** 場面の中の描く物を、描き方が同じになる物は1つにまとめて並べる（材質・物の種類・形の持つ値の組で分かれる） */
+  function drawables(sc: THREE.Object3D): THREE.Object3D[] {
+    const seen = new Set<string>();
+    const out: THREE.Object3D[] = [];
+    sc.traverse((o) => {
+      const any = o as THREE.Mesh & { isPoints?: boolean; isLine?: boolean; isSprite?: boolean; instanceColor?: unknown; morphTexture?: unknown };
+      if (!(any.isMesh || any.isPoints || any.isLine || any.isSprite) || !any.material) return;
+      const mats = Array.isArray(any.material) ? any.material : [any.material];
+      const g = any.geometry as THREE.BufferGeometry | undefined;
+      let attrs = "";
+      if (g) {
+        for (const k in g.attributes) attrs += `${k}${g.attributes[k].itemSize},`;
+        attrs += "|" + Object.keys(g.morphAttributes).join(",");
+      }
+      const key = `${mats.map((m) => m.id).join(",")}|${o.type}|${any.instanceColor ? 1 : 0}${any.morphTexture ? 1 : 0}|${attrs}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push(o);
+    });
+    return out;
+  }
+
+  /** 場面の描き方の部品を小分けで用意し、模様も先に送っておく。KHR_parallel_shader_compile がある所では、出来上がりを待つ間も手を止めない */
+  async function warmScenes(jobs: [THREE.Object3D, THREE.Camera][]): Promise<boolean> {
+    let t0 = performance.now();
+    const breathe = async () => {
+      if (performance.now() - t0 < SLICE_MS) return alive();
+      await yieldTask();
+      t0 = performance.now();
+      return alive();
+    };
+    const textures = new Set<THREE.Texture>();
+    for (const [sc, cam] of jobs) {
+      if (warmed.has(sc)) continue;
+      warmed.add(sc);
+      const target = sc as THREE.Scene;
+      for (const o of drawables(sc)) {
+        if (!(await breathe())) return false;
+        // 1つずつ用意する（光の数は元の場面のものを使う）
+        const one = { traverse: (cb: (x: THREE.Object3D) => void) => cb(o), traverseVisible: () => {} } as unknown as THREE.Object3D;
+        try {
+          renderer.compile(one, cam, target);
+        } catch {
+          /* 準備は初めて描く時にもう一度走るので、ここで失敗しても見た目は変わらない */
+        }
+        const m = (o as THREE.Mesh).material;
+        for (const mat of Array.isArray(m) ? m : [m]) {
+          for (const v of Object.values(mat)) if (v instanceof THREE.Texture) textures.add(v);
+          const u = (mat as THREE.ShaderMaterial).uniforms;
+          if (u) for (const k in u) if (u[k]?.value instanceof THREE.Texture) textures.add(u[k].value);
+        }
+      }
+      if (target.environment) textures.add(target.environment);
+    }
+    // 模様を描く部品へ送る（1枚ずつ）
+    for (const t of textures) {
+      if (!(await breathe())) return false;
+      try {
+        renderer.initTexture(t);
+      } catch {
+        /* 同上 */
+      }
+    }
+    // 出来上がりを待つ。拡張がある所では、出来上がるまで待ってから中身を読む（止まらない）。
+    // 拡張が無い所では、読むと出来上がるまで止まるので、1つ読むごとに手を空ける
+    const parallel = renderer.extensions.has("KHR_parallel_shader_compile");
+    const progs = (renderer.info.programs ?? []) as unknown as ProgramLike[];
+    for (const p of [...progs]) {
+      if (parallel) {
+        while (!p.isReady()) {
+          await new Promise((r) => window.setTimeout(r, 16));
+          if (!alive()) return false;
+          t0 = performance.now();
+        }
+      }
+      try {
+        p.getUniforms();
+      } catch {
+        /* 同上 */
+      }
+      if (!parallel) {
+        await yieldTask();
+        t0 = performance.now();
+        if (!alive()) return false;
+      } else if (!(await breathe())) return false;
+    }
+    return alive();
+  }
+
+  async function prepare() {
+    // 1. 描く場面を1つずつ作る（間で手を空ける。作った直後の手の空いた時から始める）
+    await yieldTask();
+    if (!alive()) return;
+    // 0. 模様・映り込み・背景を作る（模様は1枚ずつ、間で手を空ける）
+    if (!kit) {
+      const k = await createTextureKitSliced(async () => {
+        await yieldTask();
+        return alive();
+      });
+      if (!k) return;
+      if (!alive()) {
+        k.dispose();
+        return;
+      }
+      setupBase(k);
+      await yieldTask();
+      if (!alive()) return;
+    }
+    if (!backdrop) {
+      backdrop = createBackdrop(kit!, env);
+      await yieldTask();
+      if (!alive()) return;
+    }
+    resize();
+    for (const t of targets(root.getBoundingClientRect())) {
+      if (!alive()) return;
+      entryFor(t.el, t.kind);
+      await yieldTask();
+    }
+    if (!alive()) return;
+    // 2. 描かずに1コマ動かして、カメラと場面の中身を最初の1コマと同じ状態にする
+    frame(performance.now(), true);
+    await yieldTask();
+    // 3. 描き方の部品と模様を用意する
+    const jobs: [THREE.Object3D, THREE.Camera][] = [];
+    for (const e of live) {
+      jobs.push([e.inst.scene, e.inst.camera]);
+      if (e.inst.under) jobs.push([e.inst.under.scene, e.inst.under.camera]);
+    }
+    if (!(await warmScenes(jobs))) return;
+    // 4. 描き始める
+    phase = "live";
+    last = performance.now();
+    lastSig = "";
+    schedule();
   }
 
   function onVis() {
@@ -531,11 +722,16 @@ export function createStationStage(
   }
   function onRestored() {
     warmed = new WeakSet();
+    // 準備の途中で失った時は、準備からやり直す
+    const restartPrep = phase === "prep";
+    lateWarmQueued = false;
     window.clearTimeout(lostTimer);
     lost = false;
-    env = makeEnvMap(renderer, bag);
-    shared.env = env;
-    backdrop.scene.environment = env;
+    if (kit) {
+      env = makeEnvMap(renderer, bag);
+      shared.env = env;
+    }
+    if (backdrop) backdrop.scene.environment = env;
     dropBackTex(true);
     for (const e of live) {
       e.inst.scene.environment = env;
@@ -545,12 +741,14 @@ export function createStationStage(
     width = 0; // 大きさを設定し直す
     lastSig = "";
     last = performance.now();
+    if (restartPrep) void prepare();
     schedule();
   }
   canvas.addEventListener("webglcontextlost", onLost);
   canvas.addEventListener("webglcontextrestored", onRestored);
 
   resize();
+  if (phase === "prep") void prepare();
   schedule();
 
   const api: StageApi = {
@@ -579,6 +777,13 @@ export function createStationStage(
       lastSig = "";
       schedule();
     },
+    setPresent(on) {
+      if (on === present) return;
+      present = on;
+      if (!on) return;
+      // 平面の絵を外したのと同じコマで、札をこちらの置き場所へ移す（1コマでも平面の絵の位置のまま残らないように）
+      for (const e of live) e.inst.place?.();
+    },
     setReduced(r) {
       reduced = r;
       if (r && tween) {
@@ -600,9 +805,9 @@ export function createStationStage(
       for (const e of [...live]) dropEntry(e);
       for (const t of types.values()) t.dispose();
       types.clear();
-      backdrop.dispose();
+      backdrop?.dispose();
       dropBackTex();
-      kit.dispose();
+      kit?.dispose();
       bag.dispose();
       renderer.dispose();
       if (release && !lost) renderer.forceContextLoss();

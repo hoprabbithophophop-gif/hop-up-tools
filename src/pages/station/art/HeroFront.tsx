@@ -15,17 +15,22 @@ const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const r1 = (v: number) => Math.round(v * 10) / 10;
 export const pts = (list: HeroPoint[]) => list.map(([x, y]) => `${r1(x)},${r1(y)}`).join(" ");
 
-/** 親（開いた画面の枠）の大きさを見張る */
+/** 親（開いた画面の枠）の大きさを見張る。ok は一度でも測れたか（測る前は絵を組み立てない。組み立ててすぐ捨てる手間を省く） */
 export function useHeroSize(ref: RefObject<SVGSVGElement | null>) {
-  const [size, setSize] = useState({ w: 375, h: 700 });
+  const [size, setSize] = useState({ w: 375, h: 700, ok: false });
   useLayoutEffect(() => {
     const parent = ref.current?.parentElement;
     if (!parent) return;
     const read = () => {
       // 振り向きの回転中でも狂わないよう、変形の影響を受けない大きさで測る
       const r = { width: parent.clientWidth, height: parent.clientHeight };
+      // 隠れている面（振り向いた先）は大きさが0になるので、駅の幅と画面の高さで見込んでおく（見えた時に測り直す）
+      if (r.width < 1 || r.height < 1) {
+        r.width = parent.closest<HTMLElement>(".station")?.clientWidth ?? 0;
+        r.height = Math.max(520, window.innerHeight);
+      }
       if (r.width < 1 || r.height < 1) return;
-      setSize((s) => (Math.abs(s.w - r.width) < 0.5 && Math.abs(s.h - r.height) < 0.5 ? s : { w: r.width, h: r.height }));
+      setSize((s) => (s.ok && Math.abs(s.w - r.width) < 0.5 && Math.abs(s.h - r.height) < 0.5 ? s : { w: r.width, h: r.height, ok: true }));
     };
     read();
     const ro = new ResizeObserver(read);
@@ -60,6 +65,9 @@ function useFrontFracs(ref: RefObject<SVGSVGElement | null>, size: { w: number; 
 
 /** 絵の横幅（高さ 800 に対して）。極端に細い・広い画面は切り取りに任せる */
 export const heroVbWidth = (w: number, h: number) => Math.round(HERO_VB_H * clamp(w / h, 0.42, 2.4));
+
+const NO_ANCHORS: HeroAnchors = {};
+export { NO_ANCHORS };
 
 /** 札（data-3d-anchor）を、絵の中の点の上に置く。立体の舞台と同じ決まり（親の左上から px） */
 export function useHeroAnchors(ref: RefObject<SVGSVGElement | null>, size: { w: number; h: number }, vbW: number, anchors: HeroAnchors) {
@@ -591,8 +599,10 @@ export function HeroFrontArt({ fcNew, ytNew, fcColor, ytColor }: { fcNew: boolea
   const cam = useMemo(() => camFor(vbW, fracs), [vbW, fracs]);
   // 絵の 1 単位が画面の何 px か（札の大きさの見込みに使う）
   const pxPerVb = Math.round(Math.max(size.w / vbW, size.h / HERO_VB_H) * 100) / 100;
-  const g = useMemo(() => buildFront(cam, fcNew, ytNew, fcColor, ytColor, id, pxPerVb), [cam, fcNew, ytNew, fcColor, ytColor, id, pxPerVb]);
-  useHeroAnchors(ref, size, vbW, g.anchors);
+  const g = useMemo(() => (size.ok ? buildFront(cam, fcNew, ytNew, fcColor, ytColor, id, pxPerVb) : null), [size.ok, cam, fcNew, ytNew, fcColor, ytColor, id, pxPerVb]);
+  useHeroAnchors(ref, size, vbW, g?.anchors ?? NO_ANCHORS);
+  // 測る前（最初の描画）は空の絵だけ置く。測った直後の描き直しで組み立てる（画面に出る前に済む）
+  if (!g) return <svg ref={ref} className="st-hero-svg" viewBox={`0 0 ${vbW} ${HERO_VB_H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" />;
   const hz = (v: number) => clamp(v, 0, 1);
   const hazeTop = g.yH - 80;
   const hazeSpan = Math.max(1, g.yEdge - hazeTop);

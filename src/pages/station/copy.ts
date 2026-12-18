@@ -57,8 +57,8 @@ export interface GuideLine extends Copy { to: GuideTarget }
 
 /** 前側のうさぎ。kiosk は初めての人・推しメンを選んでいない人に最初に言う */
 export const GUIDE_FRONT: Record<string, GuideLine> = {
-  kiosk: { ...kari("改札の左の案内端末で推しメンを選ぶと、発車案内がその子の情報に絞れるよ"), to: "kiosk" },
-  kioskChange: { ...kari("推しメンを変える時は、改札の左の案内端末へどうぞ"), to: "kiosk" },
+  kiosk: { ...kari("左下の案内端末で推しメンを選ぶと、発車案内がその子の情報に絞れるよ"), to: "kiosk" },
+  kioskChange: { ...kari("推しメンを変える時は、左下の案内端末へどうぞ"), to: "kiosk" },
   fc: { ...kari("FC締切の発車案内で、もうすぐ来る締切を見てね"), to: "board-fc" },
   youtube: { ...kari("YouTube のホームには、新しい動画が来てるよ"), to: "board-youtube" },
   newTrain: { ...kari("新しい情報を乗せた電車が着いたよ"), to: "board-fc" },
