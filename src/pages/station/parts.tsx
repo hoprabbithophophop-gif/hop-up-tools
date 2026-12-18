@@ -240,6 +240,8 @@ export function TrainHome({
 const RABBIT_W = 60;
 const SPEED = 46; // px/秒
 
+/** 吹き出しは幅いっぱい・高さ固定（台詞が変わっても下の物が動かないように。軸2）。
+ *  その下に、左に aside（案内端末）、右にうさぎがウロウロする床。床には押せる物を置かない */
 export function RabbitLane({
   lines,
   onGo,
@@ -248,6 +250,7 @@ export function RabbitLane({
   reduced,
   active,
   rabbitRef,
+  aside,
   children,
 }: {
   lines: GuideLine[];
@@ -257,41 +260,73 @@ export function RabbitLane({
   reduced: boolean;
   active: boolean;
   rabbitRef: RefObject<HTMLButtonElement | null>;
+  aside?: ReactNode;
   children?: ReactNode;
 }) {
   const laneRef = useRef<HTMLDivElement>(null);
+  const floorRef = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(0);
+  const [floorLeft, setFloorLeft] = useState(0);
   const [x, setX] = useState(0);
   const [dur, setDur] = useState(0);
   const [walking, setWalking] = useState(false);
   const [facing, setFacing] = useState<"left" | "right">("left");
   const [idx, setIdx] = useState(0);
   const [hold, setHold] = useState(false);
+  // 指やマウスが床に来た時・うさぎを選んだ時は、その場で立ち止まる（動く的は押しにくい）
+  const [paused, setPaused] = useState(false);
+  const xRef = useRef(0);
+  xRef.current = x;
 
   useLayoutEffect(() => {
-    const el = laneRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setW(el.clientWidth));
-    ro.observe(el);
-    setW(el.clientWidth);
+    const floor = floorRef.current;
+    const lane = laneRef.current;
+    if (!floor || !lane) return;
+    const measure = () => {
+      setW(floor.clientWidth);
+      setFloorLeft(floor.getBoundingClientRect().left - lane.getBoundingClientRect().left);
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(floor);
+    ro.observe(lane);
+    measure();
     return () => ro.disconnect();
   }, []);
 
-  // 居場所の初めは右寄り。動きを減らす設定では、そこに立ったまま案内する
   useEffect(() => {
     if (w <= 0) return;
-    setX((cur) => (cur === 0 ? Math.max(0, (w - RABBIT_W) * 0.62) : Math.min(cur, w - RABBIT_W)));
+    setX((cur) => (cur === 0 ? Math.max(0, (w - RABBIT_W) * 0.62) : Math.min(cur, Math.max(0, w - RABBIT_W))));
   }, [w]);
 
-  // ウロウロ歩く（見えている側だけ）
+  const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 見えている側が変わったら、立ち止まりを解く
   useEffect(() => {
-    if (reduced || !active || w <= RABBIT_W + 40) {
+    if (!active) setPaused(false);
+  }, [active]);
+  useEffect(() => () => {
+    if (resumeTimer.current) clearTimeout(resumeTimer.current);
+  }, []);
+  const stopHere = (autoResume = false) => {
+    if (resumeTimer.current) clearTimeout(resumeTimer.current);
+    if (autoResume) resumeTimer.current = setTimeout(() => setPaused(false), 3000);
+    const btn = rabbitRef.current;
+    if (btn) {
+      const m = new DOMMatrixReadOnly(getComputedStyle(btn).transform);
+      if (Number.isFinite(m.m41)) setX(m.m41);
+    }
+    setDur(0);
+    setWalking(false);
+    setPaused(true);
+  };
+
+  useEffect(() => {
+    if (reduced || !active || paused || w <= RABBIT_W + 40) {
       setWalking(false);
       return;
     }
     let alive = true;
     let t: ReturnType<typeof setTimeout>;
-    let cur = x;
+    let cur = xRef.current;
     const step = () => {
       if (!alive) return;
       const max = w - RABBIT_W;
@@ -314,9 +349,7 @@ export function RabbitLane({
       alive = false;
       clearTimeout(t);
     };
-    // x は歩き始めの位置としてだけ使う
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reduced, active, w]);
+  }, [reduced, active, paused, w]);
 
   // 案内を切り替え続ける。読んでいる間（指やマウスが乗っている・選んでいる間）は止める
   const linesKey = lines.map((l) => l.text).join("|");
@@ -328,7 +361,8 @@ export function RabbitLane({
   }, [idx, active, hold, lines.length, reduced, linesKey]);
 
   const line = lines[Math.min(idx, lines.length - 1)];
-  const tailX = Math.max(18, Math.min(w - 18, x + RABBIT_W / 2));
+  const laneW = laneRef.current?.clientWidth ?? 0;
+  const tailX = Math.max(22, Math.min(laneW - 22, floorLeft + x + RABBIT_W / 2));
   const moveStyle = { transitionDuration: `${dur}s` };
 
   return (
@@ -340,26 +374,43 @@ export function RabbitLane({
           onClick={() => onGo(line)}
           onPointerEnter={() => setHold(true)}
           onPointerLeave={() => setHold(false)}
-          onFocus={() => setHold(true)}
+          // キーボードで選んだ時だけ止める。指で押した後に窓から戻ってきた時は止めない（うさぎを黙らせない）
+          onFocus={(e) => setHold(e.currentTarget.matches(":focus-visible"))}
           onBlur={() => setHold(false)}
         >
-          <CopyText c={line} key={idx + linesKey} className="st-bubble-text" />
+          {/* 台詞を全部同じ場所に重ねて置き、今の1つだけを見せる。吹き出しの高さは一番長い台詞で決まり、切り替わっても下の物が動かない */}
+          <span className="st-bubble-stack">
+            {lines.map((l, i) => (
+              <CopyText c={l} key={i + linesKey} className={`st-bubble-text${l === line ? " is-on" : ""}`} />
+            ))}
+          </span>
           <span className="st-bubble-tail" style={{ transform: `translateX(${tailX}px)`, ...moveStyle }} aria-hidden="true" />
         </button>
       )}
-      <div className="st-floor">
-        {children}
-        <button
-          type="button"
-          ref={rabbitRef}
-          className="st-rabbitbtn"
-          style={{ transform: `translateX(${x}px)`, ...moveStyle }}
-          onClick={onTurn}
-          aria-label={turnLabel}
-          data-noswipe
+      <div className={`st-lane-row${aside ? "" : " is-solo"}`}>
+        {aside}
+        <div
+          className="st-floor"
+          ref={floorRef}
+          onPointerEnter={(e) => e.pointerType === "mouse" && stopHere()}
+          onPointerLeave={(e) => e.pointerType === "mouse" && setPaused(false)}
         >
-          <Rabbit facing={facing} walking={walking} />
-        </button>
+          {children}
+          <button
+            type="button"
+            ref={rabbitRef}
+            className="st-rabbitbtn"
+            style={{ transform: `translateX(${x}px)`, ...moveStyle }}
+            onClick={onTurn}
+            onPointerDown={(e) => stopHere(e.pointerType !== "mouse")}
+            onFocus={() => stopHere()}
+            onBlur={() => setPaused(false)}
+            aria-label={turnLabel}
+            data-noswipe
+          >
+            <Rabbit facing={facing} walking={walking} />
+          </button>
+        </div>
       </div>
     </div>
   );

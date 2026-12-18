@@ -33,12 +33,13 @@ export const DISCLAIMER_LONG = {
 };
 
 /** 店（後ろ側）。並びは推し転が先頭（すでに決まっている形） */
-export const SHOPS: { key: string; name: string; fullName?: string; to: string; external?: boolean; line: Copy; color: string; colorDark: string }[] = [
+/** nameParts: 狭い幅で折り返してよい所（その間でだけ折れる。つなげると name と同じ） */
+export const SHOPS: { key: string; name: string; nameParts?: string[]; fullName?: string; to: string; external?: boolean; line: Copy; color: string; colorDark: string }[] = [
   { key: "oshiten", name: "推し転", fullName: "推しに転生（一時的）したので、ヲタク知識でお見送り会300枚を乗り切る", to: "/oshiten/", external: true, line: kari("お見送り会を、アイドルの側から体験するゲーム"), color: "var(--st-rose)", colorDark: "var(--st-rose-d)" },
-  { key: "hi-tension", name: "ハイ！テンション", to: "/hi-tension", line: kari("曲の中で手を挙げる所を、動画に合わせて練習する"), color: "var(--st-lemon)", colorDark: "var(--st-lemon-d)" },
-  { key: "hai-to-diamond", name: "灰toダイヤモンド", to: "/hai-to-diamond", line: kari("ライブ映像に合わせて、メンバーカラーの宝石を飛ばす"), color: "var(--st-lav)", colorDark: "var(--st-lav-d)" },
-  { key: "arigato-beat", name: "ありがとビート", to: "/arigato-beat", line: kari("コールの中身とタイミングを、動画を見ながら練習する"), color: "var(--st-peach)", colorDark: "var(--st-peach-d)" },
-  { key: "crossword", name: "クロスワード", to: "/crossword", line: kari("ハロプロのクロスワードを解く・作る"), color: "var(--st-mint)", colorDark: "var(--st-mint-d)" },
+  { key: "hi-tension", name: "ハイ！テンション", nameParts: ["ハイ！", "テンション"], to: "/hi-tension", line: kari("曲の中で手を挙げる所を、動画に合わせて練習する"), color: "var(--st-lemon)", colorDark: "var(--st-lemon-d)" },
+  { key: "hai-to-diamond", name: "灰toダイヤモンド", nameParts: ["灰to", "ダイヤモンド"], to: "/hai-to-diamond", line: kari("ライブ映像に合わせて、メンバーカラーの宝石を飛ばす"), color: "var(--st-lav)", colorDark: "var(--st-lav-d)" },
+  { key: "arigato-beat", name: "ありがとビート", nameParts: ["ありがと", "ビート"], to: "/arigato-beat", line: kari("コールの中身とタイミングを、動画を見ながら練習する"), color: "var(--st-peach)", colorDark: "var(--st-peach-d)" },
+  { key: "crossword", name: "クロスワード", nameParts: ["クロス", "ワード"], to: "/crossword", line: kari("ハロプロのクロスワードを解く・作る"), color: "var(--st-mint)", colorDark: "var(--st-mint-d)" },
   { key: "the-ballad", name: "The Ballad", to: "/the-ballad", line: kari("2020年の The Ballad 公演で歌われた曲を探す"), color: "var(--st-sky)", colorDark: "var(--st-sky-d)" },
 ];
 

@@ -2,7 +2,7 @@
 // 前側（改札の中）: 路線と電車・吊り下げた発車案内・改札の左の案内端末・駅員うさぎ
 // 後ろ側（改札の外）: 店6軒と掲示板・駅員うさぎ
 // 軸と決まりは docs/station-top/concept.md、完成の判定は docs/station-top/definition-of-done.md、決めたことは docs/station-top/decisions.md
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ContactModal from "@/components/ContactModal";
 import { usePageReady } from "@/lib/pageReady";
@@ -13,9 +13,11 @@ import {
   activeMembersOf,
   fcHasName,
   fcInGroup,
+  fcUnclaimed,
   loadStation,
   videoHasName,
   videoInGroup,
+  videoUnclaimed,
   type FcItem,
   type Member,
   type StationData,
@@ -83,22 +85,19 @@ export default function StationPage() {
 
   // ─── 情報 ───
   const [data, setData] = useState<StationData | null>(null);
-  const [status, setStatus] = useState<"loading" | "ok" | "error">("loading");
   useEffect(() => {
     let alive = true;
-    loadStation()
-      .then((d) => {
-        if (!alive) return;
-        setData(d);
-        setStatus("ok");
-      })
-      .catch(() => {
-        if (alive) setStatus("error");
-      });
+    loadStation().then((d) => {
+      if (alive) setData(d);
+    });
     return () => {
       alive = false;
     };
   }, []);
+  const status: "loading" | "ok" = data ? "ok" : "loading";
+  const partStatus = (ok: boolean | undefined): "loading" | "ok" | "error" => (!data ? "loading" : ok ? "ok" : "error");
+  const fcStatus = partStatus(data?.fc.ok);
+  const ytStatus = partStatus(data?.videos.ok);
   usePageReady(status !== "loading");
 
   // 開いている間に締切を過ぎた物は、その場で消す（1分ごとに見直す）
@@ -108,9 +107,9 @@ export default function StationPage() {
     return () => clearInterval(t);
   }, []);
 
-  const members = data?.members ?? [];
-  const fcAll = useMemo(() => (data?.fc ?? []).filter((f) => f.deadlineAt > now), [data, now]);
-  const videosAll = data?.videos ?? [];
+  const members = useMemo(() => (data?.members.ok ? data.members.value : []), [data]);
+  const fcAll = useMemo(() => (data?.fc.ok ? data.fc.value : []).filter((f) => f.deadlineAt > now), [data, now]);
+  const videosAll = useMemo(() => (data?.videos.ok ? data.videos.value : []), [data]);
 
   // ─── 推しメン（端末の中だけに覚える） ───
   const [oshiRaw, setOshiRaw] = useState<Oshi | null>(() => readOshi());
@@ -142,7 +141,9 @@ export default function StationPage() {
   const defaultTab = oshi ? tabKeyMember(oshi.group, oshi.name) : tabKeyAll;
   const [tabKey, setTabKey] = useState<string>(defaultTab);
   useEffect(() => setTabKey(defaultTab), [defaultTab]);
-  const tab = tabs.find((t) => t.key === tabKey) ?? tabs[0];
+  // 選んだ直後・情報が届いた直後は tabKey がまだ前の値のことがある。その時は推しメンのタブ（無ければ1枚目）に倒す。
+  // グループ全体に倒すと、開いていないのにグループ全体の「見た時刻」が書き換わり、バッジが付かなくなる
+  const tab = tabs.find((t) => t.key === tabKey) ?? tabs.find((t) => t.key === defaultTab) ?? tabs[0];
 
   const groupAllMembers = useCallback((g: string) => members.filter((m) => m.group === g), [members]);
   const itemsFor = useCallback(
@@ -150,12 +151,15 @@ export default function StationPage() {
       if (t.kind === "all") return { fc: fcAll, videos: videosAll };
       if (t.kind === "group" && t.group) {
         const gm = groupAllMembers(t.group);
-        return { fc: fcAll.filter((f) => fcInGroup(f, t.group!, gm)), videos: videosAll.filter((v) => videoInGroup(v, t.group!, gm)) };
+        return {
+          fc: fcAll.filter((f) => fcInGroup(f, t.group!, gm) || fcUnclaimed(f, members)),
+          videos: videosAll.filter((v) => videoInGroup(v, t.group!, gm) || videoUnclaimed(v, members)),
+        };
       }
       const name = t.name ?? "";
       return { fc: fcAll.filter((f) => fcHasName(f, name)), videos: videosAll.filter((v) => videoHasName(v, name)) };
     },
-    [fcAll, videosAll, groupAllMembers],
+    [fcAll, videosAll, groupAllMembers, members],
   );
   const perTab = useMemo(() => new Map(tabs.map((t) => [t.key, itemsFor(t)])), [tabs, itemsFor]);
   const cur = perTab.get(tab.key) ?? { fc: [], videos: [] };
@@ -186,8 +190,8 @@ export default function StationPage() {
     const it = perTab.get(t.key);
     return !!it && (it.fc.some((f) => f.enteredAt > since) || it.videos.some((v) => v.enteredAt > since));
   };
-  const fcArrived = status === "ok" && cur.fc.some((f) => f.enteredAt > newSince);
-  const ytArrived = status === "ok" && cur.videos.some((v) => v.enteredAt > newSince);
+  const fcArrived = fcStatus === "ok" && cur.fc.some((f) => f.enteredAt > newSince);
+  const ytArrived = ytStatus === "ok" && cur.videos.some((v) => v.enteredAt > newSince);
 
   // ─── 前と後ろ ───
   const [side, setSide] = useState<"front" | "back">("front");
@@ -229,9 +233,10 @@ export default function StationPage() {
 
   // 画面を横に払うと振り向く（指でもマウスでも）。横に送れる所（名前タブ）・窓・端から始めた払いは数えない
   const swipe = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
+  const overlayOpen = useRef(false);
   const onPointerDown = (e: React.PointerEvent) => {
     const el = e.target as HTMLElement;
-    if (e.button !== 0 || el.closest("[data-noswipe]")) return;
+    if (overlayOpen.current || e.button !== 0 || el.closest("[data-noswipe]")) return;
     if (e.clientX < 24 || e.clientX > window.innerWidth - 24) return;
     swipe.current = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
   };
@@ -242,7 +247,9 @@ export default function StationPage() {
     if (!s || s.id !== e.pointerId) return;
     const dx = e.clientX - s.x;
     const dy = e.clientY - s.y;
-    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6 && performance.now() - s.t < 800) {
+    // パソコンで文字をなぞって選んだ時は振り向かない
+    const selecting = (window.getSelection()?.toString() ?? "").length > 0;
+    if (!selecting && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6 && performance.now() - s.t < 800) {
       swiped.current = true;
       turn(undefined, { dir: dx < 0 ? "left" : "right" });
     }
@@ -259,7 +266,7 @@ export default function StationPage() {
   const wheelAcc = useRef({ v: 0, t: 0 });
   useEffect(() => {
     const onWheel = (e: WheelEvent) => {
-      if ((e.target as HTMLElement | null)?.closest?.("[data-noswipe]")) return;
+      if (overlayOpen.current || (e.target as HTMLElement | null)?.closest?.("[data-noswipe]")) return;
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5) return;
       const a = wheelAcc.current;
       const t = performance.now();
@@ -278,6 +285,8 @@ export default function StationPage() {
   // ─── 窓 ───
   const [sheet, setSheet] = useState<SheetState>(null);
   const [contactOpen, setContactOpen] = useState(false);
+  const overlayOpenNow = !!sheet || contactOpen;
+  overlayOpen.current = overlayOpenNow;
   const { hash } = useLocation();
   useEffect(() => {
     if (hash === CONTACT_HASH) setContactOpen(true);
@@ -339,7 +348,9 @@ export default function StationPage() {
   const frontLines: GuideLine[] = useMemo(() => {
     const L = GUIDE_FRONT;
     if (!oshi) return [L.kiosk, L.fc, L.turn, ...(ytArrived ? [L.youtube] : []), L.bulletin];
-    return [...(fcArrived || ytArrived ? [L.newTrain] : []), L.fc, ...(ytArrived ? [L.youtube] : []), L.kioskChange, L.turn, L.bulletin];
+    // 新しい電車の台詞は、電車が来ている方の発車案内へ案内する（FCが来ていなければ YouTube へ）
+    const newTrain = { ...L.newTrain, to: fcArrived ? "board-fc" : "board-youtube" } as GuideLine;
+    return [...(fcArrived || ytArrived ? [newTrain] : []), L.fc, ...(ytArrived ? [L.youtube] : []), L.kioskChange, L.turn, L.bulletin];
   }, [oshi, fcArrived, ytArrived]);
   const backLines: GuideLine[] = useMemo(() => [GUIDE_BACK.shops, GUIDE_BACK.bulletin, GUIDE_BACK.back], []);
 
@@ -353,10 +364,10 @@ export default function StationPage() {
   };
 
   return (
-    <div className="station station-art" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipe.current = null)} onClickCapture={onClickCapture}>
+    <div className="station station-art" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipe.current = null)} onClickCapture={onClickCapture} onDragStart={(e) => e.preventDefault()}>
       <div className={`st-stage${turning ? " is-turning" : ""}`}>
         {/* ───────── 前側（改札の中） ───────── */}
-        <section className={`st-face st-front${faceClass("front")}`} hidden={!showFront} inert={side !== "front" && !turning ? true : undefined} aria-label="改札の中">
+        <section className={`st-face st-front${faceClass("front")}`} hidden={!showFront} inert={(side !== "front" && !turning) || overlayOpenNow ? true : undefined} aria-label="改札の中">
           <header className="st-head">
             <h1 className="st-site">
               <CopyText c={SITE.name} />
@@ -367,14 +378,29 @@ export default function StationPage() {
           </header>
 
           <div className="st-concourse">
-            <button type="button" className={`st-kioskbtn${oshi ? " is-set" : ""}`} onClick={() => setSheet({ type: "kiosk" })} disabled={status === "loading"}>
-              <span className="st-kiosk-art" aria-hidden="true">
-                <Kiosk glow={!oshi} />
-              </span>
-              <span className="st-kiosk-label">{UI.kioskLabel}</span>
-              <span className="st-kiosk-state">{oshi ? oshi.name : UI.kioskOpen}</span>
-            </button>
-            <RabbitLane lines={frontLines} onGo={onGuide} onTurn={() => turn("back")} turnLabel={UI.turnBack} reduced={reduced} active={side === "front" && !turning} rabbitRef={frontRabbit}>
+            <RabbitLane
+              lines={frontLines}
+              onGo={onGuide}
+              onTurn={() => turn("back")}
+              turnLabel={UI.turnBack}
+              reduced={reduced}
+              active={side === "front" && !turning}
+              rabbitRef={frontRabbit}
+              aside={
+                <button
+                  type="button"
+                  className={`st-kioskbtn${oshi ? " is-set" : ""}`}
+                  onClick={() => setSheet({ type: "kiosk" })}
+                  disabled={status === "loading" || groups.length === 0}
+                >
+                  <span className="st-kiosk-art" aria-hidden="true">
+                    <Kiosk glow={!oshi} />
+                  </span>
+                  <span className="st-kiosk-label">{UI.kioskLabel}</span>
+                  <span className="st-kiosk-state">{oshi ? oshi.name : UI.kioskOpen}</span>
+                </button>
+              }
+            >
               <span className="st-gatebox" aria-hidden="true">
                 <Gate />
               </span>
@@ -421,7 +447,7 @@ export default function StationPage() {
               rows={rows}
               now={now}
               newSince={newSince}
-              status={status}
+              status={fcStatus}
               emptyText={emptyText}
               onOpenAll={() => setSheet({ type: "list", line: "fc" })}
             />
@@ -434,7 +460,7 @@ export default function StationPage() {
               rows={rows}
               now={now}
               newSince={newSince}
-              status={status}
+              status={ytStatus}
               emptyText={emptyText}
               onOpenAll={() => setSheet({ type: "list", line: "youtube" })}
             />
@@ -456,7 +482,7 @@ export default function StationPage() {
         </section>
 
         {/* ───────── 後ろ側（改札の外） ───────── */}
-        <section className={`st-face st-back${faceClass("back")}`} hidden={!showBack} inert={side !== "back" && !turning ? true : undefined} aria-label="改札の外">
+        <section className={`st-face st-back${faceClass("back")}`} hidden={!showBack} inert={(side !== "back" && !turning) || overlayOpenNow ? true : undefined} aria-label="改札の外">
           <div className="st-concourse is-back">
             <RabbitLane lines={backLines} onGo={onGuide} onTurn={() => turn("front")} turnLabel={UI.turnFront} reduced={reduced} active={side === "back" && !turning} rabbitRef={backRabbit} />
           </div>
@@ -473,7 +499,16 @@ export default function StationPage() {
                       <span className="st-shop-art" aria-hidden="true">
                         <ShopFront color={s.color} colorDark={s.colorDark} />
                       </span>
-                      <span className="st-shop-name">{s.name}</span>
+                      <span className="st-shop-name">
+                        <span className="st-shop-name-text">
+                          {(s.nameParts ?? [s.name]).map((part, i) => (
+                            <Fragment key={i}>
+                              {i > 0 && <wbr />}
+                              {part}
+                            </Fragment>
+                          ))}
+                        </span>
+                      </span>
                     </span>
                     <CopyText c={s.line} className="st-shop-line" />
                   </>

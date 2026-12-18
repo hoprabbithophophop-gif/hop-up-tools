@@ -12,6 +12,8 @@ export interface Member {
 
 export interface FcItem {
   id: string;
+  /** 名前を探すための、そろえた題名 */
+  n: string;
   kind: string;
   deadlineAt: number;
   enteredAt: number;
@@ -21,6 +23,9 @@ export interface FcItem {
 
 export interface VideoItem {
   id: string;
+  /** 名前を探すための、そろえた題名と説明文の冒頭 */
+  nTitle: string;
+  nHead: string;
   title: string;
   channel: string;
   publishedAt: number;
@@ -30,10 +35,11 @@ export interface VideoItem {
   url: string;
 }
 
+export type Part<T> = { ok: true; value: T } | { ok: false };
 export interface StationData {
-  members: Member[];
-  fc: FcItem[];
-  videos: VideoItem[];
+  members: Part<Member[]>;
+  fc: Part<FcItem[]>;
+  videos: Part<VideoItem[]>;
 }
 
 /** FC締切の発車案内に出す種類（docs/station-top/decisions.md） */
@@ -62,25 +68,36 @@ export function norm(s: string): string {
 const DESC_HEAD = 200;
 
 export function fcHasName(item: FcItem, name: string): boolean {
-  return norm(item.title).includes(norm(name));
+  return item.n.includes(norm(name));
 }
 export function videoHasName(item: VideoItem, name: string): boolean {
   const n = norm(name);
-  return norm(item.title).includes(n) || norm(item.desc.slice(0, DESC_HEAD)).includes(n);
+  return item.nTitle.includes(n) || item.nHead.includes(n);
 }
 
 /** グループ全体: グループの書き方が題名にある・YouTube はグループの印がある・在籍中でも卒業していても、そのグループのメンバーのフルネームがある */
 export function fcInGroup(item: FcItem, group: string, groupMembers: Member[]): boolean {
-  const t = norm(item.title);
-  if (groupWords(group).some((w) => t.includes(norm(w)))) return true;
+  if (groupWords(group).some((w) => item.n.includes(norm(w)))) return true;
   return groupMembers.some((m) => fcHasName(item, m.name));
 }
 export function videoInGroup(item: VideoItem, group: string, groupMembers: Member[]): boolean {
   const words = groupWords(group);
   if (item.tags.some((tag) => tag === group || words.includes(tag))) return true;
-  const t = norm(item.title);
-  if (words.some((w) => t.includes(norm(w)))) return true;
+  if (words.some((w) => item.nTitle.includes(norm(w)))) return true;
   return groupMembers.some((m) => videoHasName(item, m.name));
+}
+
+// どのグループの書き方もどのメンバーの名前も無い情報（ハロプロ全体の公演・月ごとの通販など）。
+// 推しメンを選んだ人にも黙って欠けないよう、どのグループの「グループ全体」にも出す（docs/station-top/decisions.md）
+const ALL_GROUP_WORDS = GROUP_ORDER.flatMap(groupWords);
+export function fcUnclaimed(item: FcItem, members: Member[]): boolean {
+  if (ALL_GROUP_WORDS.some((w) => item.n.includes(norm(w)))) return false;
+  return !members.some((m) => fcHasName(item, m.name));
+}
+export function videoUnclaimed(item: VideoItem, members: Member[]): boolean {
+  if (item.tags.some((tag) => GROUP_ORDER.includes(tag) || ALL_GROUP_WORDS.includes(tag))) return false;
+  if (ALL_GROUP_WORDS.some((w) => item.nTitle.includes(norm(w)))) return false;
+  return !members.some((m) => videoHasName(item, m.name));
 }
 
 /** 在籍中のメンバーを名簿の並び順で */
@@ -128,6 +145,7 @@ async function fetchFc(): Promise<FcItem[]> {
     seen.add(key);
     out.push({
       id: r.id,
+      n: norm(r.fc_news.title),
       kind: r.type,
       deadlineAt: Date.parse(r.deadline_at),
       enteredAt: Date.parse(r.created_at),
@@ -151,6 +169,8 @@ async function fetchVideos(): Promise<VideoItem[]> {
   if (error) throw error;
   return (data ?? []).map((r) => ({
     id: String(r.video_id),
+    nTitle: norm(String(r.title ?? "")),
+    nHead: norm(String(r.description_short ?? "").slice(0, DESC_HEAD)),
     title: String(r.title ?? ""),
     channel: String(r.channel_name ?? ""),
     publishedAt: Date.parse(r.published_at),
@@ -161,7 +181,9 @@ async function fetchVideos(): Promise<VideoItem[]> {
   }));
 }
 
+// 棚ごとに分けて読む。1つの棚が読めなくても、ほかの発車案内は出す
+const part = <T,>(r: PromiseSettledResult<T>): Part<T> => (r.status === "fulfilled" ? { ok: true, value: r.value } : { ok: false });
 export async function loadStation(): Promise<StationData> {
-  const [members, fc, videos] = await Promise.all([fetchMembers(), fetchFc(), fetchVideos()]);
-  return { members, fc, videos };
+  const [members, fc, videos] = await Promise.allSettled([fetchMembers(), fetchFc(), fetchVideos()]);
+  return { members: part(members), fc: part(fc), videos: part(videos) };
 }
