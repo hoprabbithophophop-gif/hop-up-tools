@@ -1,8 +1,8 @@
 {
-  "__source_hash__": "dbe466c0b2bc8c1a",
+  "__source_hash__": "28b935db4553f39b",
   "/": {
     "title": "hop-up-tools",
-    "html": "<h1>HOP-UP TOOLS</h1><p>ハロー！プロジェクトの新しい情報が、電車に乗って届く駅</p><div>改札の左の案内端末で推しメンを選ぶと、発車案内がその子の情報に絞れるよ</div><div>案内端末</div>推しメンを選ぶ<h2>FC締切</h2><a href=\"/fc-ticket\">FC締切リマインダーへ</a><h2>YouTube</h2><a href=\"/youtube\">HELLO! VIDEO へ</a><p>非公式のファンツールです。株式会社アップフロントグループとは関係がありません。</p>"
+    "html": "<h1>HOP-UP TOOLS</h1><p>ハロー！プロジェクトの新しい情報が、電車に乗って届く駅</p><div>左下の案内端末で推しメンを選ぶと、発車案内がその子の情報に絞れるよ</div><div>案内端末</div>推しメンを選ぶ<h2>FC締切</h2><a href=\"/fc-ticket\">FC締切リマインダーへ</a><h2>YouTube</h2><a href=\"/youtube\">HELLO! VIDEO へ</a><p>非公式のファンツールです。株式会社アップフロントグループとは関係がありません。</p>"
   },
   "/fc-ticket": {
     "title": "FC 締切リマインダー | hop-up-tools",
