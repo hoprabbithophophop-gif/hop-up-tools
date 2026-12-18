@@ -1196,7 +1196,7 @@ button.st-plate, a.st-plate { cursor: pointer; }
 
 /* 狭い画面: 行き先表示は名前の下に「新着」を重ね、幅を詰める（隣の電車・柵の札とぶつからないように） */
 @media (max-width: 699px) {
-  .st-plate.is-train { flex-direction: column; gap: 2px; padding: 4px 8px; font-size: 14px; min-width: 44px; }
+  .st-plate.is-train { flex-direction: column; gap: 2px; padding: 4px 8px 4px 15px; font-size: 14px; min-width: 44px; }
   .st-plate.is-train::before { position: absolute; top: 5px; left: 5px; width: 6px; height: 6px; }
   .st-plate.is-train .st-plate-new { font-size: 11px; line-height: 1.4; }
   .st-plate.is-cons { padding: 2px 5px; font-size: 11px; }
@@ -1206,3 +1206,32 @@ button.st-plate, a.st-plate { cursor: pointer; }
 @media (max-width: 699px) {
   .st-plate.is-shop { width: min-content; overflow-wrap: normal; }
 }
+
+/* 電車の車体を押しても一覧が出るよう、行き先表示の押せる所を下の電車まで伸ばす（見た目は変えない） */
+.st-plate.is-train::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: max(100%, 72px);
+  height: 17svh;
+  transform: translateX(-50%);
+}
+@media (min-width: 700px) {
+  .st-plate.is-train::after { width: max(100%, 110px); height: 20svh; }
+}
+
+/* 最初の1画面より下の店の一覧（読みやすさ優先）: 店の絵は最初の1画面に並ぶので、ここは紺の札に名前と一言を並べる */
+.st-shopcard { background: rgba(11, 18, 34, 0.86); }
+.st-shopcard .st-shop-front { max-width: none; }
+.st-shopcard .st-shop-name {
+  position: static;
+  inset: auto;
+  display: block;
+  padding: 4px 4px 2px;
+  text-align: left;
+  font-size: 16px;
+  color: var(--st-brass-l);
+  text-shadow: none;
+}
+.st-shopcard .st-shop-line { max-width: none; background: transparent; padding-top: 2px; }
