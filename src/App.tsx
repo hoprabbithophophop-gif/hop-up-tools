@@ -199,3 +199,6 @@ export default function App() {
     </BrowserRouter>
   );
 }
+
+// 検査が赤になるのを確かめるための、わざとの型の間違い（取り込まない）
+export const __brokenOnPurpose: number = "x";
