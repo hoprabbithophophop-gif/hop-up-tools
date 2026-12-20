@@ -274,7 +274,8 @@ export default function StationPage() {
     // seen は書き込むたびに変わるので、タブと見え方が変わった時だけ動かす
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab.key, status, frontVisible]);
-  const newSince = prevSeen.current[tab.key] ?? Date.now() - FIRST_LOOKBACK_MS;
+  // 試作 ?an=1 は一覧を開くまで「前に見た時刻」を写さないので、その間は端末に覚えた時刻で決める（24時間前に倒さない）
+  const newSince = prevSeen.current[tab.key] ?? seen[tab.key] ?? Date.now() - FIRST_LOOKBACK_MS;
 
   const badgeOf = (t: Tab): boolean => {
     if (t.key === tab.key) return false;
@@ -804,7 +805,17 @@ export default function StationPage() {
         return (
           <li key={s.key} style={{ ["--shop" as string]: s.color, ["--shop-d" as string]: s.colorDark }}>
             {s.external ? (
-              <a className="st-shopcard" href={s.to} aria-label={s.fullName ? `${s.fullName}（${s.name}）` : undefined}>
+              <a
+                className="st-shopcard"
+                href={s.to}
+                aria-label={s.fullName ? `${s.fullName}（${s.name}）` : undefined}
+                onClick={(e) => {
+                  // 窓の中から別のページの店へ行く時は、窓の履歴を戻しきってから移る（戻るで改札の外に戻れるように）
+                  if (!layered || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                  e.preventDefault();
+                  swapTo(() => window.location.assign(s.to));
+                }}
+              >
                 {inner}
               </a>
             ) : (

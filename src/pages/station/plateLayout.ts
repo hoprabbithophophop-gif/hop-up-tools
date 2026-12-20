@@ -22,7 +22,7 @@ function overlapY(a: PlateBox, b: PlateBox) {
  * 3. 行き先表示と建設中の札が重なる時は、建設中の札を上へ（一言にかからない所まで、最大 24px）。それでも重なれば行き先表示を下へ（吹き出しにかからない所まで）
  * 広い画面ではそもそも重ならない
  */
-export function avoidPlateOverlaps(items: PlateBox[], band: { top: number; bottom: number }): Map<string, number> {
+export function avoidPlateOverlaps(items: PlateBox[], band: { top: number; bottom: number }, four = false): Map<string, number> {
   const out = new Map<string, number>();
   const lo = Number.isFinite(band.bottom) ? band.bottom - GAP : Infinity;
   const hi = Number.isFinite(band.top) ? band.top + GAP : -Infinity;
@@ -30,7 +30,8 @@ export function avoidPlateOverlaps(items: PlateBox[], band: { top: number; botto
   const trains = items.filter((p) => p.key.startsWith("train-")).map((p) => ({ ...p, y0: p.y }));
   for (const p of [...cons, ...trains]) if (p.y > lo) p.y = Math.max(p.y0 - MAX_LIFT, lo);
   // 行き先表示が上の範囲（サイトの一言、または ?an=2 の吊った発車案内の下の端）にかかる時は、その下へ下げる
-  for (const t of trains) if (t.y - t.h < hi) t.y = Math.min(hi + t.h, lo);
+  // （電車4本の試作の時だけ。今の形の置き方は変えない）
+  if (four) for (const t of trains) if (t.y - t.h < hi) t.y = Math.min(hi + t.h, lo);
   cons.sort((a, b) => a.y - a.h - (b.y - b.h));
   for (const c of cons) if (c.y - c.h < hi) c.y = Math.min(c.y0 + MAX_LIFT, hi + c.h);
   for (let i = 0; i < cons.length; i++)

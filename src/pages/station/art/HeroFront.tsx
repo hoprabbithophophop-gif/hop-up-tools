@@ -93,8 +93,9 @@ export function useHeroAnchors(ref: RefObject<SVGSVGElement | null>, size: { w: 
         all.push({ el, key, x: Math.round(cx), y: Math.round(y), w: pw, h: el.offsetHeight, vis: x >= 0 && x <= size.w && y >= 0 && y <= size.h });
       }
       // 低い画面で札どうしが重なる時・札が吹き出しにかかる時は、少しずらして避ける（立体の舞台と同じ決まり）
-      const moved = avoidPlateOverlaps(all, plateBand(parent));
-      const spread = spreadTrainPlates(all, moved, size.w);
+      const four = parent.dataset.layout === "four";
+      const moved = avoidPlateOverlaps(all, plateBand(parent), four);
+      const spread = four ? spreadTrainPlates(all, moved, size.w) : new Map<string, number>();
       for (const e of all) {
         e.el.style.left = `${Math.round(spread.get(e.key) ?? e.x)}px`;
         e.el.style.top = `${Math.round(moved.get(e.key) ?? e.y)}px`;

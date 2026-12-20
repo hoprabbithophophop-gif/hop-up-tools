@@ -242,13 +242,15 @@ export function HangBoard({
       <span className="st-wires ly-hang-wires" aria-hidden="true" />
       <div className="ly-hang-board">
         <LineTabs current={line} states={states} onPick={onPick} idPrefix="ly-hang" />
-        <button type="button" className="ly-hang-body" id="ly-hang-panel" role="tabpanel" aria-labelledby={`ly-hang-tab-${line}`} onClick={() => onOpen(line)}>
+        <div id="ly-hang-panel" role="tabpanel" aria-labelledby={`ly-hang-tab-${line}`}>
+        <button type="button" className="ly-hang-body" onClick={() => onOpen(line)}>
           <span className="ly-hang-rows">{body}</span>
           <span className="ly-hang-all">
             {LAYER.openList}
             <span aria-hidden="true"> ›</span>
           </span>
         </button>
+        </div>
       </div>
     </div>
   );

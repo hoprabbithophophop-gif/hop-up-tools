@@ -53,6 +53,8 @@ interface HeroWorld {
   barriers: { key: string; x: number; z0: number; zWide: number; animate(t: number): void; anchor: THREE.Vector3; place(z: number): void; group: THREE.Object3D }[];
   /** 電車4本の形か（null は まだ決めていない）。試作 ?an=1・2（docs/station-top/decisions.md 12-20） */
   four: boolean | null;
+  /** 外側の2本を組み立てる（電車4本の形の画面が初めて来た時に1回だけ） */
+  addOuterTrains(): HeroTrain[];
   shops: { root: THREE.Object3D; applyColor(c: string): void; animate(t: number): void; anchor: THREE.Vector3 }[];
   shopLight: THREE.PointLight;
   bag: Bag;
@@ -90,13 +92,17 @@ function buildWorld(shared: Shared): HeroWorld {
   // ---- 列車（中央の2本。先頭がこちら向き。電車4本の形では、その外側の2本も少し奥に停める） ----
   const trainT = get<TrainType>("train");
   const steamMat = bag.add(new THREE.SpriteMaterial({ map: kit.smoke, color: 0xe6e2da, transparent: true, opacity: 0, depthWrite: false }));
-  const trainDefs = [
+  type TrainDef = { key: string; x: number; newKey: string; colorKey: string; fallback: number; outer?: boolean };
+  const trainDefs: TrainDef[] = [
     { key: "train-fc", x: HERO.TRACK_X[2], newKey: "fcNew", colorKey: "fcColor", fallback: 0x1f4d3a },
     { key: "train-youtube", x: HERO.TRACK_X[3], newKey: "youtubeNew", colorKey: "youtubeColor", fallback: 0x6b1f2a },
+  ];
+  // 外側の2本は、電車4本の形の画面が初めて来た時にだけ組み立てる（今の形では作らない）
+  const outerDefs: TrainDef[] = [
     { key: "train-media", x: HERO.TRACK_X[1], newKey: "mediaNew", colorKey: "mediaColor", fallback: 0x3d2a5c, outer: true },
     { key: "train-sns", x: HERO.TRACK_X[4], newKey: "snsNew", colorKey: "snsColor", fallback: 0x2a3566, outer: true },
   ];
-  const trains: HeroTrain[] = trainDefs.map((d) => {
+  const makeTrain = (d: TrainDef): HeroTrain => {
     const paint = bag.add(
       new THREE.MeshPhysicalMaterial({ color: d.fallback, roughness: 0.42, metalness: 0.1, clearcoat: 0.8, clearcoatRoughness: 0.25 }),
     );
@@ -127,7 +133,7 @@ function buildWorld(shared: Shared): HeroWorld {
     const chimney = front(-2.35, 2.75);
     const anchor = front(-2.1, 3.55);
     const base = { train: m.train.position.z, glow: glow.position.z, lamp: lamp.position.z, chimney: chimney.z, anchor: anchor.z };
-    const outer = !!(d as { outer?: boolean }).outer;
+    const outer = !!d.outer;
     if (outer) {
       m.train.visible = false;
       glow.visible = false;
@@ -160,7 +166,8 @@ function buildWorld(shared: Shared): HeroWorld {
         anchor.z = base.anchor + dz;
       },
     };
-  });
+  };
+  const trains: HeroTrain[] = trainDefs.map(makeTrain);
   // 列車の顔を照らす灯（手すりの下から前へ）
   const trainLight = new THREE.PointLight(KEY_COLOR, 60, 30, 1.3);
   trainLight.position.set(0, 6.5, TRAIN_NOSE_Z + 5);
@@ -217,6 +224,7 @@ function buildWorld(shared: Shared): HeroWorld {
     lastT: -1,
     lay: { front: null, backBubble: NaN, backStack: 60 },
     four: null,
+    addOuterTrains: () => outerDefs.map(makeTrain),
     camF: new THREE.PerspectiveCamera(60, 0.5, 0.1, 400),
     camB: new THREE.PerspectiveCamera(60, 0.5, 0.1, 400),
     poseKey: "",
@@ -272,8 +280,9 @@ function writeAnchors(root: HTMLElement, cam: THREE.Camera, w: number, h: number
     all.push({ a, x: clampAnchorX(x, pw / 2, w), y, vis, w: pw, h: a.offsetHeight, key });
   }
   // 低い画面で札どうしが重なる時・札が吹き出しにかかる時は、少しずらして避ける
-  const moved = avoidPlateOverlaps(all, plateBand(root));
-  const spread = spreadTrainPlates(all, moved, w);
+  const four = root.dataset.layout === "four";
+  const moved = avoidPlateOverlaps(all, plateBand(root), four);
+  const spread = four ? spreadTrainPlates(all, moved, w) : new Map<string, number>();
   for (const e of all) {
     const y = moved.get(e.key) ?? e.y;
     const x = spread.get(e.key) ?? e.x;
@@ -478,6 +487,11 @@ export function createHeroFrontType(shared: Shared): ElementType {
         const four = el.dataset.layout === "four";
         if (four !== w.four) {
           w.four = four;
+          if (four && !w.trains.some((t) => t.outer)) {
+            const added = w.addOuterTrains();
+            w.trains.push(...added);
+            for (const t of added) points.set(t.key, t.anchor);
+          }
           for (const tr of w.trains) if (tr.outer) tr.model.visible = tr.glow.visible = tr.lamp.visible = four;
           for (const b of w.barriers) b.group.visible = !four;
         }
