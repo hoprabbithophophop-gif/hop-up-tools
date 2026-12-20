@@ -56,6 +56,7 @@ import {
 } from "../../lib/parseUpfcText";
 import { type OtherLayout, isOtherDeadline, upcomingOthers } from "./otherDeadlines";
 import { mihonLayout, buildMihonRows } from "./mihon";
+import { Kasane, kasaneConfig, keepPreviewParams, previousVisit, isFresh, NEAR_MS, type KasaneConfig } from "./kasane";
 
 // ─── 型定義 ───────────────────────────────────────────────
 
@@ -67,6 +68,7 @@ interface Deadline {
   deadline_at: string;
   location?: string | null;
   open_at?: string | null; // 公演(type=event)の開場時刻。通知・カレンダー開始を開場着基準にする
+  created_at?: string;
   fc_news: { title: string; detail_url: string; category: string };
 }
 
@@ -281,6 +283,7 @@ const TYPE_LABEL_EN: Record<string, string> = {
 export default function FcTicketPage() {
   useEffect(() => { document.title = "FC 締切リマインダー | hop-up-tools"; }, []);
   const [mihon] = useState(mihonLayout);
+  const [kasane] = useState(kasaneConfig);
 
   // タブをURL(?tab=)に反映して履歴に積む → ブラウザの戻る/進むでタブ移動できる
   const [searchParams, setSearchParams] = useSearchParams();
@@ -291,7 +294,8 @@ export default function FcTicketPage() {
     return "calendar";
   })();
   const setTab = (t: Tab) => {
-    setSearchParams(t === "calendar" ? {} : { tab: t });
+    const keep = keepPreviewParams(searchParams);
+    setSearchParams(t === "calendar" ? keep : { ...keep, tab: t });
   };
   const [pasteText, setPasteText] = useState<string>(() => {
     try { return localStorage.getItem("fc-input-text") ?? ""; }
@@ -452,7 +456,7 @@ export default function FcTicketPage() {
 
   return (
     <SyncStateContext.Provider value={syncState}>
-    <div className="bg-surface text-on-surface min-h-screen font-[Inter,sans-serif] pb-20">
+    <div className={`bg-surface text-on-surface font-[Inter,sans-serif] pb-20 ${kasane && tab === "calendar" ? "h-dvh flex flex-col overflow-hidden" : "min-h-screen"}`}>
       <Header tab={tab} setTab={setTab} />
 
       {/* 注意書きバナー */}
@@ -533,6 +537,7 @@ export default function FcTicketPage() {
               matchedUids={matchedUids}
               onGoSubscribe={() => setTab("subscribe")}
               otherLayout={mihon ?? "none"}
+              kasane={kasane}
             />
           )}
           {tab === "subscribe" && (
@@ -1206,7 +1211,8 @@ function CalendarScreen({
   onPaidChange,
   matchedUids,
   onGoSubscribe,
-  otherLayout = "none",
+  otherLayout: otherLayoutProp = "none",
+  kasane = null,
 }: {
   allDeadlines: Deadline[];
   allNews: FcNewsRow[];
@@ -1219,7 +1225,10 @@ function CalendarScreen({
   matchedUids: Set<string>;
   onGoSubscribe: () => void;
   otherLayout?: OtherLayout;
+  kasane?: KasaneConfig | null;
 }) {
+  // 重ねる形では年表の印（案2）で出す
+  const otherLayout: OtherLayout = kasane ? "gantt" : otherLayoutProp;
   // now: 60秒ごとに更新（今日ライン用）。today: その日の0時。
   // 毎レンダーで new Date() しない＝参照が安定し、ガント等のメモ化が効く
   const [now, setNow] = useState(() => new Date());
@@ -1392,9 +1401,9 @@ function CalendarScreen({
   const filteredDeadlines = useMemo(
     () =>
       calFilter === "mine"
-        ? allDeadlines.filter((dl) => matchedUids.has(dl.news_uid) || watchlistSet.has(dl.news_uid))
+        ? allDeadlines.filter((dl) => matchedUids.has(dl.news_uid) || watchlistSet.has(dl.news_uid) || (!!kasane && isOtherDeadline(dl)))
         : allDeadlines,
-    [allDeadlines, calFilter, matchedUids, watchlistSet],
+    [allDeadlines, calFilter, matchedUids, watchlistSet, kasane],
   );
 
   // 締切の種別（ドット色分け用）
@@ -1494,7 +1503,7 @@ function CalendarScreen({
 
   // 気になる公演候補（申込締切がある公演 or すでにwatchlist済み）
   // ソート含めて重いので、入力が変わった時だけ計算し直す
-  const { watchlistCandidates, availableGroups, activeCandidates, doneCandidates } = useMemo(() => {
+  const { watchlistCandidates, availableGroups, activeCandidates, doneCandidates, appliedActive, appliedDone } = useMemo(() => {
   const watchlistCandidates = allNews.filter(
     (n) => watchlistSet.has(n.uid) || applyEndByUid.has(n.uid)
   );
@@ -1510,7 +1519,8 @@ function CalendarScreen({
       return g ? titleMatchesGroup(n.title, g) : false;
     })) return false;
     return true;
-  }).sort((a, b) => {
+  }).sort(byUrgency);
+  function byUrgency(a: FcNewsRow, b: FcNewsRow) {
     const now = new Date();
     const aPayment = paymentByUid.get(a.uid);
     const bPayment = paymentByUid.get(b.uid);
@@ -1545,7 +1555,7 @@ function CalendarScreen({
     }
 
     return 0;
-  });
+  }
 
   // 完了・終了済み：最終締切（入金締切 or 申込締切）が過去のもの
   const now2 = new Date();
@@ -1560,26 +1570,34 @@ function CalendarScreen({
     return bLast - aLast; // 直近に締切だったものが上
   });
 
-  return { watchlistCandidates, availableGroups, activeCandidates, doneCandidates };
+  // 重ねる形の「申込済み」: 申込んだ・入金した・貼り付けで当たった公演
+  const appliedAll = allNews.filter((n) => appliedSet.has(n.uid) || paidSet.has(n.uid) || matchedUids.has(n.uid)).sort(byUrgency);
+  const appliedActive = appliedAll.filter((n) => !isDone(n.uid));
+  const appliedDone = appliedAll.filter((n) => isDone(n.uid)).sort((a, b) => {
+    const aLast = (paymentByUid.get(a.uid) ?? applyEndByUid.get(a.uid))?.getTime() ?? 0;
+    const bLast = (paymentByUid.get(b.uid) ?? applyEndByUid.get(b.uid))?.getTime() ?? 0;
+    return bLast - aLast;
+  });
+
+  return { watchlistCandidates, availableGroups, activeCandidates, doneCandidates, appliedActive, appliedDone };
   // minuteKey: ソート内の「現在時刻」基準を分単位で追従させる
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allNews, watchlistSet, appliedSet, paidSet, applyEndByUid, paymentByUid, watchlistSearch, watchlistGroups, minuteKey]);
+  }, [allNews, watchlistSet, appliedSet, paidSet, matchedUids, applyEndByUid, paymentByUid, watchlistSearch, watchlistGroups, minuteKey]);
 
-  return (
-    <main className="max-w-4xl mx-auto px-4 md:px-0 pb-8">
-      {/* 月ヘッダー + フィルタートグル */}
-      <section className="mb-8">
-        <div className="flex items-baseline justify-between mb-4">
-          <h2 className="text-5xl font-black tracking-tighter leading-none">
-            {MONTH_EN[month]}
-          </h2>
-          <span className="text-[0.6875rem] font-bold uppercase tracking-widest text-outline">{year}</span>
-        </div>
+  // ─── 重ねる形（確認用の住所と手元だけ）で使う物。フックは途中の return より前に置く ───
+  const [prevVisit] = useState(() => (kasane ? previousVisit() : null));
+  const [showAppliedDone, setShowAppliedDone] = useState(false);
+  useEffect(() => {
+    if (!kasane || !selectedDate) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelectedDate(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [kasane, selectedDate]);
+  const isMineApplied = (uid: string) => appliedSet.has(uid) || paidSet.has(uid) || matchedUids.has(uid);
+  const watchActive = kasane ? activeCandidates.filter((n) => !isMineApplied(n.uid)) : activeCandidates;
+  const watchDone = kasane ? doneCandidates.filter((n) => !isMineApplied(n.uid)) : doneCandidates;
 
-        {/* フィルター + 凡例エリア */}
-        <div className="flex flex-col gap-2 mb-4">
-          {/* 行1: すべて / 気になる+申込済み トグル + 凡例 */}
-          <div className="flex items-center gap-3 flex-wrap">
+  const filterToggle = (<>
             <div className="flex gap-px">
               {(["all", "mine"] as const).map((f) => (
                 <button
@@ -1595,6 +1613,229 @@ function CalendarScreen({
                 </button>
               ))}
             </div>
+  </>);
+  const renderWatchRow = (news: FcNewsRow) => {
+              const applyEnd = applyEndByUid.get(news.uid);
+              const paymentEnd = paymentByUid.get(news.uid);
+              const isWatched = watchlistSet.has(news.uid);
+              const isApplied = appliedSet.has(news.uid);
+              const isPaid = paidSet.has(news.uid);
+              const isPending = pendingCalendarUid === news.uid;
+              const now3 = new Date();
+              const inPaymentPeriod = !!(paymentEnd && paymentEnd > now3 && (!applyEnd || applyEnd < now3));
+              const isPaymentUrgent = isApplied && !isPaid && paymentEnd
+                && (paymentEnd.getTime() - Date.now()) / 86400000 < 3;
+              const applyEndStr = applyEnd
+                ? applyEnd.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric", weekday: "short" }) +
+                  " " + applyEnd.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })
+                : null;
+              const paymentEndStr = paymentEnd
+                ? paymentEnd.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric", weekday: "short" }) +
+                  " " + paymentEnd.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })
+                : null;
+              const calEvent: IcsEvent | null = applyEnd ? {
+                uid: news.uid + "@hop-up-tools-watchlist",
+                summary: news.title + "【申込締切】",
+                description: news.detail_url,
+                dtstart: new Date(applyEnd.getTime() - 3600000),
+                dtend: applyEnd,
+              } : null;
+              // 色 + ボーダー幅の両方で状態を区別（色覚異常対応）
+              const cardStyle: React.CSSProperties = isPaymentUrgent
+                ? { borderLeft: "4px solid #ba1a1a", background: "#ffffff" }  // 太さ4px = 緊急
+                : isApplied
+                ? { borderLeft: "2px solid #000000", background: "#ffffff" }  // 太さ2px = 要対応
+                : inPaymentPeriod
+                ? { borderLeft: "2px solid transparent", background: "#e1e3e4" }
+                : { borderLeft: "2px solid transparent", background: "#f3f4f5" };
+              return (
+                <div key={news.uid}>
+                  <div className="flex items-center gap-4 px-4 py-4" style={cardStyle}>
+                    <WatchToggle
+                      watched={isWatched}
+                      onClick={() => toggleWatchlist(news.uid)}
+                      demoId={!isWatched && news.title.includes('BEYOOOOONDS') ? 'watchlist-beyo-hotel-add-btn' : undefined}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                        <a
+                          href={news.detail_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm font-bold leading-tight hover:underline block break-words"
+                        >
+                          {news.title}
+                        </a>
+                      </div>
+                      {isApplied && paymentEndStr && (
+                        <p className={`mt-0.5 font-bold ${isPaymentUrgent ? "text-xs text-error" : "text-xs text-outline"}`}
+                           style={isPaymentUrgent ? { fontSize: "0.75rem", letterSpacing: "0.02em" } : undefined}>
+                          {isPaymentUrgent ? "⚠ 入金締切 " : "入金締切 "}{paymentEndStr}
+                        </p>
+                      )}
+                      {!isApplied && inPaymentPeriod && paymentEndStr && (
+                        <p className="text-xs text-outline mt-0.5">
+                          入金締切 {paymentEndStr}（申込締切は終了）
+                        </p>
+                      )}
+                      {!isApplied && !inPaymentPeriod && applyEndStr && (
+                        <p className="text-xs text-outline mt-0.5">
+                          申込締切 {applyEndStr}
+                        </p>
+                      )}
+                    </div>
+                    {/* 申込/入金ボタン */}
+                    <div className="flex flex-col gap-1 flex-shrink-0">
+                      {!isApplied && !inPaymentPeriod && (
+                        <button
+                          onClick={() => toggleApplied(news.uid)}
+                          className="flex items-center gap-1 text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 border border-outline text-outline hover:bg-surface-container-highest cursor-pointer transition-colors whitespace-nowrap"
+                        >
+                          <span className="material-symbols-outlined text-[0.75rem] leading-none">check_small</span>
+                          申込んだ
+                        </button>
+                      )}
+                      {isApplied && !isPaid && (
+                        <>
+                          <button
+                            onClick={() => togglePaid(news.uid)}
+                            className="text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 bg-primary text-on-primary-fixed hover:bg-secondary cursor-pointer transition-colors whitespace-nowrap"
+                          >
+                            入金した
+                          </button>
+                          <button
+                            onClick={() => toggleApplied(news.uid)}
+                            className="text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 border border-error text-error hover:bg-error-container cursor-pointer transition-colors whitespace-nowrap"
+                            title="申込済みを取り消す"
+                          >
+                            申込取消
+                          </button>
+                        </>
+                      )}
+                      {isPaid && (
+                        <button
+                          onClick={() => togglePaid(news.uid)}
+                          className="text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 border border-outline text-outline hover:bg-surface-container-highest cursor-pointer transition-colors whitespace-nowrap"
+                          title="入金済みを取り消す"
+                        >
+                          取り消す
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {/* 追加直後のカレンダー登録提案 */}
+                  {isPending && calEvent && (
+                    hasSubscription ? (
+                      // 同期用URL発行済み → 単発登録は出さない（二重登録防止）。気になるに入れた公演は親の処理が同期に入れる
+                      <div className="flex items-center gap-3 px-4 py-3 bg-surface-container-high border-l-2 flex-wrap" style={{ borderColor: "#000000" }}>
+                        <span className="material-symbols-outlined text-sm flex-shrink-0" style={{ color: "#000000" }}>check_circle</span>
+                        <span className="text-xs font-bold flex-1">この公演のこれからの締切を同期に入れました。カレンダーには🔖の印つきで届きます。</span>
+                        <button
+                          onClick={() => setPendingCalendarUid(null)}
+                          className="px-3 py-1.5 text-[0.625rem] font-bold uppercase tracking-widest text-outline hover:text-primary cursor-pointer transition-colors"
+                        >OK</button>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-2 px-4 py-3 bg-surface-container-high border-l-2" style={{ borderColor: "#000000" }}>
+                        <div className="flex items-center gap-3 flex-wrap">
+                          <span className="material-symbols-outlined text-sm flex-shrink-0" style={{ color: "#000000" }}>calendar_add_on</span>
+                          <span className="text-xs font-bold flex-1">申込期日をカレンダーに登録しますか？</span>
+                          <div className="flex gap-2 flex-wrap">
+                            <button
+                              data-demo-id="watchlist-google-cal-btn"
+                              onClick={() => { window.open(generateGoogleCalendarUrl(calEvent), "_blank", "noopener"); setPendingCalendarUid(null); }}
+                              className="px-3 py-1.5 text-[0.625rem] font-bold uppercase tracking-widest bg-primary text-on-primary-fixed hover:bg-secondary cursor-pointer transition-colors"
+                            >Google</button>
+                            <button
+                              onClick={() => { window.open(generateYahooCalendarUrl(calEvent), "_blank", "noopener"); setPendingCalendarUid(null); }}
+                              className="px-3 py-1.5 text-[0.625rem] font-bold uppercase tracking-widest bg-primary text-on-primary-fixed hover:bg-secondary cursor-pointer transition-colors"
+                            >Yahoo!</button>
+                            <button
+                              onClick={() => { const ics = generateIcs(calEvent); downloadIcs(ics, "fc-watchlist-" + news.uid.slice(0, 8) + ".ics"); setPendingCalendarUid(null); }}
+                              className="px-3 py-1.5 text-[0.625rem] font-bold uppercase tracking-widest bg-primary text-on-primary-fixed hover:bg-secondary cursor-pointer transition-colors"
+                            >Apple / その他</button>
+                            <button
+                              onClick={() => setPendingCalendarUid(null)}
+                              className="px-3 py-1.5 text-[0.625rem] font-bold uppercase tracking-widest text-outline hover:text-primary cursor-pointer transition-colors"
+                            >スキップ</button>
+                          </div>
+                        </div>
+                        <button
+                          onClick={onGoSubscribe}
+                          className="text-[0.625rem] text-outline hover:text-primary cursor-pointer transition-colors text-left underline underline-offset-2"
+                        >毎回入れるのが面倒なら → まとめて同期する（Sync）</button>
+                      </div>
+                    )
+                  )}
+                </div>
+              );
+  };
+  const renderDoneRow = (news: FcNewsRow) => {
+                  const applyEnd  = applyEndByUid.get(news.uid);
+                  const paymentEnd = paymentByUid.get(news.uid);
+                  const isPaid    = paidSet.has(news.uid);
+                  const lastDeadline = paymentEnd ?? applyEnd;
+                  const lastLabel    = paymentEnd ? "入金締切" : "申込締切";
+                  const lastDateStr  = lastDeadline
+                    ? lastDeadline.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric", weekday: "short" }) +
+                      " " + lastDeadline.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })
+                    : null;
+                  return (
+                    <div key={news.uid} className="flex items-center gap-4 px-4 py-3 bg-surface-container-low">
+                      {watchlistSet.has(news.uid) && (
+                        <WatchToggle watched onClick={() => toggleWatchlist(news.uid)} />
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <a
+                          href={news.detail_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm font-bold leading-tight hover:underline block break-words"
+                        >
+                          {news.title}
+                        </a>
+                        {lastDateStr && (
+                          <p className="text-xs text-outline mt-0.5">{lastLabel} {lastDateStr}</p>
+                        )}
+                      </div>
+                      {isPaid && (
+                        <span className="flex-shrink-0 text-[0.5625rem] font-bold uppercase tracking-widest px-1.5 py-0.5 bg-primary text-on-primary-fixed">入金済</span>
+                      )}
+                    </div>
+                  );
+  };
+  const rowLegend = (<>
+        {/* カード状態の凡例 */}
+        <div className="flex gap-4 text-[0.625rem] text-outline mb-4 flex-wrap">
+          <span className="flex items-center gap-1.5">
+            <span className="w-1 h-4 inline-block flex-shrink-0" style={{ background: "#ba1a1a" }} />
+            入金急ぎ（3日以内）
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-0.5 h-4 inline-block flex-shrink-0 bg-black" />
+            申込済み
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-4 h-4 inline-block flex-shrink-0" style={{ background: "#e1e3e4" }} />
+            入金期間中
+          </span>
+        </div>
+  </>);
+  const nenpyoSection = (<>
+      {/* 月ヘッダー + フィルタートグル */}
+      <section className="mb-8">
+        <div className="flex items-baseline justify-between mb-4">
+          <h2 className="text-5xl font-black tracking-tighter leading-none">
+            {MONTH_EN[month]}
+          </h2>
+          <span className="text-[0.6875rem] font-bold uppercase tracking-widest text-outline">{year}</span>
+        </div>
+
+        {/* フィルター + 凡例エリア */}
+        <div className="flex flex-col gap-2 mb-4">
+          {/* 行1: すべて / 気になる+申込済み トグル + 凡例 */}
+          <div className="flex items-center gap-3 flex-wrap">
+            {filterToggle}
             <div className="flex items-center gap-3 text-[0.625rem] text-outline tracking-widest flex-wrap">
               <span className="flex items-center gap-1"><span className="w-2 h-2 bg-primary inline-block" />申込済み</span>
               <span className="flex items-center gap-1"><span className="w-2 h-2 inline-block" style={{ background: "#585f6c" }} />気になる</span>
@@ -1767,7 +2008,14 @@ function CalendarScreen({
             }
             const clusters = [...clusterMap.values()].sort((a, b) => a.nearest - b.nearest);
             const clusterLanes = (c: Cluster) => c.ticketRows.length + (c.goods ? 1 : 0) + c.others.length;
-            const clusterH = (c: Cluster) => clusterLanes(c) * LANE_H + 8; // paddingTop(5)+marginBottom(3)相当
+            // チケット以外の締切1件だけの行は、行まるごと押せるようにし、押せる高さを44pxにする
+            const OTHER_ONLY_H = 44;
+            const othersOnly = (c: Cluster) => c.ticketRows.length === 0 && !c.goods && c.others.length === 1;
+            const clusterH = (c: Cluster) => othersOnly(c) ? OTHER_ONLY_H : clusterLanes(c) * LANE_H + 8; // paddingTop(5)+marginBottom(3)相当
+            const openOtherAt = (d: Deadline, x: number, y: number) => {
+              setTooltipPos({ x, y });
+              setTooltipUid((cur) => (cur === d.id ? null : d.id));
+            };
 
             // ── 1レーン描画: チケット申込（申込バー＋入金斜線＋当落ひし形） ──
             const renderTicketLane = (p: GanttPeriod, label: string, shows: { key: string; date: Date; going: boolean }[] = []) => {
@@ -1832,7 +2080,8 @@ function CalendarScreen({
                 setTooltipUid((cur) => (cur === d.id ? null : d.id));
               };
               return (
-                <div key={d.id} data-gantt-uid={d.id} style={{ height: LANE_H, position: "relative" }}>
+                <div key={d.id} data-gantt-uid={d.id} style={{ height: LANE_H, position: "relative", cursor: "pointer" }}
+                  onClick={(e) => { e.stopPropagation(); openOtherAt(d, e.clientX, e.clientY); }}>
                   <button
                     type="button"
                     aria-label={`${cleanFcTitle(d.fc_news.title)} 締切 ${at.getMonth() + 1}月${at.getDate()}日 ${at.getHours()}時${String(at.getMinutes()).padStart(2, "0")}分`}
@@ -1879,7 +2128,9 @@ function CalendarScreen({
               <div style={{ width: LABEL_W, flexShrink: 0, paddingLeft: 16, boxSizing: "border-box" }}>
                 <div style={{ height: HEADER_SPACER }} />
                 {clusters.map((c, ci) => (
-                  <div key={c.key} style={{ height: clusterH(c), boxSizing: "border-box", display: "flex", alignItems: "center", paddingRight: 8, ...(ci > 0 ? { borderTop: "1px solid rgba(0,0,0,0.06)" } : {}) }}>
+                  <div key={c.key} data-other-row={othersOnly(c) ? c.others[0].id : undefined}
+                    onClick={othersOnly(c) ? (e) => openOtherAt(c.others[0], e.clientX, e.clientY) : undefined}
+                    style={{ height: clusterH(c), boxSizing: "border-box", display: "flex", alignItems: "center", paddingRight: 8, ...(othersOnly(c) ? { cursor: "pointer" } : {}), ...(ci > 0 ? { borderTop: "1px solid rgba(0,0,0,0.06)" } : {}) }}>
                     <span style={{ fontSize: 10, fontWeight: 800, lineHeight: 1.2, color: "#191c1d", borderLeft: "3px solid #000000", paddingLeft: 6, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } as React.CSSProperties}>
                       {c.name}
                     </span>
@@ -1960,7 +2211,9 @@ function CalendarScreen({
                     </div>
                   ) : (
                     clusters.map((cluster, ci) => (
-                      <div key={cluster.key} style={{ height: clusterH(cluster), boxSizing: "border-box", paddingTop: 5, paddingBottom: 3, overflow: "hidden", ...(ci > 0 ? { borderTop: "1px solid rgba(0,0,0,0.06)" } : {}) }}>
+                      <div key={cluster.key} data-other-row={othersOnly(cluster) ? cluster.others[0].id : undefined}
+                        onClick={othersOnly(cluster) ? (e) => openOtherAt(cluster.others[0], e.clientX, e.clientY) : undefined}
+                        style={{ height: clusterH(cluster), boxSizing: "border-box", paddingTop: othersOnly(cluster) ? (OTHER_ONLY_H - LANE_H) / 2 : 5, paddingBottom: 3, overflow: "hidden", ...(othersOnly(cluster) ? { cursor: "pointer" } : {}), ...(ci > 0 ? { borderTop: "1px solid rgba(0,0,0,0.06)" } : {}) }}>
                         {cluster.ticketRows.map(({ p, label }, ri) => renderTicketLane(p, label, ri === 0 ? (showsByGroup.get(cluster.name) ?? []) : []))}
                         {cluster.goods && renderGoodsLane(cluster.goods)}
                         {cluster.others.map(renderOtherLane)}
@@ -1978,7 +2231,8 @@ function CalendarScreen({
           }, [stripDates, today, minuteKey, ganttPeriods, goodsPeriods, showsByGroup, allNews, newsMap, ganttGroupFilter, ganttMemberFilter, paymentByUid, paymentStartByUid, resultByUid, otherLayout, filteredDeadlines])}
         </div>
       </section>
-
+  </>);
+  const tooltipNode = (<>
       {/* Ganttツールチップ */}
       {tooltipUid && (() => {
         const news = newsMap.get(tooltipUid);
@@ -2146,7 +2400,8 @@ function CalendarScreen({
           </div>
         );
       })()}
-
+  </>);
+  const selectedSection = (<>
       {/* 選択日の詳細 */}
       {selectedDeadlines.length > 0 && (
         <section className="mb-12">
@@ -2168,7 +2423,8 @@ function CalendarScreen({
           </div>
         </section>
       )}
-
+  </>);
+  const summarySection = (<>
       {/* Daily Summary */}
       <section className="mb-12 grid grid-cols-1 md:grid-cols-2 gap-px bg-outline-variant/20">
         <div className="bg-surface py-12 pr-12">
@@ -2219,7 +2475,8 @@ function CalendarScreen({
           </div>
         </div>
       </section>
-
+  </>);
+  const goodsSection = (<>
       {/* ─── グッズ締切フォールバック（通販開始が照合できずガント未掲載のものだけ・慎ましく） ─── */}
       {(() => {
         const startKeys = allDeadlines
@@ -2260,7 +2517,8 @@ function CalendarScreen({
           </section>
         );
       })()}
-
+  </>);
+  const otherListSection = (<>
       {/* ─── チケット以外の締切（出し方が list の時だけ。グッズ締切と同じ形） ─── */}
       {otherLayout === "list" && (() => {
         const others = upcomingOthers(allDeadlines, now);
@@ -2292,7 +2550,8 @@ function CalendarScreen({
           </section>
         );
       })()}
-
+  </>);
+  const watchSection = (<>
       {/* ─── 気になる公演 ─── */}
       <section className="mb-16">
         <header className="flex items-center gap-4 mb-6">
@@ -2306,7 +2565,7 @@ function CalendarScreen({
           {watchlist.length > 0 && (
             <div className="ml-auto flex items-center gap-4">
               <span className="text-[0.6875rem] font-bold text-outline uppercase tracking-widest">
-                {watchlist.length} 件
+                {kasane ? watchActive.filter((n) => watchlistSet.has(n.uid)).length : watchlist.length} 件
               </span>
               <button
                 onClick={() => setConfirmClearAll(true)}
@@ -2339,21 +2598,7 @@ function CalendarScreen({
           </div>
         )}
 
-        {/* カード状態の凡例 */}
-        <div className="flex gap-4 text-[0.625rem] text-outline mb-4 flex-wrap">
-          <span className="flex items-center gap-1.5">
-            <span className="w-1 h-4 inline-block flex-shrink-0" style={{ background: "#ba1a1a" }} />
-            入金急ぎ（3日以内）
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-0.5 h-4 inline-block flex-shrink-0 bg-black" />
-            申込済み
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-4 h-4 inline-block flex-shrink-0" style={{ background: "#e1e3e4" }} />
-            入金期間中
-          </span>
-        </div>
+        {rowLegend}
 
         {/* グループフィルター */}
         {availableGroups.length > 0 && (
@@ -2412,173 +2657,18 @@ function CalendarScreen({
         </div>
 
         {/* リスト */}
-        {activeCandidates.length === 0 && doneCandidates.length === 0 ? (
+        {watchActive.length === 0 && watchDone.length === 0 ? (
           <p className="text-sm text-outline py-8 text-center">
             {watchlistSearch ? "該当なし" : "公演の左の「気になる」を押して追加できます"}
           </p>
         ) : (
           <div className="flex flex-col gap-px">
-            {activeCandidates.map((news) => {
-              const applyEnd = applyEndByUid.get(news.uid);
-              const paymentEnd = paymentByUid.get(news.uid);
-              const isWatched = watchlistSet.has(news.uid);
-              const isApplied = appliedSet.has(news.uid);
-              const isPaid = paidSet.has(news.uid);
-              const isPending = pendingCalendarUid === news.uid;
-              const now3 = new Date();
-              const inPaymentPeriod = !!(paymentEnd && paymentEnd > now3 && (!applyEnd || applyEnd < now3));
-              const isPaymentUrgent = isApplied && !isPaid && paymentEnd
-                && (paymentEnd.getTime() - Date.now()) / 86400000 < 3;
-              const applyEndStr = applyEnd
-                ? applyEnd.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric", weekday: "short" }) +
-                  " " + applyEnd.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })
-                : null;
-              const paymentEndStr = paymentEnd
-                ? paymentEnd.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric", weekday: "short" }) +
-                  " " + paymentEnd.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })
-                : null;
-              const calEvent: IcsEvent | null = applyEnd ? {
-                uid: news.uid + "@hop-up-tools-watchlist",
-                summary: news.title + "【申込締切】",
-                description: news.detail_url,
-                dtstart: new Date(applyEnd.getTime() - 3600000),
-                dtend: applyEnd,
-              } : null;
-              // 色 + ボーダー幅の両方で状態を区別（色覚異常対応）
-              const cardStyle: React.CSSProperties = isPaymentUrgent
-                ? { borderLeft: "4px solid #ba1a1a", background: "#ffffff" }  // 太さ4px = 緊急
-                : isApplied
-                ? { borderLeft: "2px solid #000000", background: "#ffffff" }  // 太さ2px = 要対応
-                : inPaymentPeriod
-                ? { borderLeft: "2px solid transparent", background: "#e1e3e4" }
-                : { borderLeft: "2px solid transparent", background: "#f3f4f5" };
-              return (
-                <div key={news.uid}>
-                  <div className="flex items-center gap-4 px-4 py-4" style={cardStyle}>
-                    <WatchToggle
-                      watched={isWatched}
-                      onClick={() => toggleWatchlist(news.uid)}
-                      demoId={!isWatched && news.title.includes('BEYOOOOONDS') ? 'watchlist-beyo-hotel-add-btn' : undefined}
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                        <a
-                          href={news.detail_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-sm font-bold leading-tight hover:underline block break-words"
-                        >
-                          {news.title}
-                        </a>
-                      </div>
-                      {isApplied && paymentEndStr && (
-                        <p className={`mt-0.5 font-bold ${isPaymentUrgent ? "text-xs text-error" : "text-xs text-outline"}`}
-                           style={isPaymentUrgent ? { fontSize: "0.75rem", letterSpacing: "0.02em" } : undefined}>
-                          {isPaymentUrgent ? "⚠ 入金締切 " : "入金締切 "}{paymentEndStr}
-                        </p>
-                      )}
-                      {!isApplied && inPaymentPeriod && paymentEndStr && (
-                        <p className="text-xs text-outline mt-0.5">
-                          入金締切 {paymentEndStr}（申込締切は終了）
-                        </p>
-                      )}
-                      {!isApplied && !inPaymentPeriod && applyEndStr && (
-                        <p className="text-xs text-outline mt-0.5">
-                          申込締切 {applyEndStr}
-                        </p>
-                      )}
-                    </div>
-                    {/* 申込/入金ボタン */}
-                    <div className="flex flex-col gap-1 flex-shrink-0">
-                      {!isApplied && !inPaymentPeriod && (
-                        <button
-                          onClick={() => toggleApplied(news.uid)}
-                          className="flex items-center gap-1 text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 border border-outline text-outline hover:bg-surface-container-highest cursor-pointer transition-colors whitespace-nowrap"
-                        >
-                          <span className="material-symbols-outlined text-[0.75rem] leading-none">check_small</span>
-                          申込んだ
-                        </button>
-                      )}
-                      {isApplied && !isPaid && (
-                        <>
-                          <button
-                            onClick={() => togglePaid(news.uid)}
-                            className="text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 bg-primary text-on-primary-fixed hover:bg-secondary cursor-pointer transition-colors whitespace-nowrap"
-                          >
-                            入金した
-                          </button>
-                          <button
-                            onClick={() => toggleApplied(news.uid)}
-                            className="text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 border border-error text-error hover:bg-error-container cursor-pointer transition-colors whitespace-nowrap"
-                            title="申込済みを取り消す"
-                          >
-                            申込取消
-                          </button>
-                        </>
-                      )}
-                      {isPaid && (
-                        <button
-                          onClick={() => togglePaid(news.uid)}
-                          className="text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 border border-outline text-outline hover:bg-surface-container-highest cursor-pointer transition-colors whitespace-nowrap"
-                          title="入金済みを取り消す"
-                        >
-                          取り消す
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  {/* 追加直後のカレンダー登録提案 */}
-                  {isPending && calEvent && (
-                    hasSubscription ? (
-                      // 同期用URL発行済み → 単発登録は出さない（二重登録防止）。気になるに入れた公演は親の処理が同期に入れる
-                      <div className="flex items-center gap-3 px-4 py-3 bg-surface-container-high border-l-2 flex-wrap" style={{ borderColor: "#000000" }}>
-                        <span className="material-symbols-outlined text-sm flex-shrink-0" style={{ color: "#000000" }}>check_circle</span>
-                        <span className="text-xs font-bold flex-1">この公演のこれからの締切を同期に入れました。カレンダーには🔖の印つきで届きます。</span>
-                        <button
-                          onClick={() => setPendingCalendarUid(null)}
-                          className="px-3 py-1.5 text-[0.625rem] font-bold uppercase tracking-widest text-outline hover:text-primary cursor-pointer transition-colors"
-                        >OK</button>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col gap-2 px-4 py-3 bg-surface-container-high border-l-2" style={{ borderColor: "#000000" }}>
-                        <div className="flex items-center gap-3 flex-wrap">
-                          <span className="material-symbols-outlined text-sm flex-shrink-0" style={{ color: "#000000" }}>calendar_add_on</span>
-                          <span className="text-xs font-bold flex-1">申込期日をカレンダーに登録しますか？</span>
-                          <div className="flex gap-2 flex-wrap">
-                            <button
-                              data-demo-id="watchlist-google-cal-btn"
-                              onClick={() => { window.open(generateGoogleCalendarUrl(calEvent), "_blank", "noopener"); setPendingCalendarUid(null); }}
-                              className="px-3 py-1.5 text-[0.625rem] font-bold uppercase tracking-widest bg-primary text-on-primary-fixed hover:bg-secondary cursor-pointer transition-colors"
-                            >Google</button>
-                            <button
-                              onClick={() => { window.open(generateYahooCalendarUrl(calEvent), "_blank", "noopener"); setPendingCalendarUid(null); }}
-                              className="px-3 py-1.5 text-[0.625rem] font-bold uppercase tracking-widest bg-primary text-on-primary-fixed hover:bg-secondary cursor-pointer transition-colors"
-                            >Yahoo!</button>
-                            <button
-                              onClick={() => { const ics = generateIcs(calEvent); downloadIcs(ics, "fc-watchlist-" + news.uid.slice(0, 8) + ".ics"); setPendingCalendarUid(null); }}
-                              className="px-3 py-1.5 text-[0.625rem] font-bold uppercase tracking-widest bg-primary text-on-primary-fixed hover:bg-secondary cursor-pointer transition-colors"
-                            >Apple / その他</button>
-                            <button
-                              onClick={() => setPendingCalendarUid(null)}
-                              className="px-3 py-1.5 text-[0.625rem] font-bold uppercase tracking-widest text-outline hover:text-primary cursor-pointer transition-colors"
-                            >スキップ</button>
-                          </div>
-                        </div>
-                        <button
-                          onClick={onGoSubscribe}
-                          className="text-[0.625rem] text-outline hover:text-primary cursor-pointer transition-colors text-left underline underline-offset-2"
-                        >毎回入れるのが面倒なら → まとめて同期する（Sync）</button>
-                      </div>
-                    )
-                  )}
-                </div>
-              );
-            })}
+            {watchActive.map(renderWatchRow)}
           </div>
         )}
 
         {/* 完了・終了済みセクション */}
-        {doneCandidates.length > 0 && (
+        {watchDone.length > 0 && (
           <div className="mt-4">
             <button
               onClick={() => setShowCompleted((v) => !v)}
@@ -2587,49 +2677,161 @@ function CalendarScreen({
               <span className="material-symbols-outlined text-sm">
                 {showCompleted ? "expand_less" : "expand_more"}
               </span>
-              完了・終了済み {doneCandidates.length}件
+              完了・終了済み {watchDone.length}件
             </button>
             {showCompleted && (
               <div className="flex flex-col gap-px opacity-50">
-                {doneCandidates.map((news) => {
-                  const applyEnd  = applyEndByUid.get(news.uid);
-                  const paymentEnd = paymentByUid.get(news.uid);
-                  const isPaid    = paidSet.has(news.uid);
-                  const lastDeadline = paymentEnd ?? applyEnd;
-                  const lastLabel    = paymentEnd ? "入金締切" : "申込締切";
-                  const lastDateStr  = lastDeadline
-                    ? lastDeadline.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric", weekday: "short" }) +
-                      " " + lastDeadline.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })
-                    : null;
-                  return (
-                    <div key={news.uid} className="flex items-center gap-4 px-4 py-3 bg-surface-container-low">
-                      {watchlistSet.has(news.uid) && (
-                        <WatchToggle watched onClick={() => toggleWatchlist(news.uid)} />
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <a
-                          href={news.detail_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-sm font-bold leading-tight hover:underline block break-words"
-                        >
-                          {news.title}
-                        </a>
-                        {lastDateStr && (
-                          <p className="text-xs text-outline mt-0.5">{lastLabel} {lastDateStr}</p>
-                        )}
-                      </div>
-                      {isPaid && (
-                        <span className="flex-shrink-0 text-[0.5625rem] font-bold uppercase tracking-widest px-1.5 py-0.5 bg-primary text-on-primary-fixed">入金済</span>
-                      )}
-                    </div>
-                  );
-                })}
+                {watchDone.map(renderDoneRow)}
               </div>
             )}
           </div>
         )}
       </section>
+  </>);
+
+  if (kasane) {
+    const nowMs = now.getTime();
+    const stripEndMs = stripDates[stripDates.length - 1].getTime() + 86400000;
+    const DUE_TYPES = new Set(["apply_end", "payment", "sale_end", "other", "goods_sale_end"]);
+    // 締切順に並べる物: これからの締切のうち、もう済ませた物（申込んだ公演の申込締切・入金した公演の入金締切）を除く
+    const due = filteredDeadlines
+      .filter((d) => DUE_TYPES.has(d.type) && Date.parse(d.deadline_at) >= nowMs)
+      .filter((d) => !(d.type === "apply_end" && (appliedSet.has(d.news_uid) || paidSet.has(d.news_uid))))
+      .filter((d) => !(d.type === "payment" && paidSet.has(d.news_uid)))
+      .sort((a, b) => Date.parse(a.deadline_at) - Date.parse(b.deadline_at));
+    const isNear = (d: Deadline) => Date.parse(d.deadline_at) - nowMs <= NEAR_MS;
+    const fresh = (d: Deadline) => isFresh(d.created_at, prevVisit, nowMs);
+    const stat = (list: Deadline[]) => ({ near: list.filter(isNear).length, fresh: list.filter(fresh).length });
+    const inGantt = due.filter((d) => Date.parse(d.deadline_at) < stripEndMs);
+    const dueApplied = due.filter((d) => isMineApplied(d.news_uid));
+    const dueWatch = due.filter((d) => watchlistSet.has(d.news_uid) && !isMineApplied(d.news_uid));
+    const watchedCount = watchActive.filter((n) => watchlistSet.has(n.uid)).length;
+    const s = { nenpyo: stat(inGantt), due: stat(due), applied: stat(dueApplied), watch: stat(dueWatch) };
+    const frontOrder = kasane.cards === 4 ? (["applied", "watch", "due"] as const) : (["applied", "watch"] as const);
+    const front = kasane.mae === "nenpyo" ? "nenpyo" : (frontOrder.find((k) => s[k].near > 0) ?? "nenpyo");
+
+    const fmtDue = (d: Deadline) => {
+      const end = new Date(d.deadline_at);
+      const dateStr = isSameDay(end, today) ? "今日" : end.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric", weekday: "short" });
+      const timeStr = end.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
+      return { dateStr, timeStr };
+    };
+    const dueRow = (d: Deadline) => {
+      const { dateStr, timeStr } = fmtDue(d);
+      const near = isNear(d);
+      return (
+        <a
+          key={d.id}
+          href={d.fc_news.detail_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`${d.label} ${dateStr} ${timeStr} ${cleanFcTitle(d.fc_news.title)}${fresh(d) ? " 新着" : ""}（新しいタブで開く）`}
+          className="flex items-start gap-3 py-2.5 border-b border-outline-variant/10 hover:bg-surface-container-low transition-colors"
+        >
+          <span className={`w-14 flex-shrink-0 text-[0.6875rem] font-bold leading-tight ${near ? "text-error" : "text-on-surface"}`}>
+            {dateStr}<br />{timeStr}
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="flex items-center gap-1.5 text-[0.625rem] font-bold tracking-widest text-outline">
+              {d.label}
+              {fresh(d) && <span className="px-1 leading-4 bg-primary text-on-primary-fixed">新着</span>}
+            </span>
+            <span className="block text-xs text-on-surface break-words">{cleanFcTitle(d.fc_news.title)}</span>
+          </span>
+        </a>
+      );
+    };
+    const nearList = due.filter(isNear);
+    const laterList = due.filter((d) => !isNear(d));
+    const dueCard = (
+      <div className="pt-4 pb-6">
+        <div className="mb-4">{filterToggle}</div>
+        {due.length === 0 ? (
+          <p className="text-sm text-outline py-8 text-center">表示できる予定なし</p>
+        ) : (
+          <>
+            {nearList.length > 0 && (
+              <section className="mb-6">
+                <h3 className="text-[0.6875rem] font-bold uppercase tracking-widest text-error mb-1">期限間近</h3>
+                <div className="flex flex-col">{nearList.map(dueRow)}</div>
+              </section>
+            )}
+            {laterList.length > 0 && (
+              <section>
+                <h3 className="text-[0.6875rem] font-bold uppercase tracking-widest text-outline mb-1">それより後</h3>
+                <div className="flex flex-col">{laterList.map(dueRow)}</div>
+              </section>
+            )}
+          </>
+        )}
+      </div>
+    );
+
+    const appliedCard = (
+      <div className="pt-4 pb-6">
+        {rowLegend}
+        {appliedActive.length === 0 && appliedDone.length === 0 ? (
+          <p className="text-sm text-outline py-8 text-center">まだありません</p>
+        ) : (
+          <div className="flex flex-col gap-px">{appliedActive.map(renderWatchRow)}</div>
+        )}
+        {appliedDone.length > 0 && (
+          <div className="mt-4">
+            <button
+              onClick={() => setShowAppliedDone((v) => !v)}
+              className="flex items-center gap-2 text-[0.625rem] font-bold uppercase tracking-widest text-outline hover:text-primary cursor-pointer transition-colors py-2"
+            >
+              <span className="material-symbols-outlined text-sm">{showAppliedDone ? "expand_less" : "expand_more"}</span>
+              完了・終了済み {appliedDone.length}件
+            </button>
+            {showAppliedDone && <div className="flex flex-col gap-px opacity-50">{appliedDone.map(renderDoneRow)}</div>}
+          </div>
+        )}
+      </div>
+    );
+
+    const selectedOverlay = selectedDeadlines.length > 0 && (
+      <div className="absolute inset-0 z-10 bg-surface-container-lowest overflow-y-auto overscroll-contain px-4 pt-4" data-kasane-selected>
+        <button
+          type="button"
+          onClick={() => setSelectedDate(null)}
+          aria-label="閉じる"
+          className="absolute top-2 right-2 w-11 h-11 flex items-center justify-center material-symbols-outlined text-outline hover:text-primary cursor-pointer transition-colors"
+        >close</button>
+        {selectedSection}
+      </div>
+    );
+
+    const cards = [
+      { key: "nenpyo", label: "年表", count: inGantt.length, ...s.nenpyo, content: <div className="pt-4">{nenpyoSection}{goodsSection}</div>, overlay: selectedOverlay || undefined },
+      ...(kasane.cards === 4 ? [{ key: "due", label: "締切順", count: due.length, ...s.due, content: dueCard }] : []),
+      { key: "applied", label: "申込済み", count: appliedActive.length, ...s.applied, content: appliedCard },
+      { key: "watch", label: "気になる", count: watchedCount, ...s.watch, content: <div className="pt-4">{watchSection}</div> },
+    ];
+
+    return (
+      <main className="flex-1 min-h-0 flex flex-col w-full max-w-4xl mx-auto pt-3" data-kasane={kasane.cards}>
+        <Kasane cards={cards} front={front} ugoki={kasane.ugoki} />
+        {tooltipNode}
+      </main>
+    );
+  }
+
+  return (
+    <main className="max-w-4xl mx-auto px-4 md:px-0 pb-8">
+      {nenpyoSection}
+
+      {tooltipNode}
+
+      {selectedSection}
+
+      {summarySection}
+
+      {goodsSection}
+
+      {otherListSection}
+
+      {watchSection}
     </main>
   );
 }
