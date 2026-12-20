@@ -55,6 +55,7 @@ import {
   LATER_ROUND_RE,
 } from "../../lib/parseUpfcText";
 import { type OtherLayout, isOtherDeadline, upcomingOthers } from "./otherDeadlines";
+import { mihonLayout, buildMihonRows } from "./mihon";
 
 // ─── 型定義 ───────────────────────────────────────────────
 
@@ -279,6 +280,7 @@ const TYPE_LABEL_EN: Record<string, string> = {
 
 export default function FcTicketPage() {
   useEffect(() => { document.title = "FC 締切リマインダー | hop-up-tools"; }, []);
+  const [mihon] = useState(mihonLayout);
 
   // タブをURL(?tab=)に反映して履歴に積む → ブラウザの戻る/進むでタブ移動できる
   const [searchParams, setSearchParams] = useSearchParams();
@@ -420,15 +422,16 @@ export default function FcTicketPage() {
       // 会場名→座標の辞書（カレンダー予定の地図タップ用）。描画前に揃えておく
       loadVenueGeo(sb),
     ]).then(([newsRows, deadlines, goodsRes]) => {
-      setAllNews(newsRows);
+      const sample = mihon ? buildMihonRows(deadlines, new Date()) : { deadlines: [], news: [] };
+      setAllNews([...newsRows, ...sample.news]);
       const goodsDeadlines = buildGoodsDeadlines((goodsRes.data as ElineupGoodsRow[]) ?? []);
-      setAllDeadlines([...deadlines, ...goodsDeadlines]);
+      setAllDeadlines([...deadlines, ...sample.deadlines, ...goodsDeadlines]);
       setLoading(false);
     }).catch(() => {
       setFetchError(true);
       setLoading(false);
     });
-  }, []);
+  }, [mihon]);
 
   // allNews ロード完了後、保存済み入力テキストがあれば自動パース
   useEffect(() => {
@@ -529,6 +532,7 @@ export default function FcTicketPage() {
               onPaidChange={setPaid}
               matchedUids={matchedUids}
               onGoSubscribe={() => setTab("subscribe")}
+              otherLayout={mihon ?? "none"}
             />
           )}
           {tab === "subscribe" && (
