@@ -6,12 +6,13 @@ const isPreviewHost = () => typeof window !== "undefined" && PREVIEW_HOSTS.inclu
 
 export type KasaneConfig = { cards: 3 | 4; mae: "auto" | "nenpyo" | "kotei"; ugoki: "first" | "itsumo" };
 
-/** ?kasane=4（既定）/ 3 / 0（今の形）、&mae=nenpyo / kotei、&ugoki=itsumo。確認用の住所と手元以外では null */
+/** ?kasane=4（既定）/ 3 / 0（今の形）、&mae=nenpyo / kotei、&ugoki=itsumo。確認用の住所と手元以外では null。127.0.0.1 は印が無ければ今の形（事前描画の写しと機械の検査が使うため） */
 export function kasaneConfig(): KasaneConfig | null {
   if (!isPreviewHost()) return null;
   const q = new URLSearchParams(window.location.search);
   const k = q.get("kasane");
   if (k === "0") return null;
+  if (k === null && window.location.hostname === "127.0.0.1") return null;
   const mae = q.get("mae");
   return {
     cards: k === "3" ? 3 : 4,
