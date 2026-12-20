@@ -1819,18 +1819,29 @@ function CalendarScreen({
             // ── 1レーン描画: チケット以外の締切（締切の時刻に、縦の線＋下向きの三角の印） ──
             const renderOtherLane = (d: Deadline) => {
               const at = new Date(d.deadline_at);
-              const x = (at.getTime() - stripStart) / MS_PER_DAY * CELL_WIDTH;
+              const day0 = new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
+              const dayX = (day0 - stripStart) / MS_PER_DAY * CELL_WIDTH;
+              const rawX = (at.getTime() - stripStart) / MS_PER_DAY * CELL_WIDTH;
+              const x = Math.min(Math.max(rawX, dayX + 3), dayX + CELL_WIDTH - 7);
+              const labelLeft = x - dayX >= 26;
               const HIT_W = 52;
+              const lineAt = labelLeft ? HIT_W - 6 : 6;
+              const openTip = (el: HTMLElement, cx: number, cy: number) => {
+                const r = el.getBoundingClientRect();
+                setTooltipPos(cx === 0 && cy === 0 ? { x: r.left + lineAt, y: r.bottom } : { x: cx, y: cy });
+                setTooltipUid((cur) => (cur === d.id ? null : d.id));
+              };
               return (
                 <div key={d.id} data-gantt-uid={d.id} style={{ height: LANE_H, position: "relative" }}>
                   <button
                     type="button"
                     aria-label={`${cleanFcTitle(d.fc_news.title)} 締切 ${at.getMonth() + 1}月${at.getDate()}日 ${at.getHours()}時${String(at.getMinutes()).padStart(2, "0")}分`}
-                    style={{ position: "absolute", left: x + 5 - HIT_W, top: 0, width: HIT_W, height: LANE_H, padding: 0, border: 0, background: "transparent", cursor: "pointer" }}
-                    onClick={(e) => { e.stopPropagation(); setTooltipPos({ x: e.clientX, y: e.clientY }); setTooltipUid((cur) => (cur === d.id ? null : d.id)); }}
+                    style={{ position: "absolute", left: x - 1 - lineAt, top: 0, width: HIT_W, height: LANE_H, padding: 0, border: 0, background: "transparent", cursor: "pointer" }}
+                    onClick={(e) => { e.stopPropagation(); openTip(e.currentTarget, e.clientX, e.clientY); }}
+                    onKeyDown={(e) => { if (e.key === "Escape") setTooltipUid((cur) => (cur === d.id ? null : cur)); }}
                   >
-                    <span style={{ position: "absolute", right: 10, top: 4, fontSize: 9, fontWeight: 700, color: "#585f6c", whiteSpace: "nowrap", lineHeight: "18px" }}>締切</span>
-                    <span style={{ position: "absolute", left: HIT_W - 6, top: 2, width: 2, height: LANE_H - 4, background: "#585f6c" }}>
+                    <span style={{ position: "absolute", ...(labelLeft ? { right: 10 } : { left: 10 }), top: 4, fontSize: 9, fontWeight: 700, color: "#585f6c", whiteSpace: "nowrap", lineHeight: "18px" }}>締切</span>
+                    <span style={{ position: "absolute", left: lineAt, top: 2, width: 2, height: LANE_H - 4, background: "#585f6c" }}>
                       <span style={{ position: "absolute", top: -1, left: -3, width: 8, height: 6, background: "#585f6c", clipPath: "polygon(0 0, 100% 0, 50% 100%)" }} />
                     </span>
                   </button>
