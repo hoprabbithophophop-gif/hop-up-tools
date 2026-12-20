@@ -28,6 +28,24 @@ type Row = {
 
 const LIST_URL = "https://www.upfc.jp/helloproject/news_list.php?@rst=all";
 
+/**
+ * 端末に申込済み・気になるの記録が無い時に、画面の中だけで出す見本の印（保存しない・同期に送らない）。
+ * 本物の記事から、入金締切がこれからの物を申込済みに2件、申込締切がこれからの物を気になるに2件選ぶ
+ */
+export function pickMihonMarks(deadlines: { news_uid: string; type: string; deadline_at: string }[], now: Date): { applied: string[]; watch: string[] } {
+  const soonest = (type: string, skip: Set<string>) => {
+    const seen = new Set<string>();
+    return deadlines
+      .filter((d) => d.type === type && !d.news_uid.includes(":") && new Date(d.deadline_at) > now && !skip.has(d.news_uid))
+      .sort((a, b) => Date.parse(a.deadline_at) - Date.parse(b.deadline_at))
+      .map((d) => d.news_uid)
+      .filter((u) => (seen.has(u) ? false : (seen.add(u), true)));
+  };
+  const applied = soonest("payment", new Set()).slice(0, 2);
+  const watch = soonest("apply_end", new Set(applied)).slice(0, 2);
+  return { applied, watch };
+}
+
 const dayAt = (base: Date, addDays: number, h: number, m: number) => {
   const d = new Date(base);
   d.setDate(d.getDate() + addDays);

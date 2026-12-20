@@ -66,6 +66,9 @@ export function computePaidNewsUids(matchResultsList: MatchResult[], paidList: s
   return [...paidSet].sort();
 }
 
+/** 確認用ページの作り物（mihon:）は、気になる・入金済み・行く公演の欄にも載せない */
+const notMihon = (uid: string) => !uid.startsWith("mihon:");
+
 /** いま送るべき注文票。送れない状態（未発行・対象ゼロ）なら null */
 function buildOrder(matchResults: MatchResult[], paid: string[], watchlist: string[]): { slug: string; order: OrderTicket } | null {
   const inputs = readInputs();
@@ -80,9 +83,9 @@ function buildOrder(matchResults: MatchResult[], paid: string[], watchlist: stri
       retention: inputs.retention,
       eventLead: inputs.eventLead,
       eventLeadOverrides: inputs.eventLeadOverrides,
-      attendingNewsUids: computeAttendingNewsUids(matchResults, paid),
-      paidNewsUids: computePaidNewsUids(matchResults, paid),
-      watchNewsUids: computeWatchNewsUids(watchlist, matchResults, paid),
+      attendingNewsUids: computeAttendingNewsUids(matchResults, paid).filter(notMihon),
+      paidNewsUids: computePaidNewsUids(matchResults, paid).filter(notMihon),
+      watchNewsUids: computeWatchNewsUids(watchlist, matchResults, paid).filter(notMihon),
     },
   };
 }

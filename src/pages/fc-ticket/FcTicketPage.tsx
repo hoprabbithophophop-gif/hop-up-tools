@@ -55,7 +55,7 @@ import {
   LATER_ROUND_RE,
 } from "../../lib/parseUpfcText";
 import { type OtherLayout, isOtherDeadline, upcomingOthers } from "./otherDeadlines";
-import { mihonLayout, buildMihonRows } from "./mihon";
+import { mihonLayout, buildMihonRows, pickMihonMarks } from "./mihon";
 import { Kasane, FoldButton, kasaneConfig, keepPreviewParams, previousVisit, isFresh, NEAR_MS, type KasaneConfig, type KasaneCard, type KasaneGo } from "./kasane";
 
 // ─── 型定義 ───────────────────────────────────────────────
@@ -445,6 +445,17 @@ export default function FcTicketPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allNews]);
 
+  // 確認用の住所の重ねる形で、端末に申込済み・気になるの記録が無い時だけ、見本の印を画面の中だけで足す。
+  // 保存しない・同期に送らない。印を1つでも付け外ししたら、見本はやめて本物の記録だけにする
+  const [mihonMarksOff, setMihonMarksOff] = useState(false);
+  const mihonMarks = useMemo(() => {
+    if (!kasane || mihonMarksOff || !syncReady) return null;
+    if (applied.length > 0 || paid.length > 0 || watchlist.length > 0 || pasteText.trim()) return null;
+    return pickMihonMarks(allDeadlines, new Date());
+  }, [kasane, mihonMarksOff, syncReady, applied.length, paid.length, watchlist.length, pasteText, allDeadlines]);
+  // 見本を出している間は本物の記録が空なので、見本に無かった物（新しく付けた印）だけを残す
+  const dropMihon = (shown: string[] | undefined, uids: string[]) => (shown ? uids.filter((u) => !shown.includes(u)) : uids);
+
   function handleAnalyze() {
     if (!pasteText.trim()) return;
     const parsed = parseUpfcText(pasteText);
@@ -528,12 +539,19 @@ export default function FcTicketPage() {
             <CalendarScreen
               allDeadlines={allDeadlines}
               allNews={allNews}
-              watchlist={watchlist}
-              onWatchlistChange={setWatchlist}
-              applied={applied}
-              onAppliedChange={setApplied}
+              watchlist={mihonMarks ? mihonMarks.watch : watchlist}
+              onWatchlistChange={(u) => { setMihonMarksOff(true); setWatchlist(dropMihon(mihonMarks?.watch, u)); }}
+              applied={mihonMarks ? mihonMarks.applied : applied}
+              onAppliedChange={(u) => {
+                setMihonMarksOff(true);
+                const kept = dropMihon(mihonMarks?.applied, u);
+                setApplied(kept);
+                // 見本の気になるに「申込んだ」を押した時は、ふだんと同じく気になるにも入れる
+                const alsoWatch = mihonMarks ? kept.filter((x) => mihonMarks.watch.includes(x)) : [];
+                if (alsoWatch.length > 0) setWatchlist(alsoWatch);
+              }}
               paid={paid}
-              onPaidChange={setPaid}
+              onPaidChange={(u) => { setMihonMarksOff(true); setPaid(mihonMarks ? u.filter((x) => !mihonMarks.applied.includes(x)) : u); }}
               matchedUids={matchedUids}
               onGoSubscribe={() => setTab("subscribe")}
               otherLayout={mihon ?? "none"}
