@@ -2256,7 +2256,7 @@ function CalendarScreen({
         if (others.length === 0) return null;
         return (
           <section className="mb-8">
-            <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-outline mb-2">チケット以外の締切</p>
+            <h3 className="text-[0.6875rem] font-bold uppercase tracking-widest text-outline mb-2">チケット以外の締切</h3>
             <div className="flex flex-col">
               {others.map((d) => {
                 const end = new Date(d.deadline_at);
@@ -2268,11 +2268,12 @@ function CalendarScreen({
                     href={d.fc_news.detail_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2 py-1.5 border-b border-outline-variant/10 text-outline hover:text-primary transition-colors"
+                    aria-label={`${cleanFcTitle(d.fc_news.title)} ${d.label} ${dateStr} ${timeStr}（新しいタブで開く）`}
+                    className="flex items-start gap-2 py-2.5 border-b border-outline-variant/10 text-outline hover:text-primary transition-colors"
                   >
-                    <span className="material-symbols-outlined text-sm flex-shrink-0">event_note</span>
-                    <span className="flex-1 min-w-0 truncate text-xs text-on-surface">{cleanFcTitle(d.fc_news.title)}</span>
-                    <span className="text-[0.6875rem] flex-shrink-0">{dateStr} {timeStr}</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-sm flex-shrink-0">event_note</span>
+                    <span className="flex-1 min-w-0 break-words text-xs text-on-surface">{cleanFcTitle(d.fc_news.title)}</span>
+                    <span className="text-[0.6875rem] flex-shrink-0 text-on-surface">{dateStr} {timeStr}</span>
                   </a>
                 );
               })}
