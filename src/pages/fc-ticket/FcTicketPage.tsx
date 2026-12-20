@@ -56,7 +56,7 @@ import {
 } from "../../lib/parseUpfcText";
 import { type OtherLayout, isOtherDeadline, upcomingOthers } from "./otherDeadlines";
 import { mihonLayout, buildMihonRows } from "./mihon";
-import { Kasane, FoldButton, kasaneConfig, keepPreviewParams, previousVisit, isFresh, NEAR_MS, type KasaneConfig } from "./kasane";
+import { Kasane, FoldButton, kasaneConfig, keepPreviewParams, previousVisit, isFresh, NEAR_MS, type KasaneConfig, type KasaneCard, type KasaneGo } from "./kasane";
 
 // ─── 型定義 ───────────────────────────────────────────────
 
@@ -538,6 +538,8 @@ export default function FcTicketPage() {
               onGoSubscribe={() => setTab("subscribe")}
               otherLayout={mihon ?? "none"}
               kasane={kasane}
+              ready={syncReady}
+              onGoImport={() => setTab("input")}
             />
           )}
           {tab === "subscribe" && (
@@ -1012,7 +1014,7 @@ function AddOrSyncButton({ dl, event, urgent = false, past = false, demoid }: {
 }
 
 // 「気になる」の付け外し。栞のアイコンの下に今の状態を文字で添える（アイコンだけだと押せる物か分からないため・2026-09-29 Hop 決定・案C）
-function WatchToggle({ watched, onClick, demoId, inline = false }: { watched: boolean; onClick: () => void; demoId?: string; inline?: boolean }) {
+function WatchToggle({ watched, onClick, demoId, inline = false, quiet = false }: { watched: boolean; onClick: () => void; demoId?: string; inline?: boolean; quiet?: boolean }) {
   return (
     <button
       onClick={onClick}
@@ -1024,6 +1026,7 @@ function WatchToggle({ watched, onClick, demoId, inline = false }: { watched: bo
     >
       <span
         className="material-symbols-outlined text-xl leading-none"
+        aria-hidden={inline || quiet ? true : undefined}
         style={{ fontVariationSettings: `'FILL' ${watched ? 1 : 0}, 'wght' 400, 'GRAD' 0, 'opsz' 24` }}
       >bookmark</span>
       <span className="text-[0.625rem] font-bold leading-none whitespace-nowrap">{watched ? "気になる中" : "気になる"}</span>
@@ -1213,6 +1216,8 @@ function CalendarScreen({
   onGoSubscribe,
   otherLayout: otherLayoutProp = "none",
   kasane = null,
+  ready = true,
+  onGoImport,
 }: {
   allDeadlines: Deadline[];
   allNews: FcNewsRow[];
@@ -1226,6 +1231,8 @@ function CalendarScreen({
   onGoSubscribe: () => void;
   otherLayout?: OtherLayout;
   kasane?: KasaneConfig | null;
+  ready?: boolean;
+  onGoImport?: () => void;
 }) {
   // 重ねる形では年表の印（案2）で出す
   const otherLayout: OtherLayout = kasane ? "gantt" : otherLayoutProp;
@@ -1286,13 +1293,14 @@ function CalendarScreen({
   // ガント再構築の鍵（毎レンダーではなく分が変わった時だけ今日ラインを動かす）
   const minuteKey = Math.floor(now.getTime() / 60000);
 
-  // 今日にスクロール（初回マウント時）
+  // 今日にスクロール（初回マウント時。重ねる形は照合を待ってから年表を組み立てるので、組み立てた時）
+  const stripMountKey = kasane ? ready : true;
   useEffect(() => {
     if (!stripRef.current) return;
     const containerWidth = stripRef.current.clientWidth;
     const initialScroll = STRIP_TODAY_IDX * CELL_WIDTH - containerWidth / 2 + CELL_WIDTH / 2;
     stripRef.current.scrollLeft = initialScroll;
-  }, []);
+  }, [stripMountKey]);
 
   // スクロール連動: 中心付近の日付でcenterDateを更新
   // （メモ化したガントから呼ばれても安全なように、比較は最新値で行う関数型更新）
@@ -1501,6 +1509,9 @@ function CalendarScreen({
     return { deadlinesByNewsUid, paymentStartByUid, resultByUid };
   }, [filteredDeadlines]);
 
+  // 重ねる形では、絞り込みを年表・締切順・気になるで共有する（年表のグループ・メンバーの絞り込みを使う）
+  const wSearch = kasane ? ganttMemberFilter : watchlistSearch;
+  const wGroups = useMemo(() => (kasane ? (ganttGroupFilter ? [ganttGroupFilter] : []) : watchlistGroups), [kasane, ganttGroupFilter, watchlistGroups]);
   // 気になる公演候補（申込締切がある公演 or すでにwatchlist済み）
   // ソート含めて重いので、入力が変わった時だけ計算し直す
   const { watchlistCandidates, availableGroups, activeCandidates, doneCandidates, appliedActive, appliedDone } = useMemo(() => {
@@ -1513,8 +1524,8 @@ function CalendarScreen({
   );
 
   const filteredCandidates = watchlistCandidates.filter((n) => {
-    if (watchlistSearch && !n.title.includes(watchlistSearch)) return false;
-    if (watchlistGroups.length > 0 && !watchlistGroups.some((key) => {
+    if (wSearch && !n.title.includes(wSearch)) return false;
+    if (wGroups.length > 0 && !wGroups.some((key) => {
       const g = GROUP_KEYS.find((x) => x.key === key);
       return g ? titleMatchesGroup(n.title, g) : false;
     })) return false;
@@ -1572,8 +1583,10 @@ function CalendarScreen({
 
   // 重ねる形の「申込済み」: 申込んだ・入金した・貼り付けで当たった公演
   const appliedAll = allNews.filter((n) => appliedSet.has(n.uid) || paidSet.has(n.uid) || matchedUids.has(n.uid)).sort(byUrgency);
-  const appliedActive = appliedAll.filter((n) => !isDone(n.uid));
-  const appliedDone = appliedAll.filter((n) => isDone(n.uid)).sort((a, b) => {
+  // 申込締切か入金締切が手元にある記事だけを数える。締切の無い物（古い公演・グッズ公開の記事）は完了・終了済みへ
+  const hasTicketDeadline = (uid: string) => applyEndByUid.has(uid) || paymentByUid.has(uid);
+  const appliedActive = appliedAll.filter((n) => hasTicketDeadline(n.uid) && !isDone(n.uid));
+  const appliedDone = appliedAll.filter((n) => !hasTicketDeadline(n.uid) || isDone(n.uid)).sort((a, b) => {
     const aLast = (paymentByUid.get(a.uid) ?? applyEndByUid.get(a.uid))?.getTime() ?? 0;
     const bLast = (paymentByUid.get(b.uid) ?? applyEndByUid.get(b.uid))?.getTime() ?? 0;
     return bLast - aLast;
@@ -1582,20 +1595,79 @@ function CalendarScreen({
   return { watchlistCandidates, availableGroups, activeCandidates, doneCandidates, appliedActive, appliedDone };
   // minuteKey: ソート内の「現在時刻」基準を分単位で追従させる
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allNews, watchlistSet, appliedSet, paidSet, matchedUids, applyEndByUid, paymentByUid, watchlistSearch, watchlistGroups, minuteKey]);
+  }, [allNews, watchlistSet, appliedSet, paidSet, matchedUids, applyEndByUid, paymentByUid, wSearch, wGroups, minuteKey]);
 
   // ─── 重ねる形（確認用の住所と手元だけ）で使う物。フックは途中の return より前に置く ───
   const [prevVisit] = useState(() => (kasane ? previousVisit() : null));
   const [showAppliedDone, setShowAppliedDone] = useState(false);
-  const [ganttToolsOpen, setGanttToolsOpen] = useState(false);
-  const [watchToolsOpen, setWatchToolsOpen] = useState(false);
-  const [appliedLegendOpen, setAppliedLegendOpen] = useState(false);
+  const [legendOpen, setLegendOpen] = useState<Record<string, boolean>>({});
+  const toggleLegend = (k: string) => setLegendOpen((v) => ({ ...v, [k]: !v[k] }));
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [liveMsg, setLiveMsg] = useState("");
+  const [focusNext, setFocusNext] = useState<{ scroll: string; uid: string | null; act: string } | null>(null);
+  const dateOpener = useRef<HTMLElement | null>(null);
+  const dateDialogRef = useRef<HTMLDivElement | null>(null);
+  const dateDialogOpen = !!kasane && selectedDeadlines.length > 0;
+  // Esc は手前の小さな物から1枚ずつ閉じる（吹き出し → 日付の詳細）
   useEffect(() => {
-    if (!kasane || !selectedDate) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelectedDate(null); };
+    if (!kasane || (!tooltipUid && !dateDialogOpen)) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (tooltipUid) setTooltipUid(null);
+      else setSelectedDate(null);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [kasane, selectedDate]);
+  }, [kasane, tooltipUid, dateDialogOpen]);
+  // 日付の詳細の窓: 開いたら×へ、閉じたら押した所へ戻す
+  useEffect(() => {
+    if (!kasane) return;
+    if (dateDialogOpen) {
+      if (!dateOpener.current) dateOpener.current = document.activeElement as HTMLElement | null;
+      dateDialogRef.current?.querySelector<HTMLElement>("[data-dialog-close]")?.focus();
+    } else if (dateOpener.current) {
+      const back = dateOpener.current;
+      dateOpener.current = null;
+      if (back.isConnected) back.focus();
+    }
+  }, [kasane, dateDialogOpen, selectedDate]);
+  // 申込んだ・入金した等の後は、次の行の同じボタンへ（無ければカードの先頭へ）
+  useEffect(() => {
+    if (!focusNext) return;
+    const scroll = document.querySelector<HTMLElement>(`[data-kasane-scroll="${focusNext.scroll}"]`);
+    const target = focusNext.uid ? scroll?.querySelector<HTMLElement>(`[data-row-uid="${CSS.escape(focusNext.uid)}"] [data-act="${focusNext.act}"]`) : null;
+    (target ?? scroll)?.focus();
+    setFocusNext(null);
+  }, [focusNext]);
+  const actAndMove = (e: React.MouseEvent<HTMLElement>, act: string, uid: string, msg: string, run: () => void) => {
+    if (kasane) {
+      const btn = e.currentTarget;
+      const scroll = btn.closest<HTMLElement>("[data-kasane-scroll]");
+      let nextUid: string | null = null;
+      if (scroll) {
+        const all = [...scroll.querySelectorAll<HTMLElement>(`[data-act="${act}"]`)];
+        for (const b of all.slice(all.indexOf(btn) + 1)) {
+          const u = b.closest<HTMLElement>("[data-row-uid]")?.dataset.rowUid;
+          if (u && u !== uid) { nextUid = u; break; }
+        }
+      }
+      setFocusNext({ scroll: scroll?.dataset.kasaneScroll ?? "", uid: nextUid, act });
+      setLiveMsg((m) => (m === msg ? msg + "\u200b" : msg));
+    }
+    run();
+  };
+  const ah = kasane ? true : undefined; // 重ねる形では、絵の文字と区切りの「｜」を読み上げから外す
+  // 重ねる形の中では、下の部品（カレンダーに追加など）の絵の文字も、名前として読み上げないようにする
+  useEffect(() => {
+    if (!kasane || !ready) return;
+    const root = document.querySelector("main[data-kasane]");
+    if (!root) return;
+    const quiet = () => root.querySelectorAll("span.material-symbols-outlined:not([aria-hidden]):not([aria-label])").forEach((el) => el.setAttribute("aria-hidden", "true"));
+    quiet();
+    const mo = new MutationObserver(quiet);
+    mo.observe(root, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, [kasane, ready]);
   const isMineApplied = (uid: string) => appliedSet.has(uid) || paidSet.has(uid) || matchedUids.has(uid);
   const watchActive = kasane ? activeCandidates.filter((n) => !isMineApplied(n.uid)) : activeCandidates;
   const watchDone = kasane ? doneCandidates.filter((n) => !isMineApplied(n.uid)) : doneCandidates;
@@ -1606,7 +1678,7 @@ function CalendarScreen({
                 <button
                   key={f}
                   onClick={() => setCalFilter(f)}
-                  className={`px-3 py-1 text-[0.6875rem] font-bold uppercase tracking-widest cursor-pointer transition-colors ${
+                  className={`${kasane ? "px-2 min-h-11" : "px-3"} py-1 text-[0.6875rem] font-bold uppercase tracking-widest cursor-pointer transition-colors ${
                     calFilter === f
                       ? "bg-primary text-on-primary-fixed"
                       : "bg-surface-container text-outline hover:bg-surface-container-high"
@@ -1621,7 +1693,9 @@ function CalendarScreen({
               const applyEnd = applyEndByUid.get(news.uid);
               const paymentEnd = paymentByUid.get(news.uid);
               const isWatched = watchlistSet.has(news.uid);
-              const isApplied = appliedSet.has(news.uid);
+              // 重ねる形では、貼り付けの照合で当たった公演も「申込んだ」印と同じ扱いにする（取消は貼り付け側で）
+              const isApplied = kasane ? isMineApplied(news.uid) : appliedSet.has(news.uid);
+              const appliedByPaste = !!kasane && !appliedSet.has(news.uid) && !paidSet.has(news.uid) && matchedUids.has(news.uid);
               const isPaid = paidSet.has(news.uid);
               const isPending = pendingCalendarUid === news.uid;
               const now3 = new Date();
@@ -1672,33 +1746,39 @@ function CalendarScreen({
               const actions = (tall: boolean) => (<>
                       {!isApplied && !inPaymentPeriod && (
                         <button
-                          onClick={() => toggleApplied(news.uid)}
+                          onClick={(e) => actAndMove(e, "apply", news.uid, "申込済みにしました", () => toggleApplied(news.uid))}
+                          data-act={kasane ? "apply" : undefined}
                           className={`flex items-center gap-1 text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 border border-outline text-outline hover:bg-surface-container-highest cursor-pointer transition-colors whitespace-nowrap${tall ? " min-h-11" : ""}`}
                         >
-                          <span className="material-symbols-outlined text-[0.75rem] leading-none">check_small</span>
+                          <span className="material-symbols-outlined text-[0.75rem] leading-none" aria-hidden={ah}>check_small</span>
                           申込んだ
                         </button>
                       )}
                       {isApplied && !isPaid && (
                         <>
                           <button
-                            onClick={() => togglePaid(news.uid)}
+                            onClick={(e) => actAndMove(e, "pay", news.uid, "入金済みにしました", () => togglePaid(news.uid))}
+                            data-act={kasane ? "pay" : undefined}
                             className={`text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 bg-primary text-on-primary-fixed hover:bg-secondary cursor-pointer transition-colors whitespace-nowrap${tall ? " min-h-11" : ""}`}
                           >
                             入金した
                           </button>
+                          {!appliedByPaste && (
                           <button
-                            onClick={() => toggleApplied(news.uid)}
-                            className={`text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 border border-error text-error hover:bg-error-container cursor-pointer transition-colors whitespace-nowrap${tall ? " min-h-11" : ""}`}
+                            onClick={(e) => actAndMove(e, "unapply", news.uid, "申込済みを取り消しました", () => toggleApplied(news.uid))}
+                            data-act={kasane ? "unapply" : undefined}
+                            className={`text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 border border-error text-error hover:bg-error-container cursor-pointer transition-colors whitespace-nowrap${tall ? " min-h-11 ml-2" : ""}`}
                             title="申込済みを取り消す"
                           >
                             申込取消
                           </button>
+                          )}
                         </>
                       )}
                       {isPaid && (
                         <button
-                          onClick={() => togglePaid(news.uid)}
+                          onClick={(e) => actAndMove(e, "unpay", news.uid, "入金済みを取り消しました", () => togglePaid(news.uid))}
+                          data-act={kasane ? "unpay" : undefined}
                           className={`text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 border border-outline text-outline hover:bg-surface-container-highest cursor-pointer transition-colors whitespace-nowrap${tall ? " min-h-11" : ""}`}
                           title="入金済みを取り消す"
                         >
@@ -1707,7 +1787,7 @@ function CalendarScreen({
                       )}
               </>);
               return (
-                <div key={news.uid}>
+                <div key={news.uid} data-row-uid={kasane ? news.uid : undefined}>
                   {kasane ? (
                     <div className="px-3 pt-2 pb-1" style={cardStyle}>
                       <a
@@ -1815,7 +1895,7 @@ function CalendarScreen({
                   return (
                     <div key={news.uid} className="flex items-center gap-4 px-4 py-3 bg-surface-container-low">
                       {watchlistSet.has(news.uid) && (
-                        <WatchToggle watched onClick={() => toggleWatchlist(news.uid)} />
+                        <WatchToggle watched quiet={!!kasane} onClick={() => toggleWatchlist(news.uid)} />
                       )}
                       <div className="flex-1 min-w-0">
                         <a
@@ -1858,7 +1938,7 @@ function CalendarScreen({
               <span className="flex items-center gap-1"><span className="w-2 h-2 bg-primary inline-block" />申込済み</span>
               <span className="flex items-center gap-1"><span className="w-2 h-2 inline-block" style={{ background: "#585f6c" }} />気になる</span>
               {calFilter === "all" && <span className="flex items-center gap-1"><span className="w-2 h-2 bg-outline-variant inline-block" />その他</span>}
-              <span className="text-outline-variant">｜</span>
+              <span className="text-outline-variant" aria-hidden={ah}>｜</span>
               <span className="flex items-center gap-1">
                 <span className="w-5 h-2 inline-block bg-primary" style={{ opacity: 0.5 }} />
                 <span className="text-[0.6875rem] font-bold uppercase tracking-widest">申込期間</span>
@@ -1901,7 +1981,7 @@ function CalendarScreen({
                   <span className="text-[0.6875rem] font-bold uppercase tracking-widest">チケット以外の締切</span>
                 </span>
               )}
-              <span className="text-outline-variant">｜ バーをタップで詳細</span>
+              <span className="text-outline-variant">{kasane ? <><span aria-hidden="true">｜</span> バーをタップで詳細</> : "｜ バーをタップで詳細"}</span>
             </div>
   </>);
   const ganttGroups = (<>
@@ -1910,6 +1990,7 @@ function CalendarScreen({
               <button
                 key={g.key}
                 onClick={() => setGanttGroupFilter(ganttGroupFilter === g.key ? "" : g.key)}
+                aria-pressed={kasane ? ganttGroupFilter === g.key : undefined}
                 className={`px-2 py-0.5 text-[0.625rem] font-bold tracking-wide cursor-pointer transition-colors border ${
                   ganttGroupFilter === g.key
                     ? "bg-primary text-on-primary-fixed border-primary"
@@ -1922,6 +2003,56 @@ function CalendarScreen({
             <MemberFilterInput value={ganttMemberFilter} onChange={setGanttMemberFilter} />
           </div>
   </>);
+  // 年表に描く行（申込の帯・グッズ販売・チケット以外の締切）。重ねる形のタブの件数と印もここから数える
+  const ganttRows = useMemo(() => {
+    const TOTAL_DAYS = stripDates.length;
+    const MS_PER_DAY = 86400000;
+    // ガントバー: apply期間のみ、今日以降に締切があるもの
+    const gantRows = ganttPeriods
+      .filter((p) => {
+        if (p.type !== "apply") return false;
+        if (p.end.getTime() < today.getTime()) return false;
+        if (p.start.getTime() > stripDates[TOTAL_DAYS - 1].getTime() + MS_PER_DAY) return false;
+        const news = allNews.find((n) => n.uid === p.newsUid);
+        if (ganttGroupFilter) {
+          if (!news) return false;
+          const g = GROUP_KEYS.find((k) => k.key === ganttGroupFilter);
+          if (!g || !titleMatchesGroup(news.title, g)) return false;
+        }
+        if (ganttMemberFilter) {
+          if (!news || !news.title.includes(ganttMemberFilter)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => a.end.getTime() - b.end.getTime());
+
+    // グッズ販売期間行: 締切が今日以降・ウィンドウ内・フィルタ適用
+    const goodsRows = goodsPeriods.filter((g) => {
+      if (g.end.getTime() < today.getTime()) return false;
+      if (g.start!.getTime() > stripDates[TOTAL_DAYS - 1].getTime() + MS_PER_DAY) return false;
+      if (ganttGroupFilter) {
+        const grp = GROUP_KEYS.find((k) => k.key === ganttGroupFilter);
+        if (!grp || !titleMatchesGroup(g.label, grp)) return false;
+      }
+      if (ganttMemberFilter && !g.label.includes(ganttMemberFilter)) return false;
+      return true;
+    });
+
+    // チケット以外の締切の行（出し方が gantt の時だけ）
+    const otherRows = otherLayout !== "gantt" ? [] : filteredDeadlines.filter((d) => {
+      if (!isOtherDeadline(d)) return false;
+      const t = new Date(d.deadline_at).getTime();
+      if (t < today.getTime()) return false;
+      if (t > stripDates[TOTAL_DAYS - 1].getTime() + MS_PER_DAY) return false;
+      if (ganttGroupFilter) {
+        const grp = GROUP_KEYS.find((k) => k.key === ganttGroupFilter);
+        if (!grp || !titleMatchesGroup(d.fc_news.title, grp)) return false;
+      }
+      if (ganttMemberFilter && !d.fc_news.title.includes(ganttMemberFilter)) return false;
+      return true;
+    });
+    return { gantRows, goodsRows, otherRows };
+  }, [ganttPeriods, goodsPeriods, filteredDeadlines, today, stripDates, allNews, ganttGroupFilter, ganttMemberFilter, otherLayout]);
   const ganttBody = (<>
         {/* 左: イベントラベル固定列／右: タイムライン横スクロール */}
         {/* ガント全体をメモ化: バータップ（ツールチップ開閉）ではこの巨大なツリーを再構築しない。
@@ -1936,50 +2067,7 @@ function CalendarScreen({
             const LABEL_W = "40%";     // 左ラベル列の幅（残り60%がタイムライン）
             const HEADER_SPACER = 64;  // 日付ヘッダー高さ相当（左列の上端を右ペインの先頭行に揃える）
 
-            // ガントバー: apply期間のみ、今日以降に締切があるもの
-            const gantRows = ganttPeriods
-              .filter((p) => {
-                if (p.type !== "apply") return false;
-                if (p.end.getTime() < today.getTime()) return false;
-                if (p.start.getTime() > stripDates[TOTAL_DAYS - 1].getTime() + MS_PER_DAY) return false;
-                const news = allNews.find((n) => n.uid === p.newsUid);
-                if (ganttGroupFilter) {
-                  if (!news) return false;
-                  const g = GROUP_KEYS.find((k) => k.key === ganttGroupFilter);
-                  if (!g || !titleMatchesGroup(news.title, g)) return false;
-                }
-                if (ganttMemberFilter) {
-                  if (!news || !news.title.includes(ganttMemberFilter)) return false;
-                }
-                return true;
-              })
-              .sort((a, b) => a.end.getTime() - b.end.getTime());
-
-            // グッズ販売期間行: 締切が今日以降・ウィンドウ内・フィルタ適用
-            const goodsRows = goodsPeriods.filter((g) => {
-              if (g.end.getTime() < today.getTime()) return false;
-              if (g.start!.getTime() > stripDates[TOTAL_DAYS - 1].getTime() + MS_PER_DAY) return false;
-              if (ganttGroupFilter) {
-                const grp = GROUP_KEYS.find((k) => k.key === ganttGroupFilter);
-                if (!grp || !titleMatchesGroup(g.label, grp)) return false;
-              }
-              if (ganttMemberFilter && !g.label.includes(ganttMemberFilter)) return false;
-              return true;
-            });
-
-            // チケット以外の締切の行（出し方が gantt の時だけ）
-            const otherRows = otherLayout !== "gantt" ? [] : filteredDeadlines.filter((d) => {
-              if (!isOtherDeadline(d)) return false;
-              const t = new Date(d.deadline_at).getTime();
-              if (t < today.getTime()) return false;
-              if (t > stripDates[TOTAL_DAYS - 1].getTime() + MS_PER_DAY) return false;
-              if (ganttGroupFilter) {
-                const grp = GROUP_KEYS.find((k) => k.key === ganttGroupFilter);
-                if (!grp || !titleMatchesGroup(d.fc_news.title, grp)) return false;
-              }
-              if (ganttMemberFilter && !d.fc_news.title.includes(ganttMemberFilter)) return false;
-              return true;
-            });
+            const { gantRows, goodsRows, otherRows } = ganttRows;
 
             // ── イベント単位クラスタ: 申込各種＋グッズを eventGroupKey で束ねる ──
             // チケット記事(★FC会員限定★/「」/受付種別/のお知らせ等)とグッズ記事(オリジナルグッズ公開！)を
@@ -2028,8 +2116,10 @@ function CalendarScreen({
             const clusterLanes = (c: Cluster) => c.ticketRows.length + (c.goods ? 1 : 0) + c.others.length;
             // チケット以外の締切1件だけの行は、行まるごと押せるようにし、押せる高さを44pxにする
             const OTHER_ONLY_H = 44;
+            // 重ねる形では、帯と同じ束の中でもチケット以外の締切の印を押せる高さ44pxにする
+            const OTHER_LANE_H = kasane ? 44 : LANE_H;
             const othersOnly = (c: Cluster) => c.ticketRows.length === 0 && !c.goods && c.others.length === 1;
-            const clusterH = (c: Cluster) => othersOnly(c) ? OTHER_ONLY_H : clusterLanes(c) * LANE_H + 8; // paddingTop(5)+marginBottom(3)相当
+            const clusterH = (c: Cluster) => othersOnly(c) ? OTHER_ONLY_H : (clusterLanes(c) - c.others.length) * LANE_H + c.others.length * OTHER_LANE_H + 8; // paddingTop(5)+marginBottom(3)相当
             const openOtherAt = (d: Deadline, x: number, y: number) => {
               setTooltipPos({ x, y });
               setTooltipUid((cur) => (cur === d.id ? null : d.id));
@@ -2098,17 +2188,17 @@ function CalendarScreen({
                 setTooltipUid((cur) => (cur === d.id ? null : d.id));
               };
               return (
-                <div key={d.id} data-gantt-uid={d.id} style={{ height: LANE_H, position: "relative", cursor: "pointer" }}
+                <div key={d.id} data-gantt-uid={d.id} style={{ height: OTHER_LANE_H, position: "relative", cursor: "pointer" }}
                   onClick={(e) => { e.stopPropagation(); openOtherAt(d, e.clientX, e.clientY); }}>
                   <button
                     type="button"
-                    aria-label={`${cleanFcTitle(d.fc_news.title)} 締切 ${at.getMonth() + 1}月${at.getDate()}日 ${at.getHours()}時${String(at.getMinutes()).padStart(2, "0")}分`}
-                    style={{ position: "absolute", left: x - 1 - lineAt, top: 0, width: HIT_W, height: LANE_H, padding: 0, border: 0, background: "transparent", cursor: "pointer" }}
+                    aria-label={`${cleanFcTitle(d.fc_news.title)} ${d.label} ${at.getMonth() + 1}月${at.getDate()}日 ${at.getHours()}時${String(at.getMinutes()).padStart(2, "0")}分`}
+                    style={{ position: "absolute", left: x - 1 - lineAt, top: 0, width: HIT_W, height: OTHER_LANE_H, padding: 0, border: 0, background: "transparent", cursor: "pointer" }}
                     onClick={(e) => { e.stopPropagation(); openTip(e.currentTarget, e.clientX, e.clientY); }}
                     onKeyDown={(e) => { if (e.key === "Escape") setTooltipUid((cur) => (cur === d.id ? null : cur)); }}
                   >
-                    <span style={{ position: "absolute", ...(labelLeft ? { right: 10 } : { left: 10 }), top: 4, fontSize: 9, fontWeight: 700, color: "#585f6c", whiteSpace: "nowrap", lineHeight: "18px" }}>締切</span>
-                    <span style={{ position: "absolute", left: lineAt, top: 2, width: 2, height: LANE_H - 4, background: "#585f6c" }}>
+                    <span style={{ position: "absolute", ...(labelLeft ? { right: 10 } : { left: 10 }), top: 4 + (OTHER_LANE_H - LANE_H) / 2, fontSize: 9, fontWeight: 700, color: "#585f6c", whiteSpace: "nowrap", lineHeight: "18px" }}>締切</span>
+                    <span style={{ position: "absolute", left: lineAt, top: 2 + (OTHER_LANE_H - LANE_H) / 2, width: 2, height: LANE_H - 4, background: "#585f6c" }}>
                       <span style={{ position: "absolute", top: -1, left: -3, width: 8, height: 6, background: "#585f6c", clipPath: "polygon(0 0, 100% 0, 50% 100%)" }} />
                     </span>
                   </button>
@@ -2184,6 +2274,10 @@ function CalendarScreen({
                           data-dow={dow}
                           data-bg-default={isToday ? "rgba(0,0,0,0.08)" : "transparent"}
                           onClick={() => setSelectedDate((prev) => (prev && isSameDay(prev, d) ? null : d))}
+                          role={kasane ? "button" : undefined}
+                          tabIndex={kasane ? 0 : undefined}
+                          aria-label={kasane ? `${d.getMonth() + 1}月${d.getDate()}日(${DOW_JA[dow]})` : undefined}
+                          onKeyDown={kasane ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedDate((prev) => (prev && isSameDay(prev, d) ? null : d)); } } : undefined}
                           style={{
                             width: 44,
                             padding: "4px 0",
@@ -2231,7 +2325,7 @@ function CalendarScreen({
                     clusters.map((cluster, ci) => (
                       <div key={cluster.key} data-other-row={othersOnly(cluster) ? cluster.others[0].id : undefined}
                         onClick={othersOnly(cluster) ? (e) => openOtherAt(cluster.others[0], e.clientX, e.clientY) : undefined}
-                        style={{ height: clusterH(cluster), boxSizing: "border-box", paddingTop: othersOnly(cluster) ? (OTHER_ONLY_H - LANE_H) / 2 : 5, paddingBottom: 3, overflow: "hidden", ...(othersOnly(cluster) ? { cursor: "pointer" } : {}), ...(ci > 0 ? { borderTop: "1px solid rgba(0,0,0,0.06)" } : {}) }}>
+                        style={{ height: clusterH(cluster), boxSizing: "border-box", paddingTop: othersOnly(cluster) ? (OTHER_ONLY_H - OTHER_LANE_H) / 2 : 5, paddingBottom: othersOnly(cluster) && kasane ? 0 : 3, overflow: "hidden", ...(othersOnly(cluster) ? { cursor: "pointer" } : {}), ...(ci > 0 ? { borderTop: "1px solid rgba(0,0,0,0.06)" } : {}) }}>
                         {cluster.ticketRows.map(({ p, label }, ri) => renderTicketLane(p, label, ri === 0 ? (showsByGroup.get(cluster.name) ?? []) : []))}
                         {cluster.goods && renderGoodsLane(cluster.goods)}
                         {cluster.others.map(renderOtherLane)}
@@ -2246,20 +2340,29 @@ function CalendarScreen({
           // setSelectedDate/setTooltip*/stripRef/handleStripScrollは安定（または最新値参照に変更済み）なので依存に含めない。
           // selectedDate/tooltipUidも含めない（選択スタイルはuseEffectでDOM直接切替）
           // eslint-disable-next-line react-hooks/exhaustive-deps
-          }, [stripDates, today, minuteKey, ganttPeriods, goodsPeriods, showsByGroup, allNews, newsMap, ganttGroupFilter, ganttMemberFilter, paymentByUid, paymentStartByUid, resultByUid, otherLayout, filteredDeadlines])}
+          }, [stripDates, today, minuteKey, ganttPeriods, goodsPeriods, showsByGroup, allNews, newsMap, ganttGroupFilter, ganttMemberFilter, paymentByUid, paymentStartByUid, resultByUid, otherLayout, filteredDeadlines, ganttRows, kasane])}
         </div>
   </>);
+  const groupBusy = !!ganttGroupFilter || !!ganttMemberFilter;
+  const filterFold = (key: string) => (
+    <FoldButton label="絞り込み" open={filterOpen} onToggle={() => setFilterOpen((v) => !v)} controls={`kasane-filter-${key}`} busy={groupBusy} />
+  );
+  const filterPanel = (key: string) => filterOpen && <div id={`kasane-filter-${key}`} className="mb-4">{ganttGroups}</div>;
+  const legendFold = (key: string) => (
+    <FoldButton label="凡例" open={!!legendOpen[key]} onToggle={() => toggleLegend(key)} controls={`kasane-legend-${key}`} />
+  );
   const nenpyoSection = kasane ? (<>
       <section className="mb-8">
-        <div className="flex flex-wrap items-center gap-x-2 mb-1">
+        <div className="flex flex-wrap items-center gap-x-1.5 min-h-11">
           <h2 className="flex flex-col leading-none shrink-0">
             <span className="text-sm font-black tracking-tighter">{MONTH_EN[month]}</span>
             <span className="text-[0.625rem] font-bold tracking-widest text-outline">{year}</span>
           </h2>
           <div className="shrink-0 whitespace-nowrap">{filterToggle}</div>
-          <FoldButton label="凡例と絞り込み" open={ganttToolsOpen} onToggle={() => setGanttToolsOpen((v) => !v)} controls="kasane-gantt-tools" busy={!!ganttGroupFilter || !!ganttMemberFilter} />
+          <div className="ml-auto flex gap-1">{legendFold("nenpyo")}{filterFold("nenpyo")}</div>
         </div>
-        {ganttToolsOpen && <div id="kasane-gantt-tools" className="flex flex-col gap-2 mb-4">{ganttLegend}{ganttGroups}</div>}
+        {legendOpen.nenpyo && <div id="kasane-legend-nenpyo" className="mb-4">{ganttLegend}</div>}
+        {filterPanel("nenpyo")}
         {ganttBody}
       </section>
   </>) : (<>
@@ -2298,6 +2401,9 @@ function CalendarScreen({
           const time = (h !== 0 || m !== 0) ? ` ${h}:${String(m).padStart(2,"0")}` : "";
           return `${d.getMonth()+1}/${d.getDate()}(${DOW[d.getDay()]})${time}`;
         };
+        // 重ねる形では、吹き出しを線でなく影で縁取り、タブの段より下に出す
+        const tipEdge: React.CSSProperties = kasane ? { border: "none", boxShadow: "0 4px 16px rgba(0,0,0,0.12)" } : {};
+        const minTop = kasane ? (document.querySelector("[data-kasane-stage]")?.getBoundingClientRect().top ?? 0) + 8 : 8;
         // ツールチップ位置: 右端対策・下半分は上向き
         const tipW = 240;
         const tipH = 200; // 最大高さ概算
@@ -2314,14 +2420,14 @@ function CalendarScreen({
           return (
             <div style={{ position: "fixed", inset: 0, zIndex: 50 }} onClick={() => setTooltipUid(null)}>
               <div
-                style={{ position: "fixed", left: Math.max(8, x), top: Math.max(8, y), width: tipW, background: "#ffffff", border: "1px solid #000000", borderRadius: 0, padding: "12px 14px", zIndex: 51, fontSize: 11 }}
+                style={{ position: "fixed", left: Math.max(8, x), top: Math.max(minTop, y), width: tipW, background: "#ffffff", border: "1px solid #000000", borderRadius: 0, padding: "12px 14px", zIndex: 51, fontSize: 11, ...tipEdge }}
                 onClick={(e) => e.stopPropagation()}
               >
                 <div style={{ fontWeight: 700, fontSize: 11, lineHeight: 1.4, marginBottom: 10, color: "#191c1d" }}>
                   {otherTip.fc_news.title}
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ textTransform: "uppercase", letterSpacing: "0.05em", fontSize: "0.6875rem", fontWeight: 700, color: "#777" }}>締切</span>
+                  <span style={{ textTransform: "uppercase", letterSpacing: "0.05em", fontSize: "0.6875rem", fontWeight: 700, color: "#777" }}>{otherTip.label}</span>
                   <span style={{ fontWeight: 700, color: "#ba1a1a", fontSize: 10 }}>{fmtDate(new Date(otherTip.deadline_at))}</span>
                 </div>
                 <a
@@ -2344,7 +2450,7 @@ function CalendarScreen({
           return (
             <div style={{ position: "fixed", inset: 0, zIndex: 50 }} onClick={() => setTooltipUid(null)}>
               <div
-                style={{ position: "fixed", left: Math.max(8, x), top: Math.max(8, y), width: tipW, background: "#ffffff", border: "1px solid #000000", borderRadius: 0, padding: "12px 14px", zIndex: 51, fontSize: 11 }}
+                style={{ position: "fixed", left: Math.max(8, x), top: Math.max(minTop, y), width: tipW, background: "#ffffff", border: "1px solid #000000", borderRadius: 0, padding: "12px 14px", zIndex: 51, fontSize: 11, ...tipEdge }}
                 onClick={(e) => e.stopPropagation()}
               >
                 <div style={{ fontWeight: 700, fontSize: 11, lineHeight: 1.4, marginBottom: 10, color: "#191c1d" }}>
@@ -2356,7 +2462,7 @@ function CalendarScreen({
                     <span style={{ fontWeight: 700, color: "#191c1d", fontSize: 10 }}>{fmtDate(goodsTip.start!)}</span>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
-                    <span style={{ textTransform: "uppercase", letterSpacing: "0.05em", fontSize: "0.6875rem", fontWeight: 700, color: "#777" }}>受付締切</span>
+                    <span style={{ textTransform: "uppercase", letterSpacing: "0.05em", fontSize: "0.6875rem", fontWeight: 700, color: "#777" }}>{kasane ? "通販締切" : "受付締切"}</span>
                     <span style={{ fontWeight: 700, color: "#ba1a1a", fontSize: 10 }}>{fmtDate(goodsTip.end)}</span>
                   </div>
                 </div>
@@ -2385,7 +2491,7 @@ function CalendarScreen({
               style={{
                 position: "fixed",
                 left: Math.max(8, x),
-                top: Math.max(8, y),
+                top: Math.max(minTop, y),
                 width: tipW,
                 background: "#ffffff",
                 border: "1px solid #000000",
@@ -2394,6 +2500,7 @@ function CalendarScreen({
                 padding: "12px 14px",
                 zIndex: 51,
                 fontSize: 11,
+                ...tipEdge,
               }}
               onClick={(e) => e.stopPropagation()}
             >
@@ -2472,7 +2579,7 @@ function CalendarScreen({
           </header>
           <div className="flex flex-col gap-6">
             {selectedDeadlines.map((dl) => (
-              <CalendarDeadlineCard key={dl.id} dl={dl} dimmed={isShowSkipped(dl)} />
+              <CalendarDeadlineCard key={dl.id} dl={dl} dimmed={isShowSkipped(dl)} quiet={!!kasane} />
             ))}
           </div>
         </section>
@@ -2547,7 +2654,7 @@ function CalendarScreen({
         if (goods.length === 0) return null;
         return (
           <section className="mb-8">
-            <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-outline mb-2">グッズ締切</p>
+            <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-outline mb-2">{kasane ? "通販締切" : "グッズ締切"}</p>
             <div className="flex flex-col">
               {goods.map((d) => {
                 const end = new Date(d.deadline_at);
@@ -2561,7 +2668,7 @@ function CalendarScreen({
                     rel="noopener noreferrer"
                     className="flex items-center gap-2 py-1.5 border-b border-outline-variant/10 text-outline hover:text-primary transition-colors"
                   >
-                    <span className="material-symbols-outlined text-sm flex-shrink-0">shopping_bag</span>
+                    <span className="material-symbols-outlined text-sm flex-shrink-0" aria-hidden={ah}>shopping_bag</span>
                     <span className="flex-1 min-w-0 truncate text-xs text-on-surface">{d.fc_news.title}</span>
                     <span className="text-[0.6875rem] flex-shrink-0">{dateStr} {timeStr}</span>
                   </a>
@@ -2613,7 +2720,7 @@ function CalendarScreen({
                 すべて解除
               </button>
   </>);
-  const watchTools = (<>
+  const clearAllConfirm = (<>
         {/* すべて解除 確認パネル */}
         {confirmClearAll && (
           <div className="mb-4 p-3 border border-error bg-error-container text-on-error-container text-sm flex flex-col gap-2">
@@ -2634,6 +2741,9 @@ function CalendarScreen({
             </div>
           </div>
         )}
+  </>);
+  const watchTools = (<>
+        {clearAllConfirm}
 
         {rowLegend}
 
@@ -2696,12 +2806,6 @@ function CalendarScreen({
   const watchSection = (<>
       {/* ─── 気になる公演 ─── */}
       <section className="mb-16">
-        {kasane ? (
-          <div className="flex items-center gap-3">
-            <span className="text-[0.6875rem] font-bold text-outline uppercase tracking-widest">{watchActive.filter((n) => watchlistSet.has(n.uid)).length} 件</span>
-            <FoldButton label="凡例と絞り込み" open={watchToolsOpen} onToggle={() => setWatchToolsOpen((v) => !v)} controls="kasane-watch-tools" busy={!!watchlistSearch || watchlistGroups.length > 0} />
-          </div>
-        ) : (<>
         <header className="flex items-center gap-4 mb-6">
           <div className="h-10 w-1 bg-primary" />
           <div>
@@ -2719,14 +2823,8 @@ function CalendarScreen({
             </div>
           )}
         </header>
-        </>)}
 
-        {kasane ? (watchToolsOpen && (
-          <div id="kasane-watch-tools">
-            {watchlist.length > 0 && <div className="flex justify-end mb-2">{clearAllButton}</div>}
-            {watchTools}
-          </div>
-        )) : watchTools}
+        {watchTools}
 
         {/* リスト */}
         {watchActive.length === 0 && watchDone.length === 0 ? (
@@ -2762,25 +2860,62 @@ function CalendarScreen({
   </>);
 
   if (kasane) {
+    // 貼り付けの照合が終わるまでは組み立てない（手前のカードと件数を照合の前に決めないため。待つ間は動かさない）
+    if (!ready) {
+      return (
+        <main className="flex-1 min-h-0 flex items-center justify-center text-outline text-xs uppercase tracking-widest" data-kasane-wait>
+          Loading...
+        </main>
+      );
+    }
     const nowMs = now.getTime();
-    const stripEndMs = stripDates[stripDates.length - 1].getTime() + 86400000;
     const DUE_TYPES = new Set(["apply_end", "payment", "sale_end", "other", "goods_sale_end"]);
-    // 締切順に並べる物: これからの締切のうち、もう済ませた物（申込んだ公演の申込締切・入金した公演の入金締切）を除く
-    const due = filteredDeadlines
+    const grpKey = ganttGroupFilter ? GROUP_KEYS.find((k) => k.key === ganttGroupFilter) : undefined;
+    const passGroup = (title: string) => (!grpKey || titleMatchesGroup(title, grpKey)) && (!ganttMemberFilter || title.includes(ganttMemberFilter));
+    // これからの締切のうち、もう済ませた物（申込んだ・貼り付けで当たった公演の申込締切、入金した公演の入金締切）を除く
+    const dueBase = allDeadlines
       .filter((d) => DUE_TYPES.has(d.type) && Date.parse(d.deadline_at) >= nowMs)
-      .filter((d) => !(d.type === "apply_end" && (appliedSet.has(d.news_uid) || paidSet.has(d.news_uid))))
+      .filter((d) => !(d.type === "apply_end" && isMineApplied(d.news_uid)))
       .filter((d) => !(d.type === "payment" && paidSet.has(d.news_uid)))
       .sort((a, b) => Date.parse(a.deadline_at) - Date.parse(b.deadline_at));
-    const isNear = (d: Deadline) => Date.parse(d.deadline_at) - nowMs <= NEAR_MS;
+    const shownIds = calFilter === "mine" ? new Set(filteredDeadlines.map((d) => d.id)) : null;
+    const due = dueBase.filter((d) => (!shownIds || shownIds.has(d.id)) && passGroup(d.fc_news.title));
+    const nearAt = (t: number) => t >= nowMs && t - nowMs <= NEAR_MS;
+    const isNear = (d: Deadline) => nearAt(Date.parse(d.deadline_at));
     const fresh = (d: Deadline) => isFresh(d.created_at, prevVisit, nowMs);
-    const stat = (list: Deadline[]) => ({ near: list.filter(isNear).length, fresh: list.filter(fresh).length });
-    const inGantt = due.filter((d) => Date.parse(d.deadline_at) < stripEndMs);
-    const dueApplied = due.filter((d) => isMineApplied(d.news_uid));
-    const dueWatch = due.filter((d) => watchlistSet.has(d.news_uid) && !isMineApplied(d.news_uid));
-    const watchedCount = watchActive.filter((n) => watchlistSet.has(n.uid)).length;
-    const s = { nenpyo: stat(inGantt), due: stat(due), applied: stat(dueApplied), watch: stat(dueWatch) };
+    const kLabel = (d: Deadline) => (d.type === "goods_sale_end" ? "通販締切" : d.label === "販売終了" ? "販売締切" : d.label);
+
+    // 年表のタブ: 年表に描かれている行だけを数える（すべて/自分の公演のみ・グループ・メンバーの絞り込みも効く）
+    const { gantRows, goodsRows, otherRows } = ganttRows;
+    const applyEndDl = new Map<string, Deadline>();
+    for (const d of filteredDeadlines) if (d.type === "apply_end") applyEndDl.set(d.news_uid, d);
+    let nenNear = 0;
+    let nenFresh = 0;
+    for (const p of gantRows) {
+      const pay = paymentByUid.get(p.newsUid);
+      if ((!isMineApplied(p.newsUid) && nearAt(p.end.getTime())) || (pay && !paidSet.has(p.newsUid) && nearAt(pay.getTime()))) nenNear++;
+      if (isFresh(applyEndDl.get(p.newsUid)?.created_at, prevVisit, nowMs)) nenFresh++;
+    }
+    for (const g of goodsRows) if (nearAt(g.end.getTime())) nenNear++;
+    for (const d of otherRows) { if (isNear(d)) nenNear++; if (fresh(d)) nenFresh++; }
+    const nenCount = gantRows.length + goodsRows.length + otherRows.length;
+
+    // 申込済み・気になるの件数と印は、公演の数で数える
+    const nearNews = new Set(dueBase.filter(isNear).map((d) => d.news_uid));
+    const freshNews = new Set(dueBase.filter(fresh).map((d) => d.news_uid));
+    const newsStat = (list: FcNewsRow[]) => ({ near: list.filter((n) => nearNews.has(n.uid)).length, fresh: list.filter((n) => freshNews.has(n.uid)).length });
+    const watchedTop = watchActive.filter((n) => watchlistSet.has(n.uid));
+    const watchRest = watchActive.filter((n) => !watchlistSet.has(n.uid));
+    const s = {
+      nenpyo: { near: nenNear, fresh: nenFresh },
+      due: { near: due.filter(isNear).length, fresh: due.filter(fresh).length },
+      applied: newsStat(appliedActive),
+      watch: newsStat(watchedTop),
+    };
     const frontOrder = kasane.cards === 4 ? (["applied", "watch", "due"] as const) : (["applied", "watch"] as const);
-    const front = kasane.mae === "nenpyo" ? "nenpyo" : (frontOrder.find((k) => s[k].near > 0) ?? "nenpyo");
+    const front = kasane.mae === "nenpyo" ? "nenpyo"
+      : kasane.mae === "kotei" ? (kasane.cards === 4 ? "due" : "nenpyo")
+      : (frontOrder.find((k) => s[k].near > 0) ?? "nenpyo");
 
     const fmtDue = (d: Deadline) => {
       const end = new Date(d.deadline_at);
@@ -2788,50 +2923,59 @@ function CalendarScreen({
       const timeStr = end.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
       return { dateStr, timeStr };
     };
+    // 締切順のリンクは公式サイト（https://www.upfc.jp）の物だけ
+    const safeHref = (u: string | undefined) => (u && u.startsWith("https://www.upfc.jp/") ? u : undefined);
     const dueRow = (d: Deadline) => {
       const { dateStr, timeStr } = fmtDue(d);
       const near = isNear(d);
-      return (
-        <a
-          key={d.id}
-          href={d.fc_news.detail_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`${d.label} ${dateStr} ${timeStr} ${cleanFcTitle(d.fc_news.title)}${fresh(d) ? " 新着" : ""}（新しいタブで開く）`}
-          className="flex items-start gap-3 py-2.5 border-b border-outline-variant/10 hover:bg-surface-container-low transition-colors"
-        >
-          <span className={`w-14 flex-shrink-0 text-[0.6875rem] font-bold leading-tight ${near ? "text-error" : "text-on-surface"}`}>
-            {dateStr}<br />{timeStr}
+      const href = safeHref(d.fc_news.detail_url);
+      const title = cleanFcTitle(d.fc_news.title);
+      const inner = (<>
+        <span className={`w-14 flex-shrink-0 text-[0.6875rem] font-bold leading-tight ${near ? "text-error" : "text-on-surface"}`}>
+          {dateStr}<br />{timeStr}
+        </span>
+        <span className="flex-1 min-w-0">
+          <span className="flex items-center gap-1.5 text-[0.625rem] font-bold tracking-widest text-outline">
+            {kLabel(d)}
+            {fresh(d) && <span className="px-1 leading-4 bg-primary text-on-primary-fixed">新着</span>}
           </span>
-          <span className="flex-1 min-w-0">
-            <span className="flex items-center gap-1.5 text-[0.625rem] font-bold tracking-widest text-outline">
-              {d.label}
-              {fresh(d) && <span className="px-1 leading-4 bg-primary text-on-primary-fixed">新着</span>}
-            </span>
-            <span className="block text-xs text-on-surface break-words">{cleanFcTitle(d.fc_news.title)}</span>
-          </span>
+          <span className="block text-xs text-on-surface break-words">{title}</span>
+        </span>
+      </>);
+      const cls = "flex items-start gap-3 px-3 py-2.5 bg-surface-container-low";
+      const name = `${kLabel(d)} ${dateStr} ${timeStr} ${title}${fresh(d) ? " 新着" : ""}`;
+      return href ? (
+        <a key={d.id} href={href} target="_blank" rel="noopener noreferrer" aria-label={`${name}（新しいタブで開く）`} className={`${cls} hover:bg-surface-container transition-colors`}>
+          {inner}
         </a>
+      ) : (
+        <div key={d.id} className={cls}>{inner}</div>
       );
     };
     const nearList = due.filter(isNear);
     const laterList = due.filter((d) => !isNear(d));
+    const dueEmpty = groupBusy ? "絞り込みに当たる締切はありません" : calFilter === "mine" ? "自分の公演の締切はありません" : "これからの締切はありません";
     const dueCard = (
-      <div className="pt-4 pb-6">
-        <div className="mb-4">{filterToggle}</div>
+      <div className="pt-1 pb-6">
+        <div className="flex flex-wrap items-center gap-x-2 min-h-11">
+          <div className="shrink-0 whitespace-nowrap">{filterToggle}</div>
+          <div className="ml-auto flex gap-2">{filterFold("due")}</div>
+        </div>
+        {filterPanel("due")}
         {due.length === 0 ? (
-          <p className="text-sm text-outline py-8 text-center">表示できる予定なし</p>
+          <p className="text-sm text-outline py-8 text-center">{dueEmpty}</p>
         ) : (
           <>
             {nearList.length > 0 && (
-              <section className="mb-6">
-                <h3 className="text-[0.6875rem] font-bold uppercase tracking-widest text-error mb-1">期限間近</h3>
-                <div className="flex flex-col">{nearList.map(dueRow)}</div>
+              <section className="mt-2 mb-6">
+                <h3 className="text-[0.6875rem] font-bold uppercase tracking-widest text-error mb-1">間近（3日以内）</h3>
+                <div className="flex flex-col gap-px">{nearList.map(dueRow)}</div>
               </section>
             )}
             {laterList.length > 0 && (
-              <section>
-                <h3 className="text-[0.6875rem] font-bold uppercase tracking-widest text-outline mb-1">それより後</h3>
-                <div className="flex flex-col">{laterList.map(dueRow)}</div>
+              <section className="mt-2">
+                <h3 className="text-[0.6875rem] font-bold uppercase tracking-widest text-outline mb-1">4日目以降</h3>
+                <div className="flex flex-col gap-px">{laterList.map(dueRow)}</div>
               </section>
             )}
           </>
@@ -2839,36 +2983,116 @@ function CalendarScreen({
       </div>
     );
 
-    const appliedCard = (
+    const doneToggle = (open: boolean, onClick: () => void, n: number) => (
+      <button
+        type="button"
+        onClick={onClick}
+        aria-expanded={open}
+        className="flex items-center gap-2 min-h-11 text-[0.625rem] font-bold uppercase tracking-widest text-outline hover:text-primary cursor-pointer transition-colors"
+      >
+        <span className="material-symbols-outlined text-sm" aria-hidden="true">{open ? "expand_less" : "expand_more"}</span>
+        完了・終了済み {n}件
+      </button>
+    );
+
+    const appliedCard = (go: KasaneGo) => (
       <div className="pt-1 pb-6">
-        <div className="flex items-center">
-          <FoldButton label="凡例" open={appliedLegendOpen} onToggle={() => setAppliedLegendOpen((v) => !v)} controls="kasane-applied-legend" />
+        <div className="flex items-center min-h-11">
+          <div className="ml-auto flex gap-2">{legendFold("applied")}</div>
         </div>
-        {appliedLegendOpen && <div id="kasane-applied-legend">{rowLegend}</div>}
-        {appliedActive.length === 0 && appliedDone.length === 0 ? (
-          <p className="text-sm text-outline py-8 text-center">まだありません</p>
+        {legendOpen.applied && <div id="kasane-legend-applied">{rowLegend}</div>}
+        {appliedActive.length === 0 ? (
+          <div className="py-6 flex flex-col items-center gap-3 text-center">
+            <p className="text-sm text-outline">申込済みの公演はまだありません</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => go("watch")}
+                className="min-h-11 px-4 text-[0.6875rem] font-bold tracking-widest bg-primary text-on-primary-fixed hover:bg-secondary cursor-pointer transition-colors"
+              >気になるのカードへ</button>
+              {onGoImport && (
+                <button
+                  type="button"
+                  onClick={onGoImport}
+                  className="min-h-11 px-4 text-[0.6875rem] font-bold tracking-widest bg-surface-container text-on-surface hover:bg-surface-container-high cursor-pointer transition-colors"
+                >IMPORT へ</button>
+              )}
+            </div>
+          </div>
         ) : (
           <div className="flex flex-col gap-px">{appliedActive.map(renderWatchRow)}</div>
         )}
         {appliedDone.length > 0 && (
           <div className="mt-4">
-            <button
-              onClick={() => setShowAppliedDone((v) => !v)}
-              className="flex items-center gap-2 text-[0.625rem] font-bold uppercase tracking-widest text-outline hover:text-primary cursor-pointer transition-colors py-2"
-            >
-              <span className="material-symbols-outlined text-sm">{showAppliedDone ? "expand_less" : "expand_more"}</span>
-              完了・終了済み {appliedDone.length}件
-            </button>
+            {doneToggle(showAppliedDone, () => setShowAppliedDone((v) => !v), appliedDone.length)}
             {showAppliedDone && <div className="flex flex-col gap-px opacity-50">{appliedDone.map(renderDoneRow)}</div>}
           </div>
         )}
       </div>
     );
 
-    const selectedOverlay = selectedDeadlines.length > 0 && (
-      <div className="absolute inset-0 z-10 bg-surface-container-lowest overflow-y-auto overscroll-contain px-4 pt-4" data-kasane-selected>
+    const watchCard = (
+      <div className="pt-1 pb-6">
+        <div className="flex flex-wrap items-center gap-x-3 min-h-11">
+          <span className="text-[0.6875rem] font-bold text-outline uppercase tracking-widest">{watchedTop.length} 件</span>
+          <div className="ml-auto flex gap-1">{legendFold("watch")}{filterFold("watch")}</div>
+        </div>
+        {legendOpen.watch && <div id="kasane-legend-watch">{rowLegend}</div>}
+        {filterPanel("watch")}
+        {watchedTop.length > 0 ? (
+          <div className="flex flex-col gap-px">{watchedTop.map(renderWatchRow)}</div>
+        ) : (
+          <p className="text-sm text-outline py-6 text-center">{groupBusy ? "該当なし" : "公演の左の「気になる」を押して追加できます"}</p>
+        )}
+        {watchlist.length > 0 && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setConfirmClearAll(true)}
+              className="min-h-11 text-[0.6875rem] text-outline hover:text-primary tracking-widest cursor-pointer transition-colors"
+            >気になるをすべて外す</button>
+          </div>
+        )}
+        {clearAllConfirm}
+        {watchRest.length > 0 && (
+          <section className="mt-4">
+            <h3 className="text-[0.6875rem] font-bold uppercase tracking-widest text-outline mb-1">受付中の公演</h3>
+            <div className="flex flex-col gap-px">{watchRest.map(renderWatchRow)}</div>
+          </section>
+        )}
+        {watchDone.length > 0 && (
+          <div className="mt-4">
+            {doneToggle(showCompleted, () => setShowCompleted((v) => !v), watchDone.length)}
+            {showCompleted && <div className="flex flex-col gap-px opacity-50">{watchDone.map(renderDoneRow)}</div>}
+          </div>
+        )}
+      </div>
+    );
+
+    // 日付の詳細は窓として出す（名前・閉じ込め・奥は押せない）
+    const selLabel = selectedDate ? `${selectedDate.getMonth() + 1}月${selectedDate.getDate()}日(${DOW_JA[selectedDate.getDay()]})の締切` : "";
+    const trapTab = (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key !== "Tab") return;
+      const f = [...e.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, [tabindex]:not([tabindex="-1"])')].filter((el) => el.offsetParent !== null);
+      if (f.length === 0) return;
+      const first = f[0];
+      const last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    const selectedOverlay = dateDialogOpen && (
+      <div
+        ref={dateDialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={selLabel}
+        onKeyDown={trapTab}
+        className="absolute inset-0 z-10 bg-surface-container-lowest overflow-y-auto overscroll-contain px-4 pt-4"
+        data-kasane-selected
+      >
         <button
           type="button"
+          data-dialog-close
           onClick={() => setSelectedDate(null)}
           aria-label="閉じる"
           className="absolute top-2 right-2 w-11 h-11 flex items-center justify-center material-symbols-outlined text-outline hover:text-primary cursor-pointer transition-colors"
@@ -2877,16 +3101,18 @@ function CalendarScreen({
       </div>
     );
 
-    const cards = [
-      { key: "nenpyo", label: "年表", count: inGantt.length, ...s.nenpyo, content: <div className="pt-4">{nenpyoSection}{goodsSection}</div>, overlay: selectedOverlay || undefined },
-      ...(kasane.cards === 4 ? [{ key: "due", label: "締切順", count: due.length, ...s.due, content: dueCard }] : []),
+    const ganttBusy = groupBusy || calFilter === "mine";
+    const cards: KasaneCard[] = [
+      { key: "nenpyo", label: "年表", count: nenCount, ...s.nenpyo, busy: ganttBusy, content: <div className="pt-1">{nenpyoSection}{goodsSection}</div>, overlay: selectedOverlay || undefined },
+      ...(kasane.cards === 4 ? [{ key: "due", label: "締切順", count: due.length, ...s.due, busy: ganttBusy, content: dueCard }] : []),
       { key: "applied", label: "申込済み", count: appliedActive.length, ...s.applied, content: appliedCard },
-      { key: "watch", label: "気になる", count: watchedCount, ...s.watch, content: <div className="pt-1">{watchSection}</div> },
+      { key: "watch", label: "気になる", count: watchedTop.length, ...s.watch, busy: groupBusy, content: watchCard },
     ];
 
     return (
       <main className="flex-1 min-h-0 flex flex-col w-full max-w-4xl mx-auto pt-3" data-kasane={kasane.cards}>
-        <Kasane cards={cards} front={front} ugoki={kasane.ugoki} />
+        <Kasane cards={cards} front={front} ugoki={kasane.ugoki} modal={dateDialogOpen} />
+        <p className="sr-only" aria-live="polite" data-kasane-live>{liveMsg}</p>
         {tooltipNode}
       </main>
     );
@@ -2911,7 +3137,7 @@ function CalendarScreen({
   );
 }
 
-function CalendarDeadlineCard({ dl, dimmed = false }: { dl: Deadline; dimmed?: boolean }) {
+function CalendarDeadlineCard({ dl, dimmed = false, quiet = false }: { dl: Deadline; dimmed?: boolean; quiet?: boolean }) {
   const deadline = new Date(dl.deadline_at);
   const now = new Date();
   const diffDays = (deadline.getTime() - now.getTime()) / 86400000;
@@ -2967,7 +3193,7 @@ function CalendarDeadlineCard({ dl, dimmed = false }: { dl: Deadline; dimmed?: b
         <p className="text-xs text-on-surface-variant">{dl.fc_news.category}</p>
         {dl.location && (
           <p className="text-xs text-outline flex items-center gap-1">
-            <span className="material-symbols-outlined text-sm">place</span>{dl.location}
+            <span className="material-symbols-outlined text-sm" aria-hidden={quiet ? true : undefined}>place</span>{dl.location}
           </p>
         )}
       </div>
