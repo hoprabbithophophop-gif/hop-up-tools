@@ -77,6 +77,26 @@ export type KasaneCard = {
 
 const DURATION = 420;
 const EASE = "cubic-bezier(0.4, 0, 0.2, 1)";
+// 動いている間だけ、上がってくるカードの上の縁に影を付ける（DESIGN.md の機能シャドウの濃さ）
+const LIFT = "0 -6px 16px rgba(0,0,0,0.12)";
+const LIFT_NONE = "0 -6px 16px rgba(0,0,0,0)"; // 下で待っている間は、影がカードの置き場の下の端ににじまないよう透明にしておく
+
+/** カードの中の見出し・凡例・絞り込みを畳む開閉 */
+export function FoldButton({ label, open, onToggle, controls, busy = false }: { label: string; open: boolean; onToggle: () => void; controls: string; busy?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onToggle}
+      className="ml-auto shrink-0 flex items-center gap-0.5 h-11 pl-1 text-[0.6875rem] font-bold text-outline hover:text-primary cursor-pointer transition-colors whitespace-nowrap"
+    >
+      {label}
+      {busy && <span className="px-1 leading-4 bg-primary text-on-primary-fixed">絞り込み中</span>}
+      <span className="material-symbols-outlined text-base" aria-hidden="true">{open ? "expand_less" : "expand_more"}</span>
+    </button>
+  );
+}
 
 export function Kasane({ cards, front, ugoki }: { cards: KasaneCard[]; front: string; ugoki: KasaneConfig["ugoki"] }) {
   const [animate] = useState(() => shouldAnimate(ugoki));
@@ -95,18 +115,31 @@ export function Kasane({ cards, front, ugoki }: { cards: KasaneCard[]; front: st
     order.forEach((k, i) => {
       const el = panels.current[k];
       if (!el || typeof el.animate !== "function") { ok = false; return; }
-      const a = el.animate([{ transform: "translateY(100%)" }, { transform: "translateY(0)" }], {
+      const a = el.animate([{ transform: "translateY(100%)", boxShadow: LIFT_NONE }, { transform: "translateY(0)", boxShadow: LIFT }], {
         duration: DURATION, delay: i * stagger, easing: EASE, fill: "backwards",
       });
       a.onfinish = () => {
-        if (settled.current) return;
+        if (settled.current || i !== order.length - 1) return;
+        settled.current = true;
         setActive(k);
-        if (i === order.length - 1) { settled.current = true; setPhase("done"); }
+        setPhase("done");
       };
       running.current.push(a);
     });
     if (!ok) { settled.current = true; running.current.forEach((a) => a.cancel()); running.current = []; setPhase("done"); setActive(front); }
-    return () => { running.current.forEach((a) => a.cancel()); running.current = []; };
+    // タブの選択は、いま上がってきているカードに合わせて順に移す（動きの時刻から読むので、止めても合う）
+    let raf = 0;
+    const follow = () => {
+      if (settled.current) return;
+      const list = running.current;
+      let cur = -1;
+      // 上がり始めて3分の1を過ぎた（画面の半分ほどまで来た）カードを「いま来たカード」とする
+      list.forEach((a, i) => { if (Number(a.currentTime ?? 0) >= i * stagger + DURATION * 0.35) cur = i; });
+      if (cur >= 0) setActive(order[cur]);
+      raf = requestAnimationFrame(follow);
+    };
+    if (ok) raf = requestAnimationFrame(follow);
+    return () => { cancelAnimationFrame(raf); running.current.forEach((a) => a.cancel()); running.current = []; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

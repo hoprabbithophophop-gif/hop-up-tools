@@ -56,7 +56,7 @@ import {
 } from "../../lib/parseUpfcText";
 import { type OtherLayout, isOtherDeadline, upcomingOthers } from "./otherDeadlines";
 import { mihonLayout, buildMihonRows } from "./mihon";
-import { Kasane, kasaneConfig, keepPreviewParams, previousVisit, isFresh, NEAR_MS, type KasaneConfig } from "./kasane";
+import { Kasane, FoldButton, kasaneConfig, keepPreviewParams, previousVisit, isFresh, NEAR_MS, type KasaneConfig } from "./kasane";
 
 // ─── 型定義 ───────────────────────────────────────────────
 
@@ -1587,6 +1587,9 @@ function CalendarScreen({
   // ─── 重ねる形（確認用の住所と手元だけ）で使う物。フックは途中の return より前に置く ───
   const [prevVisit] = useState(() => (kasane ? previousVisit() : null));
   const [showAppliedDone, setShowAppliedDone] = useState(false);
+  const [ganttToolsOpen, setGanttToolsOpen] = useState(false);
+  const [watchToolsOpen, setWatchToolsOpen] = useState(false);
+  const [appliedLegendOpen, setAppliedLegendOpen] = useState(false);
   useEffect(() => {
     if (!kasane || !selectedDate) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelectedDate(null); };
@@ -1821,21 +1824,7 @@ function CalendarScreen({
           </span>
         </div>
   </>);
-  const nenpyoSection = (<>
-      {/* 月ヘッダー + フィルタートグル */}
-      <section className="mb-8">
-        <div className="flex items-baseline justify-between mb-4">
-          <h2 className="text-5xl font-black tracking-tighter leading-none">
-            {MONTH_EN[month]}
-          </h2>
-          <span className="text-[0.6875rem] font-bold uppercase tracking-widest text-outline">{year}</span>
-        </div>
-
-        {/* フィルター + 凡例エリア */}
-        <div className="flex flex-col gap-2 mb-4">
-          {/* 行1: すべて / 気になる+申込済み トグル + 凡例 */}
-          <div className="flex items-center gap-3 flex-wrap">
-            {filterToggle}
+  const ganttLegend = (<>
             <div className="flex items-center gap-3 text-[0.625rem] text-outline tracking-widest flex-wrap">
               <span className="flex items-center gap-1"><span className="w-2 h-2 bg-primary inline-block" />申込済み</span>
               <span className="flex items-center gap-1"><span className="w-2 h-2 inline-block" style={{ background: "#585f6c" }} />気になる</span>
@@ -1885,8 +1874,8 @@ function CalendarScreen({
               )}
               <span className="text-outline-variant">｜ バーをタップで詳細</span>
             </div>
-          </div>
-          {/* 行2: グループフィルター */}
+  </>);
+  const ganttGroups = (<>
           <div className="flex gap-1 flex-wrap">
             {GROUP_KEYS.filter((g) => !["CHICA#TETSU", "雨ノ森 川海", "SeasoningS"].includes(g.key) && allNews.some((n) => titleMatchesGroup(n.title, g))).map((g) => (
               <button
@@ -1903,8 +1892,8 @@ function CalendarScreen({
             ))}
             <MemberFilterInput value={ganttMemberFilter} onChange={setGanttMemberFilter} />
           </div>
-        </div>
-
+  </>);
+  const ganttBody = (<>
         {/* 左: イベントラベル固定列／右: タイムライン横スクロール */}
         {/* ガント全体をメモ化: バータップ（ツールチップ開閉）ではこの巨大なツリーを再構築しない。
             選択中バーのグレー強調はuseEffectでDOMに直接付け外しする */}
@@ -2230,6 +2219,42 @@ function CalendarScreen({
           // eslint-disable-next-line react-hooks/exhaustive-deps
           }, [stripDates, today, minuteKey, ganttPeriods, goodsPeriods, showsByGroup, allNews, newsMap, ganttGroupFilter, ganttMemberFilter, paymentByUid, paymentStartByUid, resultByUid, otherLayout, filteredDeadlines])}
         </div>
+  </>);
+  const nenpyoSection = kasane ? (<>
+      <section className="mb-8">
+        <div className="flex flex-wrap items-center gap-x-2 mb-1">
+          <h2 className="flex flex-col leading-none shrink-0">
+            <span className="text-sm font-black tracking-tighter">{MONTH_EN[month]}</span>
+            <span className="text-[0.625rem] font-bold tracking-widest text-outline">{year}</span>
+          </h2>
+          <div className="shrink-0 whitespace-nowrap">{filterToggle}</div>
+          <FoldButton label="凡例と絞り込み" open={ganttToolsOpen} onToggle={() => setGanttToolsOpen((v) => !v)} controls="kasane-gantt-tools" busy={!!ganttGroupFilter || !!ganttMemberFilter} />
+        </div>
+        {ganttToolsOpen && <div id="kasane-gantt-tools" className="flex flex-col gap-2 mb-4">{ganttLegend}{ganttGroups}</div>}
+        {ganttBody}
+      </section>
+  </>) : (<>
+      {/* 月ヘッダー + フィルタートグル */}
+      <section className="mb-8">
+        <div className="flex items-baseline justify-between mb-4">
+          <h2 className="text-5xl font-black tracking-tighter leading-none">
+            {MONTH_EN[month]}
+          </h2>
+          <span className="text-[0.6875rem] font-bold uppercase tracking-widest text-outline">{year}</span>
+        </div>
+
+        {/* フィルター + 凡例エリア */}
+        <div className="flex flex-col gap-2 mb-4">
+          {/* 行1: すべて / 気になる+申込済み トグル + 凡例 */}
+          <div className="flex items-center gap-3 flex-wrap">
+            {filterToggle}
+            {ganttLegend}
+          </div>
+          {/* 行2: グループフィルター */}
+          {ganttGroups}
+        </div>
+
+        {ganttBody}
       </section>
   </>);
   const tooltipNode = (<>
@@ -2551,32 +2576,15 @@ function CalendarScreen({
         );
       })()}
   </>);
-  const watchSection = (<>
-      {/* ─── 気になる公演 ─── */}
-      <section className="mb-16">
-        <header className="flex items-center gap-4 mb-6">
-          <div className="h-10 w-1 bg-primary" />
-          <div>
-            <span className="text-[0.6875rem] font-bold uppercase tracking-widest text-outline">
-              Watchlist
-            </span>
-            <h3 className="text-xl font-bold uppercase leading-none">気になる公演</h3>
-          </div>
-          {watchlist.length > 0 && (
-            <div className="ml-auto flex items-center gap-4">
-              <span className="text-[0.6875rem] font-bold text-outline uppercase tracking-widest">
-                {kasane ? watchActive.filter((n) => watchlistSet.has(n.uid)).length : watchlist.length} 件
-              </span>
+  const clearAllButton = (<>
               <button
                 onClick={() => setConfirmClearAll(true)}
                 className="text-[0.6875rem] text-outline hover:text-primary uppercase tracking-widest cursor-pointer transition-colors"
               >
                 すべて解除
               </button>
-            </div>
-          )}
-        </header>
-
+  </>);
+  const watchTools = (<>
         {/* すべて解除 確認パネル */}
         {confirmClearAll && (
           <div className="mb-4 p-3 border border-error bg-error-container text-on-error-container text-sm flex flex-col gap-2">
@@ -2655,6 +2663,41 @@ function CalendarScreen({
             </button>
           )}
         </div>
+  </>);
+  const watchSection = (<>
+      {/* ─── 気になる公演 ─── */}
+      <section className="mb-16">
+        {kasane ? (
+          <div className="flex items-center gap-3 mb-1">
+            <span className="text-[0.6875rem] font-bold text-outline uppercase tracking-widest">{watchActive.filter((n) => watchlistSet.has(n.uid)).length} 件</span>
+            <FoldButton label="凡例と絞り込み" open={watchToolsOpen} onToggle={() => setWatchToolsOpen((v) => !v)} controls="kasane-watch-tools" busy={!!watchlistSearch || watchlistGroups.length > 0} />
+          </div>
+        ) : (<>
+        <header className="flex items-center gap-4 mb-6">
+          <div className="h-10 w-1 bg-primary" />
+          <div>
+            <span className="text-[0.6875rem] font-bold uppercase tracking-widest text-outline">
+              Watchlist
+            </span>
+            <h3 className="text-xl font-bold uppercase leading-none">気になる公演</h3>
+          </div>
+          {watchlist.length > 0 && (
+            <div className="ml-auto flex items-center gap-4">
+              <span className="text-[0.6875rem] font-bold text-outline uppercase tracking-widest">
+                {watchlist.length} 件
+              </span>
+                {clearAllButton}
+            </div>
+          )}
+        </header>
+        </>)}
+
+        {kasane ? (watchToolsOpen && (
+          <div id="kasane-watch-tools">
+            {watchlist.length > 0 && <div className="flex justify-end mb-2">{clearAllButton}</div>}
+            {watchTools}
+          </div>
+        )) : watchTools}
 
         {/* リスト */}
         {watchActive.length === 0 && watchDone.length === 0 ? (
@@ -2769,7 +2812,10 @@ function CalendarScreen({
 
     const appliedCard = (
       <div className="pt-4 pb-6">
-        {rowLegend}
+        <div className="flex items-center mb-1">
+          <FoldButton label="凡例" open={appliedLegendOpen} onToggle={() => setAppliedLegendOpen((v) => !v)} controls="kasane-applied-legend" />
+        </div>
+        {appliedLegendOpen && <div id="kasane-applied-legend">{rowLegend}</div>}
         {appliedActive.length === 0 && appliedDone.length === 0 ? (
           <p className="text-sm text-outline py-8 text-center">まだありません</p>
         ) : (
