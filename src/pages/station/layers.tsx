@@ -108,7 +108,16 @@ function Marks({ s, one, zentai = 0 }: { s: LineState; one?: boolean; zentai?: Z
   const near = s.near > 0;
   const fresh = s.fresh > 0 && !(one && near);
   const all = allMark && !(one && (near || s.fresh > 0));
-  const allText = zentai === 1 && s.all ? (allNearFirst(s) ? `${LAYER.allMark} ${LAYER.near}${s.all.near}` : `${LAYER.allMark} ${UI.newMark}${s.all.fresh}`) : LAYER.allMark;
+  const allText =
+    zentai === 1 && s.all ? (
+      <>
+        {LAYER.allMark}
+        <span className="ly-mark-w"> {allNearFirst(s) ? LAYER.near : UI.newMark}</span>
+        <span className="ly-mark-n">{allNearFirst(s) ? s.all.near : s.all.fresh}</span>
+      </>
+    ) : (
+      LAYER.allMark
+    );
   return (
     <span className="ly-marks" aria-hidden="true">
       {near && (
@@ -485,15 +494,38 @@ export function TrainBoard({
   }, [flip, hold, all.length]);
   // 題名を横に流す: 枠からはみ出す題名だけ、はみ出した分を往復で流す（動きを減らす設定では流さない）
   const rowsRef = useRef<HTMLSpanElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
   const flow = has(5) && !reduced;
   useLayoutEffect(() => {
+    // 見出しが箱に入らない時は、印の数を外し、それでも入らない時は「全体」の後ろの言葉も外す（どちらも読み上げの名前と一覧で分かる）
+    const head = btnRef.current?.querySelector<HTMLElement>(".ly-board-head");
+    if (head) {
+      const over = () => head.scrollWidth > head.clientWidth + 1;
+      head.classList.remove("is-tight", "is-tight2");
+      if (over()) head.classList.add("is-tight");
+      if (over()) head.classList.add("is-tight2");
+    }
     const box = rowsRef.current;
     if (!box) return;
-    // 時刻の列の幅を、その台のいちばん長い時刻にそろえる（題名の書き出しが行ごとにずれないように）
+    // 時刻の列の幅を、その台のいちばん長い時刻にそろえる（題名の書き出しが行ごとにずれないように）。
+    // そろえると題名の頭4文字が見えない行が増える狭い箱では、そろえない
     const times = [...box.querySelectorAll<HTMLElement>(".ly-hang-time")];
     for (const t of times) t.style.minWidth = "";
     const tw = Math.max(0, ...times.map((t) => Math.ceil(t.getBoundingClientRect().width)));
+    const head4 = () =>
+      [...box.querySelectorAll<HTMLElement>(".ly-hang-text")].filter((x) => {
+        const tn = x.querySelector(".ly-flow")?.firstChild;
+        if (!tn || tn.nodeType !== 3) return false;
+        const rg = document.createRange();
+        rg.setStart(tn, 0);
+        rg.setEnd(tn, Math.min(4, (tn as Text).length));
+        // はみ出す時は末尾の「…」（字の幅の約1文字分）が4文字目の後ろに要る
+        const need = rg.getBoundingClientRect().width + (x.scrollWidth > x.clientWidth + 1 ? parseFloat(getComputedStyle(x).fontSize) : 0);
+        return need > x.clientWidth + 0.5;
+      }).length;
+    const before = head4();
     for (const t of times) t.style.minWidth = `${tw}px`;
+    if (head4() > before) for (const t of times) t.style.minWidth = "";
     for (const f of box.querySelectorAll<HTMLElement>(".ly-flow")) {
       // 字の span は行の中の要素なので、はみ出した分も含めた幅を箱の大きさで測る
       const over = flow ? Math.ceil(f.getBoundingClientRect().width) - (f.parentElement?.clientWidth ?? 0) : 0;
@@ -506,6 +538,7 @@ export function TrainBoard({
   });
   return (
     <button
+      ref={btnRef}
       type="button"
       className={`ly-board${lit ? " is-lit" : ""}${nige.map((n) => ` is-nige${n}`).join("")}${flip ? " is-flip" : ""}${hold ? " is-hold" : ""}`}
       data-board={line}

@@ -570,6 +570,7 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 .ly-bfoot { word-break: keep-all; overflow-wrap: break-word; }
 /* お店側の、前側へ戻る札（前側の「後ろ」の札と同じ形・同じ場所） */
 @media (max-width: 699px) {
+  /* 狭い画面: 前側と同じく吹き出しの下の左 */
   .st-hero.is-mise .st-bubble-wrap { grid-row: 1; }
   .st-hero.is-mise .ly-aside { grid-column: 1; grid-row: 2; align-items: stretch; }
   .st-hero.is-mise .ly-aside .ly-turnchip { margin: 0; padding: 3px 5px; }
@@ -582,3 +583,8 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
   .st-hero.is-boards > .st-head, .st-hero.is-mise > .st-head { padding-left: 12px; padding-right: 12px; }
 }
 .st-hero.is-mise-1 .ly-backboard, .st-hero.is-mise-3 .ly-backboard { left: max(12px, calc((100% - 1096px) / 2)); right: max(12px, calc((100% - 1096px) / 2)); }
+/* 行の札（新着・間近）は左右の余白を 3px（狭い箱でも題名の頭4文字が入るように） */
+.ly-board .ly-hang-row .st-new, .ly-board .ly-hang-row .st-soon-mark { padding: 0 3px; }
+/* 見出しが箱に入らない時（推しメンで絞った時の「全体」の数など）は、印の数を外す */
+.ly-board-head.is-tight .ly-mark-n { display: none; }
+.ly-board-head.is-tight2 .ly-mark-w { display: none; }
