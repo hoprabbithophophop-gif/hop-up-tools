@@ -1636,7 +1636,9 @@ function CalendarScreen({
               </span>
               {otherLayout === "gantt" && (
                 <span className="flex items-center gap-1">
-                  <span className="inline-block bg-primary" style={{ width: 3, height: 12 }} />
+                  <span className="inline-block relative" style={{ width: 2, height: 12, background: "#585f6c", marginLeft: 3 }}>
+                    <span className="absolute inline-block" style={{ top: -1, left: -3, width: 8, height: 6, background: "#585f6c", clipPath: "polygon(0 0, 100% 0, 50% 100%)" }} />
+                  </span>
                   <span className="text-[0.6875rem] font-bold uppercase tracking-widest">チケット以外の締切</span>
                 </span>
               )}
@@ -1758,7 +1760,8 @@ function CalendarScreen({
             }
             for (const d of otherRows) {
               const t = d.fc_news.title;
-              const c = ensureCluster(ck(t) || d.id, eventGroupKey(t) || t);
+              const at = new Date(d.deadline_at);
+              const c = ensureCluster(ck(t) || d.id, `${at.getMonth() + 1}/${at.getDate()} ${cleanFcTitle(t)}`);
               c.others.push(d);
               c.nearest = Math.min(c.nearest, new Date(d.deadline_at).getTime());
             }
@@ -1813,18 +1816,24 @@ function CalendarScreen({
               );
             };
 
-            // ── 1レーン描画: チケット以外の締切（締切の日に縦の線の印） ──
+            // ── 1レーン描画: チケット以外の締切（締切の時刻に、縦の線＋下向きの三角の印） ──
             const renderOtherLane = (d: Deadline) => {
-              const x = (new Date(d.deadline_at).getTime() - stripStart) / MS_PER_DAY * CELL_WIDTH;
+              const at = new Date(d.deadline_at);
+              const x = (at.getTime() - stripStart) / MS_PER_DAY * CELL_WIDTH;
+              const HIT_W = 52;
               return (
                 <div key={d.id} data-gantt-uid={d.id} style={{ height: LANE_H, position: "relative" }}>
-                  <div
-                    style={{ position: "absolute", left: x - 10, top: 0, height: LANE_H, display: "flex", alignItems: "center", gap: 6, paddingLeft: 6, paddingRight: 4, cursor: "pointer" }}
+                  <button
+                    type="button"
+                    aria-label={`${cleanFcTitle(d.fc_news.title)} 締切 ${at.getMonth() + 1}月${at.getDate()}日 ${at.getHours()}時${String(at.getMinutes()).padStart(2, "0")}分`}
+                    style={{ position: "absolute", left: x + 5 - HIT_W, top: 0, width: HIT_W, height: LANE_H, padding: 0, border: 0, background: "transparent", cursor: "pointer" }}
                     onClick={(e) => { e.stopPropagation(); setTooltipPos({ x: e.clientX, y: e.clientY }); setTooltipUid((cur) => (cur === d.id ? null : d.id)); }}
                   >
-                    <span style={{ width: 3, height: 16, background: "#000000", flexShrink: 0 }} />
-                    <span style={{ fontSize: 9, fontWeight: 700, color: "#191c1d", whiteSpace: "nowrap", lineHeight: "18px" }}>締切</span>
-                  </div>
+                    <span style={{ position: "absolute", right: 10, top: 4, fontSize: 9, fontWeight: 700, color: "#585f6c", whiteSpace: "nowrap", lineHeight: "18px" }}>締切</span>
+                    <span style={{ position: "absolute", left: HIT_W - 6, top: 2, width: 2, height: LANE_H - 4, background: "#585f6c" }}>
+                      <span style={{ position: "absolute", top: -1, left: -3, width: 8, height: 6, background: "#585f6c", clipPath: "polygon(0 0, 100% 0, 50% 100%)" }} />
+                    </span>
+                  </button>
                 </div>
               );
             };
@@ -2262,7 +2271,7 @@ function CalendarScreen({
                     className="flex items-center gap-2 py-1.5 border-b border-outline-variant/10 text-outline hover:text-primary transition-colors"
                   >
                     <span className="material-symbols-outlined text-sm flex-shrink-0">event_note</span>
-                    <span className="flex-1 min-w-0 truncate text-xs text-on-surface">{d.fc_news.title}</span>
+                    <span className="flex-1 min-w-0 truncate text-xs text-on-surface">{cleanFcTitle(d.fc_news.title)}</span>
                     <span className="text-[0.6875rem] flex-shrink-0">{dateStr} {timeStr}</span>
                   </a>
                 );
