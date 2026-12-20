@@ -530,11 +530,11 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 .ly-bpaper .ly-paper-new { margin-top: 2px; }
 .ly-bpaper:has(.ly-paper-new) { flex-direction: column; }
 /* 貼り紙の幅は字の量に合わせて割る（12の目盛りに、1段目 4・2・4・2、2段目 4・3・5）。長い題名の紙だけが広くなり、2段の高さが低く収まる */
-.ly-bpapers { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-.ly-bpapers > li:nth-child(1), .ly-bpapers > li:nth-child(3), .ly-bpapers > li:nth-child(5) { grid-column: span 4; }
-.ly-bpapers > li:nth-child(2), .ly-bpapers > li:nth-child(4) { grid-column: span 2; }
-.ly-bpapers > li:nth-child(6) { grid-column: span 3; }
-.ly-bpapers > li:nth-child(7) { grid-column: span 5; }
+/* 貼り紙は言葉の切れ目でだけ折り、一番長い言葉が入る幅を最低にして左から詰め、行の残りは均等に広げる（幅に合わせて段の数が決まる） */
+.ly-bpapers { display: flex; flex-wrap: wrap; }
+.ly-bpapers > li { flex: 1 1 0; display: flex; }
+.st-credit.is-about { margin: 12px 0 0; background: none; box-shadow: none; text-shadow: none; color: inherit; }
+.ly-bpapers > li > .ly-bpaper { word-break: keep-all; overflow-wrap: break-word; }
 @media (max-width: 359px) {
   .ly-board { padding-left: 4px; padding-right: 4px; }
   .ly-board-head { gap: 3px; }

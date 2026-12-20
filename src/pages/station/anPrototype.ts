@@ -59,6 +59,13 @@ export const nigeMode = (): number[] => {
   return [...new Set([...v].map(Number).filter((n) => n >= 1 && n <= 5))].sort();
 };
 
+/** 住所に &tonari= も &nige= も無い時は、画面の大きさで成り立つ置き方を自動で選ぶ（plateLayout.ts の pickAuto） */
+export const autoBoards = (): boolean => {
+  if (typeof window === "undefined") return true;
+  const q = new URLSearchParams(window.location.search);
+  return !q.has("tonari") && !q.has("nige");
+};
+
 /** メディアと SNS の電車の1行（見本） */
 export interface MiniItem {
   id: string;

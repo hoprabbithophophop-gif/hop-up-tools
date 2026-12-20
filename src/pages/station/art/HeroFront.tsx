@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type RefObject } from "react";
 import "./hero.css";
-import { avoidPlateOverlaps, spreadTrainPlates, bubbleBox, plateBand, frontFracsFor, frontView, hangBottom, HANG_CLEAR, planBoards, writeBoards, boardHeights, type FrontFracs, type BoardLine } from "../plateLayout";
+import { avoidPlateOverlaps, spreadTrainPlates, bubbleBox, plateBand, frontFracsFor, frontView, hangBottom, HANG_CLEAR, planBoards, writeBoards, boardHeights, pickAuto, writeAutoPick, type FrontFracs, type BoardLine } from "../plateLayout";
 
 /* 立体が使えない時の、開いた画面いっぱいの平面の絵（前側: 改札を通った先の上の階から、手すり越しに下のホームを見下ろす）。
    立体の舞台と同じ寸法・同じカメラ（高さ・見下ろす角度・画角）で、平面の図形を透視図に描く。
@@ -152,16 +152,14 @@ function useBoardPlan(ref: RefObject<SVGSVGElement | null>, size: { w: number; h
       const scale = Math.max(size.w / vbW, size.h / HERO_VB_H);
       const ox = (size.w - vbW * scale) / 2;
       const oy = (size.h - HERO_VB_H * scale) / 2;
-      const plan = planBoards({
-        variant: boards,
-        W: size.w,
-        band: plateBand(parent),
-        heights,
-        project: (p) => {
-          const q = prj(cam, p);
-          return [ox + q[0] * scale, oy + q[1] * scale];
-        },
-      });
+      const band = plateBand(parent);
+      const project = (p: V3): [number, number] => {
+        const q = prj(cam, p);
+        return [ox + q[0] * scale, oy + q[1] * scale];
+      };
+      // 印なしの既定: 成り立つ置き方を選んで画面へ知らせる（立体の舞台と同じ pickAuto）
+      if (parent.dataset.auto === "1") writeAutoPick(parent, pickAuto(parent, { W: size.w, band, project }));
+      const plan = planBoards({ variant: boards, W: size.w, band, heights, project });
       writeBoards(parent, plan);
       setDz((o) => (o && o.media === plan.dz.media && o.fc === plan.dz.fc && o.youtube === plan.dz.youtube && o.sns === plan.dz.sns ? o : plan.dz));
     };

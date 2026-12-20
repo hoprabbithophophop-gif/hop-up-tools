@@ -412,6 +412,34 @@ export function writeBoards(root: HTMLElement, plan: BoardPlan) {
   for (const l of Object.keys(plan.loco) as BoardLine[]) out[l] = { loco: r(plan.loco[l]), whole: r(plan.whole[l]) };
   root.dataset.bodies = JSON.stringify(out);
 }
+/** ?an=3 の印なしの既定: その画面で成り立つ置き方を、脇で3行 → 脇でめくる（1行ずつ） → 足元で3行 の順に選ぶ。
+ *  成り立つ = 一番奥の掲示板がサイトの名前と一言の下の隙間（BGAP）より上へ出ない。高さは今の行数によらず、3行と1行の高さで比べる */
+export type AutoPick = "2" | "2f" | "3";
+const ROW_H = 16;
+export function pickAuto(root: HTMLElement, o: { W: number; band: { top: number; bottom: number }; project: (p: V3) => [number, number] }): AutoPick | null {
+  const at = (rows: number) => {
+    const out = {} as Record<BoardLine, number>;
+    for (const l of ["media", "fc", "youtube", "sns"] as BoardLine[]) {
+      const el = root.querySelector<HTMLElement>(`[data-board="${l}"]`);
+      if (!el) return null;
+      const cur = Number(el.dataset.rows ?? 3) || 3;
+      out[l] = el.offsetHeight + (rows - cur) * ROW_H;
+    }
+    return out;
+  };
+  const h3 = at(3);
+  const h1 = at(1);
+  if (!h3 || !h1) return null;
+  if (planBoards({ variant: 2, heights: h3, ...o }).over <= BGAP) return "2";
+  if (planBoards({ variant: 2, heights: h1, ...o }).over <= BGAP) return "2f";
+  return "3";
+}
+/** 選んだ既定を書き、画面（StationPage）へ知らせる。同じなら何もしない */
+export function writeAutoPick(root: HTMLElement, pick: AutoPick | null) {
+  if (!pick || root.dataset.auto !== "1" || root.dataset.autoPick === pick) return;
+  root.dataset.autoPick = pick;
+  root.dispatchEvent(new CustomEvent("st-autopick", { detail: pick }));
+}
 /** 掲示板の高さ（中身で決まる） */
 export function boardHeights(root: HTMLElement): Record<BoardLine, number> | null {
   const out = {} as Record<BoardLine, number>;

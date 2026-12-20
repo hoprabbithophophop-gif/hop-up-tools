@@ -9,7 +9,7 @@ import IconCredit from "@/components/IconCredit";
 import { SHOP_SHOTS } from "./shopShots";
 import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
 import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_FRONT, GUIDE_LAYER, LAYER, SHOPS, SITE, UI, type GuideLine } from "./copy";
-import { anMode, miseMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, zentaiMode, type MiniItem } from "./anPrototype";
+import { anMode, autoBoards, miseMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, zentaiMode, type MiniItem } from "./anPrototype";
 import { KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, type FilterMark, type Line4, type LineState } from "./layers";
 import "./layers.css";
 import {
@@ -41,6 +41,7 @@ import {
   writeOshi,
   type Oshi,
 } from "./storage";
+import type { AutoPick } from "./plateLayout";
 import "./station.css";
 import "./three-slots.css";
 
@@ -48,6 +49,9 @@ const CONTACT_HASH = "#contact";
 // 掲示板の貼り紙の数（押せない「準備中」は数えない）
 const PAPERS = 6;
 const TURN_MS = 640;
+// 印なしの既定で選ぶ逃げ道（めくる）と、逃げ道なし
+const NIGE_FLIP = [2];
+const NIGE_NONE: number[] = [];
 
 function easeInOutCubic(x: number): number {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
@@ -132,11 +136,30 @@ export default function StationPage() {
   const [an] = useState(anMode);
   const layered = an !== 0;
   // ?an=3 の見比べ（&tonari= 電光掲示板の置き方、&mise= お店側の掲示板の置き方）
-  const [tonari] = useState(tonariMode);
+  const [tonariSet] = useState(tonariMode);
   const [mise] = useState(miseMode);
   // ?an=3 の「全体」の印の直し案（&zentai=）と、電光掲示板が読めない時の逃げ道（&nige=）
   const [zentai] = useState(zentaiMode);
-  const [nige] = useState(nigeMode);
+  const [nigeSet] = useState(nigeMode);
+  // 印なしの時は、成り立つ置き方を 脇で3行 → 脇でめくる → 足元で3行 の順に選ぶ（絵の側が測って知らせる）
+  const [auto] = useState(autoBoards);
+  const [autoPick, setAutoPick] = useState<AutoPick>("2");
+  const tonari = auto ? (autoPick === "3" ? 3 : 2) : tonariSet;
+  const nige = auto ? (autoPick === "2f" ? NIGE_FLIP : NIGE_NONE) : nigeSet;
+  const frontHeroRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = frontHeroRef.current;
+    if (!el || an !== 3 || !auto) return;
+    const on = (e: Event) => {
+      const p = (e as CustomEvent<AutoPick>).detail;
+      if (p === "2" || p === "2f" || p === "3") setAutoPick(p);
+    };
+    el.addEventListener("st-autopick", on);
+    // 絵の側が先に測って書いていた時（知らせが聞く前に出た時）の分も読む
+    const p0 = el.dataset.autoPick;
+    if (p0 === "2" || p0 === "2f" || p0 === "3") setAutoPick(p0);
+    return () => el.removeEventListener("st-autopick", on);
+  }, [an, auto]);
   const wide = useMedia("(min-width: 900px)");
   const rows = wide ? 6 : 3;
 
@@ -977,11 +1000,21 @@ export default function StationPage() {
       : setContactOpen(true);
   // 掲示板の貼り紙（今の形はコルクの板、?an=3 はお店側の景色の中の掲示板。cls だけ替える）。
   // inSheet: 窓の中の貼り紙は、窓を開いた時の履歴の1段を置き換えて移る。景色の中の貼り紙は普通に移る（戻るで駅に戻れるように）
+  // 景色の中の貼り紙は、言葉の切れ目でだけ折る（Safari でも効くよう、折ってよい所に <wbr> を入れ、ほかは word-break: keep-all で折らない）
+  const ph = (text: string, inSheet: boolean) =>
+    inSheet || !LAYER.paperBreaks[text]
+      ? text
+      : LAYER.paperBreaks[text].split("|").map((w, i) => (
+          <Fragment key={i}>
+            {i > 0 && <wbr />}
+            {w}
+          </Fragment>
+        ));
   const papersOf = (cls: string, inSheet: boolean) => (
     <>
         <li>
           <Link className={cls} replace={layered && inSheet} to="/news/2026-09-11-play-count">
-            {UI.bulletinNotice}
+            {ph(UI.bulletinNotice, inSheet)}
           </Link>
         </li>
         <li>
@@ -996,7 +1029,18 @@ export default function StationPage() {
         </li>
         <li>
           <button type="button" className={`${cls} is-long`} onClick={openAbout}>
-            <CopyText c={DISCLAIMER_LONG.title} />
+            {inSheet ? (
+              <CopyText c={DISCLAIMER_LONG.title} />
+            ) : (
+              <span>
+                {DISCLAIMER_LONG.title.kari && (
+                  <span className="st-kari" aria-hidden="true">
+                    {UI.kariMark}
+                  </span>
+                )}
+                {ph(DISCLAIMER_LONG.title.text, false)}
+              </span>
+            )}
           </button>
         </li>
         <li>
@@ -1006,7 +1050,7 @@ export default function StationPage() {
         </li>
         <li>
           <Link className={cls} replace={layered && inSheet} to="/privacy">
-            {UI.bulletinPrivacy}
+            {ph(UI.bulletinPrivacy, inSheet)}
           </Link>
         </li>
         <li>
@@ -1016,7 +1060,7 @@ export default function StationPage() {
         </li>
         <li>
           <div className={`${cls} is-blank`} aria-label={`${UI.bulletinHave}（${UI.bulletinHaveSoon}）`}>
-            <span>{UI.bulletinHave}</span>
+            <span>{ph(UI.bulletinHave, inSheet)}</span>
             <span className="st-paper-soon">{UI.bulletinHaveSoon}</span>
           </div>
         </li>
@@ -1057,7 +1101,9 @@ export default function StationPage() {
             className={`st-hero is-front${layered ? " is-layered" : ""}${an === 3 ? ` is-boards${nige.map((n) => ` is-nige${n}`).join("")}` : ""}`}
             data-3d="hero-front"
             data-layout={layered ? "four" : undefined}
+            ref={frontHeroRef}
             data-boards={an === 3 ? tonari : undefined}
+            data-auto={an === 3 && auto ? "1" : undefined}
             data-fc-new={(layered ? lit4("fc") : fcArrived) ? "true" : "false"}
             data-youtube-new={(layered ? lit4("youtube") : ytArrived) ? "true" : "false"}
             data-media-new={layered ? (lit4("media") ? "true" : "false") : undefined}
@@ -1212,10 +1258,8 @@ export default function StationPage() {
                     {newsAria && <span className="st-visually-hidden">{newsAria}</span>}
                   </h2>
                   <ul className="ly-bpapers">{papersOf("ly-bpaper", false)}</ul>
-                  {/* 非公式の断りと、絵文字の出どころ（今の形の掲示板と同じ扱い） */}
-                  <p className="ly-bfoot">
-                    <span>{UI.unofficial}</span> <IconCredit label="Icons" material />
-                  </p>
+                  {/* 非公式の断り。アイコンの権利表示は「機械で集めた情報について」の窓の終わりに置く */}
+                  <p className="ly-bfoot">{UI.unofficial}</p>
                 </section>
               ))}
             <ul className="st-plates is-shops" aria-label={UI.shopsTitle}>
@@ -1358,6 +1402,12 @@ export default function StationPage() {
                 <CopyText c={p} />
               </p>
             ))}
+            {/* ?an=3: お店側の景色の掲示板に載せきれないアイコンの権利表示は、この窓の終わりに置く（今の形は掲示板の下） */}
+            {an === 3 && (
+              <p className="st-credit is-about">
+                <IconCredit label="Icons" material />
+              </p>
+            )}
           </div>
         </Sheet>
       )}
