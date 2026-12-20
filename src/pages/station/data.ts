@@ -185,7 +185,7 @@ async function fetchFc(): Promise<FcItem[]> {
 }
 
 /** 動画は新しい順に、直近の300本まで（だいたい2か月分） */
-const VIDEO_LIMIT = 300;
+export const VIDEO_LIMIT = 300;
 
 async function fetchVideos(): Promise<VideoItem[]> {
   const { data, error } = await getSupabase()

@@ -2,7 +2,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import { useDialog } from "../crossword/components/useDialog";
-import { useBackClose } from "@/hooks/useBackClose";
 import { cleanFcTitle } from "@/lib/icsCore";
 import { Rabbit } from "./art";
 import { DISCLAIMER_SHORT, FC_KIND, UI, type Copy, type GuideLine } from "./copy";
@@ -47,7 +46,7 @@ export function fmtPublished(t: number): string {
 }
 
 // ─── 発車案内の1行 ───────────────────────────────
-function FcRowBody({ item, now, isNew }: { item: FcItem; now: number; isNew: boolean }) {
+function FcRowBody({ item, now, isNew, kariMark = true }: { item: FcItem; now: number; isNew: boolean; kariMark?: boolean }) {
   const kind = Object.prototype.hasOwnProperty.call(FC_KIND, item.kind) ? FC_KIND[item.kind] : undefined;
   const soon = item.deadlineAt - now < 86400000 * 2;
   return (
@@ -57,7 +56,7 @@ function FcRowBody({ item, now, isNew }: { item: FcItem; now: number; isNew: boo
         <span className="st-kind">{kind?.label ?? item.kind}</span>
         {isNew && <span className="st-new">{UI.newMark}</span>}
       </span>
-      {kind && <CopyText c={kind.hint} className="st-row-hint" />}
+      {kind && <CopyText c={kariMark ? kind.hint : { ...kind.hint, kari: false }} className="st-row-hint" />}
       <span className="st-row-title">{cleanFcTitle(item.title)}</span>
     </>
   );
@@ -364,6 +363,33 @@ export function RabbitLane({
 }
 
 // ─── 窓（下から出る） ───────────────────────────────
+const goBack = () => window.history.back();
+/** 試作（?an=1・2）で、窓から窓へ移る時に立てる印。次に開く窓は、今の窓の履歴の1段をそのまま引き継ぐ（積み直さない） */
+export const overlayHandoff = { pending: false };
+/** 窓を戻るボタンでも閉じられるようにする（@/hooks/useBackClose と同じ働き）。
+ *  layered の時だけ: 開発中の二重の呼び出しで履歴を2段積まない・窓から窓へ移る時は履歴の1段を引き継ぐ */
+export function useStationBackClose(onClose: () => void, layered: boolean): () => void {
+  const cb = useRef(onClose);
+  cb.current = onClose;
+  const entered = useRef(false);
+  useEffect(() => {
+    if (!layered) window.history.pushState({ overlay: true }, "");
+    else if (!entered.current) {
+      entered.current = true;
+      const adopt = overlayHandoff.pending && window.history.state?.overlay === true;
+      overlayHandoff.pending = false;
+      if (!adopt) window.history.pushState({ overlay: true }, "");
+    }
+    const onPop = () => cb.current();
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+    // 開いた時に1回だけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return goBack;
+}
+
+const SHEET_LEAVE_MS = 200;
 export function Sheet({
   title,
   onClose,
@@ -371,6 +397,8 @@ export function Sheet({
   labelId,
   closerRef,
   className,
+  layered = false,
+  headExtra,
 }: {
   title: ReactNode;
   onClose: () => void;
@@ -379,8 +407,22 @@ export function Sheet({
   closerRef?: { current: (() => void) | null };
   /** 試作（?an=1・2）の重ねる一覧は、電車を切り替えても高さが変わらないよう、高さを決めて開く */
   className?: string;
+  /** 試作（?an=1・2）の窓: 閉じる時も0.2秒で下がる（動きを減らす設定では即座）・見出しを下へ払うと閉じる・窓から窓へ移る時は履歴を引き継ぐ */
+  layered?: boolean;
+  /** 見出しの横（閉じるの左）に置く物 */
+  headExtra?: ReactNode;
 }) {
-  const close = useBackClose(onClose);
+  const [leaving, setLeaving] = useState(false);
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onPopClose = () => {
+    if (!layered || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return onClose();
+    setLeaving(true);
+    leaveTimer.current = setTimeout(onClose, SHEET_LEAVE_MS);
+  };
+  useEffect(() => () => {
+    if (leaveTimer.current) clearTimeout(leaveTimer.current);
+  }, []);
+  const close = useStationBackClose(onPopClose, layered);
   useEffect(() => {
     if (!closerRef) return;
     closerRef.current = close;
@@ -396,13 +438,43 @@ export function Sheet({
       document.body.style.overflow = prev;
     };
   }, []);
+  // 見出しを下へ払うと閉じる（片手で閉じやすいように。試作の窓だけ）
+  const drag = useRef<{ y: number; id: number; dy: number; moving: boolean } | null>(null);
+  const onHeadDown = (e: React.PointerEvent) => {
+    if (!layered || e.button !== 0) return;
+    drag.current = { y: e.clientY, id: e.pointerId, dy: 0, moving: false };
+  };
+  const onHeadMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    d.dy = Math.max(0, e.clientY - d.y);
+    if (!d.moving && d.dy > 8) {
+      d.moving = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    if (d.moving && ref.current) {
+      ref.current.style.transition = "none";
+      ref.current.style.transform = `translateY(${d.dy}px)`;
+    }
+  };
+  const onHeadUp = (e: React.PointerEvent) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || d.id !== e.pointerId || !d.moving) return;
+    const el = ref.current;
+    if (el) el.style.transition = "";
+    if (d.dy > 72) close();
+    else if (el) el.style.transform = "";
+  };
   return (
-    <div className={`st-sheet-back station-art${className ? ` ${className}-back` : ""}`} onClick={close} data-noswipe>
-      <div className={`st-sheet${className ? ` ${className}` : ""}`} role="dialog" aria-modal="true" aria-labelledby={labelId} ref={ref} onClick={(e) => e.stopPropagation()}>
-        <div className="st-sheet-head">
+    <div className={`st-sheet-back station-art${className ? ` ${className}-back` : ""}${leaving ? " is-leaving" : ""}`} onClick={close} data-noswipe>
+      <div className={`st-sheet${className ? ` ${className}` : ""}${leaving ? " is-leaving" : ""}`} role="dialog" aria-modal="true" aria-labelledby={labelId} ref={ref} onClick={(e) => e.stopPropagation()}>
+        <div className="st-sheet-head" onPointerDown={onHeadDown} onPointerMove={onHeadMove} onPointerUp={onHeadUp} onPointerCancel={onHeadUp}>
+          {layered && <span className="ly-grab" aria-hidden="true" />}
           <h2 id={labelId} className="st-sheet-title">
             {title}
           </h2>
+          {headExtra}
           <button type="button" className="st-sheet-close" onClick={close}>
             {UI.sheetClose}
           </button>
@@ -438,22 +510,22 @@ function useGrowingCount(total: number): number {
   return Math.min(n, total);
 }
 
-export function FullList({ line, fc, videos, now, newSince }: { line: LineKey; fc: FcItem[]; videos: VideoItem[]; now: number; newSince: number }) {
+export function FullList({ line, fc, videos, now, newSince, kariFirstOnly }: { line: LineKey; fc: FcItem[]; videos: VideoItem[]; now: number; newSince: number; /** 試作: 種類の説明の仮の札は1行目にだけ付ける */ kariFirstOnly?: boolean }) {
   const count = useGrowingCount(line === "fc" ? fc.length : videos.length);
   return (
     <>
       <ul className="st-full">
         {line === "fc"
-          ? fc.slice(0, count).map((it) => (
+          ? fc.slice(0, count).map((it, i) => (
               <li key={it.id}>
                 {it.url ? (
                   <a className="st-full-row" href={it.url} target="_blank" rel="noopener noreferrer">
-                    <FcRowBody item={it} now={now} isNew={it.enteredAt > newSince} />
+                    <FcRowBody item={it} now={now} isNew={it.enteredAt > newSince} kariMark={!kariFirstOnly || i === 0} />
                     <span className="st-full-go">{UI.sheetOfficial}</span>
                   </a>
                 ) : (
                   <div className="st-full-row is-nolink">
-                    <FcRowBody item={it} now={now} isNew={it.enteredAt > newSince} />
+                    <FcRowBody item={it} now={now} isNew={it.enteredAt > newSince} kariMark={!kariFirstOnly || i === 0} />
                   </div>
                 )}
               </li>

@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type RefObject } from "react";
 import "./hero.css";
-import { avoidPlateOverlaps, spreadTrainPlates, bubbleBox, plateBand, frontFracsFor, frontView, type FrontFracs } from "../plateLayout";
+import { avoidPlateOverlaps, spreadTrainPlates, bubbleBox, plateBand, frontFracsFor, frontView, hangBottom, HANG_CLEAR, type FrontFracs } from "../plateLayout";
 
 /* 立体が使えない時の、開いた画面いっぱいの平面の絵（前側: 改札を通った先の上の階から、手すり越しに下のホームを見下ろす）。
    立体の舞台と同じ寸法・同じカメラ（高さ・見下ろす角度・画角）で、平面の図形を透視図に描く。
@@ -63,6 +63,34 @@ function useFrontFracs(ref: RefObject<SVGSVGElement | null>, size: { w: number; 
   return f;
 }
 
+/** 試作 ?an=2 の吊った発車案内の下の端（親の左上からの px）を見張る。吊っていなければ NaN */
+function useHangBottom(ref: RefObject<SVGSVGElement | null>, size: { w: number; h: number }, on: boolean) {
+  const [b, setB] = useState(NaN);
+  useLayoutEffect(() => {
+    const parent = ref.current?.parentElement;
+    if (!parent || !on) return;
+    const read = () => {
+      const v = Math.round(hangBottom(parent));
+      setB((o) => (o === v || (Number.isNaN(o) && Number.isNaN(v)) ? o : v));
+    };
+    read();
+    const ro = new ResizeObserver(read);
+    const hang = parent.querySelector(".ly-hang");
+    if (hang) ro.observe(hang);
+    const mo = new MutationObserver(() => {
+      const h = parent.querySelector(".ly-hang");
+      if (h) ro.observe(h);
+      read();
+    });
+    mo.observe(parent, { childList: true });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [ref, size, on]);
+  return b;
+}
+
 /** 絵の横幅（高さ 800 に対して）。極端に細い・広い画面は切り取りに任せる */
 export const heroVbWidth = (w: number, h: number) => Math.round(HERO_VB_H * clamp(w / h, 0.42, 2.4));
 
@@ -79,6 +107,7 @@ export function useHeroAnchors(ref: RefObject<SVGSVGElement | null>, size: { w: 
       const ox = (size.w - vbW * scale) / 2;
       const oy = (size.h - HERO_VB_H * scale) / 2;
       // 先に幅を全部読んでから書く。札は画面の端から12px離す（立体の舞台と同じ決まり）
+      const four = parent.dataset.layout === "four";
       const all: { el: HTMLElement; key: string; x: number; y: number; w: number; h: number; vis: boolean }[] = [];
       for (const el of parent.querySelectorAll<HTMLElement>("[data-3d-anchor]")) {
         const key = el.getAttribute("data-3d-anchor") ?? "";
@@ -90,10 +119,11 @@ export function useHeroAnchors(ref: RefObject<SVGSVGElement | null>, size: { w: 
         const half = pw / 2;
         const edge = 12;
         const cx = half * 2 + edge * 2 >= size.w ? size.w / 2 : Math.min(Math.max(x, half + edge), size.w - half - edge);
-        all.push({ el, key, x: Math.round(cx), y: Math.round(y), w: pw, h: el.offsetHeight, vis: x >= 0 && x <= size.w && y >= 0 && y <= size.h });
+        // 電車4本の形の行き先表示は、点が横に画面の外でも端へ寄せて残す（立体の舞台と同じ決まり）
+        const inX = (x >= 0 && x <= size.w) || (four && key.startsWith("train-"));
+        all.push({ el, key, x: Math.round(cx), y: Math.round(y), w: pw, h: el.offsetHeight, vis: inX && y >= 0 && y <= size.h });
       }
       // 低い画面で札どうしが重なる時・札が吹き出しにかかる時は、少しずらして避ける（立体の舞台と同じ決まり）
-      const four = parent.dataset.layout === "four";
       const moved = avoidPlateOverlaps(all, plateBand(parent), four);
       const spread = four ? spreadTrainPlates(all, moved, size.w) : new Map<string, number>();
       for (const e of all) {
@@ -375,7 +405,7 @@ function buildTrain(c: Cam, key: string, tx: number, paint: string, lit: boolean
 
 /* ─── 前側の組み立て ─── */
 /** 電車4本の形（試作 ?an=1・2）の外側の2本。無い時は今の形（中央の2本と工事中の柵4つ） */
-export type HeroOuter = { mediaNew: boolean; snsNew: boolean; mediaColor: string; snsColor: string };
+export type HeroOuter = { mediaNew: boolean; snsNew: boolean; mediaColor: string; snsColor: string; hangY?: number };
 
 function buildFront(c: Cam, fcNew: boolean, ytNew: boolean, fcColor: string, ytColor: string, id: Ids, pxPerVb: number, outer?: HeroOuter) {
   const W = c.W;
@@ -514,13 +544,25 @@ function buildFront(c: Cam, fcNew: boolean, ytNew: boolean, fcColor: string, ytC
       ["train-media", TRACK_X[1], outer.mediaColor, outer.mediaNew],
       ["train-sns", TRACK_X[4], outer.snsColor, outer.snsNew],
     ] as [string, number, string, boolean][]) {
+      // ?an=2 は、吊った発車案内の陰に隠れる深さまでは奥へ行かない。初めから隠れる時は手前へ寄せる（立体の舞台と同じ決まり）
+      const anchorAt = (z: number) => prj(c, [tx, RAIL_TOP + 3.55 * TS, TRAIN_Z0_BASE + z + 2.1 * TS]);
+      const below = (z: number) => outer.hangY === undefined || anchorAt(z)[1] >= outer.hangY;
       let dz = -lerp(12, 3, c.k);
-      for (let i = 0; i < 80; i++) {
-        const nose = TRAIN_Z0_BASE + dz;
-        const ex = prj(c, [tx + Math.sign(tx) * 1.6, 1, nose + 2.1 * TS])[0];
-        const anchor = prj(c, [tx, RAIL_TOP + 3.55 * TS, nose + 2.1 * TS]);
-        if (Math.abs(ex - W / 2) <= 0.47 * W && !center.some((b) => hit4(box4(anchor), b))) break;
-        dz -= 0.5;
+      if (!below(dz)) {
+        while (dz < 0 && !below(dz)) dz = Math.min(0, dz + 0.5);
+      } else {
+        let last = dz;
+        for (let i = 0; i < 80; i++) {
+          if (!below(dz)) {
+            dz = last;
+            break;
+          }
+          last = dz;
+          const nose = TRAIN_Z0_BASE + dz;
+          const ex = prj(c, [tx + Math.sign(tx) * 1.6, 1, nose + 2.1 * TS])[0];
+          if (Math.abs(ex - W / 2) <= 0.47 * W && !center.some((b) => hit4(box4(anchorAt(dz)), b))) break;
+          dz -= 0.5;
+        }
       }
       const t = buildTrain(c, key, tx, paint, lit, id, dz);
       objects.push({ key, d: t.d, el: t.el });
@@ -636,9 +678,12 @@ export function HeroFrontArt({ fcNew, ytNew, fcColor, ytColor, outer }: { fcNew:
   // 絵の 1 単位が画面の何 px か（札の大きさの見込みに使う）
   const pxPerVb = Math.round(Math.max(size.w / vbW, size.h / HERO_VB_H) * 100) / 100;
   const oM = outer?.mediaNew, oS = outer?.snsNew, oMc = outer?.mediaColor, oSc = outer?.snsColor;
+  // ?an=2: 外側の2本の札の点を置いてよい一番上（吊った発車案内の下の端＋札1枚。絵の単位）
+  const hangPx = useHangBottom(ref, size, oMc !== undefined);
+  const hangY = Number.isFinite(hangPx) ? Math.round(((hangPx + HANG_CLEAR - (size.h - HERO_VB_H * Math.max(size.w / vbW, size.h / HERO_VB_H)) / 2) / Math.max(size.w / vbW, size.h / HERO_VB_H)) * 10) / 10 : undefined;
   const g = useMemo(
-    () => (size.ok ? buildFront(cam, fcNew, ytNew, fcColor, ytColor, id, pxPerVb, oMc === undefined ? undefined : { mediaNew: !!oM, snsNew: !!oS, mediaColor: oMc, snsColor: oSc ?? "" }) : null),
-    [size.ok, cam, fcNew, ytNew, fcColor, ytColor, id, pxPerVb, oM, oS, oMc, oSc],
+    () => (size.ok ? buildFront(cam, fcNew, ytNew, fcColor, ytColor, id, pxPerVb, oMc === undefined ? undefined : { mediaNew: !!oM, snsNew: !!oS, mediaColor: oMc, snsColor: oSc ?? "", hangY }) : null),
+    [size.ok, cam, fcNew, ytNew, fcColor, ytColor, id, pxPerVb, oM, oS, oMc, oSc, hangY],
   );
   useHeroAnchors(ref, size, vbW, g?.anchors ?? NO_ANCHORS);
   // 測る前（最初の描画）は空の絵だけ置く。測った直後の描き直しで組み立てる（画面に出る前に済む）

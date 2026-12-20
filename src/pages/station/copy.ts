@@ -133,8 +133,23 @@ export const LAYER = {
   onSale: "発売",
   bulletinOpen: "お知らせ・規約",
   backTabsLabel: "店と掲示板",
+  /** 後ろ側の壁際の板の名前（中身に合わせた仮の名前） */
+  backBoard: kari("店と掲示板"),
+  backBoardState: (shops: number, papers: number) => `店${shops}・掲示板${papers}`,
+  backBoardAria: (shops: number, papers: number) => `店と掲示板を開く（店${shops}軒・掲示板${papers}件）`,
+  /** 前側の案内端末の横の、振り向いた先を知らせる札 */
+  turnChip: kari("後ろ"),
+  turnChipAria: (shops: number, papers: number) => `後ろを向く（店${shops}軒・掲示板${papers}件）`,
+  turnFront: "改札の方を向く（電車）",
+  boardError: "情報を読み込めませんでした。時間をおいて開き直してください。",
+  openListOf: (name: string) => `${name}の一覧を開く`,
+  /** 推しで絞っている時の、札の読み上げに足す言葉 */
+  filterOf: (label: string) => `${label}の分`,
+  allMark: "全体",
+  allMarkLong: "グループ全体にも新着や締切間近あり",
+  groupAllOf: (group: string) => `${group} グループ全体`,
   hints: {
-    fc: kari("FCの申込・入金、グッズ、配信まで"),
+    fc: kari("FCの申し込み・入金、グッズまで"),
     media: null,
     youtube: null,
     sns: kari("アメブロと研修生の日記の新着"),
@@ -146,4 +161,5 @@ export const GUIDE_LAYER: Record<string, GuideLine> = {
   kiosk: { ...kari("左下の案内端末で推しメンを選ぶと、電車の一覧がその子の情報に絞れるよ"), to: "kiosk" },
   fc: { ...kari("チケットの電車を押すと、もうすぐ来る締切が見られるよ"), to: "board-fc" },
   youtube: { ...kari("YouTube の電車に、新しい動画が来てるよ"), to: "board-youtube" },
+  groupTab: { ...kari("グループ全体の締切や動画は、電車の一覧の「グループ全体」で見られるよ"), to: "tab-group" },
 };

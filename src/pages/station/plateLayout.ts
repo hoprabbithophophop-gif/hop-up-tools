@@ -101,6 +101,16 @@ export function plateBand(root: HTMLElement): { top: number; bottom: number } {
   return { top: tt === null || !t ? -Infinity : tt + t.offsetHeight, bottom: bubbleCeil(root) };
 }
 
+/** 試作 ?an=2 の吊った発車案内の下の端（札を載せる面の左上からの px）。吊っていなければ NaN */
+export function hangBottom(root: HTMLElement): number {
+  const hang = root.querySelector<HTMLElement>(".ly-hang");
+  if (!hang || hang.offsetHeight < 1) return NaN;
+  const ht = topIn(root, hang);
+  return ht === null ? NaN : ht + hang.offsetHeight;
+}
+/** 外側の2本の電車の屋根（札の点）を、吊った発車案内の下の端からこれだけ下に置く（電車が案内の陰に隠れないように） */
+export const HANG_CLEAR = 8;
+
 /** 組んだ位置（offsetTop）で、子の上の端を root の左上からの px で測る。振り向きの途中でも変形に左右されない。見つからなければ null */
 function topIn(root: HTMLElement, el: HTMLElement): number | null {
   let top = 0;

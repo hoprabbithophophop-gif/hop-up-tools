@@ -6,15 +6,15 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, Fra
 import { Link, useLocation } from "react-router-dom";
 import ContactModal from "@/components/ContactModal";
 import IconCredit from "@/components/IconCredit";
-import { useBackClose } from "@/hooks/useBackClose";
 import { SHOP_SHOTS } from "./shopShots";
 import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
 import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_FRONT, GUIDE_LAYER, LAYER, SHOPS, SITE, UI, type GuideLine } from "./copy";
 import { anMode, mihonMedia, mihonSns, type MiniItem } from "./anPrototype";
-import { HangBoard, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainPlate4, lineStates, type Line4 } from "./layers";
+import { HangBoard, KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainPlate4, freshOf, lineStates, nearOf, type FilterMark, type Line4, type LineState } from "./layers";
 import "./layers.css";
 import {
   GROUP_ORDER,
+  VIDEO_LIMIT,
   activeMembersOf,
   fcHasName,
   fcInGroup,
@@ -28,7 +28,7 @@ import {
   type StationData,
   type VideoItem,
 } from "./data";
-import { Board, CopyText, FullList, KioskPicker, No3dContext, RabbitLane, Sheet, type LineKey } from "./parts";
+import { Board, CopyText, FullList, KioskPicker, No3dContext, RabbitLane, Sheet, overlayHandoff, useStationBackClose, type LineKey } from "./parts";
 import Stage3D from "./three/Stage3D";
 import {
   FIRST_LOOKBACK_MS,
@@ -45,6 +45,8 @@ import "./station.css";
 import "./three-slots.css";
 
 const CONTACT_HASH = "#contact";
+// 掲示板の貼り紙の数（押せない「準備中」は数えない）
+const PAPERS = 6;
 const TURN_MS = 640;
 
 function easeInOutCubic(x: number): number {
@@ -62,9 +64,9 @@ interface Tab {
 
 type SheetState = { type: "list"; line: Line4 } | { type: "back"; tab: "shops" | "bulletin" } | { type: "kiosk" } | { type: "about-data" } | null;
 
-/** お問い合わせの小窓も、戻るボタンで閉じられるようにする（ほかの窓と同じ） */
-function ContactWithBack({ onClose }: { onClose: () => void }) {
-  const close = useBackClose(onClose);
+/** お問い合わせの小窓も、戻るボタンで閉じられるようにする（ほかの窓と同じ。試作では窓から移る時に履歴の1段を引き継ぐ） */
+function ContactWithBack({ onClose, layered }: { onClose: () => void; layered: boolean }) {
+  const close = useStationBackClose(onClose, layered);
   return <ContactModal onClose={close} />;
 }
 
@@ -128,9 +130,10 @@ export default function StationPage() {
   const [an] = useState(anMode);
   const layered = an !== 0;
   const hangTall = useMedia("(min-height: 700px)");
-  const hangMid = useMedia("(min-height: 600px)");
-  // 吊った発車案内の行の数は、画面の高さで決める（低い画面で電車の札を押しつぶさないように）
-  const hangRows = hangTall ? 3 : hangMid ? 2 : 1;
+  // 吊った発車案内の行の数は、画面の高さで決める（高さ700px以上は3行、それより低い画面は2行）
+  const hangRows = hangTall ? 3 : 2;
+  // 広い画面の吊った発車案内は、4本を横に並べて全部出す
+  const hangWide = useMedia("(min-width: 900px)");
   const wide = useMedia("(min-width: 900px)");
   const rows = wide ? 6 : 3;
 
@@ -165,8 +168,7 @@ export default function StationPage() {
   const fcAll = useMemo(() => (data?.fc.ok ? data.fc.value : []).filter((f) => f.deadlineAt > now), [data, now]);
   const videosAll = useMemo(() => (data?.videos.ok ? data.videos.value : []), [data]);
   // メディアと SNS の電車は、試作の間は見本の文だけ（倉庫には読みに行かない）
-  const openedAt = useRef(Date.now());
-  const mediaAll = useMemo<MiniItem[]>(() => (layered ? mihonMedia(openedAt.current) : []), [layered]);
+  const mediaAll = useMemo<MiniItem[]>(() => (layered ? mihonMedia() : []), [layered]);
 
   // ─── 推しメン（端末の中だけに覚える） ───
   const [oshiRaw, setOshiRaw] = useState<Oshi | null>(() => readOshi());
@@ -202,7 +204,7 @@ export default function StationPage() {
   // グループ全体に倒すと、開いていないのにグループ全体の「見た時刻」が書き換わり、バッジが付かなくなる
   const tab = tabs.find((t) => t.key === tabKey) ?? tabs.find((t) => t.key === defaultTab) ?? tabs[0];
 
-  const snsAll = useMemo<MiniItem[]>(() => (layered && data ? mihonSns(openedAt.current, members) : []), [layered, data, members]);
+  const snsAll = useMemo<MiniItem[]>(() => (layered ? mihonSns() : []), [layered]);
   const groupAllMembers = useCallback((g: string) => members.filter((m) => m.group === g), [members]);
   const itemsFor = useCallback(
     (t: Tab): { fc: FcItem[]; videos: VideoItem[]; media: MiniItem[]; sns: MiniItem[] } => {
@@ -254,43 +256,76 @@ export default function StationPage() {
   const [seen, setSeen] = useState<Record<string, number>>(() => readSeen());
   // この画面を開いている間の「前に見た時刻」。開いたタブのバッジは消えるが、電車と新着の印はこの時刻で決める
   const prevSeen = useRef<Record<string, number>>({});
-  const lastTab = useRef<string | null>(null);
+  const lastView = useRef<string | null>(null);
   const [, force] = useState(0);
+  // ?an=2 の吊った発車案内で選んでいる電車。初めはチケット（decisions.md 12-20）
+  const [hangLine, setHangLine] = useState<Line4>("fc");
+  // 試作（電車4本）は、見た記録を「タブ＋電車」の鍵で覚える。書くのは、一覧で開いている電車と、?an=2 の吊った案内で選んでいる電車だけ
+  const lineKey = (t: string, l: Line4) => `${t}~${l}`;
   // 見た時刻を書くのは、前側が見えていて振り向きの途中でない時だけ（見えていない発車案内を「見た」にしない）
-  // 試作 ?an=1 は、電車の一覧を重ねて開いている間だけ「見た」にする（閉じている間は印と件数しか見えていない）
-  const frontVisible = an === 1 ? side === "front" && !turning && sheet?.type === "list" : side === "front" && !turning;
+  const frontOpen = side === "front" && !turning;
+  const viewKey: string | null = !layered
+    ? frontOpen
+      ? tab.key
+      : null
+    : !frontOpen
+      ? null
+      : sheet?.type === "list"
+        ? lineKey(tab.key, sheet.line)
+        : an === 2 && !sheet
+          ? lineKey(tab.key, hangLine)
+          : null;
   useEffect(() => {
-    if (status !== "ok" || !frontVisible) return;
-    const k = tab.key;
-    const left = lastTab.current;
-    // 離れたタブは「前に見た時刻」を今にそろえる。戻った時に、もう見た新着で電車がまた入らないように（バッジと同じ見え方）
-    if (left && left !== k) prevSeen.current[left] = Date.now();
-    lastTab.current = k;
-    if (prevSeen.current[k] === undefined) {
-      prevSeen.current[k] = seen[k] ?? Date.now() - FIRST_LOOKBACK_MS;
+    if (status !== "ok" || !viewKey) return;
+    const left = lastView.current;
+    // 離れた所は「前に見た時刻」を今にそろえる。戻った時に、もう見た新着で電車がまた入らないように（バッジと同じ見え方）
+    if (left && left !== viewKey) prevSeen.current[left] = Date.now();
+    lastView.current = viewKey;
+    if (prevSeen.current[viewKey] === undefined) {
+      prevSeen.current[viewKey] = seen[viewKey] ?? (layered ? seen[tab.key] : undefined) ?? Date.now() - FIRST_LOOKBACK_MS;
       force((n) => n + 1);
     }
-    setSeen(markSeen(seen, k, Date.now()));
-    // seen は書き込むたびに変わるので、タブと見え方が変わった時だけ動かす
+    setSeen(markSeen(seen, viewKey, Date.now()));
+    // seen は書き込むたびに変わるので、見ている所が変わった時だけ動かす
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab.key, status, frontVisible]);
-  // 試作 ?an=1 は一覧を開くまで「前に見た時刻」を写さないので、その間は端末に覚えた時刻で決める（24時間前に倒さない）
-  const newSince = prevSeen.current[tab.key] ?? seen[tab.key] ?? Date.now() - FIRST_LOOKBACK_MS;
+  }, [viewKey, status]);
+  const newSince = prevSeen.current[tab.key] ?? Date.now() - FIRST_LOOKBACK_MS;
+  // 試作: タブ＋電車ごとの「前に見た時刻」。開くまでは端末に覚えた時刻（無ければ今の形で覚えたタブの時刻、それも無ければ24時間前）
+  const sinceFor = (t: string, l: Line4) => prevSeen.current[lineKey(t, l)] ?? seen[lineKey(t, l)] ?? seen[t] ?? Date.now() - FIRST_LOOKBACK_MS;
+  const newSinceOf = (l: Line4) => (layered ? sinceFor(tab.key, l) : newSince);
 
   const badgeOf = (t: Tab): boolean => {
     if (t.key === tab.key) return false;
-    const since = seen[t.key] ?? now - FIRST_LOOKBACK_MS;
     const it = perTab.get(t.key);
-    return !!it && (it.fc.some((f) => f.enteredAt > since) || it.videos.some((v) => v.enteredAt > since) || it.media.some((v) => v.enteredAt > since) || it.sns.some((v) => v.enteredAt > since));
+    if (!it) return false;
+    if (layered) return LINES4.some((l) => freshOf(it, l, seen[lineKey(t.key, l)] ?? seen[t.key] ?? now - FIRST_LOOKBACK_MS) > 0);
+    const since = seen[t.key] ?? now - FIRST_LOOKBACK_MS;
+    return it.fc.some((f) => f.enteredAt > since) || it.videos.some((v) => v.enteredAt > since);
   };
-  const fcArrived = fcStatus === "ok" && cur.fc.some((f) => f.enteredAt > newSince);
-  const ytArrived = ytStatus === "ok" && cur.videos.some((v) => v.enteredAt > newSince);
-  // 試作（電車4本）の、電車ごとの件数と印
-  const states4 = lineStates(cur, newSince, now, { fc: fcStatus, youtube: ytStatus });
+  const fcArrived = fcStatus === "ok" && cur.fc.some((f) => f.enteredAt > newSinceOf("fc"));
+  const ytArrived = ytStatus === "ok" && cur.videos.some((v) => v.enteredAt > newSinceOf("youtube"));
+  // 試作（電車4本）の、電車ごとの件数と印。メディアと SNS は見本だが、名簿と一緒に読み込みが済むまでは読み込み中にする
+  const miniStatus: LineState["status"] = data ? "ok" : "loading";
+  const groupTab = tabs.find((t) => t.kind === "group");
+  const groupItems = groupTab ? perTab.get(groupTab.key) : undefined;
+  const states4 = lineStates(
+    cur,
+    newSinceOf,
+    now,
+    { fc: fcStatus, youtube: ytStatus, media: miniStatus, sns: miniStatus },
+    // YouTube は読む上限に当たった時だけ「300+」
+    (l, count) => l === "youtube" && videosAll.length >= VIDEO_LIMIT && count >= VIDEO_LIMIT,
+    // メンバーのタブを見ている時、グループ全体に推しの分より多い新着か間近があれば「全体」の印
+    (l, fresh, near) => tab.kind === "member" && !!groupTab && !!groupItems && (freshOf(groupItems, l, sinceFor(groupTab.key, l)) > fresh || nearOf(groupItems, l, now) > near),
+  );
   const lit4 = (l: Line4) => states4[l].status === "ok" && (states4[l].fresh > 0 || states4[l].near > 0);
-  // ?an=2 の吊った発車案内で選んでいる電車。選ぶまでは、印のある最初の電車
-  const [hangPicked, setHangPicked] = useState<Line4 | null>(null);
-  const hangLine: Line4 = hangPicked ?? LINES4.find((l) => lit4(l)) ?? "fc";
+  // 推しで絞っている時の印: 今見ているタブの色の丸（メンバーの色か、グループの色）
+  const filter: FilterMark | null =
+    layered && oshi
+      ? tab.kind === "member"
+        ? { color: tab.color ?? "var(--st-lav)", label: tab.label }
+        : { color: GROUP_COLOR[oshi.group] ?? "var(--st-lav-d)", label: LAYER.groupAllOf(oshi.group) }
+      : null;
 
   // ─── 前と後ろ ───
   const frontRabbit = useRef<HTMLButtonElement>(null);
@@ -509,7 +544,7 @@ export default function StationPage() {
     const box = el.getBoundingClientRect();
     if (r.left < box.left + 8) el.scrollBy({ left: r.left - box.left - 32, behavior: reduced ? "auto" : "smooth" });
     else if (r.right > box.right - 8) el.scrollBy({ left: r.right - box.right + 32, behavior: reduced ? "auto" : "smooth" });
-  }, [tab.key, reduced, oshi, sheet?.type]);
+  }, [tab.key, reduced, oshi, layered ? sheet?.type : null]);
   // パソコンのマウスの縦のホイールで、名前タブの列を横に送る。端まで来たら画面の縦の動きに戻す
   useEffect(() => {
     const el = tabsRef.current;
@@ -530,7 +565,7 @@ export default function StationPage() {
       ro.disconnect();
       el.removeEventListener("wheel", onWheel);
     };
-  }, [oshi, measureTabs, sheet?.type]);
+  }, [oshi, measureTabs, layered ? sheet?.type : null]);
   // 矢印キーで名前タブを移る（タブの列は Tab キーで1回だけ止まる）
   const onTabsKey = (e: React.KeyboardEvent) => {
     const i = tabs.findIndex((t) => t.key === tab.key);
@@ -561,9 +596,15 @@ export default function StationPage() {
   // 窓は戻るボタンでも閉じられるよう、閉じる時は履歴を1つ戻す（窓の中の選ぶ操作で閉じる時も同じ道を通る）
   const sheetCloser = useRef<(() => void) | null>(null);
   const closeSheet = () => (sheetCloser.current ? sheetCloser.current() : setSheet(null));
-  // 窓から別の窓へ移る時は、今の窓を閉じきって（履歴を戻しきって）から次を開く
-  const afterClose = useRef<(() => void) | null>(null);
+  // 試作: 窓から別の窓へ移る時は、今の窓の履歴の1段を次の窓がそのまま引き継ぐ（履歴を戻してから積み直すと、
+  // 押す操作の無いまま積んだ1段をブラウザの戻るボタンが飛ばし、駅の外へ出てしまう見込みがあるため）
   const swapTo = (fn: () => void) => {
+    overlayHandoff.pending = true;
+    fn();
+  };
+  // 窓の中から別のページへ移る時は、今の窓を閉じきって（履歴を戻しきって）から移る
+  const afterClose = useRef<(() => void) | null>(null);
+  const closeThen = (fn: () => void) => {
     afterClose.current = fn;
     closeSheet();
   };
@@ -601,6 +642,27 @@ export default function StationPage() {
       window.scrollTo({ top: tabsEl.getBoundingClientRect().top + window.scrollY, behavior: reduced ? "auto" : "smooth" });
     });
   }, [sheet, oshi, reduced]);
+
+  // 試作: 窓を閉じた後の戻り先。電車の一覧は、窓の中で替えた今の電車の札（?an=2 は吊った案内もその電車にそろえる）。
+  // 窓から窓へ移った後などで戻り先が消えていた時は、開いた物の札へ
+  const lastSheet = useRef<SheetState>(null);
+  useEffect(() => {
+    const p = lastSheet.current;
+    lastSheet.current = sheet;
+    if (!layered || sheet || !p) return;
+    if (p.type === "list" && an === 2) setHangLine(p.line);
+    const id = requestAnimationFrame(() => {
+      const a = document.activeElement as HTMLElement | null;
+      const onPlate = !!a?.closest(".st-plates");
+      if (a && a !== document.body && !onPlate) return;
+      let to: HTMLElement | null = null;
+      if (p.type === "list") to = document.querySelector<HTMLElement>(`.st-front [data-3d-anchor="train-${p.line}"]`);
+      else if (p.type === "back" || p.type === "about-data") to = document.querySelector<HTMLElement>(".st-back .ly-bulletinbtn");
+      else if (p.type === "kiosk") to = document.querySelector<HTMLElement>(".st-front .st-kioskbtn");
+      if (to && to !== a) to.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [sheet, layered, an]);
 
   const scrollToId = (id: string) => {
     const el = document.getElementById(id);
@@ -732,6 +794,29 @@ export default function StationPage() {
     return f === turning.to ? ` is-in from-${dir === "left" ? "right" : "left"}` : ` is-out to-${dir}`;
   };
 
+  const kioskBtn = (
+    <button
+      type="button"
+      className={`st-kioskbtn${oshi ? " is-set" : ""}`}
+      onClick={() => setSheet({ type: "kiosk" })}
+      disabled={status === "loading" || groups.length === 0}
+    >
+      <span className="st-kiosk-art" aria-hidden="true" data-3d="kiosk" data-glow={oshi ? "false" : "true"}>
+        {flat && <Kiosk glow={!oshi} />}
+      </span>
+      <span className="st-kiosk-label">{UI.kioskLabel}</span>
+      {/* 試作: 一覧の中でグループ全体に替えて閉じた時も、今どちらを見ているかが前側で分かるように */}
+      <span className="st-kiosk-state">{oshi ? (layered && tab.kind === "group" ? LAYER.groupAllOf(oshi.group) : oshi.name) : UI.kioskOpen}</span>
+    </button>
+  );
+  // 試作: 案内端末の横の、振り向いた先（店と掲示板）を知らせる札。押すと振り向く
+  const turnChip = (
+    <button type="button" className="ly-turnchip" onClick={() => turn("back")} aria-label={LAYER.turnChipAria(SHOPS.length, PAPERS)}>
+      <CopyText c={LAYER.turnChip} className="ly-turnchip-label" />
+      <span className="ly-turnchip-state">{LAYER.backBoardState(SHOPS.length, PAPERS)}</span>
+    </button>
+  );
+
   const heroFrontArt = (
     <HeroFrontArt
       fcNew={layered ? lit4("fc") : fcArrived}
@@ -813,7 +898,7 @@ export default function StationPage() {
                   // 窓の中から別のページの店へ行く時は、窓の履歴を戻しきってから移る（戻るで改札の外に戻れるように）
                   if (!layered || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                   e.preventDefault();
-                  swapTo(() => window.location.assign(s.to));
+                  closeThen(() => window.location.assign(s.to));
                 }}
               >
                 {inner}
@@ -829,7 +914,13 @@ export default function StationPage() {
     </ul>
   );
   const openAbout = () => (layered ? swapTo(() => setSheet({ type: "about-data" })) : setSheet({ type: "about-data" }));
-  const openContact = () => (layered && sheet ? swapTo(() => setContactOpen(true)) : setContactOpen(true));
+  const openContact = () =>
+    layered && sheet
+      ? swapTo(() => {
+          setSheet(null);
+          setContactOpen(true);
+        })
+      : setContactOpen(true);
   const bulletinPapers = (
     <>
       <ul className="st-cork">
@@ -876,11 +967,10 @@ export default function StationPage() {
       </p>
     </>
   );
-  const BULLETIN_COUNT = 7;
 
   return (
     <No3dContext.Provider value={flat}>
-    <div ref={rootRef} className={`station station-art${no3d ? " is-no3d" : flat ? " is-flat" : ""}`} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipe.current = null)} onClickCapture={onClickCapture} onDragStart={(e) => e.preventDefault()}>
+    <div ref={rootRef} className={`station station-art${no3d ? " is-no3d" : flat ? " is-flat" : ""}${layered ? " is-layered" : ""}`} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipe.current = null)} onClickCapture={onClickCapture} onDragStart={(e) => e.preventDefault()}>
       <Stage3D
         rootRef={rootRef}
         side={side}
@@ -905,12 +995,12 @@ export default function StationPage() {
             data-layout={layered ? "four" : undefined}
             data-fc-new={(layered ? lit4("fc") : fcArrived) ? "true" : "false"}
             data-youtube-new={(layered ? lit4("youtube") : ytArrived) ? "true" : "false"}
-            data-media-new={layered && lit4("media") ? "true" : "false"}
-            data-sns-new={layered && lit4("sns") ? "true" : "false"}
+            data-media-new={layered ? (lit4("media") ? "true" : "false") : undefined}
+            data-sns-new={layered ? (lit4("sns") ? "true" : "false") : undefined}
             data-fc-color={FC_PAINT}
             data-youtube-color={YT_PAINT}
-            data-media-color={MEDIA_PAINT}
-            data-sns-color={SNS_PAINT}
+            data-media-color={layered ? MEDIA_PAINT : undefined}
+            data-sns-color={layered ? SNS_PAINT : undefined}
           >
           {flat && heroFrontArt}
           {!flat && flatFade && (
@@ -931,13 +1021,15 @@ export default function StationPage() {
             <HangBoard
               line={hangLine}
               states={states4}
-              onPick={setHangPicked}
+              onPick={setHangLine}
               onOpen={(l) => setSheet({ type: "list", line: l })}
               rows={hangRows}
               cur={cur}
               now={now}
-              newSince={newSince}
+              newSinceOf={newSinceOf}
               emptyText={emptyText}
+              filter={filter}
+              wide={hangWide}
             />
           )}
 
@@ -945,7 +1037,7 @@ export default function StationPage() {
           {layered ? (
             <div className="st-plates">
               {LINES4.map((l) => (
-                <TrainPlate4 key={l} line={l} anchor={`train-${l}`} s={states4[l]} bare={an === 2} onOpen={() => setSheet({ type: "list", line: l })} />
+                <TrainPlate4 key={l} line={l} anchor={`train-${l}`} s={states4[l]} bare={an === 2} filter={filter} onOpen={() => setSheet({ type: "list", line: l })} />
               ))}
             </div>
           ) : (
@@ -969,20 +1061,7 @@ export default function StationPage() {
               reduced={reduced}
               active={side === "front" && !turning}
               rabbitRef={frontRabbit}
-              aside={
-                <button
-                  type="button"
-                  className={`st-kioskbtn${oshi ? " is-set" : ""}`}
-                  onClick={() => setSheet({ type: "kiosk" })}
-                  disabled={status === "loading" || groups.length === 0}
-                >
-                  <span className="st-kiosk-art" aria-hidden="true" data-3d="kiosk" data-glow={oshi ? "false" : "true"}>
-                    {flat && <Kiosk glow={!oshi} />}
-                  </span>
-                  <span className="st-kiosk-label">{UI.kioskLabel}</span>
-                  <span className="st-kiosk-state">{oshi ? oshi.name : UI.kioskOpen}</span>
-                </button>
-              }
+              aside={layered ? <div className="ly-aside">{kioskBtn}{turnChip}</div> : kioskBtn}
             >
             </RabbitLane>
           </div>
@@ -1037,19 +1116,19 @@ export default function StationPage() {
                 lines={backLines}
                 onGo={onGuide}
                 onTurn={() => turn("front")}
-                turnLabel={UI.turnFront}
+                turnLabel={layered ? LAYER.turnFront : UI.turnFront}
                 reduced={reduced}
                 active={side === "back" && !turning}
                 rabbitRef={backRabbit}
                 aside={
                   layered ? (
-                    // 試作: 掲示板は店の下でなく、改札の外の壁際の板。押すと貼り紙が重なって開く
-                    <button type="button" className="st-kioskbtn ly-bulletinbtn" onClick={() => setSheet({ type: "back", tab: "bulletin" })} aria-label={`${UI.bulletinTitle}（${LAYER.bulletinOpen} ${BULLETIN_COUNT}${UI.countUnit}）`}>
+                    // 試作: 店の一覧と掲示板は店の下でなく、改札の外の壁際の板。押すと重なって開く
+                    <button type="button" className="st-kioskbtn ly-bulletinbtn" onClick={() => setSheet({ type: "back", tab: "bulletin" })} aria-label={LAYER.backBoardAria(SHOPS.length, PAPERS)}>
                       <span className="ly-bulletin-art" aria-hidden="true" />
-                      <span className="st-kiosk-label" aria-hidden="true">{UI.bulletinTitle}</span>
-                      <span className="st-kiosk-state" aria-hidden="true">
-                        {LAYER.bulletinOpen} <span className="ly-count">{BULLETIN_COUNT}</span>
+                      <span className="st-kiosk-label" aria-hidden="true">
+                        <CopyText c={LAYER.backBoard} />
                       </span>
+                      <span className="st-kiosk-state" aria-hidden="true">{LAYER.backBoardState(SHOPS.length, PAPERS)}</span>
                     </button>
                   ) : undefined
                 }
@@ -1109,57 +1188,57 @@ export default function StationPage() {
       )}
 
       {sheet?.type === "list" && layered && (
-        <Sheet title={LINE_NAME[sheet.line]} labelId="st-sheet-list" onClose={() => setSheet(null)} closerRef={sheetCloser} className="ly-sheet">
-          <LineTabs current={sheet.line} states={states4} onPick={(l) => setSheet({ type: "list", line: l })} idPrefix="ly-sheet" />
-          <div id="ly-sheet-panel" role="tabpanel" aria-labelledby={`ly-sheet-tab-${sheet.line}`} className="ly-panel">
+        <Sheet
+          title={LINE_NAME[sheet.line]}
+          labelId="st-sheet-list"
+          onClose={() => setSheet(null)}
+          closerRef={sheetCloser}
+          className="ly-sheet"
+          layered
+          headExtra={
+            // 道具への入口は見出しの横（窓を開いた時の履歴の1段を置き換えて移る。戻るで駅の窓の跡に止まらない）
+            sheet.line === "fc" || sheet.line === "youtube" ? (
+              <Link className="ly-head-go" replace to={sheet.line === "fc" ? "/fc-ticket" : "/youtube"}>
+                {sheet.line === "fc" ? UI.homeFc : UI.homeYoutube}
+                <span aria-hidden="true"> →</span>
+              </Link>
+            ) : undefined
+          }
+        >
+          <LineTabs current={sheet.line} states={states4} onPick={(l) => setSheet({ type: "list", line: l })} idPrefix="ly-sheet" filter={filter} autoFocus />
+          {/* 一覧の枠はキーボードでも止まれる（行に押せる物が無いメディアと SNS でも、矢印・PageDown で下まで読めるように） */}
+          <div id="ly-sheet-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-sheet-tab-${sheet.line}`} className="ly-panel">
             <LineHint line={sheet.line} />
             {nameTabs && <div className="ly-nametabs">{nameTabs}</div>}
-            {tab.kind !== "all" && <p className="st-sheet-sub">{tab.kind === "group" ? `${tab.group} ${UI.groupAll}` : tab.label}</p>}
             {(() => {
               const l = sheet.line;
               const st = states4[l];
               if (st.status === "loading") return <p className="st-sheet-msg">{UI.boardLoading}</p>;
-              if (st.status === "error") return <p className="st-sheet-msg">{UI.boardError}</p>;
+              if (st.status === "error") return <p className="st-sheet-msg">{LAYER.boardError}</p>;
               if (st.count === 0) return <p className="st-sheet-msg">{emptyText}</p>;
-              if (l === "fc" || l === "youtube") return <FullList line={l} fc={cur.fc} videos={cur.videos} now={now} newSince={newSince} />;
-              return <MiniList line={l} items={l === "media" ? cur.media : cur.sns} newSince={newSince} />;
+              if (l === "fc" || l === "youtube") return <FullList line={l} fc={cur.fc} videos={cur.videos} now={now} newSince={newSinceOf(l)} kariFirstOnly />;
+              return <MiniList line={l} items={l === "media" ? cur.media : cur.sns} newSince={newSinceOf(l)} />;
             })()}
-            {(sheet.line === "fc" || sheet.line === "youtube") && (
-              <Link className="st-board-go is-sheet" replace to={sheet.line === "fc" ? "/fc-ticket" : "/youtube"}>
-                {sheet.line === "fc" ? UI.homeFc : UI.homeYoutube} <span aria-hidden="true">→</span>
-              </Link>
-            )}
             <p className="ly-unofficial">{UI.unofficial}</p>
           </div>
         </Sheet>
       )}
       {sheet?.type === "back" && (
-        <Sheet title={sheet.tab === "shops" ? UI.shopsTitle : UI.bulletinTitle} labelId="st-sheet-back" onClose={() => setSheet(null)} closerRef={sheetCloser} className="ly-sheet">
-          <div className="ly-tabs is-two" role="tablist" aria-label={LAYER.backTabsLabel} data-noswipe>
-            {(["shops", "bulletin"] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={sheet.tab === k}
-                tabIndex={sheet.tab === k ? 0 : -1}
-                className={`ly-tab${sheet.tab === k ? " is-on" : ""}`}
-                onClick={() => setSheet({ type: "back", tab: k })}
-                onKeyDown={(e) => {
-                  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-                    e.preventDefault();
-                    setSheet({ type: "back", tab: k === "shops" ? "bulletin" : "shops" });
-                  }
-                }}
-              >
-                <span className="ly-tab-top">
-                  <span className="ly-tab-name">{k === "shops" ? UI.shopsTitle : UI.bulletinTitle}</span>
-                  <span className="ly-count">{k === "shops" ? SHOPS.length : BULLETIN_COUNT}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-          <div role="tabpanel" className="ly-panel">
+        <Sheet title={sheet.tab === "shops" ? UI.shopsTitle : UI.bulletinTitle} labelId="st-sheet-back" onClose={() => setSheet(null)} closerRef={sheetCloser} className="ly-sheet" layered>
+          <KeyTabs
+            items={(["shops", "bulletin"] as const).map((k) => {
+              const n = k === "shops" ? SHOPS.length : PAPERS;
+              const name = k === "shops" ? UI.shopsTitle : UI.bulletinTitle;
+              return { key: k, name, aria: `${name}（${n}${k === "shops" ? "軒" : UI.countUnit}）`, sub: <span className="ly-count">{n}</span> };
+            })}
+            current={sheet.tab}
+            onPick={(k) => setSheet({ type: "back", tab: k })}
+            idPrefix="ly-back"
+            label={LAYER.backTabsLabel}
+            className="is-two"
+            autoFocus
+          />
+          <div id="ly-back-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-back-tab-${sheet.tab}`} className="ly-panel">
             {sheet.tab === "shops" ? <section className="st-shops is-sheet">{shopGrid}</section> : <section className="st-bulletin is-sheet">{bulletinPapers}</section>}
           </div>
         </Sheet>
@@ -1183,12 +1262,12 @@ export default function StationPage() {
         </Sheet>
       )}
       {sheet?.type === "kiosk" && (
-        <Sheet title={UI.kioskTitle} labelId="st-sheet-kiosk" onClose={() => setSheet(null)} closerRef={sheetCloser}>
+        <Sheet title={UI.kioskTitle} labelId="st-sheet-kiosk" onClose={() => setSheet(null)} closerRef={sheetCloser} layered={layered}>
           <KioskPicker groups={groups} membersOf={(g) => activeMembersOf(members, g)} current={oshi} onPick={pickOshi} onClear={clearOshi} />
         </Sheet>
       )}
       {sheet?.type === "about-data" && (
-        <Sheet title={<CopyText c={DISCLAIMER_LONG.title} />} labelId="st-sheet-about" onClose={() => setSheet(null)} closerRef={sheetCloser}>
+        <Sheet title={<CopyText c={DISCLAIMER_LONG.title} />} labelId="st-sheet-about" onClose={() => setSheet(null)} closerRef={sheetCloser} layered={layered}>
           <div className="st-about">
             {DISCLAIMER_LONG.body.map((p, i) => (
               <p key={i}>
@@ -1198,7 +1277,7 @@ export default function StationPage() {
           </div>
         </Sheet>
       )}
-      {contactOpen && <ContactWithBack onClose={closeContact} />}
+      {contactOpen && <ContactWithBack onClose={closeContact} layered={layered} />}
     </div>
     </No3dContext.Provider>
   );

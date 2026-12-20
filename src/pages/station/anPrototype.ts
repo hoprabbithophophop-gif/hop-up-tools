@@ -2,20 +2,39 @@
 // 動くのはこの枝の確認用の住所と手元だけ。ほかの住所では、住所の後ろに何を付けても今の形（?an=0）のまま。
 // ?an=1 電車を押すと一覧が景色の上に重なって開く ／ ?an=2 その上に、4本分を重ねた発車案内を景色の中に吊る ／ ?an=0 今の形
 // 倉庫には何も読みに行かない・書かない。メディアと SNS の電車の中身は、見本の文だけで作る。
-import type { Member } from "./data";
 
 const PREVIEW_HOSTS = ["feature-station-top.hop-up-tools.pages.dev", "localhost", "127.0.0.1"];
+// 印を付けて開いた形を、そのブラウザのタブの中だけ覚える（アプリの中の「←」で戻っても同じ形で開くように）
+const KEY_AN = "hut-station-an";
 
 export type AnMode = 0 | 1 | 2;
 
-/** 確認用の住所と手元では、印が無い時は ?an=1 と同じ。それ以外の住所では、いつも 0 */
+const parseAn = (v: string | null): AnMode | null => (v === "0" ? 0 : v === "1" ? 1 : v === "2" ? 2 : null);
+
+/** 確認用の住所と手元だけで切り替わる。それ以外の住所では、いつも 0。
+ *  印が無い時は、そのタブで前に付けた印、それも無ければ localhost と確認用の住所は 1、127.0.0.1 は 0
+ *  （事前描画の写しの台本と機械の検査は 127.0.0.1 で開くので、印なしでは今の形を写す） */
 export function anMode(): AnMode {
   if (typeof window === "undefined") return 0;
-  if (!PREVIEW_HOSTS.includes(window.location.hostname)) return 0;
-  const v = new URLSearchParams(window.location.search).get("an");
-  if (v === "0") return 0;
-  if (v === "2") return 2;
-  return 1;
+  const host = window.location.hostname;
+  if (!PREVIEW_HOSTS.includes(host)) return 0;
+  const given = parseAn(new URLSearchParams(window.location.search).get("an"));
+  if (given !== null) {
+    try {
+      window.sessionStorage.setItem(KEY_AN, String(given));
+    } catch {
+      /* 覚えられない端末では覚えない */
+    }
+    return given;
+  }
+  let saved: AnMode | null = null;
+  try {
+    saved = parseAn(window.sessionStorage.getItem(KEY_AN));
+  } catch {
+    /* 読めない端末では覚えていない扱い */
+  }
+  if (saved !== null) return saved;
+  return host === "127.0.0.1" ? 0 : 1;
 }
 
 /** メディアと SNS の電車の1行（見本） */
@@ -36,14 +55,13 @@ export interface MiniItem {
 
 const H = 3600000;
 const D = 24 * H;
-const at = (base: number, days: number, h: number, m = 0) => {
-  const d = new Date(base + days * D);
-  d.setHours(h, m, 0, 0);
-  return d.getTime();
-};
+// 見本の時刻は開くたびに作り直さず、決まった日時から作る（開くたびに新着が点き直さないように）。
+// 初めて来た人（直近24時間）に見本の新着が点くのは 2026-12-21 19:00 ごろまで
+const MIHON_BASE = Date.parse("2026-12-20T20:00:00+09:00");
+const DAY0 = Date.parse("2026-12-20T00:00:00+09:00");
 
 /** メディアの電車の見本（近い順）。番組名は出さない決まり（decisions.md 12-19）なので、日付・種類・放送局・グループだけ */
-export function mihonMedia(now: number): MiniItem[] {
+export function mihonMedia(): MiniItem[] {
   const rows: [number, number, string, string, string, number][] = [
     // 何日後, 何時, 種類, 放送局・出版社, グループ, 入ったのは何時間前
     [0, 23, "テレビ", "見本テレビ", "BEYOOOOONDS", 2],
@@ -58,8 +76,8 @@ export function mihonMedia(now: number): MiniItem[] {
   ];
   return rows.map(([d, h, kind, source, group, ago], i) => ({
     id: `m${i}`,
-    at: at(now, d, h),
-    enteredAt: now - ago * H,
+    at: DAY0 + d * D + h * H,
+    enteredAt: MIHON_BASE - ago * H,
     kind,
     source,
     group,
@@ -67,24 +85,23 @@ export function mihonMedia(now: number): MiniItem[] {
   }));
 }
 
-/** SNS の電車の見本（新しい順）。アメブロと研修生の日記の2つ（decisions.md 12-20）。書いた人の名前は名簿から借りる */
-export function mihonSns(now: number, members: Member[]): MiniItem[] {
-  const pick = (g: string, i: number) => members.filter((m) => m.group === g && m.active)[i]?.name;
-  const rows: [number, string, string, string, string | undefined][] = [
+/** SNS の電車の見本（新しい順）。アメブロと研修生の日記の2つ（decisions.md 12-20）。書いた人は架空の名前（実在のメンバーの名前を借りない） */
+export function mihonSns(): MiniItem[] {
+  const rows: [number, string, string, string, string][] = [
     // 何時間前, 種類, ブログの名前, グループ, 書いた人
-    [1, "ブログ", "見本のブログ", "BEYOOOOONDS", pick("BEYOOOOONDS", 2)],
-    [3, "ブログ", "見本のブログ", "モーニング娘。", pick("モーニング娘。", 0)],
-    [7, "日記", "リハーサル日記（見本）", "ハロプロ研修生", pick("ハロプロ研修生", 0)],
-    [20, "ブログ", "見本のブログ", "アンジュルム", pick("アンジュルム", 1)],
-    [30, "ブログ", "見本のブログ", "BEYOOOOONDS", pick("BEYOOOOONDS", 0)],
-    [44, "ブログ", "見本のブログ", "Juice=Juice", pick("Juice=Juice", 0)],
-    [60, "日記", "リハーサル日記（見本）", "ハロプロ研修生", pick("ハロプロ研修生", 1)],
-    [72, "ブログ", "見本のブログ", "つばきファクトリー", pick("つばきファクトリー", 0)],
+    [1, "ブログ", "見本のブログ", "BEYOOOOONDS", "見本メンバーA"],
+    [3, "ブログ", "見本のブログ", "モーニング娘。", "見本メンバーB"],
+    [7, "日記", "リハーサル日記（見本）", "ハロプロ研修生", "見本メンバーC"],
+    [20, "ブログ", "見本のブログ", "アンジュルム", "見本メンバーD"],
+    [30, "ブログ", "見本のブログ", "BEYOOOOONDS", "見本メンバーE"],
+    [44, "ブログ", "見本のブログ", "Juice=Juice", "見本メンバーF"],
+    [60, "日記", "リハーサル日記（見本）", "ハロプロ研修生", "見本メンバーG"],
+    [72, "ブログ", "見本のブログ", "つばきファクトリー", "見本メンバーH"],
   ];
   return rows.map(([ago, kind, source, group, name], i) => ({
     id: `s${i}`,
-    at: now - ago * H,
-    enteredAt: now - ago * H,
+    at: MIHON_BASE - ago * H,
+    enteredAt: MIHON_BASE - ago * H,
     kind,
     source,
     group,

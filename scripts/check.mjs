@@ -20,7 +20,7 @@ const NO_PAGES = process.argv.includes('--no-pages');
 const isWin = process.platform === 'win32';
 
 // 主要な画面（src/App.tsx の ROUTES の入口）。足した道具はここにも足す
-const PAGES = ['/', '/youtube', '/fc-ticket', '/the-ballad', '/hi-tension', '/hai-to-diamond', '/arigato-beat', '/crossword', '/news', '/privacy', '/terms'];
+const PAGES = ['/', '/youtube', '/fc-ticket', '/the-ballad', '/hi-tension', '/hai-to-diamond', '/arigato-beat', '/crossword', '/news', '/privacy', '/terms', '/?an=1', '/?an=2'];
 const VIEWPORTS = [
   { name: 'スマホ', width: 390, height: 844 },
   { name: 'パソコン', width: 1280, height: 800 },

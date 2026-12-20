@@ -3,7 +3,7 @@
 // 振り向きの途中は1つのカメラがその場で向き・画角をなめらかに変えて、表の構図から裏の構図へつなぐ。
 // 列車の行き先札・柵の札・店の名札は HTML で、ここでは置き場所（data-3d-anchor）の座標だけ書く
 import * as THREE from "three";
-import { aspectK, avoidPlateOverlaps, spreadTrainPlates, bubbleBox, bubbleCeil, plateBand, frontFracsFor, frontView, shopFeetFrac, shopPlateStack, type FrontFracs } from "../plateLayout";
+import { aspectK, avoidPlateOverlaps, spreadTrainPlates, bubbleBox, bubbleCeil, plateBand, frontFracsFor, frontView, shopFeetFrac, shopPlateStack, hangBottom, HANG_CLEAR, type FrontFracs } from "../plateLayout";
 import { createBackdrop, HERO, type Backdrop } from "./backdrop";
 import { Bag, KEY_COLOR, makeHalo, setColorSafe, type ElementInstance, type ElementType, type FrameInfo, type Shared } from "./common";
 import { GATES_DEPTH, GATES_TOTAL_W, type GatesType } from "./gates";
@@ -60,7 +60,7 @@ interface HeroWorld {
   bag: Bag;
   lastT: number;
   // 表と裏の構図を決めるために測った、最後の画面の置き方（隠れている側は、前に測った値を使う）
-  lay: { front: { top: number; bottom: number } | null; backBubble: number; backStack: number };
+  lay: { front: { top: number; bottom: number } | null; backBubble: number; backStack: number; hang: number };
   // 表と裏の構図のカメラ（振り向きの途中は、この2つの間をつなぐ）
   camF: THREE.PerspectiveCamera;
   camB: THREE.PerspectiveCamera;
@@ -222,7 +222,7 @@ function buildWorld(shared: Shared): HeroWorld {
     shopLight,
     bag,
     lastT: -1,
-    lay: { front: null, backBubble: NaN, backStack: 60 },
+    lay: { front: null, backBubble: NaN, backStack: 60, hang: NaN },
     four: null,
     addOuterTrains: () => outerDefs.map(makeTrain),
     camF: new THREE.PerspectiveCamera(60, 0.5, 0.1, 400),
@@ -268,6 +268,7 @@ export function clampAnchorX(x: number, half: number, w: number) {
 function writeAnchors(root: HTMLElement, cam: THREE.Camera, w: number, h: number, points: Map<string, THREE.Vector3>) {
   // 先に全部の大きさを読んでから書く（読む・書くを交互にすると、札の数だけ組み直しが走る）
   const all: { a: HTMLElement; x: number; y: number; vis: boolean; w: number; h: number; key: string }[] = [];
+  const four = root.dataset.layout === "four";
   for (const a of root.querySelectorAll<HTMLElement>("[data-3d-anchor]")) {
     const key = a.dataset["3dAnchor"] ?? "";
     const p = points.get(key);
@@ -275,12 +276,12 @@ function writeAnchors(root: HTMLElement, cam: THREE.Camera, w: number, h: number
     _v.copy(p).project(cam);
     const x = Math.round(((_v.x + 1) / 2) * w * 2) / 2;
     const y = Math.round(((1 - _v.y) / 2) * h * 2) / 2;
-    const vis = _v.z < 1 && x >= 0 && x <= w && y >= 0 && y <= h;
+    // 電車4本の形の行き先表示は、点が横に画面の外でも端へ寄せて残す（狭い画面で札が消えないように）
+    const vis = _v.z < 1 && (x >= 0 && x <= w || (four && key.startsWith("train-"))) && y >= 0 && y <= h;
     const pw = a.offsetWidth;
     all.push({ a, x: clampAnchorX(x, pw / 2, w), y, vis, w: pw, h: a.offsetHeight, key });
   }
   // 低い画面で札どうしが重なる時・札が吹き出しにかかる時は、少しずらして避ける
-  const four = root.dataset.layout === "four";
   const moved = avoidPlateOverlaps(all, plateBand(root), four);
   const spread = four ? spreadTrainPlates(all, moved, w) : new Map<string, number>();
   for (const e of all) {
@@ -338,12 +339,26 @@ function placeBarriers(cam: THREE.PerspectiveCamera, w: HeroWorld, lw: number, l
   const hits = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   const trainBoxes = w.trains.filter((t) => !t.outer).map((t) => plateBox(t.anchor, true));
   if (w.four) {
-    // 電車4本の形: 外側の2本は、車体が画面の端で切れず、札が中央の2本の札に重ならない所まで奥に停める（柵は出さない）
+    // 電車4本の形: 外側の2本は、車体が画面の端で切れず、札が中央の2本の札に重ならない所まで奥に停める（柵は出さない）。
+    // ?an=2 は、吊った発車案内の陰に隠れる深さまでは奥へ行かない。初めから隠れる時は手前へ寄せる
+    const hang = w.lay.hang;
     for (const t of w.trains.filter((x) => x.outer)) {
       const x = t.model.position.x;
+      const below = () => !Number.isFinite(hang) || px(t.anchor)[1] >= hang + HANG_CLEAR;
       let dz = -lerp(12, 3, k);
+      t.shift(dz);
+      if (!below()) {
+        while (dz < 0 && !below()) t.shift((dz = Math.min(0, dz + 0.5)));
+        continue;
+      }
+      let last = dz;
       for (let i = 0; i < 80; i++) {
         t.shift(dz);
+        if (!below()) {
+          t.shift(last);
+          break;
+        }
+        last = dz;
         const [ex] = px(_p.set(x + Math.sign(x) * 1.6, 1, t.anchor.z));
         const inView = Math.abs(ex - lw / 2) <= 0.47 * lw;
         if (inView && !trainBoxes.some((a) => hits(plateBox(t.anchor, true), a))) break;
@@ -414,7 +429,7 @@ function fitBack(cam: THREE.PerspectiveCamera, aspect: number, w: HeroWorld, lh:
 
 /** 表と裏の構図を、今の画面の大きさで決める（どちらの面が呼んでも同じ結果。同じコマで2回は計算しない） */
 function computePoses(w: HeroWorld, lw: number, lh: number) {
-  const key = `${lw}x${lh}|${w.lay.front?.top}|${w.lay.front?.bottom}|${w.lay.backBubble}|${w.lay.backStack}|${w.four}`;
+  const key = `${lw}x${lh}|${w.lay.front?.top}|${w.lay.front?.bottom}|${w.lay.backBubble}|${w.lay.backStack}|${w.four}|${w.lay.hang}`;
   if (key === w.poseKey) return;
   w.poseKey = key;
   const aspect = lw / lh;
@@ -484,6 +499,7 @@ export function createHeroFrontType(shared: Shared): ElementType {
         lh = el.clientHeight || f.h;
         const bb = bubbleBox(el);
         if (bb) w.lay.front = bb;
+        w.lay.hang = Math.round(hangBottom(el));
         const four = el.dataset.layout === "four";
         if (four !== w.four) {
           w.four = four;
