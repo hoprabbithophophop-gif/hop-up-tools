@@ -272,7 +272,7 @@ export default function StationPage() {
       ? null
       : sheet?.type === "list"
         ? lineKey(tab.key, sheet.line)
-        : an === 2 && !sheet
+        : an === 2 && !sheet && !hangWide
           ? lineKey(tab.key, hangLine)
           : null;
   useEffect(() => {
