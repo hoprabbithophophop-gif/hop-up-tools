@@ -54,6 +54,7 @@ import {
   type MatchResult,
   LATER_ROUND_RE,
 } from "../../lib/parseUpfcText";
+import { type OtherLayout, isOtherDeadline, upcomingOthers } from "./otherDeadlines";
 
 // ─── 型定義 ───────────────────────────────────────────────
 
@@ -1201,6 +1202,7 @@ function CalendarScreen({
   onPaidChange,
   matchedUids,
   onGoSubscribe,
+  otherLayout = "none",
 }: {
   allDeadlines: Deadline[];
   allNews: FcNewsRow[];
@@ -1212,6 +1214,7 @@ function CalendarScreen({
   onPaidChange: (uids: string[]) => void;
   matchedUids: Set<string>;
   onGoSubscribe: () => void;
+  otherLayout?: OtherLayout;
 }) {
   // now: 60秒ごとに更新（今日ライン用）。today: その日の0時。
   // 毎レンダーで new Date() しない＝参照が安定し、ガント等のメモ化が効く
@@ -1627,6 +1630,12 @@ function CalendarScreen({
                 </span>
                 <span className="text-[0.6875rem] font-bold uppercase tracking-widest">グッズ販売期間</span>
               </span>
+              {otherLayout === "gantt" && (
+                <span className="flex items-center gap-1">
+                  <span className="w-2 h-2 inline-block bg-primary" />
+                  <span className="text-[0.6875rem] font-bold uppercase tracking-widest">チケット以外の締切</span>
+                </span>
+              )}
               <span className="text-outline-variant">｜ バーをタップで詳細</span>
             </div>
           </div>
@@ -1693,6 +1702,20 @@ function CalendarScreen({
               return true;
             });
 
+            // チケット以外の締切の行（出し方が gantt の時だけ）
+            const otherRows = otherLayout !== "gantt" ? [] : filteredDeadlines.filter((d) => {
+              if (!isOtherDeadline(d)) return false;
+              const t = new Date(d.deadline_at).getTime();
+              if (t < today.getTime()) return false;
+              if (t > stripDates[TOTAL_DAYS - 1].getTime() + MS_PER_DAY) return false;
+              if (ganttGroupFilter) {
+                const grp = GROUP_KEYS.find((k) => k.key === ganttGroupFilter);
+                if (!grp || !titleMatchesGroup(d.fc_news.title, grp)) return false;
+              }
+              if (ganttMemberFilter && !d.fc_news.title.includes(ganttMemberFilter)) return false;
+              return true;
+            });
+
             // ── イベント単位クラスタ: 申込各種＋グッズを eventGroupKey で束ねる ──
             // チケット記事(★FC会員限定★/「」/受付種別/のお知らせ等)とグッズ記事(オリジナルグッズ公開！)を
             // 同じ正規化キーに落として同一イベントとして束ねる。クラスタは最寄り締切が近い順。
@@ -1710,11 +1733,11 @@ function CalendarScreen({
               return k === "開催決定" ? "FC1次受付" : k;
             };
 
-            type Cluster = { key: string; name: string; ticketRows: { p: GanttPeriod; label: string }[]; goods: GoodsPeriod | null; nearest: number };
+            type Cluster = { key: string; name: string; ticketRows: { p: GanttPeriod; label: string }[]; goods: GoodsPeriod | null; others: Deadline[]; nearest: number };
             const clusterMap = new Map<string, Cluster>();
             const ensureCluster = (key: string, name: string) => {
               let c = clusterMap.get(key);
-              if (!c) { c = { key, name, ticketRows: [], goods: null, nearest: Infinity }; clusterMap.set(key, c); }
+              if (!c) { c = { key, name, ticketRows: [], goods: null, others: [], nearest: Infinity }; clusterMap.set(key, c); }
               return c;
             };
             for (const p of gantRows) {
@@ -1729,8 +1752,14 @@ function CalendarScreen({
               c.goods = g;
               c.nearest = Math.min(c.nearest, g.end.getTime());
             }
+            for (const d of otherRows) {
+              const t = d.fc_news.title;
+              const c = ensureCluster(ck(t) || d.id, eventGroupKey(t) || t);
+              c.others.push(d);
+              c.nearest = Math.min(c.nearest, new Date(d.deadline_at).getTime());
+            }
             const clusters = [...clusterMap.values()].sort((a, b) => a.nearest - b.nearest);
-            const clusterLanes = (c: Cluster) => c.ticketRows.length + (c.goods ? 1 : 0);
+            const clusterLanes = (c: Cluster) => c.ticketRows.length + (c.goods ? 1 : 0) + c.others.length;
             const clusterH = (c: Cluster) => clusterLanes(c) * LANE_H + 8; // paddingTop(5)+marginBottom(3)相当
 
             // ── 1レーン描画: チケット申込（申込バー＋入金斜線＋当落ひし形） ──
@@ -1776,6 +1805,22 @@ function CalendarScreen({
                       </div>
                     );
                   })}
+                </div>
+              );
+            };
+
+            // ── 1レーン描画: チケット以外の締切（締切の日に四角の印） ──
+            const renderOtherLane = (d: Deadline) => {
+              const x = (new Date(d.deadline_at).getTime() - stripStart) / MS_PER_DAY * CELL_WIDTH;
+              return (
+                <div key={d.id} data-gantt-uid={d.id} style={{ height: LANE_H, position: "relative" }}>
+                  <div
+                    style={{ position: "absolute", left: x - 10, top: 0, height: LANE_H, display: "flex", alignItems: "center", gap: 6, paddingLeft: 6, paddingRight: 4, cursor: "pointer" }}
+                    onClick={(e) => { e.stopPropagation(); setTooltipPos({ x: e.clientX, y: e.clientY }); setTooltipUid((cur) => (cur === d.id ? null : d.id)); }}
+                  >
+                    <span style={{ width: 8, height: 8, background: "#000000", flexShrink: 0 }} />
+                    <span style={{ fontSize: 9, fontWeight: 700, color: "#191c1d", whiteSpace: "nowrap", lineHeight: "18px" }}>締切</span>
+                  </div>
                 </div>
               );
             };
@@ -1894,6 +1939,7 @@ function CalendarScreen({
                       <div key={cluster.key} style={{ height: clusterH(cluster), boxSizing: "border-box", paddingTop: 5, paddingBottom: 3, overflow: "hidden", ...(ci > 0 ? { borderTop: "1px solid rgba(0,0,0,0.06)" } : {}) }}>
                         {cluster.ticketRows.map(({ p, label }, ri) => renderTicketLane(p, label, ri === 0 ? (showsByGroup.get(cluster.name) ?? []) : []))}
                         {cluster.goods && renderGoodsLane(cluster.goods)}
+                        {cluster.others.map(renderOtherLane)}
                       </div>
                     ))
                   )}
@@ -1905,7 +1951,7 @@ function CalendarScreen({
           // setSelectedDate/setTooltip*/stripRef/handleStripScrollは安定（または最新値参照に変更済み）なので依存に含めない。
           // selectedDate/tooltipUidも含めない（選択スタイルはuseEffectでDOM直接切替）
           // eslint-disable-next-line react-hooks/exhaustive-deps
-          }, [stripDates, today, minuteKey, ganttPeriods, goodsPeriods, showsByGroup, allNews, newsMap, ganttGroupFilter, ganttMemberFilter, paymentByUid, paymentStartByUid, resultByUid])}
+          }, [stripDates, today, minuteKey, ganttPeriods, goodsPeriods, showsByGroup, allNews, newsMap, ganttGroupFilter, ganttMemberFilter, paymentByUid, paymentStartByUid, resultByUid, otherLayout, filteredDeadlines])}
         </div>
       </section>
 
@@ -1929,6 +1975,36 @@ function CalendarScreen({
         const y = tooltipPos.y > window.innerHeight / 2
           ? tooltipPos.y - tipH - 8
           : tooltipPos.y + 8;
+
+        // ── チケット以外の締切のツールチップ ──
+        const otherTip = otherLayout === "gantt" ? filteredDeadlines.find((d) => d.id === tooltipUid && isOtherDeadline(d)) : undefined;
+        if (otherTip) {
+          return (
+            <div style={{ position: "fixed", inset: 0, zIndex: 50 }} onClick={() => setTooltipUid(null)}>
+              <div
+                style={{ position: "fixed", left: Math.max(8, x), top: Math.max(8, y), width: tipW, background: "#ffffff", border: "1px solid #000000", borderRadius: 0, padding: "12px 14px", zIndex: 51, fontSize: 11 }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div style={{ fontWeight: 700, fontSize: 11, lineHeight: 1.4, marginBottom: 10, color: "#191c1d" }}>
+                  {otherTip.fc_news.title}
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span style={{ textTransform: "uppercase", letterSpacing: "0.05em", fontSize: "0.6875rem", fontWeight: 700, color: "#777" }}>締切</span>
+                  <span style={{ fontWeight: 700, color: "#ba1a1a", fontSize: 10 }}>{fmtDate(new Date(otherTip.deadline_at))}</span>
+                </div>
+                <a
+                  href={otherTip.fc_news.detail_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ display: "block", marginTop: 10, padding: "7px 0", textAlign: "center", background: "#000000", color: "#ffffff", borderRadius: 0, fontSize: "0.6875rem", fontWeight: 700, textDecoration: "none", letterSpacing: "0.05em", textTransform: "uppercase" }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  お知らせを開く →
+                </a>
+              </div>
+            </div>
+          );
+        }
 
         // ── グッズ販売期間のツールチップ ──
         const goodsTip = goodsPeriods.find((gp) => gp.id === tooltipUid);
@@ -2151,6 +2227,37 @@ function CalendarScreen({
                     className="flex items-center gap-2 py-1.5 border-b border-outline-variant/10 text-outline hover:text-primary transition-colors"
                   >
                     <span className="material-symbols-outlined text-sm flex-shrink-0">shopping_bag</span>
+                    <span className="flex-1 min-w-0 truncate text-xs text-on-surface">{d.fc_news.title}</span>
+                    <span className="text-[0.6875rem] flex-shrink-0">{dateStr} {timeStr}</span>
+                  </a>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
+
+      {/* ─── チケット以外の締切（出し方が list の時だけ。グッズ締切と同じ形） ─── */}
+      {otherLayout === "list" && (() => {
+        const others = upcomingOthers(allDeadlines, now);
+        if (others.length === 0) return null;
+        return (
+          <section className="mb-8">
+            <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-outline mb-2">チケット以外の締切</p>
+            <div className="flex flex-col">
+              {others.map((d) => {
+                const end = new Date(d.deadline_at);
+                const dateStr = end.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric", weekday: "short" });
+                const timeStr = end.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
+                return (
+                  <a
+                    key={d.id}
+                    href={d.fc_news.detail_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 py-1.5 border-b border-outline-variant/10 text-outline hover:text-primary transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-sm flex-shrink-0">event_note</span>
                     <span className="flex-1 min-w-0 truncate text-xs text-on-surface">{d.fc_news.title}</span>
                     <span className="text-[0.6875rem] flex-shrink-0">{dateStr} {timeStr}</span>
                   </a>
