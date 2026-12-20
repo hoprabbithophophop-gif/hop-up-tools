@@ -549,3 +549,6 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
   .ly-board-head .ly-count { padding: 0 3px; }
   .ly-board-head .ly-marks .ly-mark { padding: 0 2px; }
 }
+/* 並びの端の掲示板（mise=2）は店1軒分の幅しかないので、新着の印と見本の札を縦に積んで箱の中に収める */
+.ly-backboard.is-m2 .ly-news-mark { flex-direction: column; gap: 2px; margin: 2px 0 0; }
+.ly-backboard.is-m2 .ly-news-mark .ly-mark-n { display: none; }
