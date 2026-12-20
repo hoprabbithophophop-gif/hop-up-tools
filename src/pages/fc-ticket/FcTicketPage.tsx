@@ -422,10 +422,10 @@ export default function FcTicketPage() {
       // 会場名→座標の辞書（カレンダー予定の地図タップ用）。描画前に揃えておく
       loadVenueGeo(sb),
     ]).then(([newsRows, deadlines, goodsRes]) => {
-      const sample = mihon ? buildMihonRows(deadlines, new Date()) : { deadlines: [], news: [] };
-      setAllNews([...newsRows, ...sample.news]);
+      const sample = mihon ? buildMihonRows(deadlines, new Date()) : [];
+      setAllNews(newsRows);
       const goodsDeadlines = buildGoodsDeadlines((goodsRes.data as ElineupGoodsRow[]) ?? []);
-      setAllDeadlines([...deadlines, ...sample.deadlines, ...goodsDeadlines]);
+      setAllDeadlines([...deadlines, ...sample, ...goodsDeadlines]);
       setLoading(false);
     }).catch(() => {
       setFetchError(true);
