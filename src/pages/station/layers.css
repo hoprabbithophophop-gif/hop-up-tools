@@ -588,3 +588,10 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 /* 見出しが箱に入らない時（推しメンで絞った時の「全体」の数など）は、印の数を外す */
 .ly-board-head.is-tight .ly-mark-n { display: none; }
 .ly-board-head.is-tight2 .ly-mark-w { display: none; }
+/* とても狭い画面（359px まで）のお店側: 前へ戻る札は、吹き出しとうさぎのあいだ（吹き出しの下に段を足すと店が潰れるため） */
+@media (max-width: 359px) {
+  .st-hero.is-mise .st-lane { grid-template-columns: minmax(0, 1fr) auto 56px; }
+  .st-hero.is-mise .st-bubble-wrap { grid-column: 1; grid-row: 1 / span 2; }
+  .st-hero.is-mise .ly-aside { grid-column: 2; grid-row: 1 / span 2; align-self: end; }
+  .st-hero.is-mise .st-floor { grid-column: 3; }
+}
