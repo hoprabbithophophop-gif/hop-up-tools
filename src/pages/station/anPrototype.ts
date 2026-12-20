@@ -45,7 +45,10 @@ export type Tonari = 1 | 2 | 3;
 export type Mise = 1 | 2 | 3;
 function pick<T extends number>(key: string, allowed: T[], fallback: T): T {
   if (typeof window === "undefined") return fallback;
-  const v = Number(new URLSearchParams(window.location.search).get(key));
+  // 印が無い・空の時は、数に直す前に既定へ落とす（Number(null) と Number("") は 0 になるため）
+  const raw = new URLSearchParams(window.location.search).get(key);
+  if (raw === null || raw.trim() === "") return fallback;
+  const v = Number(raw);
   return (allowed as number[]).includes(v) ? (v as T) : fallback;
 }
 export const tonariMode = (): Tonari => pick<Tonari>("tonari", [1, 2, 3], 2);
@@ -63,7 +66,10 @@ export const nigeMode = (): number[] => {
 export const autoBoards = (): boolean => {
   if (typeof window === "undefined") return true;
   const q = new URLSearchParams(window.location.search);
-  return !q.has("tonari") && !q.has("nige");
+  // 読めない値（&tonari=9 や &nige=0 など）は、印が無いのと同じに扱う
+  const t = q.get("tonari");
+  const okT = t !== null && t.trim() !== "" && [1, 2, 3].includes(Number(t));
+  return !okT && nigeMode().length === 0;
 };
 
 /** メディアと SNS の電車の1行（見本） */
@@ -86,15 +92,19 @@ const H = 3600000;
 const D = 24 * H;
 // 見本の時刻は、日本時間の毎朝5時を区切りにして作る（その日のうちは開き直しても同じ時刻なので、見た新着は点き直さない。
 // 次の朝5時を過ぎると、見本が新しく入った扱いになって1回だけ点く）。DAY0 はその日の0時
-function mihonClock(now = Date.now()): { base: number; day0: number } {
+// 放送の日の基準（day0）は今の時刻のその日の0時から作り、入った時刻（新着の判定）だけを朝5時の区切り（base）から作る
+// fixed=false は ?an=1 用で、前のまま（day0 は区切りの5時間前。?an=1 の見え方を変えない）
+function mihonClock(fixed = true, now = Date.now()): { base: number; day0: number } {
   const day0 = Math.floor((now + 9 * H) / D) * D - 9 * H;
   const base = day0 + 5 * H <= now ? day0 + 5 * H : day0 + 5 * H - D;
-  return { base, day0: base - 5 * H };
+  return { base, day0: fixed ? day0 : base - 5 * H };
 }
+/** 入った時刻: 区切りから5時間以内に入った見本は、区切りの時刻ちょうどに入った扱い（4時台に見た人にも、次の朝5時に新着が点くように） */
+const enteredOf = (base: number, ago: number, fixed: boolean) => (fixed && ago < 5 ? base : base - ago * H);
 
 /** メディアの電車の見本（近い順）。番組名は出さない決まり（decisions.md 12-19）なので、日付・種類・放送局・グループだけ */
-export function mihonMedia(): MiniItem[] {
-  const { base: MIHON_BASE, day0: DAY0 } = mihonClock();
+export function mihonMedia(fixed = true): MiniItem[] {
+  const { base: MIHON_BASE, day0: DAY0 } = mihonClock(fixed);
   const rows: [number, number, string, string, string, number][] = [
     // 何日後, 何時, 種類, 放送局・出版社, グループ, 入ったのは何時間前
     [0, 23, "テレビ", "見本テレビ", "BEYOOOOONDS", 2],
@@ -110,7 +120,7 @@ export function mihonMedia(): MiniItem[] {
   return rows.map(([d, h, kind, source, group, ago], i) => ({
     id: `m${i}`,
     at: DAY0 + d * D + h * H,
-    enteredAt: MIHON_BASE - ago * H,
+    enteredAt: enteredOf(MIHON_BASE, ago, fixed),
     kind,
     source,
     group,
@@ -119,8 +129,8 @@ export function mihonMedia(): MiniItem[] {
 }
 
 /** SNS の電車の見本（新しい順）。アメブロと研修生の日記の2つ（decisions.md 12-20）。書いた人は架空の名前（実在のメンバーの名前を借りない） */
-export function mihonSns(): MiniItem[] {
-  const { base: MIHON_BASE } = mihonClock();
+export function mihonSns(fixed = true): MiniItem[] {
+  const { base: MIHON_BASE } = mihonClock(fixed);
   const rows: [number, string, string, string, string][] = [
     // 何時間前, 種類, ブログの名前, グループ, 書いた人
     [1, "ブログ", "見本のブログ", "BEYOOOOONDS", "見本メンバーA"],
@@ -135,7 +145,7 @@ export function mihonSns(): MiniItem[] {
   return rows.map(([ago, kind, source, group, name], i) => ({
     id: `s${i}`,
     at: MIHON_BASE - ago * H,
-    enteredAt: MIHON_BASE - ago * H,
+    enteredAt: enteredOf(MIHON_BASE, ago, fixed),
     kind,
     source,
     group,
@@ -148,6 +158,7 @@ export function mihonSns(): MiniItem[] {
 export const NEAR_MS = 2 * D;
 
 /** ?an=3 の確認用の住所と手元だけの、見本のお知らせ1件（掲示板と「後ろ」の札の新着の印を確かめるため。中身は出さない） */
-export function mihonNewsAt(): number {
-  return mihonClock().base - H;
+export function mihonNewsAt(fixed = true): number {
+  // ?an=3 は区切りちょうどに入った扱い（4時台に見た人にも次の朝5時に点く）。?an=1 は前のまま区切りの1時間前
+  return fixed ? mihonClock().base : mihonClock(false).base - H;
 }

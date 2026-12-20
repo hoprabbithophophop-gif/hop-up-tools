@@ -3,7 +3,7 @@
 // 振り向きの途中は1つのカメラがその場で向き・画角をなめらかに変えて、表の構図から裏の構図へつなぐ。
 // 列車の行き先札・柵の札・店の名札は HTML で、ここでは置き場所（data-3d-anchor）の座標だけ書く
 import * as THREE from "three";
-import { aspectK, avoidPlateOverlaps, spreadTrainPlates, bubbleBox, plateBand, frontFracsFor, frontView, shopFeetFrac, shopPlateStack, hangBottom, HANG_CLEAR, planBoards, writeBoards, boardHeights, pickAuto, writeAutoPick, backInputs, writeBackBoard, type FrontFracs, type BoardLine, type V3 } from "../plateLayout";
+import { aspectK, avoidPlateOverlaps, spreadTrainPlates, bubbleBox, plateBand, frontFracsFor, frontView, shopFeetFrac, shopPlateStack, hangBottom, HANG_CLEAR, planBoards, writeBoards, boardHeights, pickAuto, writeAutoPick, boardEdge, backInputs, writeBackBoard, type FrontFracs, type BoardLine, type V3 } from "../plateLayout";
 import { createBackdrop, HERO, type Backdrop } from "./backdrop";
 import { Bag, KEY_COLOR, makeHalo, setColorSafe, type ElementInstance, type ElementType, type FrameInfo, type Shared } from "./common";
 import { GATES_DEPTH, GATES_TOTAL_W, type GatesType } from "./gates";
@@ -488,7 +488,8 @@ function placeBoards(el: HTMLElement, w: HeroWorld, lw: number, lh: number) {
   const heights = boardHeights(el);
   if (!heights) return;
   const band = plateBand(el);
-  const key = `${w.poseKey}|${heights.media},${heights.fc},${heights.youtube},${heights.sns}|${band.top}|${band.bottom}`;
+  const e0 = boardEdge(el, lw);
+  const key = `${w.poseKey}|${heights.media},${heights.fc},${heights.youtube},${heights.sns}|${band.top}|${band.bottom}|${e0?.l},${e0?.r}`;
   if (key === w.boardKey) return;
   w.boardKey = key;
   const project = (p: V3): [number, number] => {
@@ -496,8 +497,9 @@ function placeBoards(el: HTMLElement, w: HeroWorld, lw: number, lh: number) {
     return [((_p.x + 1) / 2) * lw, ((1 - _p.y) / 2) * lh];
   };
   // 印なしの既定: 成り立つ置き方を選んで画面へ知らせる（平面の絵と同じ pickAuto）
-  if (el.dataset.auto === "1") writeAutoPick(el, pickAuto(el, { W: lw, band, project }));
-  const plan = planBoards({ variant: w.boards === "2" ? 2 : w.boards === "1" ? 1 : 3, W: lw, band, heights, project });
+  const edge = boardEdge(el, lw);
+  if (el.dataset.auto === "1") writeAutoPick(el, pickAuto(el, { W: lw, band, project, edge }));
+  const plan = planBoards({ variant: w.boards === "2" ? 2 : w.boards === "1" ? 1 : 3, W: lw, band, heights, project, edge });
   for (const t of w.trains) {
     const l = t.key.replace("train-", "") as BoardLine;
     if (l in plan.dz) t.shift(plan.dz[l]);

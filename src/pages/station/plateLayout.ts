@@ -241,6 +241,10 @@ export type BoardPlan = {
   over: number;
 };
 const BGAP = 4;
+/** 掲示板どうし・掲示板と他の電車のあいだの隙間（1枚の塊や、他の電車の物に見えないように） */
+const BGAP16 = 16;
+/** 掲示板の並びと、上（サイトの名前と一言）・下（吹き出し）との最低の隙間 */
+const VGAP = 8;
 const EDGE12 = 12;
 /** 脇の置き方で、掲示板を機関車の横に立てるのに要る幅（短い日時と題名の頭4文字と新着の札が入る幅） */
 const BOARD_MINW = 160;
@@ -253,7 +257,8 @@ const BOARD_MAXW = 360;
  * 3 足元: 4本を同じ深さに横一列に停め、掲示板は電車の手前（画面では下）に並べる
  * 上の段の電車は、機関車の下の端が下の段の上の端より上に来るまで奥に停める
  */
-export function planBoards(o: { variant: 1 | 2 | 3; W: number; band: { top: number; bottom: number }; heights: Record<BoardLine, number>; project: (p: V3) => [number, number] }): BoardPlan {
+type PlanIn = { variant: 1 | 2 | 3; W: number; band: { top: number; bottom: number }; heights: Record<BoardLine, number>; project: (p: V3) => [number, number]; edge?: { l: number; r: number } };
+export function planBoards(o: PlanIn): BoardPlan {
   // 下の段の電車を奥に停めるほど、電車は小さくなり、上に空きができる。収まる一番手前の深さを探す（収まらなければ、はみ出しが一番少ない深さ）
   let best: BoardPlan | null = null;
   for (let base = 0; base >= -40; base -= 1) {
@@ -263,8 +268,11 @@ export function planBoards(o: { variant: 1 | 2 | 3; W: number; band: { top: numb
   }
   return best!;
 }
-function planBoardsAt(o: { variant: 1 | 2 | 3; W: number; band: { top: number; bottom: number }; heights: Record<BoardLine, number>; project: (p: V3) => [number, number] }, base: number): BoardPlan {
+function planBoardsAt(o: PlanIn, base: number): BoardPlan {
   const { W, band, heights, project } = o;
+  // 掲示板の左右の端（広い画面では吹き出しの左右の端にそろえる）
+  const EL = o.edge?.l ?? EDGE12;
+  const ER = o.edge?.r ?? W - EDGE12;
   const dz = { media: 0, fc: 0, youtube: 0, sns: 0 } as Record<BoardLine, number>;
   const boards = {} as Record<BoardLine, Box>;
   const loco = {} as Record<BoardLine, Box>;
@@ -286,30 +294,30 @@ function planBoardsAt(o: { variant: 1 | 2 | 3; W: number; band: { top: number; b
     whole[l] = bb.whole;
     return bb.loco;
   };
-  const bottom = Number.isFinite(band.bottom) ? band.bottom - BGAP : 10000;
-  const top = Number.isFinite(band.top) ? band.top + BGAP : 0;
-  const half = (W - EDGE12 * 2 - BGAP) / 2;
-  const clampX = (l: number, w: number) => Math.min(Math.max(l, EDGE12), W - EDGE12 - w);
+  const bottom = Number.isFinite(band.bottom) ? band.bottom - VGAP : 10000;
+  const top = Number.isFinite(band.top) ? band.top + VGAP : 0;
+  const half = (ER - EL - BGAP16) / 2;
+  const clampX = (l: number, w: number) => Math.min(Math.max(l, EL), ER - w);
   let floor = bottom;
   if (o.variant === 3) {
     // 足元: 4本の電車を同じ深さに横一列に停め、掲示板はその手前（画面では下）に並べる。
     // 狭い画面は2列×2段（上の段にチケット・YouTube、下の段にメディア・SNS）、広い画面（700px以上）は4台を電車と同じ並びで1段
     const cols = W >= 700 ? 4 : 2;
     const order: BoardLine[][] = cols === 4 ? [["media", "fc", "youtube", "sns"]] : [["fc", "youtube"], ["media", "sns"]];
-    const cw = (W - EDGE12 * 2 - BGAP * (cols - 1)) / cols;
+    const cw = (ER - EL - BGAP16 * (cols - 1)) / cols;
     let rowBottom = bottom;
     for (let r = order.length - 1; r >= 0; r--) {
       const h = Math.max(...order[r].map((l) => heights[l]));
       order[r].forEach((l, i) => {
-        const x = EDGE12 + i * (cw + BGAP);
+        const x = EL + i * (cw + BGAP16);
         boards[l] = { l: x, r: x + cw, t: rowBottom - heights[l], b: rowBottom };
       });
-      rowBottom -= h + BGAP;
+      rowBottom -= h + BGAP16;
     }
     // 電車は、機関車の下の端が一番上の段の掲示板より上に来る深さ。外側の2本は画面の端で切れない深さまで奥へ
     const z0 = (() => {
       let z = base;
-      for (let i = 0; i < 240 && bodies("fc", z).loco.b > rowBottom; i++) z -= 0.25;
+      for (let i = 0; i < 240 && bodies("fc", z).loco.b > rowBottom + BGAP16 - BGAP; i++) z -= 0.25;
       return z;
     })();
     for (const l of ["media", "fc", "youtube", "sns"] as BoardLine[]) {
@@ -335,12 +343,12 @@ function planBoardsAt(o: { variant: 1 | 2 | 3; W: number; band: { top: number; b
       }
       // 同じ段の2台は、真ん中で分ける（重なる時だけ）
       const [a, b] = placed;
-      if (boards[a].r + BGAP > boards[b].l) {
-        const mid = W / 2;
+      if (boards[a].r + BGAP16 > boards[b].l) {
+        const mid = (EL + ER) / 2;
         const wa = boards[a].r - boards[a].l;
         const wb = boards[b].r - boards[b].l;
-        boards[a] = { ...boards[a], r: mid - BGAP / 2, l: mid - BGAP / 2 - wa };
-        boards[b] = { ...boards[b], l: mid + BGAP / 2, r: mid + BGAP / 2 + wb };
+        boards[a] = { ...boards[a], r: mid - BGAP16 / 2, l: mid - BGAP16 / 2 - wa };
+        boards[b] = { ...boards[b], l: mid + BGAP16 / 2, r: mid + BGAP16 / 2 + wb };
       }
       // 同じ段の掲示板の上の端はそろえる（高い方に合わせる）
       const t = Math.min(...placed.map((l) => boards[l].t));
@@ -349,43 +357,37 @@ function planBoardsAt(o: { variant: 1 | 2 | 3; W: number; band: { top: number; b
         boards[l] = { ...boards[l], t, b: t + h };
         tierTop = Math.min(tierTop, t);
       }
-      floor = tierTop - BGAP;
+      floor = tierTop - BGAP16;
     }
   } else {
-    // 下の段: チケット（掲示板は機関車の右）
-    {
-      const lb = seat("fc", floor);
-      const h = heights.fc;
-      const x0 = lb.r + BGAP;
-      boards.fc = { l: x0, r: Math.min(x0 + BOARD_MAXW, Math.max(x0 + 60, W - EDGE12)), t: lb.b - h, b: lb.b };
-      floor = Math.min(lb.t, boards.fc.t) - BGAP;
-    }
-    // その上: YouTube（掲示板は機関車の左）
-    {
-      const lb = seat("youtube", floor);
-      const h = heights.youtube;
-      const x1 = lb.l - BGAP;
-      boards.youtube = { l: Math.max(x1 - BOARD_MAXW, Math.min(EDGE12, x1 - 60)), r: x1, t: lb.b - h, b: lb.b };
-      floor = Math.min(lb.t, boards.youtube.t) - BGAP;
-    }
-    // 一番上: メディアと SNS。掲示板は、機関車の内側と外側のうち広い方（奥の電車は真ん中へ寄って見えるため）。
+    // 下の段: チケット（掲示板は機関車の右）。その上: YouTube（掲示板は機関車の左）。
+    // YouTube の掲示板の下の端は、チケットの電車の屋根より BGAP16 上（チケットの電車の物に見えないように）。
+    // 本物の2台の掲示板の幅はそろえる（2台のうち狭い方に合わせる）
+    const lf = seat("fc", floor);
+    const ly = seat("youtube", Math.min(lf.t, lf.b - heights.fc) - BGAP16);
+    const wReal = Math.max(60, Math.min(BOARD_MAXW, ER - (lf.r + BGAP), ly.l - BGAP - EL));
+    boards.fc = { l: lf.r + BGAP, r: lf.r + BGAP + wReal, t: lf.b - heights.fc, b: lf.b };
+    boards.youtube = { l: ly.l - BGAP - wReal, r: ly.l - BGAP, t: ly.b - heights.youtube, b: ly.b };
+    floor = Math.min(ly.t, boards.youtube.t) - BGAP16;
+    // 一番上: メディアと SNS。掲示板は、機関車の内側と外側のうち広い方（奥の電車は真ん中へ寄って見えるため）。2台の幅はそろえる。
     // 横に BOARD_MINW の幅が取れない時は、機関車の真上に立てる（頭上と同じ。2台で画面の幅を分ける）
     {
       const lm = seat("media", floor);
       const ls = seat("sns", floor);
-      const mid = W / 2;
-      const mIn = Math.min(BOARD_MAXW, mid - BGAP / 2 - (lm.r + BGAP));
-      const mOut = Math.min(BOARD_MAXW, lm.l - BGAP - EDGE12);
-      const sIn = Math.min(BOARD_MAXW, ls.l - BGAP - (mid + BGAP / 2));
-      const sOut = Math.min(BOARD_MAXW, W - EDGE12 - (ls.r + BGAP));
-      if (Math.min(Math.max(mIn, mOut), Math.max(sIn, sOut)) >= BOARD_MINW) {
-        boards.media = mIn >= mOut ? { l: lm.r + BGAP, r: lm.r + BGAP + mIn, t: lm.b - heights.media, b: lm.b } : { l: lm.l - BGAP - mOut, r: lm.l - BGAP, t: lm.b - heights.media, b: lm.b };
-        boards.sns = sIn >= sOut ? { l: ls.l - BGAP - sIn, r: ls.l - BGAP, t: ls.b - heights.sns, b: ls.b } : { l: ls.r + BGAP, r: ls.r + BGAP + sOut, t: ls.b - heights.sns, b: ls.b };
+      const mid = (EL + ER) / 2;
+      const mIn = Math.min(BOARD_MAXW, mid - BGAP16 / 2 - (lm.r + BGAP));
+      const mOut = Math.min(BOARD_MAXW, lm.l - BGAP - EL);
+      const sIn = Math.min(BOARD_MAXW, ls.l - BGAP - (mid + BGAP16 / 2));
+      const sOut = Math.min(BOARD_MAXW, ER - (ls.r + BGAP));
+      const wS = Math.min(Math.max(mIn, mOut), Math.max(sIn, sOut));
+      if (wS >= BOARD_MINW) {
+        boards.media = mIn >= mOut ? { l: lm.r + BGAP, r: lm.r + BGAP + wS, t: lm.b - heights.media, b: lm.b } : { l: lm.l - BGAP - wS, r: lm.l - BGAP, t: lm.b - heights.media, b: lm.b };
+        boards.sns = sIn >= sOut ? { l: ls.l - BGAP - wS, r: ls.l - BGAP, t: ls.b - heights.sns, b: ls.b } : { l: ls.r + BGAP, r: ls.r + BGAP + wS, t: ls.b - heights.sns, b: ls.b };
       } else {
         const w = Math.min(230, half);
         const t = Math.min(lm.t - BGAP - heights.media, ls.t - BGAP - heights.sns);
-        const xm = Math.min(clampX((lm.l + lm.r) / 2 - w / 2, w), mid - BGAP / 2 - w);
-        const xs = Math.max(clampX((ls.l + ls.r) / 2 - w / 2, w), mid + BGAP / 2);
+        const xm = Math.min(clampX((lm.l + lm.r) / 2 - w / 2, w), mid - BGAP16 / 2 - w);
+        const xs = Math.max(clampX((ls.l + ls.r) / 2 - w / 2, w), mid + BGAP16 / 2);
         boards.media = { l: xm, r: xm + w, t, b: t + heights.media };
         boards.sns = { l: xs, r: xs + w, t, b: t + heights.sns };
       }
@@ -406,33 +408,73 @@ export function writeBoards(root: HTMLElement, plan: BoardPlan) {
     el.style.width = `${Math.round(b.r - b.l)}px`;
     el.dataset.visible = "true";
   }
+  // 機関車の範囲の、見えない押せる所（画面の外へ出る分は切る）
+  const W = root.clientWidth;
+  for (const el of root.querySelectorAll<HTMLElement>("[data-loco]")) {
+    const b = plan.loco[el.dataset.loco as BoardLine];
+    if (!b) continue;
+    const l = Math.max(0, Math.round(b.l));
+    const r = Math.min(W, Math.round(b.r));
+    el.style.left = `${l}px`;
+    el.style.top = `${Math.round(b.t)}px`;
+    el.style.width = `${Math.max(0, r - l)}px`;
+    el.style.height = `${Math.max(0, Math.round(b.b - b.t))}px`;
+  }
   // 確かめ用: 電車の体の範囲と、上にはみ出した px（画面には出ない）
   const r = (x: Box) => [Math.round(x.l), Math.round(x.t), Math.round(x.r), Math.round(x.b)];
   const out: Record<string, unknown> = { over: plan.over, dz: plan.dz };
   for (const l of Object.keys(plan.loco) as BoardLine[]) out[l] = { loco: r(plan.loco[l]), whole: r(plan.whole[l]) };
   root.dataset.bodies = JSON.stringify(out);
 }
-/** ?an=3 の印なしの既定: その画面で成り立つ置き方を、脇で3行 → 脇でめくる（1行ずつ） → 足元で3行 の順に選ぶ。
- *  成り立つ = 一番奥の掲示板がサイトの名前と一言の下の隙間（BGAP）より上へ出ない。高さは今の行数によらず、3行と1行の高さで比べる */
-export type AutoPick = "2" | "2f" | "3";
+/** ?an=3 の印なしの既定: その画面で成り立つ置き方を、次の順に選ぶ。
+ *  2 脇で3行 → 2s 脇で本物の2台は3行・見本の2台は1行 → 3 足元で3行 → h2・h3 見出しだけ（脇・足元。行を出さず、電車を隠さない）
+ *  成り立つ = 一番奥の掲示板と電車が、サイトの名前と一言の下から VGAP の所より上へ出ない。高さは今の行数によらず、行の数から計算する。
+ *  前側が隠れている間（振り向いている間）は選び直さない */
+export type AutoPick = "2" | "2s" | "3" | "h2" | "h3";
+export const isAutoPick = (p: unknown): p is AutoPick => p === "2" || p === "2s" || p === "3" || p === "h2" || p === "h3";
 const ROW_H = 16;
-export function pickAuto(root: HTMLElement, o: { W: number; band: { top: number; bottom: number }; project: (p: V3) => [number, number] }): AutoPick | null {
-  const at = (rows: number) => {
+/** 行の箱と見出しのあいだの隙間（.ly-board の gap） */
+const ROWS_GAP = 1;
+export function pickAuto(root: HTMLElement, o: { W: number; band: { top: number; bottom: number }; project: (p: V3) => [number, number]; edge?: { l: number; r: number } }): AutoPick | null {
+  const base = {} as Record<BoardLine, number>;
+  for (const l of ["media", "fc", "youtube", "sns"] as BoardLine[]) {
+    const el = root.querySelector<HTMLElement>(`[data-board="${l}"]`);
+    if (!el || el.offsetHeight === 0) return null;
+    const cur = Number(el.dataset.rows ?? 3);
+    base[l] = el.offsetHeight - (cur > 0 ? ROWS_GAP + cur * ROW_H : 0);
+  }
+  const hOf = (real: number, sample: number) => {
     const out = {} as Record<BoardLine, number>;
     for (const l of ["media", "fc", "youtube", "sns"] as BoardLine[]) {
-      const el = root.querySelector<HTMLElement>(`[data-board="${l}"]`);
-      if (!el) return null;
-      const cur = Number(el.dataset.rows ?? 3) || 3;
-      out[l] = el.offsetHeight + (rows - cur) * ROW_H;
+      const n = l === "media" || l === "sns" ? sample : real;
+      out[l] = base[l] + (n > 0 ? ROWS_GAP + n * ROW_H : 0);
     }
     return out;
   };
-  const h3 = at(3);
-  const h1 = at(1);
-  if (!h3 || !h1) return null;
-  if (planBoards({ variant: 2, heights: h3, ...o }).over <= BGAP) return "2";
-  if (planBoards({ variant: 2, heights: h1, ...o }).over <= BGAP) return "2f";
-  return "3";
+  const overOf = (variant: 2 | 3, h: Record<BoardLine, number>) => planBoards({ variant, heights: h, ...o }).over;
+  const tries: [AutoPick, number][] = [];
+  const pick = (): AutoPick => {
+    for (const [p, v, h] of [["2", 2, hOf(3, 3)], ["2s", 2, hOf(3, 1)], ["3", 3, hOf(3, 3)], ["h2", 2, hOf(0, 0)], ["h3", 3, hOf(0, 0)]] as [AutoPick, 2 | 3, Record<BoardLine, number>][]) {
+      const over = overOf(v, h);
+      tries.push([p, over]);
+      if (over === 0) return p;
+    }
+    // どれも入らない時は、見出しだけの2つのうち、上へのはみ出しが少ない方
+    return tries[3][1] <= tries[4][1] ? "h2" : "h3";
+  };
+  const p = pick();
+  // 確かめ用: 試した順と、上へはみ出した px（画面には出ない）
+  root.dataset.autoTries = tries.map(([k, v]) => `${k}:${v}`).join(" ");
+  return p;
+}
+/** 広い画面（700px 以上）の掲示板の左右の端: 吹き出しの左右の端にそろえる。狭い画面は画面の端から 12px（undefined） */
+export function boardEdge(root: HTMLElement, W: number): { l: number; r: number } | undefined {
+  if (W < 700) return undefined;
+  const lane = root.querySelector<HTMLElement>(".st-bubble-wrap");
+  if (!lane || lane.offsetWidth === 0) return undefined;
+  const a = lane.getBoundingClientRect();
+  const b = root.getBoundingClientRect();
+  return { l: Math.round(a.left - b.left), r: Math.round(a.right - b.left) };
 }
 /** 選んだ既定を書き、画面（StationPage）へ知らせる。同じなら何もしない */
 export function writeAutoPick(root: HTMLElement, pick: AutoPick | null) {

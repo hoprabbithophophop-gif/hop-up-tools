@@ -552,3 +552,33 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 /* 並びの端の掲示板（mise=2）は店1軒分の幅しかないので、新着の印と見本の札を縦に積んで箱の中に収める */
 .ly-backboard.is-m2 .ly-news-mark { flex-direction: column; gap: 2px; margin: 2px 0 0; }
 .ly-backboard.is-m2 .ly-news-mark .ly-mark-n { display: none; }
+
+/* ─── ?an=3 第4段 ─── */
+/* 予備の高さ: svh の分からない端末は vh */
+.st-hero.is-boards, .st-hero.is-mise { height: 100vh; height: 100svh; }
+/* 電車の機関車の範囲の、見えない押せる所（掲示板より下に重なる） */
+.ly-loco { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; margin: 0; border: 0; background: transparent; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* めくる・流すは、指やマウスが乗っている間とキーボードで選んでいる間は止める */
+.ly-board.is-hold .ly-flow.is-on { animation-play-state: paused; }
+/* 見出しの札（名前の横の件数・見本・印）と行の札（新着・間近）は、高さ 16px・角 3px にそろえる */
+.ly-board .ly-count, .ly-board .ly-sample, .ly-board .ly-mark, .ly-board .st-new, .ly-board .st-soon-mark { box-sizing: border-box; height: 16px; line-height: 16px; border-radius: 3px; align-items: center; }
+/* お店側の掲示板（店の上の壁・店の手前の床）は、店の押せる所より手前に出す（店の当たりが掲示板の箱の下の端で止まる） */
+.st-hero.is-mise-1 .ly-backboard, .st-hero.is-mise-3 .ly-backboard { z-index: 4; }
+/* 準備中の紙の字は、紙の題名と同じ色 */
+.st-hero.is-mise .ly-bpaper.is-blank .st-paper-soon { color: #3a3428; }
+/* 断りの文は会社名の途中で折らない */
+.ly-bfoot { word-break: keep-all; overflow-wrap: break-word; }
+/* お店側の、前側へ戻る札（前側の「後ろ」の札と同じ形・同じ場所） */
+@media (max-width: 699px) {
+  .st-hero.is-mise .st-bubble-wrap { grid-row: 1; }
+  .st-hero.is-mise .ly-aside { grid-column: 1; grid-row: 2; align-items: stretch; }
+  .st-hero.is-mise .ly-aside .ly-turnchip { margin: 0; padding: 3px 5px; }
+}
+/* 一覧の窓の見出し: 電車の名前は折らず、道具への入口の方を折る（320 で名前が1字ずつ縦に折れていた） */
+.st-sheet.ly-sheet.is-an3 .st-sheet-title { flex: none; white-space: nowrap; }
+.st-sheet.ly-sheet.is-an3 .ly-head-go { min-width: 0; word-break: keep-all; overflow-wrap: break-word; line-height: 1.3; text-align: right; }
+/* 広い画面でも、左右の端を吹き出しの左右の端（最大 1096px の中）にそろえる: サイトの名前と一言・お店側の掲示板（景色の壁に掛かる幅） */
+@media (min-width: 700px) {
+  .st-hero.is-boards > .st-head, .st-hero.is-mise > .st-head { padding-left: 12px; padding-right: 12px; }
+}
+.st-hero.is-mise-1 .ly-backboard, .st-hero.is-mise-3 .ly-backboard { left: max(12px, calc((100% - 1096px) / 2)); right: max(12px, calc((100% - 1096px) / 2)); }

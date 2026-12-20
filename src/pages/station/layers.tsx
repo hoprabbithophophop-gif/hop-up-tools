@@ -69,14 +69,17 @@ export function lineStates(
 }
 
 const countText = (s: LineState) => `${s.count}${s.capped ? "+" : ""}`;
+/** 全体の印の直し案1: 見出しの印と同じ順（間近 → 新着）で、グループ全体に間近があれば間近を先に出す */
+const allNearFirst = (s: LineState) => !!s.all && s.all.near > s.near;
 
-function stateLabel(name: string, s: LineState, filter: FilterMark | null, zentai: Zentai = 0): string {
+function stateLabel(name: string, s: LineState, filter: FilterMark | null, zentai: Zentai = 0, an3 = false): string {
   if (s.status !== "ok") return name;
-  const parts = [`${countText(s)}${UI.countUnit}`];
+  // ?an=3 の読み上げは「300+件」でなく「300件以上」
+  const parts = [an3 && s.capped ? LAYER.countAtLeast(s.count) : `${countText(s)}${UI.countUnit}`];
   if (s.fresh) parts.push(`${UI.newMark}${s.fresh}${UI.countUnit}`);
   if (s.near) parts.push(`${LAYER.nearLong}${s.near}${UI.countUnit}`);
   if (zentai === 2 && filter && s.all) parts.push(LAYER.allCountLong(s.all.count));
-  else if (zentai === 1 && s.more && s.all) parts.push(s.all.fresh > s.fresh ? LAYER.allFreshLong(s.all.fresh) : LAYER.allNearLong(s.all.near));
+  else if (zentai === 1 && s.more && s.all) parts.push(allNearFirst(s) ? LAYER.allNearLong(s.all.near) : LAYER.allFreshLong(s.all.fresh));
   else if (s.more) parts.push(LAYER.allMarkLong);
   return `${name}（${filter ? `${LAYER.filterOf(filter.label)} ` : ""}${parts.join("、")}）`;
 }
@@ -105,7 +108,7 @@ function Marks({ s, one, zentai = 0 }: { s: LineState; one?: boolean; zentai?: Z
   const near = s.near > 0;
   const fresh = s.fresh > 0 && !(one && near);
   const all = allMark && !(one && (near || s.fresh > 0));
-  const allText = zentai === 1 && s.all ? (s.all.fresh > s.fresh ? `${LAYER.allMark} ${UI.newMark}${s.all.fresh}` : `${LAYER.allMark} ${LAYER.near}${s.all.near}`) : LAYER.allMark;
+  const allText = zentai === 1 && s.all ? (allNearFirst(s) ? `${LAYER.allMark} ${LAYER.near}${s.all.near}` : `${LAYER.allMark} ${UI.newMark}${s.all.fresh}`) : LAYER.allMark;
   return (
     <span className="ly-marks" aria-hidden="true">
       {near && (
@@ -205,11 +208,11 @@ export function KeyTabs<K extends string>({ items, current, onPick, idPrefix, la
 }
 
 /** 重ねて開く一覧・吊った発車案内の上の、電車の切り替え */
-export function LineTabs({ current, states, onPick, idPrefix, filter, autoFocus, zentai = 0 }: { current: Line4; states: Record<Line4, LineState>; onPick: (l: Line4) => void; idPrefix: string; filter: FilterMark | null; autoFocus?: boolean; zentai?: Zentai }) {
+export function LineTabs({ current, states, onPick, idPrefix, filter, autoFocus, zentai = 0, an3 = false }: { current: Line4; states: Record<Line4, LineState>; onPick: (l: Line4) => void; idPrefix: string; filter: FilterMark | null; autoFocus?: boolean; zentai?: Zentai; an3?: boolean }) {
   const items: TabItem<Line4>[] = LINES4.map((l) => ({
     key: l,
     name: LINE_NAME[l],
-    aria: stateLabel(LINE_NAME[l], states[l], filter, zentai),
+    aria: stateLabel(LINE_NAME[l], states[l], filter, zentai, an3),
     dot: LINE_DOT[l],
     sub: (
       <>
@@ -321,7 +324,9 @@ function hangRowList(line: Line4, cur: Items4, now: number, newSince: number, sh
           <span className="ly-hang-text">
             <span className="ly-flow">{cleanFcTitle(it.title)}</span>
           </span>
-          {it.enteredAt > newSince && <span className="st-new">{UI.newMark}</span>}
+          {/* 電光掲示板の行: 間近は色だけでなく小さい印でも出す（新着と両方の時は、見出しの順に合わせて間近を出す） */}
+          {short && near ? <span className="st-soon-mark">{UI.soonMark}</span> : it.enteredAt > newSince && <span className="st-new">{UI.newMark}</span>}
+          {short && <span className="st-visually-hidden">。</span>}
         </span>
       );
     });
@@ -333,11 +338,14 @@ function hangRowList(line: Line4, cur: Items4, now: number, newSince: number, sh
           <span className="ly-flow">{dropLeadingTags(it.title)}</span>
         </span>
         {it.enteredAt > newSince && <span className="st-new">{UI.newMark}</span>}
+        {short && <span className="st-visually-hidden">。</span>}
       </span>
     ));
   return (line === "media" ? cur.media : cur.sns).map((it) => (
     <span className="ly-hang-row" key={it.id}>
       <MiniRowBody item={it} line={line} isNew={it.enteredAt > newSince} compact now={short ? now : undefined} />
+      {/* 読み上げで行と行がくっつかないよう、見えない区切りを入れる */}
+      {short && <span className="st-visually-hidden">。</span>}
     </span>
   ));
 }
@@ -440,6 +448,7 @@ export function TrainBoard({
   zentai = 0,
   nige = [],
   reduced,
+  rows,
 }: {
   line: Line4;
   s: LineState;
@@ -452,28 +461,39 @@ export function TrainBoard({
   zentai?: Zentai;
   nige?: Nige;
   reduced: boolean;
+  /** 印なしの既定で決めた行の数（3・1・0。0 は見出しだけ）。決めていない時は逃げ道の印に従う */
+  rows?: number;
 }) {
   const name = LINE_NAME[line];
   const lit = s.status === "ok" && (s.fresh > 0 || s.near > 0);
   const sample = line === "media" || line === "sns";
   const has = (n: number) => nige.includes(n);
-  const flip = has(2) && !reduced;
-  const rowsN = has(1) || (has(2) && reduced) ? 2 : 3;
+  const flip = rows === undefined && has(2) && !reduced;
+  const rowsN = rows ?? (has(1) || (has(2) && reduced) ? 2 : 3);
   const ready = s.status === "ok" && s.count > 0;
   const all = ready ? hangRowList(line, cur, now, newSince, true).slice(0, 3) : [];
+  // めくる・流すは、指やマウスが乗っている間とキーボードで選んでいる間は止める（吹き出しと同じ）
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const hold = hover || focus;
   // 1行ずつめくる: 3件を3秒ごとに替える（動きを減らす設定では止めた2行）
   const [page, setPage] = useState(0);
   useEffect(() => {
-    if (!flip || all.length < 2) return;
+    if (!flip || hold || all.length < 2) return;
     const t = window.setInterval(() => setPage((p) => (p + 1) % all.length), 3000);
     return () => window.clearInterval(t);
-  }, [flip, all.length]);
+  }, [flip, hold, all.length]);
   // 題名を横に流す: 枠からはみ出す題名だけ、はみ出した分を往復で流す（動きを減らす設定では流さない）
   const rowsRef = useRef<HTMLSpanElement>(null);
   const flow = has(5) && !reduced;
   useLayoutEffect(() => {
     const box = rowsRef.current;
     if (!box) return;
+    // 時刻の列の幅を、その台のいちばん長い時刻にそろえる（題名の書き出しが行ごとにずれないように）
+    const times = [...box.querySelectorAll<HTMLElement>(".ly-hang-time")];
+    for (const t of times) t.style.minWidth = "";
+    const tw = Math.max(0, ...times.map((t) => Math.ceil(t.getBoundingClientRect().width)));
+    for (const t of times) t.style.minWidth = `${tw}px`;
     for (const f of box.querySelectorAll<HTMLElement>(".ly-flow")) {
       // 字の span は行の中の要素なので、はみ出した分も含めた幅を箱の大きさで測る
       const over = flow ? Math.ceil(f.getBoundingClientRect().width) - (f.parentElement?.clientWidth ?? 0) : 0;
@@ -487,23 +507,36 @@ export function TrainBoard({
   return (
     <button
       type="button"
-      className={`ly-board${lit ? " is-lit" : ""}${nige.map((n) => ` is-nige${n}`).join("")}${flip ? " is-flip" : ""}`}
+      className={`ly-board${lit ? " is-lit" : ""}${nige.map((n) => ` is-nige${n}`).join("")}${flip ? " is-flip" : ""}${hold ? " is-hold" : ""}`}
       data-board={line}
       data-visible="false"
       data-rows={flip ? 1 : rowsN}
       style={{ ["--line" as string]: LINE_DOT[line] }}
       onClick={onOpen}
-      aria-label={`${stateLabel(name, s, filter, zentai)}${sample ? `（${LAYER.sampleTag}）` : ""} ${LAYER.openList}`}
-      aria-describedby={`ly-board-rows-${line}`}
+      onPointerEnter={() => setHover(true)}
+      onPointerLeave={() => setHover(false)}
+      onFocus={() => setFocus(true)}
+      onBlur={() => setFocus(false)}
+      // 見本の電車は「メディア 見本（9件、…）」と、名前のすぐ後に見本と読む（括弧を2つ続けない）
+      aria-label={`${stateLabel(sample ? `${name} ${LAYER.sampleTag}` : name, s, filter, zentai, true)} ${LAYER.openList}`}
+      aria-describedby={rowsN > 0 ? `ly-board-rows-${line}` : undefined}
     >
       <span className="ly-board-head" aria-hidden="true">
         <span className="ly-board-name">{name}</span>
         {sample ? <span className="ly-sample">{LAYER.sampleTag}</span> : <Count s={s} filter={filter} zentai={zentai} />}
         <Marks s={s} one zentai={zentai} />
       </span>
+      {rowsN > 0 && (
       <span className="ly-board-rows" id={`ly-board-rows-${line}`} ref={rowsRef}>
         {!ready ? (
-          hangBody(line, s, cur, rowsN, now, newSince, emptyText)
+          s.status === "ok" && s.count === 0 ? (
+            // 0件の時は、電光掲示板の中だけ短い文にする（長い文だと「…い」で切れて結論が見えない）
+            <span className="ly-hang-msg">
+              <CopyText c={LAYER.boardEmptyShort} />
+            </span>
+          ) : (
+            hangBody(line, s, cur, rowsN, now, newSince, emptyText)
+          )
         ) : flip ? (
           <>
             {/* 読み上げには3件とも渡し、見た目は1件ずつ */}
@@ -516,6 +549,7 @@ export function TrainBoard({
           all.slice(0, rowsN)
         )}
       </span>
+      )}
     </button>
   );
 }
