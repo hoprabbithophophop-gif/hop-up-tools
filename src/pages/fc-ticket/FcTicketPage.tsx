@@ -1012,12 +1012,12 @@ function AddOrSyncButton({ dl, event, urgent = false, past = false, demoid }: {
 }
 
 // 「気になる」の付け外し。栞のアイコンの下に今の状態を文字で添える（アイコンだけだと押せる物か分からないため・2026-09-29 Hop 決定・案C）
-function WatchToggle({ watched, onClick, demoId }: { watched: boolean; onClick: () => void; demoId?: string }) {
+function WatchToggle({ watched, onClick, demoId, inline = false }: { watched: boolean; onClick: () => void; demoId?: string; inline?: boolean }) {
   return (
     <button
       onClick={onClick}
       data-demo-id={demoId}
-      className="flex flex-col items-center gap-0.5 cursor-pointer flex-shrink-0 transition-colors"
+      className={inline ? "flex items-center gap-1 min-h-11 cursor-pointer flex-shrink-0 transition-colors" : "flex flex-col items-center gap-0.5 cursor-pointer flex-shrink-0 transition-colors"}
       style={{ color: watched ? "#000000" : "#9aa0a6" }}
       aria-pressed={watched}
       title={watched ? "気になるから外す" : "気になるに入れる"}
@@ -1651,8 +1651,85 @@ function CalendarScreen({
                 : inPaymentPeriod
                 ? { borderLeft: "2px solid transparent", background: "#e1e3e4" }
                 : { borderLeft: "2px solid transparent", background: "#f3f4f5" };
+              const dateLines = (<>
+                      {isApplied && paymentEndStr && (
+                        <p className={`mt-0.5 font-bold ${isPaymentUrgent ? "text-xs text-error" : "text-xs text-outline"}`}
+                           style={isPaymentUrgent ? { fontSize: "0.75rem", letterSpacing: "0.02em" } : undefined}>
+                          {isPaymentUrgent ? "⚠ 入金締切 " : "入金締切 "}{paymentEndStr}
+                        </p>
+                      )}
+                      {!isApplied && inPaymentPeriod && paymentEndStr && (
+                        <p className="text-xs text-outline mt-0.5">
+                          入金締切 {paymentEndStr}（申込締切は終了）
+                        </p>
+                      )}
+                      {!isApplied && !inPaymentPeriod && applyEndStr && (
+                        <p className="text-xs text-outline mt-0.5">
+                          申込締切 {applyEndStr}
+                        </p>
+                      )}
+              </>);
+              const actions = (tall: boolean) => (<>
+                      {!isApplied && !inPaymentPeriod && (
+                        <button
+                          onClick={() => toggleApplied(news.uid)}
+                          className={`flex items-center gap-1 text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 border border-outline text-outline hover:bg-surface-container-highest cursor-pointer transition-colors whitespace-nowrap${tall ? " min-h-11" : ""}`}
+                        >
+                          <span className="material-symbols-outlined text-[0.75rem] leading-none">check_small</span>
+                          申込んだ
+                        </button>
+                      )}
+                      {isApplied && !isPaid && (
+                        <>
+                          <button
+                            onClick={() => togglePaid(news.uid)}
+                            className={`text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 bg-primary text-on-primary-fixed hover:bg-secondary cursor-pointer transition-colors whitespace-nowrap${tall ? " min-h-11" : ""}`}
+                          >
+                            入金した
+                          </button>
+                          <button
+                            onClick={() => toggleApplied(news.uid)}
+                            className={`text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 border border-error text-error hover:bg-error-container cursor-pointer transition-colors whitespace-nowrap${tall ? " min-h-11" : ""}`}
+                            title="申込済みを取り消す"
+                          >
+                            申込取消
+                          </button>
+                        </>
+                      )}
+                      {isPaid && (
+                        <button
+                          onClick={() => togglePaid(news.uid)}
+                          className={`text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 border border-outline text-outline hover:bg-surface-container-highest cursor-pointer transition-colors whitespace-nowrap${tall ? " min-h-11" : ""}`}
+                          title="入金済みを取り消す"
+                        >
+                          取り消す
+                        </button>
+                      )}
+              </>);
               return (
                 <div key={news.uid}>
+                  {kasane ? (
+                    <div className="px-3 pt-2 pb-1" style={cardStyle}>
+                      <a
+                        href={news.detail_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm font-bold leading-tight hover:underline block break-words"
+                      >
+                        {news.title}
+                      </a>
+                      <div className="flex items-center gap-2">
+                        <WatchToggle
+                          inline
+                          watched={isWatched}
+                          onClick={() => toggleWatchlist(news.uid)}
+                          demoId={!isWatched && news.title.includes('BEYOOOOONDS') ? 'watchlist-beyo-hotel-add-btn' : undefined}
+                        />
+                        <div className="flex-1 min-w-0">{dateLines}</div>
+                        <div className="flex gap-1 flex-shrink-0">{actions(true)}</div>
+                      </div>
+                    </div>
+                  ) : (
                   <div className="flex items-center gap-4 px-4 py-4" style={cardStyle}>
                     <WatchToggle
                       watched={isWatched}
@@ -1670,62 +1747,14 @@ function CalendarScreen({
                           {news.title}
                         </a>
                       </div>
-                      {isApplied && paymentEndStr && (
-                        <p className={`mt-0.5 font-bold ${isPaymentUrgent ? "text-xs text-error" : "text-xs text-outline"}`}
-                           style={isPaymentUrgent ? { fontSize: "0.75rem", letterSpacing: "0.02em" } : undefined}>
-                          {isPaymentUrgent ? "⚠ 入金締切 " : "入金締切 "}{paymentEndStr}
-                        </p>
-                      )}
-                      {!isApplied && inPaymentPeriod && paymentEndStr && (
-                        <p className="text-xs text-outline mt-0.5">
-                          入金締切 {paymentEndStr}（申込締切は終了）
-                        </p>
-                      )}
-                      {!isApplied && !inPaymentPeriod && applyEndStr && (
-                        <p className="text-xs text-outline mt-0.5">
-                          申込締切 {applyEndStr}
-                        </p>
-                      )}
+                      {dateLines}
                     </div>
                     {/* 申込/入金ボタン */}
                     <div className="flex flex-col gap-1 flex-shrink-0">
-                      {!isApplied && !inPaymentPeriod && (
-                        <button
-                          onClick={() => toggleApplied(news.uid)}
-                          className="flex items-center gap-1 text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 border border-outline text-outline hover:bg-surface-container-highest cursor-pointer transition-colors whitespace-nowrap"
-                        >
-                          <span className="material-symbols-outlined text-[0.75rem] leading-none">check_small</span>
-                          申込んだ
-                        </button>
-                      )}
-                      {isApplied && !isPaid && (
-                        <>
-                          <button
-                            onClick={() => togglePaid(news.uid)}
-                            className="text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 bg-primary text-on-primary-fixed hover:bg-secondary cursor-pointer transition-colors whitespace-nowrap"
-                          >
-                            入金した
-                          </button>
-                          <button
-                            onClick={() => toggleApplied(news.uid)}
-                            className="text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 border border-error text-error hover:bg-error-container cursor-pointer transition-colors whitespace-nowrap"
-                            title="申込済みを取り消す"
-                          >
-                            申込取消
-                          </button>
-                        </>
-                      )}
-                      {isPaid && (
-                        <button
-                          onClick={() => togglePaid(news.uid)}
-                          className="text-[0.5625rem] font-bold uppercase tracking-widest px-2 py-1.5 border border-outline text-outline hover:bg-surface-container-highest cursor-pointer transition-colors whitespace-nowrap"
-                          title="入金済みを取り消す"
-                        >
-                          取り消す
-                        </button>
-                      )}
+                      {actions(false)}
                     </div>
                   </div>
+                  )}
                   {/* 追加直後のカレンダー登録提案 */}
                   {isPending && calEvent && (
                     hasSubscription ? (
@@ -2668,7 +2697,7 @@ function CalendarScreen({
       {/* ─── 気になる公演 ─── */}
       <section className="mb-16">
         {kasane ? (
-          <div className="flex items-center gap-3 mb-1">
+          <div className="flex items-center gap-3">
             <span className="text-[0.6875rem] font-bold text-outline uppercase tracking-widest">{watchActive.filter((n) => watchlistSet.has(n.uid)).length} 件</span>
             <FoldButton label="凡例と絞り込み" open={watchToolsOpen} onToggle={() => setWatchToolsOpen((v) => !v)} controls="kasane-watch-tools" busy={!!watchlistSearch || watchlistGroups.length > 0} />
           </div>
@@ -2811,8 +2840,8 @@ function CalendarScreen({
     );
 
     const appliedCard = (
-      <div className="pt-4 pb-6">
-        <div className="flex items-center mb-1">
+      <div className="pt-1 pb-6">
+        <div className="flex items-center">
           <FoldButton label="凡例" open={appliedLegendOpen} onToggle={() => setAppliedLegendOpen((v) => !v)} controls="kasane-applied-legend" />
         </div>
         {appliedLegendOpen && <div id="kasane-applied-legend">{rowLegend}</div>}
@@ -2852,7 +2881,7 @@ function CalendarScreen({
       { key: "nenpyo", label: "年表", count: inGantt.length, ...s.nenpyo, content: <div className="pt-4">{nenpyoSection}{goodsSection}</div>, overlay: selectedOverlay || undefined },
       ...(kasane.cards === 4 ? [{ key: "due", label: "締切順", count: due.length, ...s.due, content: dueCard }] : []),
       { key: "applied", label: "申込済み", count: appliedActive.length, ...s.applied, content: appliedCard },
-      { key: "watch", label: "気になる", count: watchedCount, ...s.watch, content: <div className="pt-4">{watchSection}</div> },
+      { key: "watch", label: "気になる", count: watchedCount, ...s.watch, content: <div className="pt-1">{watchSection}</div> },
     ];
 
     return (
