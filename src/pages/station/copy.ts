@@ -120,3 +120,30 @@ export const UI = {
   badgeLabel: "新しい情報あり",
   kariMark: "仮",
 };
+
+/** 試作「1画面の中で重ねる」（?an=1・2）の言葉。電車の名前は Hop の決定（12月20日）。hints とうさぎの台詞は Hop が決める物なので仮 */
+export const LAYER = {
+  ticket: "チケット",
+  media: "メディア",
+  sns: "SNS",
+  linesLabel: "電車",
+  openList: "一覧を開く",
+  near: "間近",
+  nearLong: "締切間近",
+  onSale: "発売",
+  bulletinOpen: "お知らせ・規約",
+  backTabsLabel: "店と掲示板",
+  hints: {
+    fc: kari("FCの申込・入金、グッズ、配信まで"),
+    media: null,
+    youtube: null,
+    sns: kari("アメブロと研修生の日記の新着"),
+  } as Record<"fc" | "media" | "youtube" | "sns", Copy | null>,
+};
+
+/** 試作（?an=1・2）のうさぎの台詞。発車案内が下に無い形に合わせた言い方（仮） */
+export const GUIDE_LAYER: Record<string, GuideLine> = {
+  kiosk: { ...kari("左下の案内端末で推しメンを選ぶと、電車の一覧がその子の情報に絞れるよ"), to: "kiosk" },
+  fc: { ...kari("チケットの電車を押すと、もうすぐ来る締切が見られるよ"), to: "board-fc" },
+  youtube: { ...kari("YouTube の電車に、新しい動画が来てるよ"), to: "board-youtube" },
+};

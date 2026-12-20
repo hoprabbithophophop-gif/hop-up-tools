@@ -370,12 +370,15 @@ export function Sheet({
   children,
   labelId,
   closerRef,
+  className,
 }: {
   title: ReactNode;
   onClose: () => void;
   children: ReactNode;
   labelId: string;
   closerRef?: { current: (() => void) | null };
+  /** 試作（?an=1・2）の重ねる一覧は、電車を切り替えても高さが変わらないよう、高さを決めて開く */
+  className?: string;
 }) {
   const close = useBackClose(onClose);
   useEffect(() => {
@@ -394,8 +397,8 @@ export function Sheet({
     };
   }, []);
   return (
-    <div className="st-sheet-back station-art" onClick={close} data-noswipe>
-      <div className="st-sheet" role="dialog" aria-modal="true" aria-labelledby={labelId} ref={ref} onClick={(e) => e.stopPropagation()}>
+    <div className={`st-sheet-back station-art${className ? ` ${className}-back` : ""}`} onClick={close} data-noswipe>
+      <div className={`st-sheet${className ? ` ${className}` : ""}`} role="dialog" aria-modal="true" aria-labelledby={labelId} ref={ref} onClick={(e) => e.stopPropagation()}>
         <div className="st-sheet-head">
           <h2 id={labelId} className="st-sheet-title">
             {title}

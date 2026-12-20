@@ -29,6 +29,8 @@ export function avoidPlateOverlaps(items: PlateBox[], band: { top: number; botto
   const cons = items.filter((p) => p.key.startsWith("cons-")).map((p) => ({ ...p, y0: p.y }));
   const trains = items.filter((p) => p.key.startsWith("train-")).map((p) => ({ ...p, y0: p.y }));
   for (const p of [...cons, ...trains]) if (p.y > lo) p.y = Math.max(p.y0 - MAX_LIFT, lo);
+  // 行き先表示が上の範囲（サイトの一言、または ?an=2 の吊った発車案内の下の端）にかかる時は、その下へ下げる
+  for (const t of trains) if (t.y - t.h < hi) t.y = Math.min(hi + t.h, lo);
   cons.sort((a, b) => a.y - a.h - (b.y - b.h));
   for (const c of cons) if (c.y - c.h < hi) c.y = Math.min(c.y0 + MAX_LIFT, hi + c.h);
   for (let i = 0; i < cons.length; i++)
@@ -50,8 +52,49 @@ export function avoidPlateOverlaps(items: PlateBox[], band: { top: number; botto
   return out;
 }
 
+/**
+ * 行き先表示どうしが、縦にずらした後もまだ重なる時（?an=2 の低い画面で、吊った発車案内の下に4枚が並ぶ時）は、横に押し広げる。
+ * ys: avoidPlateOverlaps で決めた縦の位置。返すのは横の位置を変えた札だけ。重ならない時は何もしない（今の形は変わらない）
+ */
+export function spreadTrainPlates(items: PlateBox[], ys: Map<string, number>, width: number): Map<string, number> {
+  const out = new Map<string, number>();
+  const t = items.filter((p) => p.key.startsWith("train-")).map((p) => ({ ...p, y: ys.get(p.key) ?? p.y, x0: p.x })).sort((a, b) => a.x - b.x);
+  const yHit = (a: PlateBox, b: PlateBox) => Math.min(a.y, b.y) - Math.max(a.y - a.h, b.y - b.h) > -GAP;
+  let any = false;
+  for (let i = 1; i < t.length; i++)
+    for (let j = 0; j < i; j++) {
+      if (!yHit(t[i], t[j])) continue;
+      const need = t[j].x + t[j].w / 2 + GAP + t[i].w / 2;
+      if (t[i].x < need) {
+        t[i].x = need;
+        any = true;
+      }
+    }
+  if (!any) return out;
+  // 右の端からはみ出した分は、右から順に詰め戻す（重なる相手との間だけ詰める）。最後に左の端からも押し戻す
+  const EDGE = 12;
+  for (let i = t.length - 1; i >= 0; i--) {
+    let lim = width - EDGE - t[i].w / 2;
+    for (let j = i + 1; j < t.length; j++) if (yHit(t[i], t[j])) lim = Math.min(lim, t[j].x - t[j].w / 2 - GAP - t[i].w / 2);
+    if (t[i].x > lim) t[i].x = lim;
+  }
+  for (let i = 0; i < t.length; i++) {
+    let lim = EDGE + t[i].w / 2;
+    for (let j = 0; j < i; j++) if (yHit(t[i], t[j])) lim = Math.max(lim, t[j].x + t[j].w / 2 + GAP + t[i].w / 2);
+    if (t[i].x < lim) t[i].x = lim;
+  }
+  for (const p of t) if (Math.abs(p.x - p.x0) > 0.5) out.set(p.key, Math.round(p.x * 2) / 2);
+  return out;
+}
+
 /** 札を置いてよい縦の範囲（札を載せる面の左上からの px）。上はサイトの一言の下の端、下は吹き出しの上の端 */
 export function plateBand(root: HTMLElement): { top: number; bottom: number } {
+  // 試作 ?an=2 は、吊った発車案内の下の端を上の範囲にする
+  const hang = root.querySelector<HTMLElement>(".ly-hang");
+  if (hang && hang.offsetHeight > 0) {
+    const ht = topIn(root, hang);
+    if (ht !== null) return { top: ht + hang.offsetHeight, bottom: bubbleCeil(root) };
+  }
   const t = root.querySelector<HTMLElement>(".st-tagline");
   const tt = t && t.offsetHeight > 0 ? topIn(root, t) : null;
   return { top: tt === null || !t ? -Infinity : tt + t.offsetHeight, bottom: bubbleCeil(root) };

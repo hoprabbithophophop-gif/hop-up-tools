@@ -3,7 +3,7 @@
 // 振り向きの途中は1つのカメラがその場で向き・画角をなめらかに変えて、表の構図から裏の構図へつなぐ。
 // 列車の行き先札・柵の札・店の名札は HTML で、ここでは置き場所（data-3d-anchor）の座標だけ書く
 import * as THREE from "three";
-import { aspectK, avoidPlateOverlaps, bubbleBox, bubbleCeil, plateBand, frontFracsFor, frontView, shopFeetFrac, shopPlateStack, type FrontFracs } from "../plateLayout";
+import { aspectK, avoidPlateOverlaps, spreadTrainPlates, bubbleBox, bubbleCeil, plateBand, frontFracsFor, frontView, shopFeetFrac, shopPlateStack, type FrontFracs } from "../plateLayout";
 import { createBackdrop, HERO, type Backdrop } from "./backdrop";
 import { Bag, KEY_COLOR, makeHalo, setColorSafe, type ElementInstance, type ElementType, type FrameInfo, type Shared } from "./common";
 import { GATES_DEPTH, GATES_TOTAL_W, type GatesType } from "./gates";
@@ -38,6 +38,11 @@ interface HeroTrain {
   anchor: THREE.Vector3;
   isNew: boolean | null;
   color: string;
+  /** 外側の2本（メディア・SNS）。電車4本の形（data-layout="four"）の時だけ出し、少し奥に停める */
+  outer: boolean;
+  model: THREE.Object3D;
+  /** 奥へずらす（外側の2本だけ）。先頭・灯・湯気・札の点を一緒に動かす */
+  shift(dz: number): void;
 }
 interface HeroWorld {
   scene: THREE.Scene;
@@ -45,7 +50,9 @@ interface HeroWorld {
   gates: THREE.Group;
   gateLights: THREE.Sprite[];
   trains: HeroTrain[];
-  barriers: { key: string; x: number; z0: number; zWide: number; animate(t: number): void; anchor: THREE.Vector3; place(z: number): void }[];
+  barriers: { key: string; x: number; z0: number; zWide: number; animate(t: number): void; anchor: THREE.Vector3; place(z: number): void; group: THREE.Object3D }[];
+  /** 電車4本の形か（null は まだ決めていない）。試作 ?an=1・2（docs/station-top/decisions.md 12-20） */
+  four: boolean | null;
   shops: { root: THREE.Object3D; applyColor(c: string): void; animate(t: number): void; anchor: THREE.Vector3 }[];
   shopLight: THREE.PointLight;
   bag: Bag;
@@ -80,12 +87,14 @@ function buildWorld(shared: Shared): HeroWorld {
   gm.group.add(gateLight);
   gateLight.position.set(-0.8, 2.6, 2.2);
 
-  // ---- 列車（中央の2本。先頭がこちら向き） ----
+  // ---- 列車（中央の2本。先頭がこちら向き。電車4本の形では、その外側の2本も少し奥に停める） ----
   const trainT = get<TrainType>("train");
   const steamMat = bag.add(new THREE.SpriteMaterial({ map: kit.smoke, color: 0xe6e2da, transparent: true, opacity: 0, depthWrite: false }));
   const trainDefs = [
     { key: "train-fc", x: HERO.TRACK_X[2], newKey: "fcNew", colorKey: "fcColor", fallback: 0x1f4d3a },
     { key: "train-youtube", x: HERO.TRACK_X[3], newKey: "youtubeNew", colorKey: "youtubeColor", fallback: 0x6b1f2a },
+    { key: "train-media", x: HERO.TRACK_X[1], newKey: "mediaNew", colorKey: "mediaColor", fallback: 0x3d2a5c, outer: true },
+    { key: "train-sns", x: HERO.TRACK_X[4], newKey: "snsNew", colorKey: "snsColor", fallback: 0x2a3566, outer: true },
   ];
   const trains: HeroTrain[] = trainDefs.map((d) => {
     const paint = bag.add(
@@ -115,6 +124,15 @@ function buildWorld(shared: Shared): HeroWorld {
       scene.add(s);
       puffs.push({ s, ph: i / 10 });
     }
+    const chimney = front(-2.35, 2.75);
+    const anchor = front(-2.1, 3.55);
+    const base = { train: m.train.position.z, glow: glow.position.z, lamp: lamp.position.z, chimney: chimney.z, anchor: anchor.z };
+    const outer = !!(d as { outer?: boolean }).outer;
+    if (outer) {
+      m.train.visible = false;
+      glow.visible = false;
+      lamp.visible = false;
+    }
     return {
       key: d.key,
       newKey: d.newKey,
@@ -127,11 +145,20 @@ function buildWorld(shared: Shared): HeroWorld {
       glow,
       lamp,
       puffs,
-      chimney: front(-2.35, 2.75),
+      chimney,
       // 行き先札は煙突の少し上（先頭の屋根の上）
-      anchor: front(-2.1, 3.55),
+      anchor,
       isNew: null,
       color: "",
+      outer,
+      model: m.train,
+      shift(dz: number) {
+        m.train.position.z = base.train + dz;
+        glow.position.z = base.glow + dz;
+        lamp.position.z = base.lamp + dz;
+        chimney.z = base.chimney + dz;
+        anchor.z = base.anchor + dz;
+      },
     };
   });
   // 列車の顔を照らす灯（手すりの下から前へ）
@@ -159,7 +186,7 @@ function buildWorld(shared: Shared): HeroWorld {
       b.group.position.z = z;
       anchor.z = z;
     };
-    return { key: d.key, x: d.x, z0: d.z, zWide: d.zWide, animate: b.animate, anchor, place };
+    return { key: d.key, x: d.x, z0: d.z, zWide: d.zWide, animate: b.animate, anchor, place, group: b.group };
   });
 
   // ---- 店（裏。デッキの上に横1列） ----
@@ -189,6 +216,7 @@ function buildWorld(shared: Shared): HeroWorld {
     bag,
     lastT: -1,
     lay: { front: null, backBubble: NaN, backStack: 60 },
+    four: null,
     camF: new THREE.PerspectiveCamera(60, 0.5, 0.1, 400),
     camB: new THREE.PerspectiveCamera(60, 0.5, 0.1, 400),
     poseKey: "",
@@ -245,12 +273,14 @@ function writeAnchors(root: HTMLElement, cam: THREE.Camera, w: number, h: number
   }
   // 低い画面で札どうしが重なる時・札が吹き出しにかかる時は、少しずらして避ける
   const moved = avoidPlateOverlaps(all, plateBand(root));
+  const spread = spreadTrainPlates(all, moved, w);
   for (const e of all) {
     const y = moved.get(e.key) ?? e.y;
-    const k = `${e.x}|${y}|${e.vis}`;
+    const x = spread.get(e.key) ?? e.x;
+    const k = `${x}|${y}|${e.vis}`;
     if (lastPos.get(e.a) === k) continue;
     lastPos.set(e.a, k);
-    e.a.style.left = `${e.x}px`;
+    e.a.style.left = `${x}px`;
     e.a.style.top = `${y}px`;
     e.a.dataset.visible = e.vis ? "true" : "false";
   }
@@ -297,7 +327,22 @@ function placeBarriers(cam: THREE.PerspectiveCamera, w: HeroWorld, lw: number, l
     return [x - hw, y - h, x + hw, y];
   };
   const hits = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-  const trainBoxes = w.trains.map((t) => plateBox(t.anchor, true));
+  const trainBoxes = w.trains.filter((t) => !t.outer).map((t) => plateBox(t.anchor, true));
+  if (w.four) {
+    // 電車4本の形: 外側の2本は、車体が画面の端で切れず、札が中央の2本の札に重ならない所まで奥に停める（柵は出さない）
+    for (const t of w.trains.filter((x) => x.outer)) {
+      const x = t.model.position.x;
+      let dz = -lerp(12, 3, k);
+      for (let i = 0; i < 80; i++) {
+        t.shift(dz);
+        const [ex] = px(_p.set(x + Math.sign(x) * 1.6, 1, t.anchor.z));
+        const inView = Math.abs(ex - lw / 2) <= 0.47 * lw;
+        if (inView && !trainBoxes.some((a) => hits(plateBox(t.anchor, true), a))) break;
+        dz -= 0.5;
+      }
+    }
+    return;
+  }
   const fit = (b: HeroWorld["barriers"][number], avoid: Box[]) => {
     let z = lerp(b.z0, b.zWide, k);
     for (let i = 0; i < 80; i++) {
@@ -360,7 +405,7 @@ function fitBack(cam: THREE.PerspectiveCamera, aspect: number, w: HeroWorld, lh:
 
 /** 表と裏の構図を、今の画面の大きさで決める（どちらの面が呼んでも同じ結果。同じコマで2回は計算しない） */
 function computePoses(w: HeroWorld, lw: number, lh: number) {
-  const key = `${lw}x${lh}|${w.lay.front?.top}|${w.lay.front?.bottom}|${w.lay.backBubble}|${w.lay.backStack}`;
+  const key = `${lw}x${lh}|${w.lay.front?.top}|${w.lay.front?.bottom}|${w.lay.backBubble}|${w.lay.backStack}|${w.four}`;
   if (key === w.poseKey) return;
   w.poseKey = key;
   const aspect = lw / lh;
@@ -430,6 +475,12 @@ export function createHeroFrontType(shared: Shared): ElementType {
         lh = el.clientHeight || f.h;
         const bb = bubbleBox(el);
         if (bb) w.lay.front = bb;
+        const four = el.dataset.layout === "four";
+        if (four !== w.four) {
+          w.four = four;
+          for (const tr of w.trains) if (tr.outer) tr.model.visible = tr.glow.visible = tr.lamp.visible = four;
+          for (const b of w.barriers) b.group.visible = !four;
+        }
         computePoses(w, lw, lh);
         applyCamera(camera, w, "front", f);
         stepWorld(w, f, w.camF.fov);
@@ -460,7 +511,7 @@ export function createHeroFrontType(shared: Shared): ElementType {
           tr.lamp.intensity = isNew ? 9 * pulse : 0;
           // 新着の列車だけ、煙突からゆっくり湯気
           for (const p of tr.puffs) {
-            p.s.visible = isNew && steamOn;
+            p.s.visible = isNew && steamOn && tr.model.visible;
             if (!p.s.visible) continue;
             const ph = (p.ph + time * 0.22) % 1;
             // 札の後ろに隠れきらないよう、高く上げて奥へ流す

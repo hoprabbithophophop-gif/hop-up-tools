@@ -9,7 +9,10 @@ import IconCredit from "@/components/IconCredit";
 import { useBackClose } from "@/hooks/useBackClose";
 import { SHOP_SHOTS } from "./shopShots";
 import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
-import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_FRONT, SHOPS, SITE, UI, type GuideLine } from "./copy";
+import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_FRONT, GUIDE_LAYER, LAYER, SHOPS, SITE, UI, type GuideLine } from "./copy";
+import { anMode, mihonMedia, mihonSns, type MiniItem } from "./anPrototype";
+import { HangBoard, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainPlate4, lineStates, type Line4 } from "./layers";
+import "./layers.css";
 import {
   GROUP_ORDER,
   activeMembersOf,
@@ -57,7 +60,7 @@ interface Tab {
   color?: string | null;
 }
 
-type SheetState = { type: "list"; line: LineKey } | { type: "kiosk" } | { type: "about-data" } | null;
+type SheetState = { type: "list"; line: Line4 } | { type: "back"; tab: "shops" | "bulletin" } | { type: "kiosk" } | { type: "about-data" } | null;
 
 /** お問い合わせの小窓も、戻るボタンで閉じられるようにする（ほかの窓と同じ） */
 function ContactWithBack({ onClose }: { onClose: () => void }) {
@@ -91,6 +94,9 @@ const GROUP_COLOR: Record<string, string> = {
 
 const FC_PAINT = "#1f4d3a";
 const YT_PAINT = "#6b1f2a";
+// 試作（電車4本）の外側の2本の色（店の色の並びから、ほかの電車と重ならない色）
+const MEDIA_PAINT = "#3d2a5c";
+const SNS_PAINT = "#2a3566";
 
 /** 停まっている電車の上に出る行き先表示。新しい情報がある電車には「新着」の印が付く。押すと、その電車の一覧が出る */
 function TrainPlate({ anchor, name, isNew, color, onOpen }: { anchor: string; name: string; isNew: boolean; color: string; onOpen: () => void }) {
@@ -118,6 +124,13 @@ export default function StationPage() {
     document.title = "hop-up-tools";
   }, []);
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
+  // 試作の切り替え（確認用の住所と手元だけ。ほかの住所ではいつも今の形）。?an=0 今の形 ／ 1 電車を押すと一覧が重なる ／ 2 その上に吊った発車案内
+  const [an] = useState(anMode);
+  const layered = an !== 0;
+  const hangTall = useMedia("(min-height: 700px)");
+  const hangMid = useMedia("(min-height: 600px)");
+  // 吊った発車案内の行の数は、画面の高さで決める（低い画面で電車の札を押しつぶさないように）
+  const hangRows = hangTall ? 3 : hangMid ? 2 : 1;
   const wide = useMedia("(min-width: 900px)");
   const rows = wide ? 6 : 3;
 
@@ -151,6 +164,9 @@ export default function StationPage() {
   const members = useMemo(() => (data?.members.ok ? data.members.value : []), [data]);
   const fcAll = useMemo(() => (data?.fc.ok ? data.fc.value : []).filter((f) => f.deadlineAt > now), [data, now]);
   const videosAll = useMemo(() => (data?.videos.ok ? data.videos.value : []), [data]);
+  // メディアと SNS の電車は、試作の間は見本の文だけ（倉庫には読みに行かない）
+  const openedAt = useRef(Date.now());
+  const mediaAll = useMemo<MiniItem[]>(() => (layered ? mihonMedia(openedAt.current) : []), [layered]);
 
   // ─── 推しメン（端末の中だけに覚える） ───
   const [oshiRaw, setOshiRaw] = useState<Oshi | null>(() => readOshi());
@@ -186,24 +202,33 @@ export default function StationPage() {
   // グループ全体に倒すと、開いていないのにグループ全体の「見た時刻」が書き換わり、バッジが付かなくなる
   const tab = tabs.find((t) => t.key === tabKey) ?? tabs.find((t) => t.key === defaultTab) ?? tabs[0];
 
+  const snsAll = useMemo<MiniItem[]>(() => (layered && data ? mihonSns(openedAt.current, members) : []), [layered, data, members]);
   const groupAllMembers = useCallback((g: string) => members.filter((m) => m.group === g), [members]);
   const itemsFor = useCallback(
-    (t: Tab): { fc: FcItem[]; videos: VideoItem[] } => {
-      if (t.kind === "all") return { fc: fcAll, videos: videosAll };
+    (t: Tab): { fc: FcItem[]; videos: VideoItem[]; media: MiniItem[]; sns: MiniItem[] } => {
+      if (t.kind === "all") return { fc: fcAll, videos: videosAll, media: mediaAll, sns: snsAll };
       if (t.kind === "group" && t.group) {
         const gm = groupAllMembers(t.group);
         return {
           fc: fcAll.filter((f) => fcInGroup(f, t.group!, gm) || fcUnclaimed(f, members)),
           videos: videosAll.filter((v) => videoInGroup(v, t.group!, gm) || videoUnclaimed(v, members)),
+          media: mediaAll.filter((m) => m.group === t.group),
+          sns: snsAll.filter((m) => m.group === t.group),
         };
       }
       const name = t.name ?? "";
-      return { fc: fcAll.filter((f) => fcHasName(f, name)), videos: videosAll.filter((v) => videoHasName(v, name)) };
+      return {
+        fc: fcAll.filter((f) => fcHasName(f, name)),
+        videos: videosAll.filter((v) => videoHasName(v, name)),
+        // 【仮】メディアの行は名前を持たない（番組名も出さない決まり）ので、メンバーのタブにはそのグループの分を出す
+        media: mediaAll.filter((m) => m.group === t.group),
+        sns: snsAll.filter((m) => m.name === name),
+      };
     },
-    [fcAll, videosAll, groupAllMembers, members],
+    [fcAll, videosAll, mediaAll, snsAll, groupAllMembers, members],
   );
   const perTab = useMemo(() => new Map(tabs.map((t) => [t.key, itemsFor(t)])), [tabs, itemsFor]);
-  const cur = perTab.get(tab.key) ?? { fc: [], videos: [] };
+  const cur = perTab.get(tab.key) ?? { fc: [], videos: [], media: [], sns: [] };
 
   // ─── 前と後ろ ───
   // 開いた時は改札の真ん前（前側）。ブラウザの戻るで店から帰ってきた時だけ、出かけた時の側で開く。
@@ -222,6 +247,9 @@ export default function StationPage() {
     window.history.replaceState({ ...(st ?? {}), stationSide: side }, "");
   }, [side]);
 
+  // ─── 窓 ───
+  const [sheet, setSheet] = useState<SheetState>(null);
+
   // ─── 見たかどうか（端末の中だけ） ───
   const [seen, setSeen] = useState<Record<string, number>>(() => readSeen());
   // この画面を開いている間の「前に見た時刻」。開いたタブのバッジは消えるが、電車と新着の印はこの時刻で決める
@@ -229,7 +257,8 @@ export default function StationPage() {
   const lastTab = useRef<string | null>(null);
   const [, force] = useState(0);
   // 見た時刻を書くのは、前側が見えていて振り向きの途中でない時だけ（見えていない発車案内を「見た」にしない）
-  const frontVisible = side === "front" && !turning;
+  // 試作 ?an=1 は、電車の一覧を重ねて開いている間だけ「見た」にする（閉じている間は印と件数しか見えていない）
+  const frontVisible = an === 1 ? side === "front" && !turning && sheet?.type === "list" : side === "front" && !turning;
   useEffect(() => {
     if (status !== "ok" || !frontVisible) return;
     const k = tab.key;
@@ -251,10 +280,16 @@ export default function StationPage() {
     if (t.key === tab.key) return false;
     const since = seen[t.key] ?? now - FIRST_LOOKBACK_MS;
     const it = perTab.get(t.key);
-    return !!it && (it.fc.some((f) => f.enteredAt > since) || it.videos.some((v) => v.enteredAt > since));
+    return !!it && (it.fc.some((f) => f.enteredAt > since) || it.videos.some((v) => v.enteredAt > since) || it.media.some((v) => v.enteredAt > since) || it.sns.some((v) => v.enteredAt > since));
   };
   const fcArrived = fcStatus === "ok" && cur.fc.some((f) => f.enteredAt > newSince);
   const ytArrived = ytStatus === "ok" && cur.videos.some((v) => v.enteredAt > newSince);
+  // 試作（電車4本）の、電車ごとの件数と印
+  const states4 = lineStates(cur, newSince, now, { fc: fcStatus, youtube: ytStatus });
+  const lit4 = (l: Line4) => states4[l].status === "ok" && (states4[l].fresh > 0 || states4[l].near > 0);
+  // ?an=2 の吊った発車案内で選んでいる電車。選ぶまでは、印のある最初の電車
+  const [hangPicked, setHangPicked] = useState<Line4 | null>(null);
+  const hangLine: Line4 = hangPicked ?? LINES4.find((l) => lit4(l)) ?? "fc";
 
   // ─── 前と後ろ ───
   const frontRabbit = useRef<HTMLButtonElement>(null);
@@ -473,7 +508,7 @@ export default function StationPage() {
     const box = el.getBoundingClientRect();
     if (r.left < box.left + 8) el.scrollBy({ left: r.left - box.left - 32, behavior: reduced ? "auto" : "smooth" });
     else if (r.right > box.right - 8) el.scrollBy({ left: r.right - box.right + 32, behavior: reduced ? "auto" : "smooth" });
-  }, [tab.key, reduced, oshi]);
+  }, [tab.key, reduced, oshi, sheet?.type]);
   // パソコンのマウスの縦のホイールで、名前タブの列を横に送る。端まで来たら画面の縦の動きに戻す
   useEffect(() => {
     const el = tabsRef.current;
@@ -494,7 +529,7 @@ export default function StationPage() {
       ro.disconnect();
       el.removeEventListener("wheel", onWheel);
     };
-  }, [oshi, measureTabs]);
+  }, [oshi, measureTabs, sheet?.type]);
   // 矢印キーで名前タブを移る（タブの列は Tab キーで1回だけ止まる）
   const onTabsKey = (e: React.KeyboardEvent) => {
     const i = tabs.findIndex((t) => t.key === tab.key);
@@ -510,8 +545,6 @@ export default function StationPage() {
     requestAnimationFrame(() => tabsRef.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(k)}"]`)?.focus());
   };
 
-  // ─── 窓 ───
-  const [sheet, setSheet] = useState<SheetState>(null);
   const [contactOpen, setContactOpen] = useState(false);
   const overlayOpenNow = !!sheet || contactOpen;
   overlayOpen.current = overlayOpenNow;
@@ -527,6 +560,19 @@ export default function StationPage() {
   // 窓は戻るボタンでも閉じられるよう、閉じる時は履歴を1つ戻す（窓の中の選ぶ操作で閉じる時も同じ道を通る）
   const sheetCloser = useRef<(() => void) | null>(null);
   const closeSheet = () => (sheetCloser.current ? sheetCloser.current() : setSheet(null));
+  // 窓から別の窓へ移る時は、今の窓を閉じきって（履歴を戻しきって）から次を開く
+  const afterClose = useRef<(() => void) | null>(null);
+  const swapTo = (fn: () => void) => {
+    afterClose.current = fn;
+    closeSheet();
+  };
+  useEffect(() => {
+    if (sheet || !afterClose.current) return;
+    const fn = afterClose.current;
+    afterClose.current = null;
+    const id = window.setTimeout(fn, 0);
+    return () => window.clearTimeout(id);
+  }, [sheet]);
   // 推しメンを選んだ直後は、絞った結果（名前タブと発車案内）が画面に入るところまで送る
   const showResultNext = useRef(false);
   const pickOshi = (m: Member) => {
@@ -564,6 +610,29 @@ export default function StationPage() {
   };
 
   const onGuide = (g: GuideLine) => {
+    if (layered) {
+      // 試作: 下へ送る所が無いので、行き先は重ねて開く一覧
+      switch (g.to) {
+        case "board-fc":
+          setSheet({ type: "list", line: fcArrived || !ytArrived ? "fc" : "youtube" });
+          return;
+        case "board-youtube":
+          setSheet({ type: "list", line: "youtube" });
+          return;
+        case "tab-group": {
+          const gt = tabs.find((t) => t.kind === "group");
+          if (gt) setTabKey(gt.key);
+          setSheet({ type: "list", line: "fc" });
+          return;
+        }
+        case "bulletin":
+          turn("back", { then: () => setSheet({ type: "back", tab: "bulletin" }) });
+          return;
+        case "shops":
+          setSheet({ type: "back", tab: "shops" });
+          return;
+      }
+    }
     switch (g.to) {
       case "kiosk":
         setSheet({ type: "kiosk" });
@@ -596,14 +665,14 @@ export default function StationPage() {
   };
 
   const frontLines: GuideLine[] = useMemo(() => {
-    const L = GUIDE_FRONT;
+    const L = layered ? { ...GUIDE_FRONT, ...GUIDE_LAYER } : GUIDE_FRONT;
     if (!oshi) return [L.kiosk, L.fc, L.turn, ...(ytArrived ? [L.youtube] : []), L.bulletin];
     // 新しい電車の台詞は、電車が来ている方の発車案内へ案内する（FCが来ていなければ YouTube へ）
     const newTrain = { ...L.newTrain, to: fcArrived ? "board-fc" : "board-youtube" } as GuideLine;
     // 推しメンのタブを見ている間は、グループ全体の締切がそこに出ないことを伝える
     const onMemberTab = tab.kind === "member";
     return [...(fcArrived || ytArrived ? [newTrain] : []), L.fc, ...(onMemberTab ? [L.groupTab] : []), ...(ytArrived ? [L.youtube] : []), L.kioskChange, L.turn, L.bulletin];
-  }, [oshi, fcArrived, ytArrived, tab.kind]);
+  }, [oshi, fcArrived, ytArrived, tab.kind, layered]);
   const backLines: GuideLine[] = useMemo(() => [GUIDE_BACK.shops, GUIDE_BACK.bulletin, GUIDE_BACK.back], []);
 
   const emptyText = tab.kind === "member" && tab.name ? UI.boardEmptyMember(tab.name) : UI.boardEmpty;
@@ -662,85 +731,19 @@ export default function StationPage() {
     return f === turning.to ? ` is-in from-${dir === "left" ? "right" : "left"}` : ` is-out to-${dir}`;
   };
 
-  return (
-    <No3dContext.Provider value={flat}>
-    <div ref={rootRef} className={`station station-art${no3d ? " is-no3d" : flat ? " is-flat" : ""}`} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipe.current = null)} onClickCapture={onClickCapture} onDragStart={(e) => e.preventDefault()}>
-      <Stage3D
-        rootRef={rootRef}
-        side={side}
-        turning={turning}
-        reduced={reduced}
-        start={start3d}
-        shown={shown3d && !no3d}
-        onReady={() => setStageReady(true)}
-        onRewarm={() => {
-          setStageReady(false);
-          setShown3d(false);
-        }}
-        onUnavailable={() => setNo3d(true)}
-      />
-      <div className={`st-stage${turning ? " is-turning" : ""}`}>
-        {/* ───────── 前側（改札の中） ───────── */}
-        <section className={`st-face st-front${faceClass("front")}`} hidden={!showFront} inert={!frontLive || overlayOpenNow ? true : undefined} aria-label="改札の中">
-          {/* 開いた最初の1画面は、まるごと駅の視界（2階の改札を通った先の手すりから、1階のホームと停まっている電車を見下ろす） */}
-          <div className="st-hero is-front" data-3d="hero-front" data-fc-new={fcArrived ? "true" : "false"} data-youtube-new={ytArrived ? "true" : "false"} data-fc-color={FC_PAINT} data-youtube-color={YT_PAINT}>
-          {flat && <HeroFrontArt fcNew={fcArrived} ytNew={ytArrived} fcColor={FC_PAINT} ytColor={YT_PAINT} />}
-          {!flat && flatFade && (
-            <div className="st-flat-fade" aria-hidden="true">
-              <HeroFrontArt fcNew={fcArrived} ytNew={ytArrived} fcColor={FC_PAINT} ytColor={YT_PAINT} />
-            </div>
-          )}
-          <header className="st-head">
-            <h1 className="st-site">
-              <CopyText c={SITE.name} />
-            </h1>
-            <p className="st-tagline">
-              <CopyText c={SITE.tagline} />
-            </p>
-          </header>
+  const heroFrontArt = (
+    <HeroFrontArt
+      fcNew={layered ? lit4("fc") : fcArrived}
+      ytNew={layered ? lit4("youtube") : ytArrived}
+      fcColor={FC_PAINT}
+      ytColor={YT_PAINT}
+      outer={layered ? { mediaNew: lit4("media"), snsNew: lit4("sns"), mediaColor: MEDIA_PAINT, snsColor: SNS_PAINT } : undefined}
+    />
+  );
 
-          {/* 押せる物の並び（Tab の順）を、画面の真ん中の行き先表示 → 下の案内端末とうさぎ、にそろえる */}
-          <div className="st-plates">
-            <TrainPlate anchor="train-fc" name={UI.boardFc} isNew={fcArrived} color="var(--st-mint)" onOpen={() => setSheet({ type: "list", line: "fc" })} />
-            <TrainPlate anchor="train-youtube" name={UI.boardYoutube} isNew={ytArrived} color="var(--st-peach)" onOpen={() => setSheet({ type: "list", line: "youtube" })} />
-            {(["tv", "radio", "magazine", "ameblo"] as const).map((k) => (
-              <div key={k} className="st-plate is-cons" data-3d-anchor={`cons-${k}`} role="group" aria-label={`${UI.lines[k]}（${UI.underConstruction}）`}>
-                <span className="st-plate-name" aria-hidden="true">{UI.lines[k]}</span>
-                <span className="st-plate-state" aria-hidden="true">{UI.underConstruction}</span>
-              </div>
-            ))}
-          </div>
-          <div className="st-concourse" data-3d-off={turning ? "" : undefined}>
-            <RabbitLane
-              lines={frontLines}
-              onGo={onGuide}
-              onTurn={() => turn("back")}
-              turnLabel={UI.turnBack}
-              reduced={reduced}
-              active={side === "front" && !turning}
-              rabbitRef={frontRabbit}
-              aside={
-                <button
-                  type="button"
-                  className={`st-kioskbtn${oshi ? " is-set" : ""}`}
-                  onClick={() => setSheet({ type: "kiosk" })}
-                  disabled={status === "loading" || groups.length === 0}
-                >
-                  <span className="st-kiosk-art" aria-hidden="true" data-3d="kiosk" data-glow={oshi ? "false" : "true"}>
-                    {flat && <Kiosk glow={!oshi} />}
-                  </span>
-                  <span className="st-kiosk-label">{UI.kioskLabel}</span>
-                  <span className="st-kiosk-state">{oshi ? oshi.name : UI.kioskOpen}</span>
-                </button>
-              }
-            >
-            </RabbitLane>
-          </div>
-          </div>
-
-          <div className="st-below">
-          {oshi && (
-            <nav className="st-tabs-wrap" aria-label={UI.tabsLabel} data-noswipe>
+  // 名前タブの列（今の形は発車案内の上、試作は重ねて開く一覧の中）
+  const nameTabs = oshi ? (
+<nav className="st-tabs-wrap" aria-label={UI.tabsLabel} data-noswipe>
               <button type="button" className={`st-tabs-arrow is-prev${tabsEdge.left ? " is-on" : ""}`} tabIndex={-1} aria-hidden="true" onClick={() => scrollTabs(-1)}>
                 ‹
               </button>
@@ -774,7 +777,209 @@ export default function StationPage() {
                 ›
               </button>
             </nav>
+  ) : null;
+
+  // 後ろ側の店の一覧と掲示板（今の形は最初の1画面より下、試作は重ねて開く窓の中）
+  // 試作では窓の中から移るので、窓を開いた時の履歴の1段を置き換えて移る（戻るで駅の窓の跡に止まらない）
+  const shopGrid = (
+    <ul className="st-shop-grid">
+      {SHOPS.map((s) => {
+        const inner = (
+          <>
+            <span className="st-shop-front">
+              <span className="st-shop-name">
+                <span className="st-shop-name-text">
+                  {(s.nameParts ?? [s.name]).map((part, i) => (
+                    <Fragment key={i}>
+                      {i > 0 && <wbr />}
+                      {part}
+                    </Fragment>
+                  ))}
+                </span>
+              </span>
+            </span>
+            <CopyText c={s.line} className="st-shop-line" />
+          </>
+        );
+        return (
+          <li key={s.key} style={{ ["--shop" as string]: s.color, ["--shop-d" as string]: s.colorDark }}>
+            {s.external ? (
+              <a className="st-shopcard" href={s.to} aria-label={s.fullName ? `${s.fullName}（${s.name}）` : undefined}>
+                {inner}
+              </a>
+            ) : (
+              <Link className="st-shopcard" to={s.to} replace={layered}>
+                {inner}
+              </Link>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+  const openAbout = () => (layered ? swapTo(() => setSheet({ type: "about-data" })) : setSheet({ type: "about-data" }));
+  const openContact = () => (layered && sheet ? swapTo(() => setContactOpen(true)) : setContactOpen(true));
+  const bulletinPapers = (
+    <>
+      <ul className="st-cork">
+        <li>
+          <Link className="st-paper" replace={layered} to="/news/2026-09-11-play-count">
+            {UI.bulletinNotice}
+          </Link>
+        </li>
+        <li>
+          <Link className="st-paper" replace={layered} to="/news">
+            {UI.bulletinNews}
+          </Link>
+        </li>
+        <li>
+          <button type="button" className="st-paper is-long" onClick={openAbout}>
+            <CopyText c={DISCLAIMER_LONG.title} />
+          </button>
+        </li>
+        <li>
+          <Link className="st-paper" replace={layered} to="/terms">
+            {UI.bulletinTerms}
+          </Link>
+        </li>
+        <li>
+          <Link className="st-paper" replace={layered} to="/privacy">
+            {UI.bulletinPrivacy}
+          </Link>
+        </li>
+        <li>
+          <button type="button" className="st-paper" onClick={openContact}>
+            {UI.bulletinContact}
+          </button>
+        </li>
+        <li>
+          <div className="st-paper is-blank" aria-label={`${UI.bulletinHave}（${UI.bulletinHaveSoon}）`}>
+            <span>{UI.bulletinHave}</span>
+            <span className="st-paper-soon">{UI.bulletinHaveSoon}</span>
+          </div>
+        </li>
+      </ul>
+      <p className="st-unofficial">{UI.unofficial}</p>
+      <p className="st-credit">
+        <IconCredit label="Icons" material />
+      </p>
+    </>
+  );
+  const BULLETIN_COUNT = 7;
+
+  return (
+    <No3dContext.Provider value={flat}>
+    <div ref={rootRef} className={`station station-art${no3d ? " is-no3d" : flat ? " is-flat" : ""}`} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipe.current = null)} onClickCapture={onClickCapture} onDragStart={(e) => e.preventDefault()}>
+      <Stage3D
+        rootRef={rootRef}
+        side={side}
+        turning={turning}
+        reduced={reduced}
+        start={start3d}
+        shown={shown3d && !no3d}
+        onReady={() => setStageReady(true)}
+        onRewarm={() => {
+          setStageReady(false);
+          setShown3d(false);
+        }}
+        onUnavailable={() => setNo3d(true)}
+      />
+      <div className={`st-stage${turning ? " is-turning" : ""}`}>
+        {/* ───────── 前側（改札の中） ───────── */}
+        <section className={`st-face st-front${faceClass("front")}`} hidden={!showFront} inert={!frontLive || overlayOpenNow ? true : undefined} aria-label="改札の中">
+          {/* 開いた最初の1画面は、まるごと駅の視界（2階の改札を通った先の手すりから、1階のホームと停まっている電車を見下ろす） */}
+          <div
+            className={`st-hero is-front${layered ? " is-layered" : ""}${an === 2 ? " is-hang" : ""}`}
+            data-3d="hero-front"
+            data-layout={layered ? "four" : undefined}
+            data-fc-new={(layered ? lit4("fc") : fcArrived) ? "true" : "false"}
+            data-youtube-new={(layered ? lit4("youtube") : ytArrived) ? "true" : "false"}
+            data-media-new={layered && lit4("media") ? "true" : "false"}
+            data-sns-new={layered && lit4("sns") ? "true" : "false"}
+            data-fc-color={FC_PAINT}
+            data-youtube-color={YT_PAINT}
+            data-media-color={MEDIA_PAINT}
+            data-sns-color={SNS_PAINT}
+          >
+          {flat && heroFrontArt}
+          {!flat && flatFade && (
+            <div className="st-flat-fade" aria-hidden="true">
+              {heroFrontArt}
+            </div>
           )}
+          <header className="st-head">
+            <h1 className="st-site">
+              <CopyText c={SITE.name} />
+            </h1>
+            <p className="st-tagline">
+              <CopyText c={SITE.tagline} />
+            </p>
+          </header>
+
+          {an === 2 && (
+            <HangBoard
+              line={hangLine}
+              states={states4}
+              onPick={setHangPicked}
+              onOpen={(l) => setSheet({ type: "list", line: l })}
+              rows={hangRows}
+              cur={cur}
+              now={now}
+              newSince={newSince}
+              emptyText={emptyText}
+            />
+          )}
+
+          {/* 押せる物の並び（Tab の順）を、画面の真ん中の行き先表示 → 下の案内端末とうさぎ、にそろえる */}
+          {layered ? (
+            <div className="st-plates">
+              {LINES4.map((l) => (
+                <TrainPlate4 key={l} line={l} anchor={`train-${l}`} s={states4[l]} bare={an === 2} onOpen={() => setSheet({ type: "list", line: l })} />
+              ))}
+            </div>
+          ) : (
+          <div className="st-plates">
+            <TrainPlate anchor="train-fc" name={UI.boardFc} isNew={fcArrived} color="var(--st-mint)" onOpen={() => setSheet({ type: "list", line: "fc" })} />
+            <TrainPlate anchor="train-youtube" name={UI.boardYoutube} isNew={ytArrived} color="var(--st-peach)" onOpen={() => setSheet({ type: "list", line: "youtube" })} />
+            {(["tv", "radio", "magazine", "ameblo"] as const).map((k) => (
+              <div key={k} className="st-plate is-cons" data-3d-anchor={`cons-${k}`} role="group" aria-label={`${UI.lines[k]}（${UI.underConstruction}）`}>
+                <span className="st-plate-name" aria-hidden="true">{UI.lines[k]}</span>
+                <span className="st-plate-state" aria-hidden="true">{UI.underConstruction}</span>
+              </div>
+            ))}
+          </div>
+          )}
+          <div className="st-concourse" data-3d-off={turning ? "" : undefined}>
+            <RabbitLane
+              lines={frontLines}
+              onGo={onGuide}
+              onTurn={() => turn("back")}
+              turnLabel={UI.turnBack}
+              reduced={reduced}
+              active={side === "front" && !turning}
+              rabbitRef={frontRabbit}
+              aside={
+                <button
+                  type="button"
+                  className={`st-kioskbtn${oshi ? " is-set" : ""}`}
+                  onClick={() => setSheet({ type: "kiosk" })}
+                  disabled={status === "loading" || groups.length === 0}
+                >
+                  <span className="st-kiosk-art" aria-hidden="true" data-3d="kiosk" data-glow={oshi ? "false" : "true"}>
+                    {flat && <Kiosk glow={!oshi} />}
+                  </span>
+                  <span className="st-kiosk-label">{UI.kioskLabel}</span>
+                  <span className="st-kiosk-state">{oshi ? oshi.name : UI.kioskOpen}</span>
+                </button>
+              }
+            >
+            </RabbitLane>
+          </div>
+          </div>
+
+          {!layered && (
+          <div className="st-below">
+          {nameTabs}
 
           <div className="st-platforms">
             <Board
@@ -808,6 +1013,7 @@ export default function StationPage() {
           </div>
           <p className="st-unofficial is-front">{UI.unofficial}</p>
           </div>
+          )}
         </section>
 
         {/* ───────── 後ろ側（改札の外） ───────── */}
@@ -816,7 +1022,27 @@ export default function StationPage() {
           <div className="st-hero is-back" data-3d="hero-back" data-shop-colors={SHOPS.map((s) => s.paint).join(",")}>
             {flat && (showBack || backArtIdle) && <HeroBackArt colors={SHOPS.map((s) => s.paint)} shots={backSeen ? SHOPS.map((s) => SHOP_SHOTS[s.key] ?? "") : null} />}
             <div className="st-concourse is-back" data-3d-off={turning ? "" : undefined}>
-              <RabbitLane lines={backLines} onGo={onGuide} onTurn={() => turn("front")} turnLabel={UI.turnFront} reduced={reduced} active={side === "back" && !turning} rabbitRef={backRabbit} />
+              <RabbitLane
+                lines={backLines}
+                onGo={onGuide}
+                onTurn={() => turn("front")}
+                turnLabel={UI.turnFront}
+                reduced={reduced}
+                active={side === "back" && !turning}
+                rabbitRef={backRabbit}
+                aside={
+                  layered ? (
+                    // 試作: 掲示板は店の下でなく、改札の外の壁際の板。押すと貼り紙が重なって開く
+                    <button type="button" className="st-kioskbtn ly-bulletinbtn" onClick={() => setSheet({ type: "back", tab: "bulletin" })} aria-label={`${UI.bulletinTitle}（${LAYER.bulletinOpen} ${BULLETIN_COUNT}${UI.countUnit}）`}>
+                      <span className="ly-bulletin-art" aria-hidden="true" />
+                      <span className="st-kiosk-label" aria-hidden="true">{UI.bulletinTitle}</span>
+                      <span className="st-kiosk-state" aria-hidden="true">
+                        {LAYER.bulletinOpen} <span className="ly-count">{BULLETIN_COUNT}</span>
+                      </span>
+                    </button>
+                  ) : undefined
+                }
+              />
             </div>
             <ul className="st-plates is-shops" aria-label={UI.shopsTitle}>
               {SHOPS.map((s, i) => {
@@ -845,95 +1071,23 @@ export default function StationPage() {
             </ul>
           </div>
 
+          {!layered && (
           <div className="st-below">
           <section className="st-shops" id="shops" aria-labelledby="st-shops-h">
             <h2 className="st-h2" id="st-shops-h">
               {UI.shopsTitle}
             </h2>
-            <ul className="st-shop-grid">
-              {SHOPS.map((s) => {
-                const inner = (
-                  <>
-                    <span className="st-shop-front">
-                      <span className="st-shop-name">
-                        <span className="st-shop-name-text">
-                          {(s.nameParts ?? [s.name]).map((part, i) => (
-                            <Fragment key={i}>
-                              {i > 0 && <wbr />}
-                              {part}
-                            </Fragment>
-                          ))}
-                        </span>
-                      </span>
-                    </span>
-                    <CopyText c={s.line} className="st-shop-line" />
-                  </>
-                );
-                return (
-                  <li key={s.key} style={{ ["--shop" as string]: s.color, ["--shop-d" as string]: s.colorDark }}>
-                    {s.external ? (
-                      <a className="st-shopcard" href={s.to} aria-label={s.fullName ? `${s.fullName}（${s.name}）` : undefined}>
-                        {inner}
-                      </a>
-                    ) : (
-                      <Link className="st-shopcard" to={s.to}>
-                        {inner}
-                      </Link>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            {shopGrid}
           </section>
 
           <section className="st-bulletin" id="bulletin" aria-labelledby="st-bulletin-h">
             <h2 className="st-h2" id="st-bulletin-h">
               {UI.bulletinTitle}
             </h2>
-            <ul className="st-cork">
-              <li>
-                <Link className="st-paper" to="/news/2026-09-11-play-count">
-                  {UI.bulletinNotice}
-                </Link>
-              </li>
-              <li>
-                <Link className="st-paper" to="/news">
-                  {UI.bulletinNews}
-                </Link>
-              </li>
-              <li>
-                <button type="button" className="st-paper is-long" onClick={() => setSheet({ type: "about-data" })}>
-                  <CopyText c={DISCLAIMER_LONG.title} />
-                </button>
-              </li>
-              <li>
-                <Link className="st-paper" to="/terms">
-                  {UI.bulletinTerms}
-                </Link>
-              </li>
-              <li>
-                <Link className="st-paper" to="/privacy">
-                  {UI.bulletinPrivacy}
-                </Link>
-              </li>
-              <li>
-                <button type="button" className="st-paper" onClick={() => setContactOpen(true)}>
-                  {UI.bulletinContact}
-                </button>
-              </li>
-              <li>
-                <div className="st-paper is-blank" aria-label={`${UI.bulletinHave}（${UI.bulletinHaveSoon}）`}>
-                  <span>{UI.bulletinHave}</span>
-                  <span className="st-paper-soon">{UI.bulletinHaveSoon}</span>
-                </div>
-              </li>
-            </ul>
-            <p className="st-unofficial">{UI.unofficial}</p>
-            <p className="st-credit">
-              <IconCredit label="Icons" material />
-            </p>
+            {bulletinPapers}
           </section>
           </div>
+          )}
         </section>
       </div>
 
@@ -943,7 +1097,63 @@ export default function StationPage() {
         </div>
       )}
 
-      {sheet?.type === "list" && (
+      {sheet?.type === "list" && layered && (
+        <Sheet title={LINE_NAME[sheet.line]} labelId="st-sheet-list" onClose={() => setSheet(null)} closerRef={sheetCloser} className="ly-sheet">
+          <LineTabs current={sheet.line} states={states4} onPick={(l) => setSheet({ type: "list", line: l })} idPrefix="ly-sheet" />
+          <div id="ly-sheet-panel" role="tabpanel" aria-labelledby={`ly-sheet-tab-${sheet.line}`} className="ly-panel">
+            <LineHint line={sheet.line} />
+            {nameTabs && <div className="ly-nametabs">{nameTabs}</div>}
+            {tab.kind !== "all" && <p className="st-sheet-sub">{tab.kind === "group" ? `${tab.group} ${UI.groupAll}` : tab.label}</p>}
+            {(() => {
+              const l = sheet.line;
+              const st = states4[l];
+              if (st.status === "loading") return <p className="st-sheet-msg">{UI.boardLoading}</p>;
+              if (st.status === "error") return <p className="st-sheet-msg">{UI.boardError}</p>;
+              if (st.count === 0) return <p className="st-sheet-msg">{emptyText}</p>;
+              if (l === "fc" || l === "youtube") return <FullList line={l} fc={cur.fc} videos={cur.videos} now={now} newSince={newSince} />;
+              return <MiniList line={l} items={l === "media" ? cur.media : cur.sns} newSince={newSince} />;
+            })()}
+            {(sheet.line === "fc" || sheet.line === "youtube") && (
+              <Link className="st-board-go is-sheet" replace to={sheet.line === "fc" ? "/fc-ticket" : "/youtube"}>
+                {sheet.line === "fc" ? UI.homeFc : UI.homeYoutube} <span aria-hidden="true">→</span>
+              </Link>
+            )}
+            <p className="ly-unofficial">{UI.unofficial}</p>
+          </div>
+        </Sheet>
+      )}
+      {sheet?.type === "back" && (
+        <Sheet title={sheet.tab === "shops" ? UI.shopsTitle : UI.bulletinTitle} labelId="st-sheet-back" onClose={() => setSheet(null)} closerRef={sheetCloser} className="ly-sheet">
+          <div className="ly-tabs is-two" role="tablist" aria-label={LAYER.backTabsLabel} data-noswipe>
+            {(["shops", "bulletin"] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={sheet.tab === k}
+                tabIndex={sheet.tab === k ? 0 : -1}
+                className={`ly-tab${sheet.tab === k ? " is-on" : ""}`}
+                onClick={() => setSheet({ type: "back", tab: k })}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    setSheet({ type: "back", tab: k === "shops" ? "bulletin" : "shops" });
+                  }
+                }}
+              >
+                <span className="ly-tab-top">
+                  <span className="ly-tab-name">{k === "shops" ? UI.shopsTitle : UI.bulletinTitle}</span>
+                  <span className="ly-count">{k === "shops" ? SHOPS.length : BULLETIN_COUNT}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <div role="tabpanel" className="ly-panel">
+            {sheet.tab === "shops" ? <section className="st-shops is-sheet">{shopGrid}</section> : <section className="st-bulletin is-sheet">{bulletinPapers}</section>}
+          </div>
+        </Sheet>
+      )}
+      {sheet?.type === "list" && !layered && (sheet.line === "fc" || sheet.line === "youtube") && (
         <Sheet title={sheet.line === "fc" ? UI.boardFc : UI.boardYoutube} labelId="st-sheet-list" onClose={() => setSheet(null)} closerRef={sheetCloser}>
           {tab.kind !== "all" && <p className="st-sheet-sub">{tab.kind === "group" ? `${tab.group} ${UI.groupAll}` : tab.label}</p>}
           {(() => {
@@ -953,7 +1163,7 @@ export default function StationPage() {
             if (st === "loading") return <p className="st-sheet-msg">{UI.boardLoading}</p>;
             if (st === "error") return <p className="st-sheet-msg">{UI.boardError}</p>;
             if (n === 0) return <p className="st-sheet-msg">{emptyText}</p>;
-            return <FullList line={sheet.line} fc={cur.fc} videos={cur.videos} now={now} newSince={newSince} />;
+            return <FullList line={sheet.line as LineKey} fc={cur.fc} videos={cur.videos} now={now} newSince={newSince} />;
           })()}
           {/* 窓を開いた時の履歴の1段を置き換えて移る（戻るで駅の窓の跡に止まらない） */}
           <Link className="st-board-go is-sheet" replace to={sheet.line === "fc" ? "/fc-ticket" : "/youtube"}>

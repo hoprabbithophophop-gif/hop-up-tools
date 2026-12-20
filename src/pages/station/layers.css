@@ -1,0 +1,208 @@
+/* 試作「縦に伸ばさない。1画面の中で重ねる」（?an=1・2）の見た目。決まりは station.css の頭と同じ（角丸は大きい面6px・板3px、字は12px以上、押せる物は縦44px以上） */
+
+/* ─── 件数と印 ─── */
+.ly-count {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(201, 164, 92, 0.22);
+  color: var(--st-ink);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.6;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.ly-marks { display: inline-flex; gap: 3px; }
+.ly-mark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.ly-mark.is-new { background: var(--st-lamp); color: #2a1a04; }
+/* 締切間近は、発車案内の「2日以内」の時刻と同じ色 */
+.ly-mark.is-near { background: #ff9f84; color: #2a0e06; }
+.ly-mark-n { font-variant-numeric: tabular-nums; }
+
+/* ─── 行き先表示（4本の形） ─── */
+.st-plate.ly-plate { flex-direction: column; align-items: flex-start; gap: 3px; padding: 5px 9px 5px 18px; }
+.st-plate.ly-plate::before { position: absolute; top: 11px; left: 7px; }
+.ly-plate-top { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 699px) {
+  /* 狭い画面: 印の数は省く（件数は名前の横に出ている）。札が隣の電車の札とぶつからないように */
+  .st-plate.ly-plate { padding: 4px 7px 4px 15px; gap: 2px; }
+  .st-plate.ly-plate::before { top: 9px; left: 5px; }
+  .st-plate.ly-plate .ly-plate-top { gap: 4px; }
+  .st-plate.ly-plate .ly-count { min-width: 18px; padding: 0 4px; }
+  .st-plate.ly-plate .ly-mark-n { display: none; }
+}
+
+/* ─── 電車の切り替え（重ねる一覧と、吊った発車案内の上） ─── */
+.ly-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.ly-tabs.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 12px; }
+.ly-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 4px 2px;
+  border-radius: 3px;
+  border: 2px solid rgba(201, 164, 92, 0.42);
+  background: var(--st-night-3);
+  color: var(--st-ink);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ly-tab::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line, transparent);
+}
+.ly-tab:hover { border-color: rgba(228, 200, 138, 0.8); }
+.ly-tab.is-on { background: var(--st-brass); border-color: var(--st-brass-l); color: #0b1222; }
+.ly-tab.is-on .ly-count { background: rgba(11, 18, 34, 0.2); color: #0b1222; }
+.ly-tab:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
+.ly-tab-top { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.ly-tab-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.ly-tab-sub { display: inline-flex; align-items: center; gap: 3px; min-height: 18px; }
+@media (max-width: 420px) {
+  .ly-tab { font-size: 13px; padding: 3px 1px; }
+  .ly-tab::before { top: 4px; left: 4px; width: 5px; height: 5px; }
+  .ly-tab .ly-mark-n { display: none; }
+  .ly-tab .ly-mark { padding: 0 3px; }
+  /* 狭い画面の切り替えでは、印は1つだけ（締切間近を先に）。両方の印は電車の札と一覧の行に出ている */
+  .ly-tab .ly-mark.is-near + .ly-mark.is-new { display: none; }
+}
+
+/* ─── 重ねて開く一覧 ─── */
+/* 駅の景色が上に透けて見えるよう、暗くするのは控えめ。電車を切り替えても高さは変わらない（中であふれた分だけ中で動く） */
+.st-sheet-back.ly-sheet-back { background: rgba(4, 7, 14, 0.42); }
+.st-sheet.ly-sheet { height: min(86vh, 760px); height: min(86dvh, 760px); }
+.st-sheet.ly-sheet .st-sheet-head { padding-bottom: 8px; }
+.st-sheet.ly-sheet .st-sheet-body { display: flex; flex-direction: column; flex: 1; min-height: 0; padding-top: 0; overflow: hidden; }
+.st-sheet.ly-sheet .ly-tabs { flex: none; }
+.ly-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 10px -16px 0;
+  padding: 0 16px calc(16px + env(safe-area-inset-bottom));
+}
+.ly-hint { display: block; margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: var(--st-muted); }
+/* 名前タブの列は一覧の中の上に張り付く（station.css の .st-tabs-wrap の sticky のまま） */
+.ly-nametabs { margin: 0 -16px 8px; }
+.ly-nametabs .st-tabs-wrap { background: var(--st-night-2); }
+.ly-unofficial { margin: 12px 2px 0; font-size: 12px; line-height: 1.6; color: var(--st-muted); }
+/* 窓の中の店と掲示板（station.css の外の余白を外す） */
+.st-shops.is-sheet, .st-bulletin.is-sheet { margin: 0; padding-bottom: 0; }
+.st-shops.is-sheet .st-shopcard { background: var(--st-night-3); }
+.st-bulletin.is-sheet .st-cork { backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* ─── 掲示板の板（後ろ側の壁際。案内端末と同じ形） ─── */
+.ly-bulletinbtn { min-width: 0; }
+.ly-bulletin-art {
+  position: relative;
+  display: block;
+  width: 26px;
+  height: 20px;
+  margin: 2px 0 1px;
+  border: 2px solid #1c2230;
+  border-radius: 2px;
+  background: #3a2e22;
+  box-shadow: inset 0 0 0 1px rgba(201, 164, 92, 0.6);
+}
+.ly-bulletin-art::before, .ly-bulletin-art::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  width: 8px;
+  height: 10px;
+  background: #efe4cc;
+}
+.ly-bulletin-art::before { left: 3px; transform: rotate(-4deg); }
+.ly-bulletin-art::after { right: 3px; transform: rotate(5deg); }
+.ly-bulletinbtn .st-kiosk-state { display: block; }
+.ly-bulletinbtn .ly-count { margin-left: 2px; }
+@media (min-width: 700px) {
+  .ly-bulletin-art { width: 34px; height: 26px; }
+}
+
+/* ─── ?an=2 景色の中に吊る発車案内（4本を1枚に重ねる） ─── */
+.ly-hang {
+  position: relative;
+  z-index: 3;
+  width: calc(100% - 24px);
+  max-width: 640px;
+  margin: 2px auto 0;
+  padding-top: 12px;
+  box-sizing: border-box;
+}
+.ly-hang-wires { height: 12px; }
+.ly-hang-board {
+  padding: 6px 6px 2px;
+  border-radius: 3px;
+  border: 2px solid var(--st-brass);
+  background: rgba(11, 13, 18, 0.94);
+  box-shadow: inset 0 0 0 2px var(--st-board), inset 0 0 0 3px rgba(201, 164, 92, 0.42), 0 12px 28px rgba(0, 0, 0, 0.55);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.ly-hang .ly-tab { min-height: 44px; font-size: 13px; }
+.ly-hang .ly-tabs { gap: 4px; }
+.ly-hang .ly-tab .ly-mark-n { display: none; }
+.ly-hang .ly-tab .ly-marks .ly-mark { padding: 0 4px; }
+.ly-hang-body {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--st-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.ly-hang-body:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
+.ly-hang-rows { display: block; }
+.ly-hang-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 2px;
+  box-sizing: border-box;
+  border-top: 1px solid rgba(201, 164, 92, 0.2);
+}
+.ly-hang-time { flex: none; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--st-brass-l); }
+.ly-hang-time.is-soon { color: #ff9f84; }
+.ly-hang-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 1.45; }
+.ly-hang-row .st-new { flex: none; }
+.ly-hang-msg { display: block; padding: 8px 2px 10px; font-size: 14px; line-height: 1.6; color: #d8d0bf; border-top: 1px solid rgba(201, 164, 92, 0.2); }
+.ly-hang-all { display: flex; justify-content: flex-end; align-items: center; min-height: 28px; padding: 0 2px; font-size: 13px; font-weight: 700; color: var(--st-brass-l); }
+.st-plate.ly-plate.is-bare { min-height: 44px; justify-content: center; }
+.st-plate.ly-plate.is-bare::before { top: 50%; margin-top: -3px; }
+/* 外側の2本（奥に停まる小さい電車）の、札から下へ伸ばした押せる所は短くする。中央の2本の札と押せる所は、その上に重ねる
+   （低い画面で、外側の札の押せる所が中央の札にかぶって、押し間違えないように） */
+.st-plate.ly-plate[data-3d-anchor="train-media"]::after, .st-plate.ly-plate[data-3d-anchor="train-sns"]::after { height: 7svh; }
+.st-plate.ly-plate[data-3d-anchor="train-fc"], .st-plate.ly-plate[data-3d-anchor="train-youtube"] { z-index: 1; }
