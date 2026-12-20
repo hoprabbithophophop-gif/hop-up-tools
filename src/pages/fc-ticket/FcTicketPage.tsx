@@ -1636,7 +1636,7 @@ function CalendarScreen({
               </span>
               {otherLayout === "gantt" && (
                 <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 inline-block bg-primary" />
+                  <span className="inline-block bg-primary" style={{ width: 3, height: 12 }} />
                   <span className="text-[0.6875rem] font-bold uppercase tracking-widest">チケット以外の締切</span>
                 </span>
               )}
@@ -1813,7 +1813,7 @@ function CalendarScreen({
               );
             };
 
-            // ── 1レーン描画: チケット以外の締切（締切の日に四角の印） ──
+            // ── 1レーン描画: チケット以外の締切（締切の日に縦の線の印） ──
             const renderOtherLane = (d: Deadline) => {
               const x = (new Date(d.deadline_at).getTime() - stripStart) / MS_PER_DAY * CELL_WIDTH;
               return (
@@ -1822,7 +1822,7 @@ function CalendarScreen({
                     style={{ position: "absolute", left: x - 10, top: 0, height: LANE_H, display: "flex", alignItems: "center", gap: 6, paddingLeft: 6, paddingRight: 4, cursor: "pointer" }}
                     onClick={(e) => { e.stopPropagation(); setTooltipPos({ x: e.clientX, y: e.clientY }); setTooltipUid((cur) => (cur === d.id ? null : d.id)); }}
                   >
-                    <span style={{ width: 8, height: 8, background: "#000000", flexShrink: 0 }} />
+                    <span style={{ width: 3, height: 16, background: "#000000", flexShrink: 0 }} />
                     <span style={{ fontSize: 9, fontWeight: 700, color: "#191c1d", whiteSpace: "nowrap", lineHeight: "18px" }}>締切</span>
                   </div>
                 </div>
