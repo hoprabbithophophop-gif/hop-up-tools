@@ -3,7 +3,7 @@
 // 振り向きの途中は1つのカメラがその場で向き・画角をなめらかに変えて、表の構図から裏の構図へつなぐ。
 // 列車の行き先札・柵の札・店の名札は HTML で、ここでは置き場所（data-3d-anchor）の座標だけ書く
 import * as THREE from "three";
-import { aspectK, avoidPlateOverlaps, spreadTrainPlates, bubbleBox, bubbleCeil, plateBand, frontFracsFor, frontView, shopFeetFrac, shopPlateStack, hangBottom, HANG_CLEAR, type FrontFracs } from "../plateLayout";
+import { aspectK, avoidPlateOverlaps, spreadTrainPlates, bubbleBox, plateBand, frontFracsFor, frontView, shopFeetFrac, shopPlateStack, hangBottom, HANG_CLEAR, planBoards, writeBoards, boardHeights, backInputs, writeBackBoard, type FrontFracs, type BoardLine, type V3 } from "../plateLayout";
 import { createBackdrop, HERO, type Backdrop } from "./backdrop";
 import { Bag, KEY_COLOR, makeHalo, setColorSafe, type ElementInstance, type ElementType, type FrameInfo, type Shared } from "./common";
 import { GATES_DEPTH, GATES_TOTAL_W, type GatesType } from "./gates";
@@ -60,7 +60,10 @@ interface HeroWorld {
   bag: Bag;
   lastT: number;
   // 表と裏の構図を決めるために測った、最後の画面の置き方（隠れている側は、前に測った値を使う）
-  lay: { front: { top: number; bottom: number } | null; backBubble: number; backStack: number; hang: number };
+  lay: { front: { top: number; bottom: number } | null; backBubble: number; backStack: number; hang: number; backCeil: number; backSlots: number; backBoard?: { x: number; w: number; h: number; z: number } | null; shopRow?: { xs: number[]; w: number; h: number; z: number }; backFeetMin?: number };
+  /** 試作 ?an=3 の電光掲示板の置き方（"" は掲示板なし）と、最後に置いた時の鍵 */
+  boards: string;
+  boardKey: string;
   // 表と裏の構図のカメラ（振り向きの途中は、この2つの間をつなぐ）
   camF: THREE.PerspectiveCamera;
   camB: THREE.PerspectiveCamera;
@@ -222,7 +225,9 @@ function buildWorld(shared: Shared): HeroWorld {
     shopLight,
     bag,
     lastT: -1,
-    lay: { front: null, backBubble: NaN, backStack: 60, hang: NaN },
+    lay: { front: null, backBubble: NaN, backStack: 60, hang: NaN, backCeil: -Infinity, backSlots: 6 },
+    boards: "",
+    boardKey: "",
     four: null,
     addOuterTrains: () => outerDefs.map(makeTrain),
     camF: new THREE.PerspectiveCamera(60, 0.5, 0.1, 400),
@@ -338,6 +343,8 @@ function placeBarriers(cam: THREE.PerspectiveCamera, w: HeroWorld, lw: number, l
   };
   const hits = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   const trainBoxes = w.trains.filter((t) => !t.outer).map((t) => plateBox(t.anchor, true));
+  // ?an=3 の電光掲示板の形: 停める深さは掲示板の置き方が決める（planBoards）
+  if (w.four && w.boards) return;
   if (w.four) {
     // 電車4本の形: 外側の2本は、車体が画面の端で切れず、札が中央の2本の札に重ならない所まで奥に停める（柵は出さない）。
     // ?an=2 は、吊った発車案内の陰に隠れる深さまでは奥へ行かない。初めから隠れる時は手前へ寄せる
@@ -388,7 +395,7 @@ function placeBarriers(cam: THREE.PerspectiveCamera, w: HeroWorld, lw: number, l
  *  店の並びが画面の幅の 92% に収まり、店の足元が「名札の束が吹き出しの上に収まる高さ」に来る。改札は店の手前、画面の下の端に立つ */
 function fitBack(cam: THREE.PerspectiveCamera, aspect: number, w: HeroWorld, lh: number, zc: number, hB: number) {
   const k = aspectK(aspect);
-  const feet = shopFeetFrac(lh, w.lay.backBubble, w.lay.backStack);
+  const feet = shopFeetFrac(lh, w.lay.backBubble, w.lay.backStack, w.lay.backFeetMin ?? 0.36);
   const D = lerp(14, 17, k); // 店の並びまでの距離
   const S = lerp(1.4, 0.95, k); // 縦の見込み（tan の幅）
   const Sw = S * aspect; // 横の見込み
@@ -407,10 +414,16 @@ function fitBack(cam: THREE.PerspectiveCamera, aspect: number, w: HeroWorld, lh:
   // 店を並べる（画面の左＝world の +x）
   const shopZ = zc + D;
   const rowW = Sw * D * 0.92;
-  const sw = rowW / (6 + 5 * SHOP_GAP);
-  const sh = sw * lerp(2.5, 1.05, k); // 縦長の画面では細長い店先にする
+  // ?an=3 の「店の並びの端に掲示板」（7区画目）の時は、7区画に割る
+  const slots = w.lay.backSlots;
+  const sw = rowW / (slots + (slots - 1) * SHOP_GAP);
+  let sh = sw * lerp(2.5, 1.05, k); // 縦長の画面では細長い店先にする
+  // ?an=3: 店の上の端を ceil より下に収める（掲示板を上に置く時・低い画面で店が画面の上で切れないように）
+  if (Number.isFinite(w.lay.backCeil) && lh > 0) sh = Math.min(sh, Math.max(0.5, (feet - w.lay.backCeil / lh) * D * S));
   const sx = sw / SHOP_W;
   const sy = sh / SHOP_H;
+  w.lay.backBoard = slots === 7 ? { x: rowW / 2 - sw / 2 - 6 * sw * (1 + SHOP_GAP), w: sw, h: sh, z: shopZ } : null;
+  w.lay.shopRow = { xs: w.shops.map((_, i) => rowW / 2 - sw / 2 - i * sw * (1 + SHOP_GAP)), w: sw, h: sh, z: shopZ };
   w.shops.forEach((s, i) => {
     const x = rowW / 2 - sw / 2 - i * sw * (1 + SHOP_GAP);
     s.root.position.set(x, DECK_Y, shopZ);
@@ -429,7 +442,7 @@ function fitBack(cam: THREE.PerspectiveCamera, aspect: number, w: HeroWorld, lh:
 
 /** 表と裏の構図を、今の画面の大きさで決める（どちらの面が呼んでも同じ結果。同じコマで2回は計算しない） */
 function computePoses(w: HeroWorld, lw: number, lh: number) {
-  const key = `${lw}x${lh}|${w.lay.front?.top}|${w.lay.front?.bottom}|${w.lay.backBubble}|${w.lay.backStack}|${w.four}|${w.lay.hang}`;
+  const key = `${lw}x${lh}|${w.lay.front?.top}|${w.lay.front?.bottom}|${w.lay.backBubble}|${w.lay.backStack}|${w.four}|${w.lay.hang}|${w.boards}|${w.lay.backCeil}|${w.lay.backSlots}|${w.lay.backFeetMin}`;
   if (key === w.poseKey) return;
   w.poseKey = key;
   const aspect = lw / lh;
@@ -470,6 +483,26 @@ function applyCamera(out: THREE.PerspectiveCamera, w: HeroWorld, side: "front" |
   out.updateMatrixWorld();
 }
 
+/** ?an=3: 電光掲示板を置き、電車を停める深さを合わせる（大きさや吹き出しが変わった時だけ計算し直す） */
+function placeBoards(el: HTMLElement, w: HeroWorld, lw: number, lh: number) {
+  const heights = boardHeights(el);
+  if (!heights) return;
+  const band = plateBand(el);
+  const key = `${w.poseKey}|${heights.media},${heights.fc},${heights.youtube},${heights.sns}|${band.top}|${band.bottom}`;
+  if (key === w.boardKey) return;
+  w.boardKey = key;
+  const project = (p: V3): [number, number] => {
+    _p.set(p[0], p[1], p[2]).project(w.camF);
+    return [((_p.x + 1) / 2) * lw, ((1 - _p.y) / 2) * lh];
+  };
+  const plan = planBoards({ variant: w.boards === "2" ? 2 : w.boards === "1" ? 1 : 3, W: lw, band, heights, project });
+  for (const t of w.trains) {
+    const l = t.key.replace("train-", "") as BoardLine;
+    if (l in plan.dz) t.shift(plan.dz[l]);
+  }
+  writeBoards(el, plan);
+}
+
 export function createHeroFrontType(shared: Shared): ElementType {
   function create(el: HTMLElement): ElementInstance {
     const w = acquire(shared);
@@ -500,6 +533,7 @@ export function createHeroFrontType(shared: Shared): ElementType {
         const bb = bubbleBox(el);
         if (bb) w.lay.front = bb;
         w.lay.hang = Math.round(hangBottom(el));
+        w.boards = el.dataset.boards ?? "";
         const four = el.dataset.layout === "four";
         if (four !== w.four) {
           w.four = four;
@@ -512,6 +546,7 @@ export function createHeroFrontType(shared: Shared): ElementType {
           for (const b of w.barriers) b.group.visible = !four;
         }
         computePoses(w, lw, lh);
+        if (four && w.boards) placeBoards(el, w, lw, lh);
         applyCamera(camera, w, "front", f);
         stepWorld(w, f, w.camF.fov);
         if (!f.reduced) time += f.dt;
@@ -590,12 +625,32 @@ export function createHeroBackType(shared: Shared): ElementType {
       update(f: FrameInfo) {
         lw = el.clientWidth || f.w;
         lh = el.clientHeight || f.h;
-        const bt = bubbleCeil(el);
-        if (Number.isFinite(bt)) {
-          w.lay.backBubble = bt;
+        const bi = backInputs(el);
+        if (Number.isFinite(bi.bubbleTop)) {
+          w.lay.backBubble = bi.bubbleTop;
           w.lay.backStack = shopPlateStack(el);
         }
+        w.lay.backCeil = bi.ceil;
+        w.lay.backSlots = bi.slots;
+        w.lay.backFeetMin = bi.feetMin;
         computePoses(w, lw, lh);
+        // ?an=3 の「店の並びの端」の掲示板は、7区画目の店と同じ大きさの箱に置く
+        const bb = w.lay.backBoard;
+        const toPx = (x: number, y: number, z: number) => {
+          _p.set(x, y, z).project(w.camB);
+          return [((_p.x + 1) / 2) * lw, ((1 - _p.y) / 2) * lh] as const;
+        };
+        // 確かめ用: 店の体の範囲（画面には出ない。?an=3 の時だけ）
+        const row = w.lay.shopRow;
+        if (bi.mise && row) {
+          const v = JSON.stringify(row.xs.map((x) => [toPx(x + row.w / 2, DECK_Y + row.h, row.z), toPx(x - row.w / 2, DECK_Y, row.z)].flat().map(Math.round)));
+          if (el.dataset.shopBoxes !== v) el.dataset.shopBoxes = v;
+        }
+        if (bi.mise === 2 && bb) {
+          const a = toPx(bb.x + bb.w / 2, DECK_Y + bb.h, bb.z);
+          const b = toPx(bb.x - bb.w / 2, DECK_Y, bb.z);
+          writeBackBoard(el, { l: Math.min(a[0], b[0]), r: Math.max(a[0], b[0]), t: Math.min(a[1], b[1]), b: Math.max(a[1], b[1]) });
+        }
         applyCamera(camera, w, "back", f);
         stepWorld(w, f, 60);
         const c = el.dataset.shopColors ?? "";

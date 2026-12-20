@@ -9,8 +9,8 @@ import IconCredit from "@/components/IconCredit";
 import { SHOP_SHOTS } from "./shopShots";
 import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
 import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_FRONT, GUIDE_LAYER, LAYER, SHOPS, SITE, UI, type GuideLine } from "./copy";
-import { anMode, mihonMedia, mihonSns, type MiniItem } from "./anPrototype";
-import { HangBoard, KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainPlate4, freshOf, lineStates, nearOf, type FilterMark, type Line4, type LineState } from "./layers";
+import { anMode, miseMode, mihonMedia, mihonSns, tonariMode, type MiniItem } from "./anPrototype";
+import { KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, type FilterMark, type Line4, type LineState } from "./layers";
 import "./layers.css";
 import {
   GROUP_ORDER,
@@ -126,14 +126,12 @@ export default function StationPage() {
     document.title = "hop-up-tools";
   }, []);
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
-  // 試作の切り替え（確認用の住所と手元だけ。ほかの住所ではいつも今の形）。?an=0 今の形 ／ 1 電車を押すと一覧が重なる ／ 2 その上に吊った発車案内
+  // 試作の切り替え（確認用の住所と手元だけ。ほかの住所ではいつも今の形）。?an=0 今の形 ／ 1 電車を押すと一覧が重なる ／ 3 電車ごとの隣に電光掲示板・お店側の景色に掲示板
   const [an] = useState(anMode);
   const layered = an !== 0;
-  const hangTall = useMedia("(min-height: 700px)");
-  // 吊った発車案内の行の数は、画面の高さで決める（高さ700px以上は3行、それより低い画面は2行）
-  const hangRows = hangTall ? 3 : 2;
-  // 広い画面の吊った発車案内は、4本を横に並べて全部出す
-  const hangWide = useMedia("(min-width: 900px)");
+  // ?an=3 の見比べ（&tonari= 電光掲示板の置き方、&mise= お店側の掲示板の置き方）
+  const [tonari] = useState(tonariMode);
+  const [mise] = useState(miseMode);
   const wide = useMedia("(min-width: 900px)");
   const rows = wide ? 6 : 3;
 
@@ -258,9 +256,7 @@ export default function StationPage() {
   const prevSeen = useRef<Record<string, number>>({});
   const lastView = useRef<string | null>(null);
   const [, force] = useState(0);
-  // ?an=2 の吊った発車案内で選んでいる電車。初めはチケット（decisions.md 12-20）
-  const [hangLine, setHangLine] = useState<Line4>("fc");
-  // 試作（電車4本）は、見た記録を「タブ＋電車」の鍵で覚える。書くのは、一覧で開いている電車と、?an=2 の吊った案内で選んでいる電車だけ
+  // 試作（電車4本）は、見た記録を「タブ＋電車」の鍵で覚える。書くのは、一覧で開いている電車だけ
   const lineKey = (t: string, l: Line4) => `${t}~${l}`;
   // 見た時刻を書くのは、前側が見えていて振り向きの途中でない時だけ（見えていない発車案内を「見た」にしない）
   const frontOpen = side === "front" && !turning;
@@ -272,9 +268,7 @@ export default function StationPage() {
       ? null
       : sheet?.type === "list"
         ? lineKey(tab.key, sheet.line)
-        : an === 2 && !sheet && !hangWide
-          ? lineKey(tab.key, hangLine)
-          : null;
+        : null;
   useEffect(() => {
     if (status !== "ok" || !viewKey) return;
     const left = lastView.current;
@@ -643,21 +637,20 @@ export default function StationPage() {
     });
   }, [sheet, oshi, reduced]);
 
-  // 試作: 窓を閉じた後の戻り先。電車の一覧は、窓の中で替えた今の電車の札（?an=2 は吊った案内もその電車にそろえる）。
+  // 試作: 窓を閉じた後の戻り先。電車の一覧は、窓の中で替えた今の電車の札（?an=3 は電光掲示板）。
   // 窓から窓へ移った後などで戻り先が消えていた時は、開いた物の札へ
   const lastSheet = useRef<SheetState>(null);
   useEffect(() => {
     const p = lastSheet.current;
     lastSheet.current = sheet;
     if (!layered || sheet || !p) return;
-    if (p.type === "list" && an === 2) setHangLine(p.line);
     const id = requestAnimationFrame(() => {
       const a = document.activeElement as HTMLElement | null;
       const onPlate = !!a?.closest(".st-plates");
       if (a && a !== document.body && !onPlate) return;
       let to: HTMLElement | null = null;
-      if (p.type === "list") to = document.querySelector<HTMLElement>(`.st-front [data-3d-anchor="train-${p.line}"]`);
-      else if (p.type === "back" || p.type === "about-data") to = document.querySelector<HTMLElement>(".st-back .ly-bulletinbtn");
+      if (p.type === "list") to = document.querySelector<HTMLElement>(`.st-front [data-3d-anchor="train-${p.line}"], .st-front [data-board="${p.line}"]`);
+      else if (p.type === "back" || p.type === "about-data") to = document.querySelector<HTMLElement>(".st-back .ly-bulletinbtn, .st-back [data-back-board]");
       else if (p.type === "kiosk") to = document.querySelector<HTMLElement>(".st-front .st-kioskbtn");
       if (to && to !== a) to.focus({ preventScroll: true });
     });
@@ -824,6 +817,7 @@ export default function StationPage() {
       fcColor={FC_PAINT}
       ytColor={YT_PAINT}
       outer={layered ? { mediaNew: lit4("media"), snsNew: lit4("sns"), mediaColor: MEDIA_PAINT, snsColor: SNS_PAINT } : undefined}
+      boards={an === 3 ? tonari : undefined}
     />
   );
 
@@ -921,46 +915,50 @@ export default function StationPage() {
           setContactOpen(true);
         })
       : setContactOpen(true);
-  const bulletinPapers = (
+  // 掲示板の貼り紙（今の形はコルクの板、?an=3 はお店側の景色の中の掲示板。cls だけ替える）
+  const papersOf = (cls: string) => (
     <>
-      <ul className="st-cork">
         <li>
-          <Link className="st-paper" replace={layered} to="/news/2026-09-11-play-count">
+          <Link className={cls} replace={layered} to="/news/2026-09-11-play-count">
             {UI.bulletinNotice}
           </Link>
         </li>
         <li>
-          <Link className="st-paper" replace={layered} to="/news">
+          <Link className={cls} replace={layered} to="/news">
             {UI.bulletinNews}
           </Link>
         </li>
         <li>
-          <button type="button" className="st-paper is-long" onClick={openAbout}>
+          <button type="button" className={`${cls} is-long`} onClick={openAbout}>
             <CopyText c={DISCLAIMER_LONG.title} />
           </button>
         </li>
         <li>
-          <Link className="st-paper" replace={layered} to="/terms">
+          <Link className={cls} replace={layered} to="/terms">
             {UI.bulletinTerms}
           </Link>
         </li>
         <li>
-          <Link className="st-paper" replace={layered} to="/privacy">
+          <Link className={cls} replace={layered} to="/privacy">
             {UI.bulletinPrivacy}
           </Link>
         </li>
         <li>
-          <button type="button" className="st-paper" onClick={openContact}>
+          <button type="button" className={cls} onClick={openContact}>
             {UI.bulletinContact}
           </button>
         </li>
         <li>
-          <div className="st-paper is-blank" aria-label={`${UI.bulletinHave}（${UI.bulletinHaveSoon}）`}>
+          <div className={`${cls} is-blank`} aria-label={`${UI.bulletinHave}（${UI.bulletinHaveSoon}）`}>
             <span>{UI.bulletinHave}</span>
             <span className="st-paper-soon">{UI.bulletinHaveSoon}</span>
           </div>
         </li>
-      </ul>
+    </>
+  );
+  const bulletinPapers = (
+    <>
+      <ul className="st-cork">{papersOf("st-paper")}</ul>
       <p className="st-unofficial">{UI.unofficial}</p>
       <p className="st-credit">
         <IconCredit label="Icons" material />
@@ -990,9 +988,10 @@ export default function StationPage() {
         <section className={`st-face st-front${faceClass("front")}`} hidden={!showFront} inert={!frontLive || overlayOpenNow ? true : undefined} aria-label="改札の中">
           {/* 開いた最初の1画面は、まるごと駅の視界（2階の改札を通った先の手すりから、1階のホームと停まっている電車を見下ろす） */}
           <div
-            className={`st-hero is-front${layered ? " is-layered" : ""}${an === 2 ? " is-hang" : ""}`}
+            className={`st-hero is-front${layered ? " is-layered" : ""}${an === 3 ? " is-boards" : ""}`}
             data-3d="hero-front"
             data-layout={layered ? "four" : undefined}
+            data-boards={an === 3 ? tonari : undefined}
             data-fc-new={(layered ? lit4("fc") : fcArrived) ? "true" : "false"}
             data-youtube-new={(layered ? lit4("youtube") : ytArrived) ? "true" : "false"}
             data-media-new={layered ? (lit4("media") ? "true" : "false") : undefined}
@@ -1017,27 +1016,19 @@ export default function StationPage() {
             </p>
           </header>
 
-          {an === 2 && (
-            <HangBoard
-              line={hangLine}
-              states={states4}
-              onPick={setHangLine}
-              onOpen={(l) => setSheet({ type: "list", line: l })}
-              rows={hangRows}
-              cur={cur}
-              now={now}
-              newSinceOf={newSinceOf}
-              emptyText={emptyText}
-              filter={filter}
-              wide={hangWide}
-            />
-          )}
 
           {/* 押せる物の並び（Tab の順）を、画面の真ん中の行き先表示 → 下の案内端末とうさぎ、にそろえる */}
-          {layered ? (
+          {an === 3 ? (
+            // 電車ごとの隣に立つ電光掲示板（電車の上の名札は出さない。名前・件数・印は掲示板の見出しにまとめる）
+            <div className="st-plates ly-boards">
+              {LINES4.map((l) => (
+                <TrainBoard key={l} line={l} s={states4[l]} cur={cur} now={now} newSince={newSinceOf(l)} emptyText={emptyText} filter={filter} onOpen={() => setSheet({ type: "list", line: l })} />
+              ))}
+            </div>
+          ) : layered ? (
             <div className="st-plates">
               {LINES4.map((l) => (
-                <TrainPlate4 key={l} line={l} anchor={`train-${l}`} s={states4[l]} bare={an === 2} filter={filter} onOpen={() => setSheet({ type: "list", line: l })} />
+                <TrainPlate4 key={l} line={l} anchor={`train-${l}`} s={states4[l]} filter={filter} onOpen={() => setSheet({ type: "list", line: l })} />
               ))}
             </div>
           ) : (
@@ -1109,7 +1100,7 @@ export default function StationPage() {
         {/* ───────── 後ろ側（改札の外） ───────── */}
         <section className={`st-face st-back${faceClass("back")}`} hidden={!showBack} inert={!backLive || overlayOpenNow ? true : undefined} aria-label="改札の外">
           {/* 振り向いた最初の1画面は、店が横一列に並ぶ駅の視界 */}
-          <div className="st-hero is-back" data-3d="hero-back" data-shop-colors={SHOPS.map((s) => s.paint).join(",")}>
+          <div className={`st-hero is-back${an === 3 ? ` is-mise is-mise-${mise}` : ""}`} data-3d="hero-back" data-shop-colors={SHOPS.map((s) => s.paint).join(",")} data-mise={an === 3 ? mise : undefined}>
             {flat && (showBack || backArtIdle) && <HeroBackArt colors={SHOPS.map((s) => s.paint)} shots={backSeen ? SHOPS.map((s) => SHOP_SHOTS[s.key] ?? "") : null} />}
             <div className="st-concourse is-back" data-3d-off={turning ? "" : undefined}>
               <RabbitLane
@@ -1121,7 +1112,7 @@ export default function StationPage() {
                 active={side === "back" && !turning}
                 rabbitRef={backRabbit}
                 aside={
-                  layered ? (
+                  an === 3 ? undefined : layered ? (
                     // 試作: 店の一覧と掲示板は店の下でなく、改札の外の壁際の板。押すと重なって開く
                     <button type="button" className="st-kioskbtn ly-bulletinbtn" onClick={() => setSheet({ type: "back", tab: "bulletin" })} aria-label={LAYER.backBoardAria(SHOPS.length, PAPERS)}>
                       <span className="ly-bulletin-art" aria-hidden="true" />
@@ -1134,6 +1125,24 @@ export default function StationPage() {
                 }
               />
             </div>
+            {an === 3 &&
+              (mise === 2 ? (
+                // 店の並びの端に、店1軒分の掲示板。貼り紙1枚1枚は押せる大きさが取れないので、掲示板全体を押すと貼り紙の窓が開く
+                <button type="button" className="ly-backboard is-m2" data-back-board="2" onClick={() => setSheet({ type: "back", tab: "bulletin" })} aria-label={`${UI.bulletinTitle}を開く（${PAPERS}${UI.countUnit}）`}>
+                  <span className="ly-backboard-h" aria-hidden="true">{UI.bulletinTitle}</span>
+                  <span className="ly-bmini" aria-hidden="true">
+                    {Array.from({ length: PAPERS + 1 }, (_, i) => (
+                      <span key={i} />
+                    ))}
+                  </span>
+                  <span className="ly-count" aria-hidden="true">{PAPERS}</span>
+                </button>
+              ) : (
+                <section className={`ly-backboard is-m${mise}`} data-back-board={mise} aria-labelledby="ly-bb-h">
+                  <h2 className="ly-backboard-h" id="ly-bb-h">{UI.bulletinTitle}</h2>
+                  <ul className="ly-bpapers">{papersOf("ly-bpaper")}</ul>
+                </section>
+              ))}
             <ul className="st-plates is-shops" aria-label={UI.shopsTitle}>
               {SHOPS.map((s, i) => {
                 const label = (s.nameParts ?? [s.name]).map((part, j) => (

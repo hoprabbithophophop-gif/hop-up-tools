@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type RefObject } from "react";
 import "./hero.css";
-import { avoidPlateOverlaps, spreadTrainPlates, bubbleBox, plateBand, frontFracsFor, frontView, hangBottom, HANG_CLEAR, type FrontFracs } from "../plateLayout";
+import { avoidPlateOverlaps, spreadTrainPlates, bubbleBox, plateBand, frontFracsFor, frontView, hangBottom, HANG_CLEAR, planBoards, writeBoards, boardHeights, type FrontFracs, type BoardLine } from "../plateLayout";
 
 /* 立体が使えない時の、開いた画面いっぱいの平面の絵（前側: 改札を通った先の上の階から、手すり越しに下のホームを見下ろす）。
    立体の舞台と同じ寸法・同じカメラ（高さ・見下ろす角度・画角）で、平面の図形を透視図に描く。
@@ -138,6 +138,39 @@ export function useHeroAnchors(ref: RefObject<SVGSVGElement | null>, size: { w: 
     mo.observe(parent, { childList: true, subtree: true });
     return () => mo.disconnect();
   }, [ref, size, vbW, anchors]);
+}
+
+/** ?an=3: 電光掲示板を置き、電車を停める深さを返す（立体の舞台と同じ planBoards）。掲示板の無い形では null */
+function useBoardPlan(ref: RefObject<SVGSVGElement | null>, size: { w: number; h: number }, vbW: number, cam: Cam, boards: 1 | 2 | 3 | undefined) {
+  const [dz, setDz] = useState<Record<BoardLine, number> | null>(null);
+  useLayoutEffect(() => {
+    const parent = ref.current?.parentElement;
+    if (!parent || !boards) return;
+    const run = () => {
+      const heights = boardHeights(parent);
+      if (!heights) return;
+      const scale = Math.max(size.w / vbW, size.h / HERO_VB_H);
+      const ox = (size.w - vbW * scale) / 2;
+      const oy = (size.h - HERO_VB_H * scale) / 2;
+      const plan = planBoards({
+        variant: boards,
+        W: size.w,
+        band: plateBand(parent),
+        heights,
+        project: (p) => {
+          const q = prj(cam, p);
+          return [ox + q[0] * scale, oy + q[1] * scale];
+        },
+      });
+      writeBoards(parent, plan);
+      setDz((o) => (o && o.media === plan.dz.media && o.fc === plan.dz.fc && o.youtube === plan.dz.youtube && o.sns === plan.dz.sns ? o : plan.dz));
+    };
+    run();
+    const ro = new ResizeObserver(run);
+    for (const b of parent.querySelectorAll("[data-board], .st-bubble-wrap, .st-tagline")) ro.observe(b);
+    return () => ro.disconnect();
+  }, [ref, size, vbW, cam, boards]);
+  return boards ? dz : null;
 }
 
 /* ─── 立体の舞台と同じ寸法（メートル。three/backdrop.ts・three/hero.ts と揃える） ─── */
@@ -405,7 +438,7 @@ function buildTrain(c: Cam, key: string, tx: number, paint: string, lit: boolean
 
 /* ─── 前側の組み立て ─── */
 /** 電車4本の形（試作 ?an=1・2）の外側の2本。無い時は今の形（中央の2本と工事中の柵4つ） */
-export type HeroOuter = { mediaNew: boolean; snsNew: boolean; mediaColor: string; snsColor: string; hangY?: number };
+export type HeroOuter = { mediaNew: boolean; snsNew: boolean; mediaColor: string; snsColor: string; hangY?: number; boardDz?: Record<BoardLine, number> | null };
 
 function buildFront(c: Cam, fcNew: boolean, ytNew: boolean, fcColor: string, ytColor: string, id: Ids, pxPerVb: number, outer?: HeroOuter) {
   const W = c.W;
@@ -520,12 +553,13 @@ function buildFront(c: Cam, fcNew: boolean, ytNew: boolean, fcColor: string, ytC
     }
   });
 
-  // 止まっている2本の電車
+  // 止まっている2本の電車（?an=3 の電光掲示板の形では、停める深さを掲示板の置き方が決める）
+  const bdz = outer?.boardDz ?? null;
   for (const [key, tx, paint, lit] of [
     ["train-fc", TRACK_X[2], fcColor, fcNew],
     ["train-youtube", TRACK_X[3], ytColor, ytNew],
   ] as [string, number, string, boolean][]) {
-    const t = buildTrain(c, key, tx, paint, lit, id);
+    const t = buildTrain(c, key, tx, paint, lit, id, bdz ? bdz[key.replace("train-", "") as BoardLine] : 0);
     objects.push({ key, d: t.d, el: t.el });
     anchors[key] = t.anchor;
   }
@@ -548,7 +582,8 @@ function buildFront(c: Cam, fcNew: boolean, ytNew: boolean, fcColor: string, ytC
       const anchorAt = (z: number) => prj(c, [tx, RAIL_TOP + 3.55 * TS, TRAIN_Z0_BASE + z + 2.1 * TS]);
       const below = (z: number) => outer.hangY === undefined || anchorAt(z)[1] >= outer.hangY;
       let dz = -lerp(12, 3, c.k);
-      if (!below(dz)) {
+      if (bdz) dz = bdz[key.replace("train-", "") as BoardLine];
+      else if (!below(dz)) {
         while (dz < 0 && !below(dz)) dz = Math.min(0, dz + 0.5);
       } else {
         let last = dz;
@@ -661,7 +696,7 @@ function buildFront(c: Cam, fcNew: boolean, ytNew: boolean, fcColor: string, ytC
   return { back: back.els, ground: ground.els, objects: objects.map((o) => o.el), glows: glows.els, deck: deck.els, anchors, yH, yEdge, haze: prj(c, [0, 0, -50])[1] };
 }
 
-export function HeroFrontArt({ fcNew, ytNew, fcColor, ytColor, outer }: { fcNew: boolean; ytNew: boolean; fcColor: string; ytColor: string; outer?: HeroOuter }) {
+export function HeroFrontArt({ fcNew, ytNew, fcColor, ytColor, outer, boards }: { fcNew: boolean; ytNew: boolean; fcColor: string; ytColor: string; outer?: HeroOuter; boards?: 1 | 2 | 3 }) {
   const ref = useRef<SVGSVGElement>(null);
   const size = useHeroSize(ref);
   const vbW = heroVbWidth(size.w, size.h);
@@ -681,9 +716,12 @@ export function HeroFrontArt({ fcNew, ytNew, fcColor, ytColor, outer }: { fcNew:
   // ?an=2: 外側の2本の札の点を置いてよい一番上（吊った発車案内の下の端＋札1枚。絵の単位）
   const hangPx = useHangBottom(ref, size, oMc !== undefined);
   const hangY = Number.isFinite(hangPx) ? Math.round(((hangPx + HANG_CLEAR - (size.h - HERO_VB_H * Math.max(size.w / vbW, size.h / HERO_VB_H)) / 2) / Math.max(size.w / vbW, size.h / HERO_VB_H)) * 10) / 10 : undefined;
+  // ?an=3: 電光掲示板の置き方と、電車を停める深さ（立体の舞台と同じ planBoards）
+  const boardDz = useBoardPlan(ref, size, vbW, cam, boards);
+  const bdzKey = boardDz ? `${boardDz.media},${boardDz.fc},${boardDz.youtube},${boardDz.sns}` : "";
   const g = useMemo(
-    () => (size.ok ? buildFront(cam, fcNew, ytNew, fcColor, ytColor, id, pxPerVb, oMc === undefined ? undefined : { mediaNew: !!oM, snsNew: !!oS, mediaColor: oMc, snsColor: oSc ?? "", hangY }) : null),
-    [size.ok, cam, fcNew, ytNew, fcColor, ytColor, id, pxPerVb, oM, oS, oMc, oSc, hangY],
+    () => (size.ok ? buildFront(cam, fcNew, ytNew, fcColor, ytColor, id, pxPerVb, oMc === undefined ? undefined : { mediaNew: !!oM, snsNew: !!oS, mediaColor: oMc, snsColor: oSc ?? "", hangY, boardDz: bdzKey ? (Object.fromEntries(["media", "fc", "youtube", "sns"].map((l, i) => [l, Number(bdzKey.split(",")[i])])) as Record<BoardLine, number>) : null }) : null),
+    [size.ok, cam, fcNew, ytNew, fcColor, ytColor, id, pxPerVb, oM, oS, oMc, oSc, hangY, bdzKey],
   );
   useHeroAnchors(ref, size, vbW, g?.anchors ?? NO_ANCHORS);
   // 測る前（最初の描画）は空の絵だけ置く。測った直後の描き直しで組み立てる（画面に出る前に済む）

@@ -1,18 +1,19 @@
 // 「縦に伸ばさない。1画面の中で重ねる」（Hop が固定 2026-12-20）の試作の切り替えと、作り物のデータ。
 // 動くのはこの枝の確認用の住所と手元だけ。ほかの住所では、住所の後ろに何を付けても今の形（?an=0）のまま。
-// ?an=1 電車を押すと一覧が景色の上に重なって開く ／ ?an=2 その上に、4本分を重ねた発車案内を景色の中に吊る ／ ?an=0 今の形
+// ?an=1 電車を押すと一覧が景色の上に重なって開く ／ ?an=3 電車ごとの隣に電光掲示板、お店側の景色に掲示板 ／ ?an=0 今の形
+// ?an=2（吊った案内。2026-12-21 Hop の言葉でやめた）は 3 として開く
 // 倉庫には何も読みに行かない・書かない。メディアと SNS の電車の中身は、見本の文だけで作る。
 
 const PREVIEW_HOSTS = ["feature-station-top.hop-up-tools.pages.dev", "localhost", "127.0.0.1"];
 // 印を付けて開いた形を、そのブラウザのタブの中だけ覚える（アプリの中の「←」で戻っても同じ形で開くように）
 const KEY_AN = "hut-station-an";
 
-export type AnMode = 0 | 1 | 2;
+export type AnMode = 0 | 1 | 3;
 
-const parseAn = (v: string | null): AnMode | null => (v === "0" ? 0 : v === "1" ? 1 : v === "2" ? 2 : null);
+const parseAn = (v: string | null): AnMode | null => (v === "0" ? 0 : v === "1" ? 1 : v === "2" || v === "3" ? 3 : null);
 
 /** 確認用の住所と手元だけで切り替わる。それ以外の住所では、いつも 0。
- *  印が無い時は、そのタブで前に付けた印、それも無ければ localhost と確認用の住所は 1、127.0.0.1 は 0
+ *  印が無い時は、そのタブで前に付けた印、それも無ければ localhost と確認用の住所は 3、127.0.0.1 は 0
  *  （事前描画の写しの台本と機械の検査は 127.0.0.1 で開くので、印なしでは今の形を写す） */
 export function anMode(): AnMode {
   if (typeof window === "undefined") return 0;
@@ -34,8 +35,21 @@ export function anMode(): AnMode {
     /* 読めない端末では覚えていない扱い */
   }
   if (saved !== null) return saved;
-  return host === "127.0.0.1" ? 0 : 1;
+  return host === "127.0.0.1" ? 0 : 3;
 }
+
+/** ?an=3 の見比べの印（確認用の住所と手元だけ。住所の後ろの &tonari= &mise=）。
+ *  tonari: 電光掲示板の「隣」の置き方 1=頭上（電車の真上に立つ） 2=脇（電車の横に立つ。停める位置を段にずらす） 3=足元（4本を横一列に停め、手前に並べる）
+ *  mise: お店側の掲示板の置き方 1=店の上の壁 2=店の並びの端 3=店の手前の床 */
+export type Tonari = 1 | 2 | 3;
+export type Mise = 1 | 2 | 3;
+function pick<T extends number>(key: string, allowed: T[], fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  const v = Number(new URLSearchParams(window.location.search).get(key));
+  return (allowed as number[]).includes(v) ? (v as T) : fallback;
+}
+export const tonariMode = (): Tonari => pick<Tonari>("tonari", [1, 2, 3], 3);
+export const miseMode = (): Mise => pick<Mise>("mise", [1, 2, 3], 1);
 
 /** メディアと SNS の電車の1行（見本） */
 export interface MiniItem {

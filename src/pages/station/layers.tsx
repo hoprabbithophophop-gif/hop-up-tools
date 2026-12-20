@@ -365,3 +365,31 @@ export function HangBoard({
     </div>
   );
 }
+
+/** ?an=3: 電車の隣に立つ電光掲示板。見出しに電車の名前・件数・印をまとめ（電車の上の名札は出さない）、その電車の新しい物を3行出す。
+ *  押すと、その電車の一覧が景色の上に重なって開く。置き場所は立体（または平面の絵）が決める（plateLayout.ts の planBoards） */
+export function TrainBoard({ line, s, cur, now, newSince, emptyText, filter, onOpen }: { line: Line4; s: LineState; cur: Items4; now: number; newSince: number; emptyText: string; filter: FilterMark | null; onOpen: () => void }) {
+  const name = LINE_NAME[line];
+  const lit = s.status === "ok" && (s.fresh > 0 || s.near > 0);
+  return (
+    <button
+      type="button"
+      className={`ly-board${lit ? " is-lit" : ""}`}
+      data-board={line}
+      data-visible="false"
+      style={{ ["--line" as string]: LINE_DOT[line] }}
+      onClick={onOpen}
+      aria-label={`${stateLabel(name, s, filter)} ${LAYER.openList}`}
+      aria-describedby={`ly-board-rows-${line}`}
+    >
+      <span className="ly-board-head" aria-hidden="true">
+        <span className="ly-board-name">{name}</span>
+        <Count s={s} filter={filter} />
+        <Marks s={s} />
+      </span>
+      <span className="ly-board-rows" id={`ly-board-rows-${line}`}>
+        {hangBody(line, s, cur, 3, now, newSince, emptyText)}
+      </span>
+    </button>
+  );
+}

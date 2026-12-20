@@ -183,9 +183,9 @@ export function frontFracsFor(bubble: { top: number; bottom: number } | null, he
 
 // ─── 後ろ側の置き方（立体と平面の絵で同じ割合にする） ───
 /** 店の足元の高さ（画面の上から 0〜1）。店の名札（狭い画面は2段）の下の端が吹き出しの上 8px に収まる所 */
-export function shopFeetFrac(height: number, bubbleTop: number, plateStack: number): number {
+export function shopFeetFrac(height: number, bubbleTop: number, plateStack: number, minFrac = 0.36): number {
   if (!(height > 0) || !Number.isFinite(bubbleTop)) return 0.6;
-  return Math.min(0.66, Math.max(0.36, (bubbleTop - 8 - plateStack) / height));
+  return Math.min(0.66, Math.max(minFrac, (bubbleTop - 8 - plateStack) / height));
 }
 /** 店の名札の束の高さ（店の足元から一番下の名札の下の端まで、px） */
 export function shopPlateStack(root: HTMLElement): number {
@@ -196,4 +196,243 @@ export function shopPlateStack(root: HTMLElement): number {
     m = Math.max(m, 6 + low + p.offsetHeight);
   }
   return m || 60;
+}
+
+// ─── 試作 ?an=3: 電車ごとの隣に立つ電光掲示板（立体の three/hero.ts と平面の絵の art/HeroFront.tsx で同じ置き方にする） ───
+// 電車は止める深さ（dz。奥へ負）だけを変え、線路（TRACK_X）とカメラは変えない。
+// 置き方は2つ（住所の &tonari=）。1 頭上: 掲示板は自分の電車の機関車の真上。2 脇: 掲示板は自分の電車の機関車の横（停める深さを段にずらす）
+export type Box = { l: number; t: number; r: number; b: number };
+export type V3 = [number, number, number];
+export const TRAIN_WORLD = { TS: 1.3, RAIL_TOP: 0.15, Z0: -10.5 - 3.2 * 1.3 };
+/** 機関車（先頭の1両）と、客車まで含めた全体の、模型の範囲（模型の単位。mx は長さの向きで先頭が負、my は高さ、mz は幅） */
+const LOCO = { mx: [-3.3, 2.8], my: [0, 2.95], mz: [-1.0, 1.0] } as const;
+const WHOLE = { mx: [-3.3, 20.4], my: [0, 2.95], mz: [-1.0, 1.0] } as const;
+function trainCorners(tx: number, dz: number, part: typeof LOCO | typeof WHOLE): V3[] {
+  const { TS, RAIL_TOP, Z0 } = TRAIN_WORLD;
+  const out: V3[] = [];
+  for (const mx of part.mx) for (const my of part.my) for (const mz of part.mz) out.push([tx + mz * TS, RAIL_TOP + my * TS, Z0 + dz - mx * TS]);
+  return out;
+}
+const boxOf = (pts: [number, number][]): Box => ({
+  l: Math.min(...pts.map((p) => p[0])),
+  r: Math.max(...pts.map((p) => p[0])),
+  t: Math.min(...pts.map((p) => p[1])),
+  b: Math.max(...pts.map((p) => p[1])),
+});
+/** 電車の体が画面に映る範囲（px。端で丸めない生の数字） */
+export function trainBodyBoxes(project: (p: V3) => [number, number], tx: number, dz: number): { loco: Box; whole: Box } {
+  return { loco: boxOf(trainCorners(tx, dz, LOCO).map(project)), whole: boxOf(trainCorners(tx, dz, WHOLE).map(project)) };
+}
+export const boxHit = (a: Box, b: Box, gap = 0) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > -gap && Math.min(a.b, b.b) - Math.max(a.t, b.t) > -gap;
+export const boxOverlapArea = (a: Box, b: Box) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
+
+export type BoardLine = "media" | "fc" | "youtube" | "sns";
+export const BOARD_TRACK: Record<BoardLine, number> = { media: -10.2, fc: -3.4, youtube: 3.4, sns: 10.2 };
+export type BoardPlan = {
+  dz: Record<BoardLine, number>;
+  boards: Record<BoardLine, Box>;
+  loco: Record<BoardLine, Box>;
+  whole: Record<BoardLine, Box>;
+  /** 掲示板が上の範囲（サイトの一言の下の端）より上にはみ出した px（0 なら収まった） */
+  over: number;
+};
+const BGAP = 4;
+const EDGE12 = 12;
+/**
+ * 掲示板の置き方を決める。下（吹き出しの上）から段を積む。
+ * 1 頭上: 下の段にチケット・YouTube、上の段にメディア・SNS。掲示板は機関車の真上（横は2台で画面の幅を分ける）
+ * 2 脇:   下の段にチケット（掲示板は右）、その上に YouTube（掲示板は左）、一番上にメディアと SNS（掲示板は機関車の横の広い方）
+ * 3 足元: 4本を同じ深さに横一列に停め、掲示板は電車の手前（画面では下）に並べる
+ * 上の段の電車は、機関車の下の端が下の段の上の端より上に来るまで奥に停める
+ */
+export function planBoards(o: { variant: 1 | 2 | 3; W: number; band: { top: number; bottom: number }; heights: Record<BoardLine, number>; project: (p: V3) => [number, number] }): BoardPlan {
+  // 下の段の電車を奥に停めるほど、電車は小さくなり、上に空きができる。収まる一番手前の深さを探す（収まらなければ、はみ出しが一番少ない深さ）
+  let best: BoardPlan | null = null;
+  for (let base = 0; base >= -40; base -= 1) {
+    const p = planBoardsAt(o, base);
+    if (!best || p.over < best.over) best = p;
+    if (p.over === 0) break;
+  }
+  return best!;
+}
+function planBoardsAt(o: { variant: 1 | 2 | 3; W: number; band: { top: number; bottom: number }; heights: Record<BoardLine, number>; project: (p: V3) => [number, number] }, base: number): BoardPlan {
+  const { W, band, heights, project } = o;
+  const dz = { media: 0, fc: 0, youtube: 0, sns: 0 } as Record<BoardLine, number>;
+  const boards = {} as Record<BoardLine, Box>;
+  const loco = {} as Record<BoardLine, Box>;
+  const whole = {} as Record<BoardLine, Box>;
+  const bodies = (l: BoardLine, z: number) => trainBodyBoxes(project, BOARD_TRACK[l], z);
+  // 機関車の下の端が floor より上に来る、一番手前の深さ（start より手前には停めない）
+  const seat = (l: BoardLine, floor: number, start = base) => {
+    let z = start;
+    for (let i = 0; i < 240 && bodies(l, z).loco.b > floor; i++) z -= 0.25;
+    dz[l] = z;
+    const bb = bodies(l, z);
+    loco[l] = bb.loco;
+    whole[l] = bb.whole;
+    return bb.loco;
+  };
+  const bottom = Number.isFinite(band.bottom) ? band.bottom - BGAP : 10000;
+  const top = Number.isFinite(band.top) ? band.top + BGAP : 0;
+  const half = (W - EDGE12 * 2 - BGAP) / 2;
+  const clampX = (l: number, w: number) => Math.min(Math.max(l, EDGE12), W - EDGE12 - w);
+  let floor = bottom;
+  if (o.variant === 3) {
+    // 足元: 4本の電車を同じ深さに横一列に停め、掲示板はその手前（画面では下）に並べる。
+    // 狭い画面は2列×2段（上の段にチケット・YouTube、下の段にメディア・SNS）、広い画面（700px以上）は4台を電車と同じ並びで1段
+    const cols = W >= 700 ? 4 : 2;
+    const order: BoardLine[][] = cols === 4 ? [["media", "fc", "youtube", "sns"]] : [["fc", "youtube"], ["media", "sns"]];
+    const cw = (W - EDGE12 * 2 - BGAP * (cols - 1)) / cols;
+    let rowBottom = bottom;
+    for (let r = order.length - 1; r >= 0; r--) {
+      const h = Math.max(...order[r].map((l) => heights[l]));
+      order[r].forEach((l, i) => {
+        const x = EDGE12 + i * (cw + BGAP);
+        boards[l] = { l: x, r: x + cw, t: rowBottom - heights[l], b: rowBottom };
+      });
+      rowBottom -= h + BGAP;
+    }
+    // 電車は、機関車の下の端が一番上の段の掲示板より上に来る深さ。外側の2本は画面の端で切れない深さまで奥へ
+    const z0 = (() => {
+      let z = base;
+      for (let i = 0; i < 240 && bodies("fc", z).loco.b > rowBottom; i++) z -= 0.25;
+      return z;
+    })();
+    for (const l of ["media", "fc", "youtube", "sns"] as BoardLine[]) {
+      let z = z0;
+      for (let i = 0; i < 240; i++) {
+        const lb = bodies(l, z).loco;
+        if (lb.l >= 0 && lb.r <= W) break;
+        z -= 0.25;
+      }
+      seat(l, Infinity, z);
+    }
+  } else if (o.variant === 1) {
+    for (const tier of [["fc", "youtube"], ["media", "sns"]] as BoardLine[][]) {
+      let tierTop = Infinity;
+      const placed: BoardLine[] = [];
+      for (const l of tier) {
+        const lb = seat(l, floor);
+        const w = Math.min(230, half);
+        const h = heights[l];
+        const x = clampX((lb.l + lb.r) / 2 - w / 2, w);
+        boards[l] = { l: x, r: x + w, t: lb.t - BGAP - h, b: lb.t - BGAP };
+        placed.push(l);
+      }
+      // 同じ段の2台は、真ん中で分ける（重なる時だけ）
+      const [a, b] = placed;
+      if (boards[a].r + BGAP > boards[b].l) {
+        const mid = W / 2;
+        const wa = boards[a].r - boards[a].l;
+        const wb = boards[b].r - boards[b].l;
+        boards[a] = { ...boards[a], r: mid - BGAP / 2, l: mid - BGAP / 2 - wa };
+        boards[b] = { ...boards[b], l: mid + BGAP / 2, r: mid + BGAP / 2 + wb };
+      }
+      // 同じ段の掲示板の上の端はそろえる（高い方に合わせる）
+      const t = Math.min(...placed.map((l) => boards[l].t));
+      for (const l of placed) {
+        const h = boards[l].b - boards[l].t;
+        boards[l] = { ...boards[l], t, b: t + h };
+        tierTop = Math.min(tierTop, t);
+      }
+      floor = tierTop - BGAP;
+    }
+  } else {
+    // 下の段: チケット（掲示板は機関車の右）
+    {
+      const lb = seat("fc", floor);
+      const h = heights.fc;
+      const x0 = lb.r + BGAP;
+      boards.fc = { l: x0, r: Math.max(x0 + 60, W - EDGE12), t: lb.b - h, b: lb.b };
+      floor = Math.min(lb.t, boards.fc.t) - BGAP;
+    }
+    // その上: YouTube（掲示板は機関車の左）
+    {
+      const lb = seat("youtube", floor);
+      const h = heights.youtube;
+      const x1 = lb.l - BGAP;
+      boards.youtube = { l: Math.min(EDGE12, x1 - 60), r: x1, t: lb.b - h, b: lb.b };
+      floor = Math.min(lb.t, boards.youtube.t) - BGAP;
+    }
+    // 一番上: メディアと SNS。掲示板は、機関車の内側と外側のうち広い方（奥の電車は真ん中へ寄って見えるため）
+    {
+      const lm = seat("media", floor);
+      const ls = seat("sns", floor);
+      const mid = W / 2;
+      const mIn = mid - BGAP / 2 - (lm.r + BGAP);
+      const mOut = lm.l - BGAP - EDGE12;
+      boards.media = mIn >= mOut ? { l: lm.r + BGAP, r: lm.r + BGAP + Math.max(60, mIn), t: lm.b - heights.media, b: lm.b } : { l: lm.l - BGAP - Math.max(60, mOut), r: lm.l - BGAP, t: lm.b - heights.media, b: lm.b };
+      const sIn = ls.l - BGAP - (mid + BGAP / 2);
+      const sOut = W - EDGE12 - (ls.r + BGAP);
+      boards.sns = sIn >= sOut ? { l: ls.l - BGAP - Math.max(60, sIn), r: ls.l - BGAP, t: ls.b - heights.sns, b: ls.b } : { l: ls.r + BGAP, r: ls.r + BGAP + Math.max(60, sOut), t: ls.b - heights.sns, b: ls.b };
+    }
+  }
+  const minTop = Math.min(...(Object.keys(boards) as BoardLine[]).map((l) => boards[l].t), ...(Object.keys(loco) as BoardLine[]).map((l) => loco[l].t));
+  return { dz, boards, loco, whole, over: Math.max(0, Math.ceil(top - minTop)) };
+}
+
+/** 掲示板の箱を書く（左上と幅）。高さは中身で決まる */
+export function writeBoards(root: HTMLElement, plan: BoardPlan) {
+  for (const el of root.querySelectorAll<HTMLElement>("[data-board]")) {
+    const l = el.dataset.board as BoardLine;
+    const b = plan.boards[l];
+    if (!b) continue;
+    el.style.left = `${Math.round(b.l)}px`;
+    el.style.top = `${Math.round(b.t)}px`;
+    el.style.width = `${Math.round(b.r - b.l)}px`;
+    el.dataset.visible = "true";
+  }
+  // 確かめ用: 電車の体の範囲と、上にはみ出した px（画面には出ない）
+  const r = (x: Box) => [Math.round(x.l), Math.round(x.t), Math.round(x.r), Math.round(x.b)];
+  const out: Record<string, unknown> = { over: plan.over, dz: plan.dz };
+  for (const l of Object.keys(plan.loco) as BoardLine[]) out[l] = { loco: r(plan.loco[l]), whole: r(plan.whole[l]) };
+  root.dataset.bodies = JSON.stringify(out);
+}
+/** 掲示板の高さ（中身で決まる） */
+export function boardHeights(root: HTMLElement): Record<BoardLine, number> | null {
+  const out = {} as Record<BoardLine, number>;
+  for (const l of ["media", "fc", "youtube", "sns"] as BoardLine[]) {
+    const el = root.querySelector<HTMLElement>(`[data-board="${l}"]`);
+    if (!el) return null;
+    out[l] = el.offsetHeight;
+  }
+  return out;
+}
+
+// ─── 試作 ?an=3: お店側の掲示板（立体の three/hero.ts と平面の絵の art/HeroBack.tsx で同じ置き方にする） ───
+/** mise: 0 今の形 ／ 1 店の上の壁（掲示板は画面の上、店はその下まで） ／ 2 店の並びの端（7区画目） ／ 3 店の手前の床（吹き出しのすぐ上。名札はその上まで）
+ *  ceil: 店の上の端をこれより下にする（px）。bubbleTop: 名札の束をこれより上に収める（px）。slots: 並びの区画の数 */
+export function backInputs(root: HTMLElement): { mise: 0 | 1 | 2 | 3; ceil: number; bubbleTop: number; slots: number; feetMin: number } {
+  const r = backInputs0(root);
+  // ?an=3 は、店の足元を今の形より上まで上げてよい（掲示板の分を空けるため）
+  return { ...r, feetMin: r.mise ? 0.12 : 0.36 };
+}
+function backInputs0(root: HTMLElement): { mise: 0 | 1 | 2 | 3; ceil: number; bubbleTop: number; slots: number } {
+  const m = Number(root.dataset.mise ?? 0);
+  const mise = (m === 1 || m === 2 || m === 3 ? m : 0) as 0 | 1 | 2 | 3;
+  const bubble = bubbleCeil(root);
+  const board = root.querySelector<HTMLElement>("[data-back-board]");
+  if (!mise || !board) return { mise: 0, ceil: -Infinity, bubbleTop: bubble, slots: 6 };
+  if (mise === 1) return { mise, ceil: board.offsetTop + board.offsetHeight + 8, bubbleTop: bubble, slots: 6 };
+  if (mise === 3) {
+    if (!Number.isFinite(bubble)) return { mise, ceil: 10, bubbleTop: bubble, slots: 6 };
+    const top = Math.round(bubble - 8 - board.offsetHeight);
+    if (board.style.top !== `${top}px`) board.style.top = `${top}px`;
+    board.dataset.placed = "true";
+    return { mise, ceil: 10, bubbleTop: top, slots: 6 };
+  }
+  return { mise, ceil: 10, bubbleTop: bubble, slots: 7 };
+}
+/** 並びの端の掲示板（mise 2）の箱を書く（px） */
+export function writeBackBoard(root: HTMLElement, b: Box) {
+  const el = root.querySelector<HTMLElement>('[data-back-board="2"]');
+  if (!el) return;
+  const k = `${Math.round(b.l)}|${Math.round(b.t)}|${Math.round(b.r - b.l)}|${Math.round(b.b - b.t)}`;
+  if (el.dataset.box === k) return;
+  el.dataset.box = k;
+  el.style.left = `${Math.round(b.l)}px`;
+  el.style.top = `${Math.round(b.t)}px`;
+  el.style.width = `${Math.round(b.r - b.l)}px`;
+  el.style.height = `${Math.round(b.b - b.t)}px`;
+  el.dataset.placed = "true";
 }
