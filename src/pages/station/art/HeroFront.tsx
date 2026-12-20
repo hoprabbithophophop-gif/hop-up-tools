@@ -55,9 +55,9 @@ function useFrontFracs(ref: RefObject<SVGSVGElement | null>, size: { w: number; 
       setF((o) => (o.nose === n.nose && o.edge === n.edge ? o : n));
     };
     read();
-    const b = parent.querySelector(".st-bubble-wrap");
+    // 吹き出しの大きさのほか、下の段（吹き出しと案内端末の並び）の大きさが変わって吹き出しが動いた時も測り直す
     const ro = new ResizeObserver(read);
-    if (b) ro.observe(b);
+    for (const b of parent.querySelectorAll(".st-bubble-wrap, .st-lane, .ly-aside")) ro.observe(b);
     return () => ro.disconnect();
   }, [ref, size]);
   return f;
@@ -167,7 +167,7 @@ function useBoardPlan(ref: RefObject<SVGSVGElement | null>, size: { w: number; h
     };
     run();
     const ro = new ResizeObserver(run);
-    for (const b of parent.querySelectorAll("[data-board], .st-bubble-wrap, .st-tagline")) ro.observe(b);
+    for (const b of parent.querySelectorAll("[data-board], .st-bubble-wrap, .st-tagline, .st-lane, .st-head, .ly-aside")) ro.observe(b);
     return () => ro.disconnect();
   }, [ref, size, vbW, cam, boards]);
   return boards ? dz : null;

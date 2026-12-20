@@ -370,7 +370,7 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 .ly-board .ly-hang-time { font-size: 12px; font-weight: 700; color: #ffc46b; line-height: 16px; }
 .ly-board .ly-hang-time.is-soon { color: #ff9f84; }
 .ly-board .ly-hang-text { font-size: 12px; line-height: 16px; color: #efe6d2; }
-.ly-board .st-new { font-size: 11px; padding: 0 4px; line-height: 14px; }
+.ly-board .st-new { font-size: 12px; padding: 0 4px; line-height: 14px; }
 .ly-board .ly-hang-msg { padding: 2px 0; font-size: 12px; line-height: 16px; border-top: 0; }
 
 /* ─── ?an=3: お店側の景色の中の掲示板（&mise= 1 店の上の壁 ／ 2 店の並びの端 ／ 3 店の手前の床） ─── */
@@ -415,7 +415,7 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
   cursor: pointer;
 }
 .ly-bpaper.is-blank { flex-direction: column; background: #c9bfa6; color: #3a3428; cursor: default; }
-.ly-bpaper .st-paper-soon { font-size: 11px; font-weight: 600; }
+.ly-bpaper .st-paper-soon { font-size: 12px; font-weight: 600; }
 .ly-bpaper:focus-visible { outline: 3px solid #0b1222; outline-offset: -3px; }
 .ly-backboard.is-m2 {
   left: 0;
@@ -439,7 +439,113 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 .ly-backboard.is-m2:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
 /* ?an=3 はページの高さを画面の高さちょうどにする（低い画面で下へ送らない。軸5） */
 .st-hero.is-boards, .st-hero.is-mise { min-height: 0; }
-/* 狭い画面: 貼り紙の字を 11px にして、3行で 44px に収める */
-@media (max-width: 360px) {
-  .ly-bpaper { font-size: 11px; padding: 1px 2px; }
+
+/* ─── ?an=3 第2段 ─── */
+/* 見出しの札（見本）・「全体」の数・お知らせの新着 */
+.ly-sample { flex: none; display: inline-block; padding: 0 4px; border-radius: 3px; font-size: 12px; font-weight: 800; line-height: 14px; color: #0b1222; background: #c9bfa6; }
+.ly-board-head .ly-marks, .ly-board-head .ly-count { flex: none; }
+.ly-count.is-all { margin-left: 2px; background: transparent; box-shadow: inset 0 0 0 1.5px rgba(228, 200, 138, 0.6); }
+.ly-mark.is-all.is-num { white-space: nowrap; }
+.ly-news-mark { margin-left: 4px; align-items: center; }
+
+
+.ly-turnchip .ly-news-mark { margin: 1px 0 0; }
+.ly-turnchip.is-lit { border-color: #ffcf8a; box-shadow: 0 0 12px rgba(255, 207, 138, 0.35); }
+/* 一覧の間近の行の小さい印（?an=3 だけ） */
+.st-soon-mark { flex: none; padding: 0 4px; border-radius: 3px; font-size: 12px; font-weight: 800; line-height: 16px; background: #b8432a; color: #f7f1e3; }
+/* 逃げ道: 行の数（2行・めくる1行）と、字を11px */
+.ly-board[data-rows="2"] .ly-board-rows { height: 32px; }
+.ly-board[data-rows="1"] .ly-board-rows { height: 16px; }
+.ly-flip { display: block; animation: ly-flip 0.35s ease; }
+@keyframes ly-flip { from { transform: translateY(70%); opacity: 0; } to { transform: none; opacity: 1; } }
+.ly-board.is-nige3 .ly-hang-row { height: 14px; }
+.ly-board.is-nige3 .ly-hang-time, .ly-board.is-nige3 .ly-hang-text { font-size: 11px; line-height: 14px; }
+.ly-board.is-nige3 .ly-board-rows { height: 42px; }
+/* 逃げ道: 題名を横に流す（はみ出す題名だけ、はみ出した分を往復で） */
+.ly-flow { white-space: nowrap; }
+.ly-flow.is-on { display: inline-block; animation: ly-flow var(--flow-dur, 6s) linear infinite alternate; }
+@keyframes ly-flow { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--flow, 0)); } }
+.ly-board.is-nige5 .ly-hang-text { text-overflow: clip; }
+@media (prefers-reduced-motion: reduce) {
+  .ly-flow.is-on, .ly-flip { animation: none; }
+}
+/* 逃げ道: サイトの一言を隠す */
+.st-hero.is-nige4 .st-tagline { display: none; }
+/* お店側の掲示板の下の、非公式の断りと絵文字の出どころ */
+.ly-bfoot { margin: 4px 0 0; font-size: 12px; line-height: 1.4; color: #d9ccb0; }
+.ly-bfoot a { color: inherit; }
+
+/* 狭い画面（699px まで）: サイトの名前と一言・下の段（吹き出し・案内端末・「後ろ」の札・うさぎ）を詰めて、電車と掲示板の場所を空ける */
+@media (max-width: 699px) {
+  .st-hero.is-boards > .st-head { padding: 8px 12px 4px; }
+  .st-hero.is-boards .st-tagline { margin-top: 2px; font-size: 12px; line-height: 1.4; }
+  /* 吹き出しはうさぎの横。左の列に吹き出しと（前側は）案内端末・「後ろ」の札、右の列にうさぎの床 */
+  .st-hero.is-boards .st-lane, .st-hero.is-mise .st-lane {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 106px;
+    grid-template-rows: auto auto;
+    column-gap: 6px;
+    row-gap: 4px;
+    align-content: end;
+  }
+  .st-hero.is-boards .st-lane-row, .st-hero.is-mise .st-lane-row { display: contents; }
+  .st-hero.is-boards .st-bubble-wrap, .st-hero.is-mise .st-bubble-wrap { grid-column: 1; grid-row: 1; margin-top: 0; align-self: end; }
+  .st-hero.is-mise .st-bubble-wrap { grid-row: 1 / span 2; }
+  .st-hero.is-boards .st-floor, .st-hero.is-mise .st-floor { grid-column: 2; grid-row: 1 / span 2; align-self: end; }
+  .st-hero.is-boards .ly-aside { grid-column: 1; grid-row: 2; }
+  .st-hero.is-boards .st-bubble, .st-hero.is-mise .st-bubble { padding: 6px 36px 6px 10px; font-size: 13px; line-height: 1.45; }
+  .st-hero.is-boards .st-bubble-next, .st-hero.is-mise .st-bubble-next { right: 0; }
+  /* しっぽは右の端から、うさぎの方へ */
+  .st-hero.is-boards .st-bubble-tail, .st-hero.is-mise .st-bubble-tail { left: auto; right: -9px; bottom: auto; top: calc(50% - 7px); transform: rotate(-90deg) !important; transition: none; }
+  /* 案内端末は横長の小さい形（絵の右に名前と状態）、「後ろ」の札も同じ高さ */
+  .st-hero.is-boards .ly-aside { align-items: stretch; flex-wrap: wrap; gap: 4px; }
+  .st-hero.is-boards .ly-aside .st-kioskbtn {
+    display: grid;
+    grid-template-columns: 20px auto;
+    grid-template-rows: auto auto;
+    column-gap: 4px;
+    align-items: center;
+    justify-items: start;
+    width: auto;
+    margin: 0;
+    padding: 3px 5px;
+  }
+  .st-hero.is-boards .ly-aside .st-kiosk-art { grid-row: 1 / span 2; width: 20px; }
+  .st-hero.is-boards .ly-aside .st-kiosk-state { text-align: left; }
+  .st-hero.is-boards .ly-aside .ly-turnchip { margin: 0; padding: 3px 5px; }
+}
+.ly-turnchip-top { display: inline-flex; align-items: center; gap: 4px; }
+/* 電光掲示板の見出しを詰める（名前・件数・印1つが、狭い箱でも切れないように） */
+.ly-board-head { gap: 4px; }
+.ly-board-head .ly-count { min-width: 0; padding: 0 4px; }
+.ly-board-head .ly-marks .ly-mark { padding: 0 3px; }
+/* とても狭い画面（359px まで）: 吹き出しは横いっぱい（2行に収める）、その下に案内端末と「後ろ」の札を縦に重ね、右にうさぎ */
+@media (max-width: 359px) {
+  .st-hero.is-boards .st-lane { grid-template-columns: auto minmax(0, 1fr); }
+  .st-hero.is-boards .st-bubble-wrap { grid-column: 1 / span 2; grid-row: 1; }
+  .st-hero.is-boards .ly-aside { grid-column: 1; grid-row: 2; flex-direction: column; flex-wrap: nowrap; }
+  .st-hero.is-boards .st-floor { grid-column: 2; grid-row: 2; width: auto; }
+}
+.ly-backboard-h { display: flex; align-items: center; }
+.ly-bpaper .ly-paper-new { margin-top: 2px; }
+.ly-bpaper:has(.ly-paper-new) { flex-direction: column; }
+/* 貼り紙の幅は字の量に合わせて割る（12の目盛りに、1段目 4・2・4・2、2段目 4・3・5）。長い題名の紙だけが広くなり、2段の高さが低く収まる */
+.ly-bpapers { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.ly-bpapers > li:nth-child(1), .ly-bpapers > li:nth-child(3), .ly-bpapers > li:nth-child(5) { grid-column: span 4; }
+.ly-bpapers > li:nth-child(2), .ly-bpapers > li:nth-child(4) { grid-column: span 2; }
+.ly-bpapers > li:nth-child(6) { grid-column: span 3; }
+.ly-bpapers > li:nth-child(7) { grid-column: span 5; }
+@media (max-width: 359px) {
+  .ly-board { padding-left: 4px; padding-right: 4px; }
+  .ly-board-head { gap: 3px; }
+  .ly-board-name { font-size: 12px; }
+}
+@media (max-width: 359px) {
+  /* 見出しの印は数を外して「新着」「間近」だけにする（数は3行の中の印と一覧で分かる）。字は12pxのまま */
+  .ly-board-head .ly-marks .ly-mark-n { display: none; }
+}
+@media (max-width: 359px) {
+  .ly-board-head { gap: 2px; }
+  .ly-board-head .ly-count { padding: 0 3px; }
+  .ly-board-head .ly-marks .ly-mark { padding: 0 2px; }
 }

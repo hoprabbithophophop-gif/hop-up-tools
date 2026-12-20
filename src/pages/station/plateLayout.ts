@@ -96,9 +96,13 @@ export function plateBand(root: HTMLElement): { top: number; bottom: number } {
     const ht = topIn(root, hang);
     if (ht !== null) return { top: ht + hang.offsetHeight, bottom: bubbleCeil(root) };
   }
-  const t = root.querySelector<HTMLElement>(".st-tagline");
-  const tt = t && t.offsetHeight > 0 ? topIn(root, t) : null;
-  return { top: tt === null || !t ? -Infinity : tt + t.offsetHeight, bottom: bubbleCeil(root) };
+  // サイトの名前と一言の、見えている方の下の端（?an=3 の逃げ道で一言を隠した時は名前の下の端）
+  let top = -Infinity;
+  for (const t of root.querySelectorAll<HTMLElement>(".st-site, .st-tagline")) {
+    const tt = t.offsetHeight > 0 ? topIn(root, t) : null;
+    if (tt !== null) top = Math.max(top, tt + t.offsetHeight);
+  }
+  return { top, bottom: bubbleCeil(root) };
 }
 
 /** 試作 ?an=2 の吊った発車案内の下の端（札を載せる面の左上からの px）。吊っていなければ NaN */
@@ -238,6 +242,10 @@ export type BoardPlan = {
 };
 const BGAP = 4;
 const EDGE12 = 12;
+/** 脇の置き方で、掲示板を機関車の横に立てるのに要る幅（短い日時と題名の頭4文字と新着の札が入る幅） */
+const BOARD_MINW = 160;
+/** 脇の置き方で、広い画面でも掲示板をこれより広げない（3行の題名が画面の端から端まで伸びないように） */
+const BOARD_MAXW = 360;
 /**
  * 掲示板の置き方を決める。下（吹き出しの上）から段を積む。
  * 1 頭上: 下の段にチケット・YouTube、上の段にメディア・SNS。掲示板は機関車の真上（横は2台で画面の幅を分ける）
@@ -265,6 +273,12 @@ function planBoardsAt(o: { variant: 1 | 2 | 3; W: number; band: { top: number; b
   // 機関車の下の端が floor より上に来る、一番手前の深さ（start より手前には停めない）
   const seat = (l: BoardLine, floor: number, start = base) => {
     let z = start;
+    // 機関車が画面の横の外に出ない深さまで奥へ
+    for (let i = 0; i < 240; i++) {
+      const lb = bodies(l, z).loco;
+      if (lb.l >= 0 && lb.r <= W) break;
+      z -= 0.25;
+    }
     for (let i = 0; i < 240 && bodies(l, z).loco.b > floor; i++) z -= 0.25;
     dz[l] = z;
     const bb = bodies(l, z);
@@ -343,7 +357,7 @@ function planBoardsAt(o: { variant: 1 | 2 | 3; W: number; band: { top: number; b
       const lb = seat("fc", floor);
       const h = heights.fc;
       const x0 = lb.r + BGAP;
-      boards.fc = { l: x0, r: Math.max(x0 + 60, W - EDGE12), t: lb.b - h, b: lb.b };
+      boards.fc = { l: x0, r: Math.min(x0 + BOARD_MAXW, Math.max(x0 + 60, W - EDGE12)), t: lb.b - h, b: lb.b };
       floor = Math.min(lb.t, boards.fc.t) - BGAP;
     }
     // その上: YouTube（掲示板は機関車の左）
@@ -351,20 +365,30 @@ function planBoardsAt(o: { variant: 1 | 2 | 3; W: number; band: { top: number; b
       const lb = seat("youtube", floor);
       const h = heights.youtube;
       const x1 = lb.l - BGAP;
-      boards.youtube = { l: Math.min(EDGE12, x1 - 60), r: x1, t: lb.b - h, b: lb.b };
+      boards.youtube = { l: Math.max(x1 - BOARD_MAXW, Math.min(EDGE12, x1 - 60)), r: x1, t: lb.b - h, b: lb.b };
       floor = Math.min(lb.t, boards.youtube.t) - BGAP;
     }
-    // 一番上: メディアと SNS。掲示板は、機関車の内側と外側のうち広い方（奥の電車は真ん中へ寄って見えるため）
+    // 一番上: メディアと SNS。掲示板は、機関車の内側と外側のうち広い方（奥の電車は真ん中へ寄って見えるため）。
+    // 横に BOARD_MINW の幅が取れない時は、機関車の真上に立てる（頭上と同じ。2台で画面の幅を分ける）
     {
       const lm = seat("media", floor);
       const ls = seat("sns", floor);
       const mid = W / 2;
-      const mIn = mid - BGAP / 2 - (lm.r + BGAP);
-      const mOut = lm.l - BGAP - EDGE12;
-      boards.media = mIn >= mOut ? { l: lm.r + BGAP, r: lm.r + BGAP + Math.max(60, mIn), t: lm.b - heights.media, b: lm.b } : { l: lm.l - BGAP - Math.max(60, mOut), r: lm.l - BGAP, t: lm.b - heights.media, b: lm.b };
-      const sIn = ls.l - BGAP - (mid + BGAP / 2);
-      const sOut = W - EDGE12 - (ls.r + BGAP);
-      boards.sns = sIn >= sOut ? { l: ls.l - BGAP - Math.max(60, sIn), r: ls.l - BGAP, t: ls.b - heights.sns, b: ls.b } : { l: ls.r + BGAP, r: ls.r + BGAP + Math.max(60, sOut), t: ls.b - heights.sns, b: ls.b };
+      const mIn = Math.min(BOARD_MAXW, mid - BGAP / 2 - (lm.r + BGAP));
+      const mOut = Math.min(BOARD_MAXW, lm.l - BGAP - EDGE12);
+      const sIn = Math.min(BOARD_MAXW, ls.l - BGAP - (mid + BGAP / 2));
+      const sOut = Math.min(BOARD_MAXW, W - EDGE12 - (ls.r + BGAP));
+      if (Math.min(Math.max(mIn, mOut), Math.max(sIn, sOut)) >= BOARD_MINW) {
+        boards.media = mIn >= mOut ? { l: lm.r + BGAP, r: lm.r + BGAP + mIn, t: lm.b - heights.media, b: lm.b } : { l: lm.l - BGAP - mOut, r: lm.l - BGAP, t: lm.b - heights.media, b: lm.b };
+        boards.sns = sIn >= sOut ? { l: ls.l - BGAP - sIn, r: ls.l - BGAP, t: ls.b - heights.sns, b: ls.b } : { l: ls.r + BGAP, r: ls.r + BGAP + sOut, t: ls.b - heights.sns, b: ls.b };
+      } else {
+        const w = Math.min(230, half);
+        const t = Math.min(lm.t - BGAP - heights.media, ls.t - BGAP - heights.sns);
+        const xm = Math.min(clampX((lm.l + lm.r) / 2 - w / 2, w), mid - BGAP / 2 - w);
+        const xs = Math.max(clampX((ls.l + ls.r) / 2 - w / 2, w), mid + BGAP / 2);
+        boards.media = { l: xm, r: xm + w, t, b: t + heights.media };
+        boards.sns = { l: xs, r: xs + w, t, b: t + heights.sns };
+      }
     }
   }
   const minTop = Math.min(...(Object.keys(boards) as BoardLine[]).map((l) => boards[l].t), ...(Object.keys(loco) as BoardLine[]).map((l) => loco[l].t));
@@ -410,9 +434,12 @@ export function backInputs(root: HTMLElement): { mise: 0 | 1 | 2 | 3; ceil: numb
 function backInputs0(root: HTMLElement): { mise: 0 | 1 | 2 | 3; ceil: number; bubbleTop: number; slots: number } {
   const m = Number(root.dataset.mise ?? 0);
   const mise = (m === 1 || m === 2 || m === 3 ? m : 0) as 0 | 1 | 2 | 3;
-  const bubble = bubbleCeil(root);
   const board = root.querySelector<HTMLElement>("[data-back-board]");
-  if (!mise || !board) return { mise: 0, ceil: -Infinity, bubbleTop: bubble, slots: 6 };
+  if (!mise || !board) return { mise: 0, ceil: -Infinity, bubbleTop: bubbleCeil(root), slots: 6 };
+  // ?an=3 の狭い画面では吹き出しがうさぎの横に並ぶので、吹き出しとうさぎの床の高い方を、名札を収める下の端にする
+  const floor = root.querySelector<HTMLElement>(".st-floor");
+  const ft = floor && floor.offsetHeight > 0 ? topIn(root, floor) : null;
+  const bubble = Math.min(bubbleCeil(root), ft ?? Infinity);
   if (mise === 1) return { mise, ceil: board.offsetTop + board.offsetHeight + 8, bubbleTop: bubble, slots: 6 };
   if (mise === 3) {
     if (!Number.isFinite(bubble)) return { mise, ceil: 10, bubbleTop: bubble, slots: 6 };

@@ -101,6 +101,8 @@ export const UI = {
   homeFc: "FC締切リマインダーへ",
   homeYoutube: "HELLO! VIDEO へ",
   newMark: "新着",
+  /** 試作 ?an=3 の一覧で、間近の行に付ける小さい印 */
+  soonMark: "間近",
   underConstruction: "建設中",
   lines: { tv: "テレビ", radio: "ラジオ", magazine: "雑誌", ameblo: "アメブロ" },
   sheetClose: "閉じる",
@@ -147,6 +149,16 @@ export const LAYER = {
   filterOf: (label: string) => `${label}の分`,
   allMark: "全体",
   allMarkLong: "グループ全体にも新着や締切間近あり",
+  /** ?an=3 の「全体」の印の直し案（&zentai=1・2）の読み上げ */
+  allFreshLong: (n: number) => `グループ全体に新着${n}件`,
+  allNearLong: (n: number) => `グループ全体に締切間近${n}件`,
+  allCountLong: (n: number) => `グループ全体は${n}件`,
+  /** ?an=3 の電光掲示板の短い日時 */
+  tomorrow: "明日",
+  yesterday: "昨日",
+  /** 見本の電車（メディア・SNS）の電光掲示板の見出しの札 */
+  sampleTag: "見本",
+  newsFreshAria: (n: number) => `新しいお知らせ${n}件`,
   groupAllOf: (group: string) => `${group} グループ全体`,
   hints: {
     fc: kari("FCの申し込み・入金、グッズまで"),

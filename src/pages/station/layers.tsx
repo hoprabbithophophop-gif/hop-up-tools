@@ -1,6 +1,6 @@
 // 「縦に伸ばさない。1画面の中で重ねる」（軸5・Hop が固定 2026-12-20）の試作の部品。
 // 電車4本の行き先表示（件数と印つき）・重ねて開く一覧の切り替え・メディアと SNS の行・景色の中に吊る発車案内（?an=2）
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cleanFcTitle } from "@/lib/icsCore";
 import { NEAR_MS, type MiniItem } from "./anPrototype";
 import { DISCLAIMER_SHORT, LAYER, UI } from "./copy";
@@ -22,7 +22,15 @@ export interface LineState {
   near: number;
   /** メンバーのタブを見ている時、グループ全体には推しの分より多い新着か間近がある */
   more: boolean;
+  /** メンバーのタブを見ている時の、グループ全体の件数・新着・間近（?an=3 の「全体」の印の直し案で使う） */
+  all?: { count: number; fresh: number; near: number };
 }
+
+/** ?an=3 の「全体」の印の直し案（住所の &zentai=）。0 今の形「全体」 ／ 1 全体の新着か間近の数を添える ／ 2 件数を「推しの分／全体」の2つ並べる */
+export type Zentai = 0 | 1 | 2;
+/** ?an=3 の、電光掲示板が読めない時の逃げ道（住所の &nige=。数字を並べると重ねる）。
+ *  0 なし ／ 1 2行に減らす ／ 2 1行ずつめくる（動きを減らす設定では止めた2行） ／ 3 字を11pxにする ／ 4 サイトの一言を隠す ／ 5 題名を横に流す（動きを減らす設定では止める） */
+export type Nige = number[];
 
 export interface Items4 {
   fc: FcItem[];
@@ -48,57 +56,71 @@ export function lineStates(
   status: Record<Line4, LineState["status"]>,
   cappedOf: (l: Line4, count: number) => boolean,
   moreOf: (l: Line4, fresh: number, near: number) => boolean,
+  allOf?: (l: Line4) => LineState["all"],
 ): Record<Line4, LineState> {
   const out = {} as Record<Line4, LineState>;
   for (const l of LINES4) {
     const count = listOf(cur, l).length;
     const fresh = freshOf(cur, l, sinceOf(l));
     const near = nearOf(cur, l, now);
-    out[l] = { status: status[l], count, capped: cappedOf(l, count), fresh, near, more: status[l] === "ok" && moreOf(l, fresh, near) };
+    out[l] = { status: status[l], count, capped: cappedOf(l, count), fresh, near, more: status[l] === "ok" && moreOf(l, fresh, near), all: allOf?.(l) };
   }
   return out;
 }
 
 const countText = (s: LineState) => `${s.count}${s.capped ? "+" : ""}`;
 
-function stateLabel(name: string, s: LineState, filter: FilterMark | null): string {
+function stateLabel(name: string, s: LineState, filter: FilterMark | null, zentai: Zentai = 0): string {
   if (s.status !== "ok") return name;
   const parts = [`${countText(s)}${UI.countUnit}`];
   if (s.fresh) parts.push(`${UI.newMark}${s.fresh}${UI.countUnit}`);
   if (s.near) parts.push(`${LAYER.nearLong}${s.near}${UI.countUnit}`);
-  if (s.more) parts.push(LAYER.allMarkLong);
+  if (zentai === 2 && filter && s.all) parts.push(LAYER.allCountLong(s.all.count));
+  else if (zentai === 1 && s.more && s.all) parts.push(s.all.fresh > s.fresh ? LAYER.allFreshLong(s.all.fresh) : LAYER.allNearLong(s.all.near));
+  else if (s.more) parts.push(LAYER.allMarkLong);
   return `${name}（${filter ? `${LAYER.filterOf(filter.label)} ` : ""}${parts.join("、")}）`;
 }
 
-/** 件数（推しで絞っている時は、今見ているタブの色の丸を前に付ける） */
-function Count({ s, filter }: { s: LineState; filter: FilterMark | null }) {
+/** 件数（推しで絞っている時は、今見ているタブの色の丸を前に付ける）。zentai=2 の時は、メンバーのタブでグループ全体の件数を後ろに並べる */
+function Count({ s, filter, zentai = 0 }: { s: LineState; filter: FilterMark | null; zentai?: Zentai }) {
   if (s.status !== "ok") return null;
   return (
     <>
       {filter && <span className="st-dot ly-filter-dot" style={{ background: filter.color }} />}
       <span className="ly-count">{countText(s)}</span>
+      {zentai === 2 && filter && s.all && (
+        <span className="ly-count is-all">
+          {LAYER.allMark} {s.all.count}
+        </span>
+      )}
     </>
   );
 }
 
-/** 印: 新着と期限間近と、グループ全体の分。狭い所では数を省き、広い所では数を添える（件数は別に出る） */
-function Marks({ s }: { s: LineState }) {
-  if (s.status !== "ok" || (!s.fresh && !s.near && !s.more)) return null;
+/** 印: 新着と期限間近と、グループ全体の分。狭い所では数を省き、広い所では数を添える（件数は別に出る）。
+ *  one: 電光掲示板の見出しでは、印は1つだけ（間近 → 新着 → 全体 の順。新着の行は3行の中にも印が付く） */
+function Marks({ s, one, zentai = 0 }: { s: LineState; one?: boolean; zentai?: Zentai }) {
+  const allMark = s.more && zentai !== 2;
+  if (s.status !== "ok" || (!s.fresh && !s.near && !allMark)) return null;
+  const near = s.near > 0;
+  const fresh = s.fresh > 0 && !(one && near);
+  const all = allMark && !(one && (near || s.fresh > 0));
+  const allText = zentai === 1 && s.all ? (s.all.fresh > s.fresh ? `${LAYER.allMark} ${UI.newMark}${s.all.fresh}` : `${LAYER.allMark} ${LAYER.near}${s.all.near}`) : LAYER.allMark;
   return (
     <span className="ly-marks" aria-hidden="true">
-      {s.near > 0 && (
+      {near && (
         <span className="ly-mark is-near">
           {LAYER.near}
           <span className="ly-mark-n">{s.near}</span>
         </span>
       )}
-      {s.fresh > 0 && (
+      {fresh && (
         <span className="ly-mark is-new">
           {UI.newMark}
           <span className="ly-mark-n">{s.fresh}</span>
         </span>
       )}
-      {s.more && <span className="ly-mark is-all">{LAYER.allMark}</span>}
+      {all && <span className={`ly-mark is-all${zentai === 1 ? " is-num" : ""}`}>{allText}</span>}
     </span>
   );
 }
@@ -183,16 +205,16 @@ export function KeyTabs<K extends string>({ items, current, onPick, idPrefix, la
 }
 
 /** 重ねて開く一覧・吊った発車案内の上の、電車の切り替え */
-export function LineTabs({ current, states, onPick, idPrefix, filter, autoFocus }: { current: Line4; states: Record<Line4, LineState>; onPick: (l: Line4) => void; idPrefix: string; filter: FilterMark | null; autoFocus?: boolean }) {
+export function LineTabs({ current, states, onPick, idPrefix, filter, autoFocus, zentai = 0 }: { current: Line4; states: Record<Line4, LineState>; onPick: (l: Line4) => void; idPrefix: string; filter: FilterMark | null; autoFocus?: boolean; zentai?: Zentai }) {
   const items: TabItem<Line4>[] = LINES4.map((l) => ({
     key: l,
     name: LINE_NAME[l],
-    aria: stateLabel(LINE_NAME[l], states[l], filter),
+    aria: stateLabel(LINE_NAME[l], states[l], filter, zentai),
     dot: LINE_DOT[l],
     sub: (
       <>
-        <Count s={states[l]} filter={filter} />
-        <Marks s={states[l]} />
+        <Count s={states[l]} filter={filter} zentai={zentai} />
+        <Marks s={states[l]} zentai={zentai} />
       </>
     ),
   }));
@@ -205,15 +227,27 @@ const fmtDay = (t: number) => {
   const d = new Date(t);
   return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`;
 };
-export function MiniRowBody({ item, line, isNew, compact }: { item: MiniItem; line: "media" | "sns"; isNew: boolean; compact?: boolean }) {
+export function MiniRowBody({ item, line, isNew, compact, now }: { item: MiniItem; line: "media" | "sns"; isNew: boolean; compact?: boolean; /** 電光掲示板の短い日時の書き方にする時の今の時刻 */ now?: number }) {
   // 雑誌は発売日だけ、テレビ・ラジオは放送の日時
-  const time = line === "media" ? (item.kind === "雑誌" ? `${fmtDay(item.at)} ${LAYER.onSale}` : fmtPublished(item.at)) : fmtPublished(item.at);
+  const md = (t: number) => `${new Date(t).getMonth() + 1}/${new Date(t).getDate()}`;
+  const time =
+    now !== undefined
+      ? line === "media" && item.kind === "雑誌"
+        ? `${md(item.at)} ${LAYER.onSale}`
+        : fmtBoardTime(item.at, now)
+      : line === "media"
+        ? item.kind === "雑誌"
+          ? `${fmtDay(item.at)} ${LAYER.onSale}`
+          : fmtPublished(item.at)
+        : fmtPublished(item.at);
   const sub = line === "media" ? `${item.source}・${item.group}` : `${item.name ?? item.group}・${item.source}`;
   if (compact)
     return (
       <>
         <span className="ly-hang-time">{time}</span>
-        <span className="ly-hang-text">{sub}</span>
+        <span className="ly-hang-text">
+          <span className="ly-flow">{sub}</span>
+        </span>
         {isNew && <span className="st-new">{UI.newMark}</span>}
       </>
     );
@@ -259,31 +293,56 @@ export function LineHint({ line }: { line: Line4 }) {
 /** 吊った発車案内の1行の題名: 頭に並ぶハッシュタグは省く（狭い1行で中身が見えるように） */
 const dropLeadingTags = (t: string) => t.replace(/^(?:\s*[#＃][^\s#＃]+)+\s*/, "") || t;
 
-function hangRows(line: Line4, cur: Items4, rows: number, now: number, newSince: number): ReactNode {
+/** 電光掲示板の短い日時（?an=3 だけ）: 今日は「14:00」、明日・昨日は「明日 7:00」、それより先と前は「12/22」 */
+export function fmtBoardTime(t: number, now: number): string {
+  const d = new Date(t);
+  const day = (x: number) => {
+    const y = new Date(x);
+    y.setHours(0, 0, 0, 0);
+    return y.getTime();
+  };
+  const days = Math.round((day(t) - day(now)) / 86400000);
+  const hm = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+  if (days === 0) return hm;
+  if (days === 1) return `${LAYER.tomorrow} ${hm}`;
+  // 昨日の分は時刻を省く（過ぎた物は日だけ分かればよく、題名の頭を残す）
+  if (days === -1) return LAYER.yesterday;
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+/** 発車案内の行。short は電光掲示板（?an=3）の短い日時の書き方 */
+function hangRowList(line: Line4, cur: Items4, now: number, newSince: number, short = false): ReactNode[] {
   if (line === "fc")
-    return cur.fc.slice(0, rows).map((it) => {
+    return cur.fc.map((it) => {
       const near = it.deadlineAt - now < NEAR_MS;
       return (
         <span className="ly-hang-row" key={it.id}>
-          <span className={`ly-hang-time${near ? " is-soon" : ""}`}>{fmtDeadline(it.deadlineAt, now)}</span>
-          <span className="ly-hang-text">{cleanFcTitle(it.title)}</span>
+          <span className={`ly-hang-time${near ? " is-soon" : ""}`}>{short ? fmtBoardTime(it.deadlineAt, now) : fmtDeadline(it.deadlineAt, now)}</span>
+          <span className="ly-hang-text">
+            <span className="ly-flow">{cleanFcTitle(it.title)}</span>
+          </span>
           {it.enteredAt > newSince && <span className="st-new">{UI.newMark}</span>}
         </span>
       );
     });
   if (line === "youtube")
-    return cur.videos.slice(0, rows).map((it) => (
+    return cur.videos.map((it) => (
       <span className="ly-hang-row" key={it.id}>
-        <span className="ly-hang-time">{fmtPublished(it.publishedAt)}</span>
-        <span className="ly-hang-text">{dropLeadingTags(it.title)}</span>
+        <span className="ly-hang-time">{short ? fmtBoardTime(it.publishedAt, now) : fmtPublished(it.publishedAt)}</span>
+        <span className="ly-hang-text">
+          <span className="ly-flow">{dropLeadingTags(it.title)}</span>
+        </span>
         {it.enteredAt > newSince && <span className="st-new">{UI.newMark}</span>}
       </span>
     ));
-  return (line === "media" ? cur.media : cur.sns).slice(0, rows).map((it) => (
+  return (line === "media" ? cur.media : cur.sns).map((it) => (
     <span className="ly-hang-row" key={it.id}>
-      <MiniRowBody item={it} line={line} isNew={it.enteredAt > newSince} compact />
+      <MiniRowBody item={it} line={line} isNew={it.enteredAt > newSince} compact now={short ? now : undefined} />
     </span>
   ));
+}
+function hangRows(line: Line4, cur: Items4, rows: number, now: number, newSince: number): ReactNode {
+  return hangRowList(line, cur, now, newSince).slice(0, rows);
 }
 
 function hangBody(line: Line4, s: LineState, cur: Items4, rows: number, now: number, newSince: number, emptyText: string): ReactNode {
@@ -367,28 +426,95 @@ export function HangBoard({
 }
 
 /** ?an=3: 電車の隣に立つ電光掲示板。見出しに電車の名前・件数・印をまとめ（電車の上の名札は出さない）、その電車の新しい物を3行出す。
- *  押すと、その電車の一覧が景色の上に重なって開く。置き場所は立体（または平面の絵）が決める（plateLayout.ts の planBoards） */
-export function TrainBoard({ line, s, cur, now, newSince, emptyText, filter, onOpen }: { line: Line4; s: LineState; cur: Items4; now: number; newSince: number; emptyText: string; filter: FilterMark | null; onOpen: () => void }) {
+ *  押すと、その電車の一覧が景色の上に重なって開く。置き場所は立体（または平面の絵）が決める（plateLayout.ts の planBoards）。
+ *  見本の電車（メディア・SNS）は、件数の代わりに「見本」の札を出す */
+export function TrainBoard({
+  line,
+  s,
+  cur,
+  now,
+  newSince,
+  emptyText,
+  filter,
+  onOpen,
+  zentai = 0,
+  nige = [],
+  reduced,
+}: {
+  line: Line4;
+  s: LineState;
+  cur: Items4;
+  now: number;
+  newSince: number;
+  emptyText: string;
+  filter: FilterMark | null;
+  onOpen: () => void;
+  zentai?: Zentai;
+  nige?: Nige;
+  reduced: boolean;
+}) {
   const name = LINE_NAME[line];
   const lit = s.status === "ok" && (s.fresh > 0 || s.near > 0);
+  const sample = line === "media" || line === "sns";
+  const has = (n: number) => nige.includes(n);
+  const flip = has(2) && !reduced;
+  const rowsN = has(1) || (has(2) && reduced) ? 2 : 3;
+  const ready = s.status === "ok" && s.count > 0;
+  const all = ready ? hangRowList(line, cur, now, newSince, true).slice(0, 3) : [];
+  // 1行ずつめくる: 3件を3秒ごとに替える（動きを減らす設定では止めた2行）
+  const [page, setPage] = useState(0);
+  useEffect(() => {
+    if (!flip || all.length < 2) return;
+    const t = window.setInterval(() => setPage((p) => (p + 1) % all.length), 3000);
+    return () => window.clearInterval(t);
+  }, [flip, all.length]);
+  // 題名を横に流す: 枠からはみ出す題名だけ、はみ出した分を往復で流す（動きを減らす設定では流さない）
+  const rowsRef = useRef<HTMLSpanElement>(null);
+  const flow = has(5) && !reduced;
+  useLayoutEffect(() => {
+    const box = rowsRef.current;
+    if (!box) return;
+    for (const f of box.querySelectorAll<HTMLElement>(".ly-flow")) {
+      // 字の span は行の中の要素なので、はみ出した分も含めた幅を箱の大きさで測る
+      const over = flow ? Math.ceil(f.getBoundingClientRect().width) - (f.parentElement?.clientWidth ?? 0) : 0;
+      if (over > 2) {
+        f.style.setProperty("--flow", `${-over}px`);
+        f.style.setProperty("--flow-dur", `${Math.max(4, over / 18 + 3)}s`);
+        f.classList.add("is-on");
+      } else f.classList.remove("is-on");
+    }
+  });
   return (
     <button
       type="button"
-      className={`ly-board${lit ? " is-lit" : ""}`}
+      className={`ly-board${lit ? " is-lit" : ""}${nige.map((n) => ` is-nige${n}`).join("")}${flip ? " is-flip" : ""}`}
       data-board={line}
       data-visible="false"
+      data-rows={flip ? 1 : rowsN}
       style={{ ["--line" as string]: LINE_DOT[line] }}
       onClick={onOpen}
-      aria-label={`${stateLabel(name, s, filter)} ${LAYER.openList}`}
+      aria-label={`${stateLabel(name, s, filter, zentai)}${sample ? `（${LAYER.sampleTag}）` : ""} ${LAYER.openList}`}
       aria-describedby={`ly-board-rows-${line}`}
     >
       <span className="ly-board-head" aria-hidden="true">
         <span className="ly-board-name">{name}</span>
-        <Count s={s} filter={filter} />
-        <Marks s={s} />
+        {sample ? <span className="ly-sample">{LAYER.sampleTag}</span> : <Count s={s} filter={filter} zentai={zentai} />}
+        <Marks s={s} one zentai={zentai} />
       </span>
-      <span className="ly-board-rows" id={`ly-board-rows-${line}`}>
-        {hangBody(line, s, cur, 3, now, newSince, emptyText)}
+      <span className="ly-board-rows" id={`ly-board-rows-${line}`} ref={rowsRef}>
+        {!ready ? (
+          hangBody(line, s, cur, rowsN, now, newSince, emptyText)
+        ) : flip ? (
+          <>
+            {/* 読み上げには3件とも渡し、見た目は1件ずつ */}
+            <span className="st-visually-hidden">{all}</span>
+            <span className="ly-flip" key={page} aria-hidden="true">
+              {all[page % all.length]}
+            </span>
+          </>
+        ) : (
+          all.slice(0, rowsN)
+        )}
       </span>
     </button>
   );

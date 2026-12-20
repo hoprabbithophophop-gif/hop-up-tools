@@ -48,8 +48,16 @@ function pick<T extends number>(key: string, allowed: T[], fallback: T): T {
   const v = Number(new URLSearchParams(window.location.search).get(key));
   return (allowed as number[]).includes(v) ? (v as T) : fallback;
 }
-export const tonariMode = (): Tonari => pick<Tonari>("tonari", [1, 2, 3], 3);
+export const tonariMode = (): Tonari => pick<Tonari>("tonari", [1, 2, 3], 2);
 export const miseMode = (): Mise => pick<Mise>("mise", [1, 2, 3], 1);
+/** zentai: 「全体」の印の直し案（layers.tsx の Zentai）。nige: 電光掲示板が読めない時の逃げ道（layers.tsx の Nige） */
+export const zentaiMode = (): 0 | 1 | 2 => pick<0 | 1 | 2>("zentai", [0, 1, 2], 1);
+/** 逃げ道は数字を並べると重ねて試せる（例 &nige=14 は2行に減らす＋一言を隠す） */
+export const nigeMode = (): number[] => {
+  if (typeof window === "undefined") return [];
+  const v = new URLSearchParams(window.location.search).get("nige") ?? "";
+  return [...new Set([...v].map(Number).filter((n) => n >= 1 && n <= 5))].sort();
+};
 
 /** メディアと SNS の電車の1行（見本） */
 export interface MiniItem {
@@ -69,13 +77,17 @@ export interface MiniItem {
 
 const H = 3600000;
 const D = 24 * H;
-// 見本の時刻は開くたびに作り直さず、決まった日時から作る（開くたびに新着が点き直さないように）。
-// 初めて来た人（直近24時間）に見本の新着が点くのは 2026-12-21 19:00 ごろまで
-const MIHON_BASE = Date.parse("2026-12-20T20:00:00+09:00");
-const DAY0 = Date.parse("2026-12-20T00:00:00+09:00");
+// 見本の時刻は、日本時間の毎朝5時を区切りにして作る（その日のうちは開き直しても同じ時刻なので、見た新着は点き直さない。
+// 次の朝5時を過ぎると、見本が新しく入った扱いになって1回だけ点く）。DAY0 はその日の0時
+function mihonClock(now = Date.now()): { base: number; day0: number } {
+  const day0 = Math.floor((now + 9 * H) / D) * D - 9 * H;
+  const base = day0 + 5 * H <= now ? day0 + 5 * H : day0 + 5 * H - D;
+  return { base, day0: base - 5 * H };
+}
 
 /** メディアの電車の見本（近い順）。番組名は出さない決まり（decisions.md 12-19）なので、日付・種類・放送局・グループだけ */
 export function mihonMedia(): MiniItem[] {
+  const { base: MIHON_BASE, day0: DAY0 } = mihonClock();
   const rows: [number, number, string, string, string, number][] = [
     // 何日後, 何時, 種類, 放送局・出版社, グループ, 入ったのは何時間前
     [0, 23, "テレビ", "見本テレビ", "BEYOOOOONDS", 2],
@@ -101,6 +113,7 @@ export function mihonMedia(): MiniItem[] {
 
 /** SNS の電車の見本（新しい順）。アメブロと研修生の日記の2つ（decisions.md 12-20）。書いた人は架空の名前（実在のメンバーの名前を借りない） */
 export function mihonSns(): MiniItem[] {
+  const { base: MIHON_BASE } = mihonClock();
   const rows: [number, string, string, string, string][] = [
     // 何時間前, 種類, ブログの名前, グループ, 書いた人
     [1, "ブログ", "見本のブログ", "BEYOOOOONDS", "見本メンバーA"],
@@ -126,3 +139,8 @@ export function mihonSns(): MiniItem[] {
 
 /** 期限間近: 2日以内の締切（発車案内の時刻の色を変える決まりと同じ。decisions.md 12-18） */
 export const NEAR_MS = 2 * D;
+
+/** ?an=3 の確認用の住所と手元だけの、見本のお知らせ1件（掲示板と「後ろ」の札の新着の印を確かめるため。中身は出さない） */
+export function mihonNewsAt(): number {
+  return mihonClock().base - H;
+}

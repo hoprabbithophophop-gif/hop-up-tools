@@ -9,10 +9,10 @@ import "./hero.css";
 
 const H = HERO_VB_H;
 
-type Feet = { feet: number; ceil: number; slots: number };
+type Feet = { feet: number; ceil: number; slots: number; an3: boolean };
 /** 店の足元の高さ（画面の上から 0〜1）を、吹き出しと名札の大きさから測る。?an=3 の掲示板の置き方（店の上の端・区画の数）も一緒に読む */
 function useShopFeet(ref: RefObject<SVGSVGElement | null>, size: { w: number; h: number }): Feet {
-  const [f, setF] = useState<Feet>({ feet: 0.6, ceil: -Infinity, slots: 6 });
+  const [f, setF] = useState<Feet>({ feet: 0.6, ceil: -Infinity, slots: 6, an3: false });
   useLayoutEffect(() => {
     const parent = ref.current?.parentElement;
     if (!parent) return;
@@ -21,7 +21,8 @@ function useShopFeet(ref: RefObject<SVGSVGElement | null>, size: { w: number; h:
       if (!Number.isFinite(bi.bubbleTop)) return;
       const v = Math.round(shopFeetFrac(size.h, bi.bubbleTop, shopPlateStack(parent), bi.feetMin) * 400) / 400;
       const ceil = Number.isFinite(bi.ceil) ? Math.round(bi.ceil) : -Infinity;
-      setF((o) => (o.feet === v && o.ceil === ceil && o.slots === bi.slots ? o : { feet: v, ceil, slots: bi.slots }));
+      const an3 = bi.mise !== 0;
+      setF((o) => (o.feet === v && o.ceil === ceil && o.slots === bi.slots && o.an3 === an3 ? o : { feet: v, ceil, slots: bi.slots, an3 }));
     };
     read();
     const ro = new ResizeObserver(read);
@@ -144,12 +145,20 @@ function shopFront(x: number, w: number, paint: string, i: number, id: Ids, SHOP
   );
 }
 
-function buildBack(W: number, colors: string[], id: Ids, feet: number, shots: string[] | null, ceilVb = -Infinity, slots = 6) {
+function buildBack(W: number, colors: string[], id: Ids, feet: number, shots: string[] | null, ceilVb = -Infinity, slots = 6, an3 = false) {
   // 店の足元と上の端・床の始まり
   // 名札の点（足元の 8 下）が、立体と同じ足元の高さに来るようにする
   const SHOP_BASE = feet * H - 8;
-  // ?an=3: 店の上の端を ceilVb より下に収める（掲示板を上に置く時）
-  const SHOP_TOP = Math.min(SHOP_BASE - 20, Math.max(0.1 * H, ceilVb, SHOP_BASE - 0.36 * H));
+  const total = Math.min(W - 24, 1120);
+  // ?an=3 の「店の並びの端に掲示板」（7区画目）の時は、7区画に割る
+  const bay = total / slots;
+  const gap = Math.max(4, bay * 0.07);
+  // ?an=3: 店の上の端を ceilVb より下に収める（掲示板を上に置く時）。店の高さは立体と同じ決め方（店の幅 × 縦長の度合い）にして、
+  // 平面の絵から立体へ替わる時に店と掲示板の位置が跳ねないようにする
+  const k3 = aspectK(W / H);
+  const SHOP_TOP = an3
+    ? Math.min(SHOP_BASE - 20, Math.max(ceilVb, SHOP_BASE - (bay - gap * 2) * (2.5 + (1.05 - 2.5) * k3)))
+    : Math.min(SHOP_BASE - 20, Math.max(0.1 * H, ceilVb, SHOP_BASE - 0.36 * H));
   const FLOOR_Y = SHOP_BASE + 0.02 * H;
   const cx = W / 2;
   const yV = SHOP_BASE - 0.21 * H;
@@ -171,11 +180,7 @@ function buildBack(W: number, colors: string[], id: Ids, feet: number, shots: st
   els.push(<rect key="frieze" x={0} y={wallTop} width={W} height={10} fill="#262c3b" />);
   els.push(<rect key="frieze-l" x={0} y={wallTop + 10} width={W} height={2} fill="#c9a45c" opacity={0.55} />);
 
-  const total = Math.min(W - 24, 1120);
-  // ?an=3 の「店の並びの端に掲示板」（7区画目）の時は、7区画に割る
-  const bay = total / slots;
   const bx0 = cx - total / 2;
-  const gap = Math.max(4, bay * 0.07);
   // 外側にも同じ柱と灯りを続けて、壁が途中で切れて見えないようにする
   for (let k = -3; k <= 9; k++) {
     const bxk = bx0 + k * bay;
@@ -246,10 +251,10 @@ export function HeroBackArt({ colors, shots = null }: { colors: string[]; shots?
     return o;
   }, [uid]);
   const key = colors.join("|");
-  const { feet, ceil, slots } = useShopFeet(ref, size);
+  const { feet, ceil, slots, an3 } = useShopFeet(ref, size);
   const shotKey = shots ? shots.join("|") : "";
   const ceilVb = Number.isFinite(ceil) && size.h > 0 ? (ceil / size.h) * H : -Infinity;
-  const g = useMemo(() => (size.ok ? buildBack(vbW, key.split("|"), id, feet, shotKey ? shotKey.split("|") : null, ceilVb, slots) : null), [size.ok, vbW, key, id, feet, shotKey, ceilVb, slots]);
+  const g = useMemo(() => (size.ok ? buildBack(vbW, key.split("|"), id, feet, shotKey ? shotKey.split("|") : null, ceilVb, slots, an3) : null), [size.ok, vbW, key, id, feet, shotKey, ceilVb, slots, an3]);
   useHeroAnchors(ref, size, vbW, g?.anchors ?? NO_ANCHORS);
   // ?an=3 の「店の並びの端」の掲示板は、7区画目の箱に置く
   const gb = g?.board;

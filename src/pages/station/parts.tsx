@@ -46,13 +46,14 @@ export function fmtPublished(t: number): string {
 }
 
 // ─── 発車案内の1行 ───────────────────────────────
-function FcRowBody({ item, now, isNew, kariMark = true }: { item: FcItem; now: number; isNew: boolean; kariMark?: boolean }) {
+function FcRowBody({ item, now, isNew, kariMark = true, soonMark = false }: { item: FcItem; now: number; isNew: boolean; kariMark?: boolean; /** 試作 ?an=3: 間近の行に、色だけでなく小さい印も付ける */ soonMark?: boolean }) {
   const kind = Object.prototype.hasOwnProperty.call(FC_KIND, item.kind) ? FC_KIND[item.kind] : undefined;
   const soon = item.deadlineAt - now < 86400000 * 2;
   return (
     <>
       <span className="st-row-top">
         <span className={`st-row-time${soon ? " is-soon" : ""}`}>{fmtDeadline(item.deadlineAt, now)}</span>
+        {soon && soonMark && <span className="st-soon-mark">{UI.soonMark}</span>}
         <span className="st-kind">{kind?.label ?? item.kind}</span>
         {isNew && <span className="st-new">{UI.newMark}</span>}
       </span>
@@ -510,7 +511,7 @@ function useGrowingCount(total: number): number {
   return Math.min(n, total);
 }
 
-export function FullList({ line, fc, videos, now, newSince, kariFirstOnly }: { line: LineKey; fc: FcItem[]; videos: VideoItem[]; now: number; newSince: number; /** 試作: 種類の説明の仮の札は1行目にだけ付ける */ kariFirstOnly?: boolean }) {
+export function FullList({ line, fc, videos, now, newSince, kariFirstOnly, soonMark }: { line: LineKey; fc: FcItem[]; videos: VideoItem[]; now: number; newSince: number; /** 試作: 種類の説明の仮の札は1行目にだけ付ける */ kariFirstOnly?: boolean; soonMark?: boolean }) {
   const count = useGrowingCount(line === "fc" ? fc.length : videos.length);
   return (
     <>
@@ -520,12 +521,12 @@ export function FullList({ line, fc, videos, now, newSince, kariFirstOnly }: { l
               <li key={it.id}>
                 {it.url ? (
                   <a className="st-full-row" href={it.url} target="_blank" rel="noopener noreferrer">
-                    <FcRowBody item={it} now={now} isNew={it.enteredAt > newSince} kariMark={!kariFirstOnly || i === 0} />
+                    <FcRowBody item={it} now={now} isNew={it.enteredAt > newSince} kariMark={!kariFirstOnly || i === 0} soonMark={soonMark} />
                     <span className="st-full-go">{UI.sheetOfficial}</span>
                   </a>
                 ) : (
                   <div className="st-full-row is-nolink">
-                    <FcRowBody item={it} now={now} isNew={it.enteredAt > newSince} kariMark={!kariFirstOnly || i === 0} />
+                    <FcRowBody item={it} now={now} isNew={it.enteredAt > newSince} kariMark={!kariFirstOnly || i === 0} soonMark={soonMark} />
                   </div>
                 )}
               </li>
