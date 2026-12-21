@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
-const CHANNEL_BASE = "hi-tension";
+const CHANNEL_BASE = "hi-tension-kiyono-preview"; // 見るための枝だけ。本物の部屋と混ざらないように
 
 // 「みんなで」待機室の参加上限。seat_index 0〜1 が正規参加者。
 // ※同期方式（pause-and-wait＝最遅端末に合わせて待つ）は人数が増えるほど崩れやすいため、
