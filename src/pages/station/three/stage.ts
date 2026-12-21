@@ -1,7 +1,7 @@
 // 駅の3D舞台：背景1枚＋各置き場（data-3d）への描き込みを、1つの描画機で行う
 import * as THREE from "three";
 import { createBackdrop, type Backdrop } from "./backdrop";
-import { Bag, PAL, makeEnvMap, type ElementInstance, type ElementType, type Shared } from "./common";
+import { Bag, PAL, makeEnvMap, type ElementInstance, type ElementType, type Shared, type WarpSpec } from "./common";
 import { createTextureKit, createTextureKitSliced, type TextureKit } from "./textures";
 import { createGatesType } from "./gates";
 import { createRabbitType } from "./rabbit";
@@ -60,7 +60,53 @@ interface Entry {
   lastX: number | null;
   // 軽い段で、画面いっぱいの場面を写し取って使い回す
   snap?: { tex: THREE.FramebufferTexture | null; key: string; stable: number; valid: boolean };
+  // ?an=4: 曲げる前の絵を描く別の紙
+  warpRT?: THREE.WebGLRenderTarget;
 }
+
+// ?an=4 の曲げの描き方: 画面の点ごとに、別の紙の上の拾う点を src/pages/station/miage.ts の invWarp と同じ式で求める。
+// 別の紙には色の変換（トーンマッピングと sRGB）が掛からないので、貼る時にここで掛ける
+const WARP_FRAG = `
+uniform sampler2D map;
+uniform float A;
+uniform vec2 fs;
+uniform vec2 fo;
+uniform float mag;
+uniform float floorE;
+varying vec2 vUv;
+float toEdge(vec2 p, vec2 d) {
+  float tx = d.x > 1e-6 ? (A - p.x) / d.x : (d.x < -1e-6 ? (-A - p.x) / d.x : 1e9);
+  float ty = d.y > 1e-6 ? (1.0 - p.y) / d.y : (d.y < -1e-6 ? (-1.0 - p.y) / d.y : 1e9);
+  return max(1e-6, min(tx, ty));
+}
+void main() {
+  vec2 q = vec2((vUv.x * 2.0 - 1.0) * A, vUv.y * 2.0 - 1.0);
+  vec2 e = q - fo;
+  float rr = length(e);
+  vec2 s = fs;
+  if (rr > 1e-6) {
+    vec2 d = e / rr;
+    float ds = toEdge(fs, d);
+    float dd = toEdge(fo, d);
+    // ../miage.ts の curveOf と invCurve と同じ式
+    float g0 = mag * ds / dd;
+    float ee = min(floorE, 0.9 * g0);
+    float kp1 = max(1e-3, (g0 - ee) / (1.0 - ee));
+    float k = kp1 - 1.0;
+    float g = rr / dd;
+    float x;
+    if (g > 1.0) x = 1.0 + (g - 1.0) / (ee + (1.0 - ee) / kp1);
+    else {
+      float a = ee * k;
+      float b = ee + (1.0 - ee) * kp1 - g * k;
+      x = 2.0 * g / (b + sqrt(max(0.0, b * b + 4.0 * a * g)));
+    }
+    s = fs + d * x * ds;
+  }
+  gl_FragColor = vec4(texture2D(map, vec2((s.x / A + 1.0) * 0.5, (s.y + 1.0) * 0.5)).rgb, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
 
 const TURN_SEC = 0.64;
 
@@ -193,6 +239,7 @@ export function createStationStage(
 
   function dropEntry(e: Entry) {
     e.snap?.tex?.dispose();
+    e.warpRT?.dispose();
     e.inst.dispose();
     live.delete(e);
     byEl.delete(e.el);
@@ -252,6 +299,45 @@ export function createStationStage(
   const blitScene = new THREE.Scene();
   blitScene.add(new THREE.Mesh(bag.add(new THREE.PlaneGeometry(2, 2)), blitMat));
   const blitCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  // ?an=4 の曲げて貼る描き方（ElementInstance.warp がある時だけ使う）
+  const warpMat = bag.add(
+    new THREE.ShaderMaterial({
+      uniforms: { map: { value: null }, A: { value: 1 }, fs: { value: new THREE.Vector2() }, fo: { value: new THREE.Vector2() }, mag: { value: 1 }, floorE: { value: 0 } },
+      vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+      fragmentShader: WARP_FRAG,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  const warpScene = new THREE.Scene();
+  warpScene.add(new THREE.Mesh(bag.add(new THREE.PlaneGeometry(2, 2)), warpMat));
+  /** 場面を別の紙に描いてから、曲げて描画域に貼る。描画域とはさみは呼ぶ側と同じ値を受け取って戻す */
+  function renderWarped(e: Entry, ws: WarpSpec, vp: [number, number, number, number], sc: [number, number, number, number]) {
+    const pr = renderer.getPixelRatio();
+    const tw = Math.max(1, Math.round(vp[2] * pr * ws.scale));
+    const th = Math.max(1, Math.round(vp[3] * pr * ws.scale));
+    let rt = e.warpRT;
+    if (!rt) {
+      // 明るい灯の色を、色の変換の前の幅のまま持つ（半精度の小数）
+      rt = e.warpRT = new THREE.WebGLRenderTarget(tw, th, { type: THREE.HalfFloatType, depthBuffer: true });
+    } else if (rt.width !== tw || rt.height !== th) rt.setSize(tw, th);
+    renderer.setScissorTest(false);
+    renderer.setRenderTarget(rt);
+    renderer.clear(true, true, true);
+    renderer.render(e.inst.scene, e.inst.camera);
+    renderer.setRenderTarget(null);
+    renderer.setViewport(vp[0], vp[1], vp[2], vp[3]);
+    renderer.setScissor(sc[0], sc[1], sc[2], sc[3]);
+    renderer.setScissorTest(true);
+    const u = warpMat.uniforms;
+    u.map.value = rt.texture;
+    u.A.value = ws.A;
+    (u.fs.value as THREE.Vector2).set(ws.fs[0], ws.fs[1]);
+    (u.fo.value as THREE.Vector2).set(ws.fo[0], ws.fo[1]);
+    u.mag.value = ws.mag;
+    u.floorE.value = ws.floorE;
+    renderer.render(warpScene, blitCam);
+  }
   function dropBackTex(contextGone = false) {
     // 文脈が失われた後は、もう無い文脈の物を消そうとしないよう参照だけ外す
     if (!contextGone) backTex?.dispose();
@@ -259,6 +345,8 @@ export function createStationStage(
     backSig = "";
     backValid = false;
     for (const e of live) {
+      if (!contextGone) e.warpRT?.dispose();
+      e.warpRT = undefined;
       if (!e.snap) continue;
       if (!contextGone) e.snap.tex?.dispose();
       e.snap = undefined;
@@ -496,7 +584,9 @@ export function createStationStage(
         renderer.render(under.scene, under.camera);
         renderer.clearDepth();
       }
-      renderer.render(e.inst.scene, e.inst.camera);
+      const ws = e.inst.warp?.() ?? null;
+      if (ws) renderWarped(e, ws, [x, y, vr.width, vr.height], [sx0, height - sy1, sx1 - sx0, sy1 - sy0]);
+      else renderer.render(e.inst.scene, e.inst.camera);
       if (snapping && e.snap && e.snap.stable >= 2 && pw > 0 && ph > 0) {
         const sn = e.snap;
         if (sn.tex && (sn.tex.image.width !== pw || sn.tex.image.height !== ph)) {

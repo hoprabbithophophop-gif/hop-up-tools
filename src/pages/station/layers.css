@@ -612,3 +612,48 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 /* 印なしのお店側で置き方を選んでいる間（StationPage.tsx の data-mise-deciding）は、掲示板と名札を出さない */
 .st-hero.is-mise[data-mise-deciding] .ly-backboard,
 .st-hero.is-mise[data-mise-deciding] .st-plate.is-shop { visibility: hidden; }
+
+/* ─── ?an=4: 1階のホームから見上げる形（置き場所は miageLayer.tsx が miage.ts の式で書く） ─── */
+.ly-hangbox { position: absolute; left: 0; top: 0; display: flex; pointer-events: none; }
+.ly-hangbox[data-visible="false"] { visibility: hidden; }
+.ly-hangbox .ly-board { position: relative; pointer-events: auto; }
+.ly-miage .ly-board.is-center { width: min(244px, calc(100vw - 12px)); }
+.ly-miage .ly-board.is-side { width: max-content; max-width: 132px; }
+/* ホーム1つに1台: 左右の電車の分を、1台の額の中で番線ごとに上下に分ける（番線の小さい方が上） */
+.ly-splitstack .ly-board { border: 0; border-radius: 0; box-shadow: none; width: 100%; }
+.ly-splitstack .ly-board + .ly-board { border-top: 1px solid rgba(201, 164, 92, 0.45); }
+/* 中央の発車案内は、画面の幅から 104px 残す（脇の電車と中央を替える札の場所） */
+.ly-miage .ly-hangbox.has-center .ly-board.is-center, .ly-miage .ly-hangbox.has-center .ly-splitstack { width: min(244px, calc(100vw - 104px)); }
+.ly-miage .ly-hangbox.has-center .ly-splitstack .ly-board.is-center { width: 100%; }
+.ly-track { flex: none; font-size: 12px; font-weight: 700; line-height: 16px; padding: 0 3px; border-radius: 2px; color: #0b0d12; background: var(--st-brass-l); }
+.ly-center-btn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 2px solid var(--st-brass);
+  border-radius: 3px;
+  background: #0b0d12;
+  color: var(--st-brass-l);
+  font: inherit;
+  font-size: 24px;
+  font-weight: 800;
+  pointer-events: auto;
+  cursor: pointer;
+}
+/* 端の電車が中央の時、外側の札は見せない */
+.ly-center-btn:disabled { visibility: hidden; }
+.ly-center-btn:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
+.ly-splitstack { display: flex; flex-direction: column; border: 2px solid var(--st-brass); border-radius: 3px; background: #0b0d12; box-shadow: 0 3px 12px rgba(0, 0, 0, 0.7); pointer-events: none; }
+.ly-dots { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.ly-dot { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; background: #ff2fd0; box-shadow: 0 0 0 2px #fff; }
+.ly-dot.is-train { border-radius: 50%; background: #20e0ff; }
+/* 脇の発車案内は、見出し（名前）と新着・間近の印だけ（件数は中央に来た時と一覧で分かる） */
+.ly-miage .ly-board.is-side .ly-board-head > .ly-count, .ly-miage .ly-board.is-side .ly-board-head > .ly-filter-dot { display: none; }
+.ly-miage .ly-board.is-side { max-width: none; }
+/* ?an=4 の吊り線（字の箱が吊る点より下にずれた時だけ出る） */
+.ly-hangline { position: absolute; width: 2px; background: var(--st-brass); pointer-events: none; display: none; }
+/* ?an=4 の見比べ &waki=ten: 脇の発車案内は色の点と印だけ（名前は読み上げの名前にだけ残る） */
+.ly-miage.is-waki-ten .ly-board.is-side .ly-board-name { display: none; }

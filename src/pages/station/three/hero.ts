@@ -10,6 +10,7 @@ import { GATES_DEPTH, GATES_TOTAL_W, type GatesType } from "./gates";
 import type { TrainType } from "./train";
 import type { BarrierType } from "./barrier";
 import { SHOP_H, SHOP_W, type ShopType } from "./shop";
+import { MIAGE, MIAGE_TUNE, hangX, miageView, type MiageView } from "../miage";
 
 const DECK_Y = HERO.DECK_Y;
 const TRAIN_SCALE = HERO.TRAIN_SCALE;
@@ -53,6 +54,10 @@ interface HeroWorld {
   barriers: { key: string; x: number; z0: number; zWide: number; animate(t: number): void; anchor: THREE.Vector3; place(z: number): void; group: THREE.Object3D }[];
   /** 電車4本の形か（null は まだ決めていない）。試作 ?an=1・2（docs/station-top/decisions.md 12-20） */
   four: boolean | null;
+  /** ?an=4: 1階のホームから見上げる形（前側のカメラを ../miage.ts の決まりに替え、外側の2本も奥へずらさない） */
+  miage: boolean;
+  /** ?an=4 の見比べ: お店側への行き方（1 = その場で振り向く・2 = 階段を上がってから振り向く・3 = 横へ歩いてから振り向く） */
+  iki: 1 | 2 | 3;
   /** 外側の2本を組み立てる（電車4本の形の画面が初めて来た時に1回だけ） */
   addOuterTrains(): HeroTrain[];
   shops: { root: THREE.Object3D; applyColor(c: string): void; animate(t: number): void; anchor: THREE.Vector3 }[];
@@ -229,6 +234,8 @@ function buildWorld(shared: Shared): HeroWorld {
     boards: "",
     boardKey: "",
     four: null,
+    miage: false,
+    iki: 1,
     addOuterTrains: () => outerDefs.map(makeTrain),
     camF: new THREE.PerspectiveCamera(60, 0.5, 0.1, 400),
     camB: new THREE.PerspectiveCamera(60, 0.5, 0.1, 400),
@@ -343,8 +350,8 @@ function placeBarriers(cam: THREE.PerspectiveCamera, w: HeroWorld, lw: number, l
   };
   const hits = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   const trainBoxes = w.trains.filter((t) => !t.outer).map((t) => plateBox(t.anchor, true));
-  // ?an=3 の電光掲示板の形: 停める深さは掲示板の置き方が決める（planBoards）
-  if (w.four && w.boards) return;
+  // ?an=3 の電光掲示板の形: 停める深さは掲示板の置き方が決める（planBoards）。?an=4 は4本とも同じ深さに停める
+  if (w.four && (w.boards || w.miage)) return;
   if (w.four) {
     // 電車4本の形: 外側の2本は、車体が画面の端で切れず、札が中央の2本の札に重ならない所まで奥に停める（柵は出さない）。
     // ?an=2 は、吊った発車案内の陰に隠れる深さまでは奥へ行かない。初めから隠れる時は手前へ寄せる
@@ -454,11 +461,30 @@ function computePoses(w: HeroWorld, lw: number, lh: number) {
 }
 
 /** 振り向きの途中：表のカメラから裏のカメラへ、位置・向き・画角をつなぐ（回る向きは yaw の符号のまま） */
-function blendCamera(out: THREE.PerspectiveCamera, a: THREE.PerspectiveCamera, b: THREE.PerspectiveCamera, yaw: number) {
+function blendCamera(out: THREE.PerspectiveCamera, a: THREE.PerspectiveCamera, b: THREE.PerspectiveCamera, yaw: number, iki: 1 | 2 | 3 = 1) {
   const yN = Math.atan2(Math.sin(yaw), Math.cos(yaw));
   const u = Math.abs(yN) / Math.PI;
-  out.position.lerpVectors(a.position, b.position, u);
-  out.rotation.set(a.rotation.x * (1 - u) + b.rotation.x * u, yN, 0, "YXZ");
+  if (iki === 1) {
+    out.position.lerpVectors(a.position, b.position, u);
+    out.rotation.set(a.rotation.x * (1 - u) + b.rotation.x * u, yN, 0, "YXZ");
+  } else {
+    // 2・3: 前半で動いて（上がる／横へ歩く）、後半で振り向く。回る向きは yaw の符号のまま
+    const m = Math.min(1, u / 0.55);
+    const r = Math.max(0, (u - 0.45) / 0.55);
+    const sm = (t: number) => t * t * (3 - 2 * t);
+    const yawE = Math.sign(yN || 1) * Math.PI * sm(r);
+    if (iki === 2) {
+      // 上がる: 高さと奥行きは前半で着く側へ。上がる間は少し上を向き、振り向く間に戻す
+      out.position.set(a.position.x + (b.position.x - a.position.x) * sm(r), a.position.y + (b.position.y - a.position.y) * sm(m), a.position.z + (b.position.z - a.position.z) * sm(m));
+      const lift = Math.sin(Math.PI * m) * 0.35 * (1 - r);
+      out.rotation.set(a.rotation.x * (1 - sm(r)) + b.rotation.x * sm(r) + lift, yawE, 0, "YXZ");
+    } else {
+      // 横へ歩く: 前半で横（右）へ 5m 歩き、後半で振り向きながら着く側の位置へ
+      const side = 5 * Math.sin(Math.PI * Math.min(1, u)) ;
+      out.position.set(a.position.x + (b.position.x - a.position.x) * sm(r) + side, a.position.y + (b.position.y - a.position.y) * sm(r), a.position.z + (b.position.z - a.position.z) * sm(r));
+      out.rotation.set(a.rotation.x * (1 - sm(r)) + b.rotation.x * sm(r), yawE + Math.sin(Math.PI * m) * 0.25 * (1 - r), 0, "YXZ");
+    }
+  }
   out.updateMatrixWorld();
   const pa = a.projectionMatrix.elements;
   const pb = b.projectionMatrix.elements;
@@ -471,7 +497,7 @@ function blendCamera(out: THREE.PerspectiveCamera, a: THREE.PerspectiveCamera, b
 /** この面のカメラ：振り向きの途中は2つの間、そうでなければ自分の側の構図 */
 function applyCamera(out: THREE.PerspectiveCamera, w: HeroWorld, side: "front" | "back", f: FrameInfo) {
   if (f.turn) {
-    blendCamera(out, w.camF, w.camB, f.turn.yaw);
+    blendCamera(out, w.camF, w.camB, f.turn.yaw, w.miage || w.iki !== 1 ? w.iki : 1);
     return;
   }
   const src = side === "front" ? w.camF : w.camB;
@@ -484,6 +510,20 @@ function applyCamera(out: THREE.PerspectiveCamera, w: HeroWorld, side: "front" |
   out.projectionMatrix.copy(src.projectionMatrix);
   out.projectionMatrixInverse.copy(src.projectionMatrixInverse);
   out.updateMatrixWorld();
+}
+
+/** ?an=4: 前側のカメラを、1階のホームの目の高さに立って先頭を正面に見る素の写しにする（曲げは stage.ts が貼る時に掛ける） */
+function setMiageCamera(cam: THREE.PerspectiveCamera, v: MiageView) {
+  const n = 0.1;
+  cam.position.set(v.cam.x, v.cam.y, v.cam.z);
+  cam.rotation.set(0, 0, 0, "YXZ");
+  cam.updateMatrixWorld();
+  cam.near = n;
+  cam.far = 400;
+  cam.aspect = v.A;
+  cam.fov = THREE.MathUtils.radToDeg(Math.atan(v.cam.t) - Math.atan(v.cam.b));
+  cam.projectionMatrix.makePerspective(v.cam.l * n, v.cam.r * n, v.cam.t * n, v.cam.b * n, n, cam.far);
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
 }
 
 /** ?an=3: 電光掲示板を置き、電車を停める深さを合わせる（大きさや吹き出しが変わった時だけ計算し直す） */
@@ -521,6 +561,48 @@ export function createHeroFrontType(shared: Shared): ElementType {
     let placing = false;
     let lw = 0;
     let lh = 0;
+    // ?an=4 の曲げ（振り向きの途中は曲げない）
+    let warpOn: MiageView | null = null;
+    // ?an=4 の、ホームの上に吊った発車案内の板（枠と吊り金具）。字は文字の層が平らなまま重ねる。吊り方（data-tsuri）が替わったら作り直す
+    let hang: { group: THREE.Group; key: string; bag: Bag } | null = null;
+    const dropHang = () => {
+      if (!hang) return;
+      w.scene.remove(hang.group);
+      hang.bag.dispose();
+      hang = null;
+    };
+    const ensureHang = (tsuri: 1 | 2) => {
+      const key = `${tsuri}|${MIAGE_TUNE.hangY}`;
+      if (hang?.key === key) return hang;
+      dropHang();
+      const bag = new Bag();
+      const group = new THREE.Group();
+      const frame = bag.add(new THREE.MeshStandardMaterial({ color: 0x0b0d12, roughness: 0.6, metalness: 0.2 }));
+      const brass = bag.add(new THREE.MeshStandardMaterial({ color: 0xc9a45c, roughness: 0.35, metalness: 0.8 }));
+      // 板の大きさ: 1台に1本は 2.4×0.7m、ホーム1つに1台は 3.4×1.1m。吊り金具は板の上から屋根の方へ 2.5m
+      const bw = tsuri === 2 ? 3.4 : 2.4;
+      const bh = tsuri === 2 ? 1.1 : 0.7;
+      const board = bag.add(new THREE.BoxGeometry(bw, bh, 0.12));
+      const edge = bag.add(new THREE.BoxGeometry(bw + 0.12, bh + 0.12, 0.08));
+      const rod = bag.add(new THREE.CylinderGeometry(0.025, 0.025, 2.5, 6));
+      for (const h of hangX(tsuri)) {
+        const g = new THREE.Group();
+        const y = MIAGE_TUNE.hangY + bh / 2;
+        const back = new THREE.Mesh(edge, brass);
+        back.position.set(0, 0, -0.03);
+        g.add(back, new THREE.Mesh(board, frame));
+        for (const sx of [-1, 1]) {
+          const r = new THREE.Mesh(rod, brass);
+          r.position.set((sx * bw) / 2 - sx * 0.2, bh / 2 + 1.25, 0);
+          g.add(r);
+        }
+        g.position.set(h.x, y, MIAGE.HANG_Z);
+        group.add(g);
+      }
+      w.scene.add(group);
+      hang = { group, key, bag };
+      return hang;
+    };
     const place = () => {
       if (!lw || !lh) return;
       if (!placing) forgetAnchors(el);
@@ -533,6 +615,7 @@ export function createHeroFrontType(shared: Shared): ElementType {
       layer: "hero",
       heroSide: "front",
       place,
+      warp: () => (warpOn ? { A: warpOn.A, fs: warpOn.fs, fo: warpOn.fo, mag: warpOn.mag, floorE: warpOn.floorE, scale: Math.min(1.6, warpOn.mag) } : null),
       update(f: FrameInfo) {
         // カメラと札は、レイアウトの大きさで合わせる
         lw = el.clientWidth || f.w;
@@ -552,8 +635,21 @@ export function createHeroFrontType(shared: Shared): ElementType {
           for (const tr of w.trains) if (tr.outer) tr.model.visible = tr.glow.visible = tr.lamp.visible = four;
           for (const b of w.barriers) b.group.visible = !four;
         }
+        w.miage = el.dataset.miage === "1";
+        w.iki = el.dataset.iki === "2" ? 2 : el.dataset.iki === "3" ? 3 : 1;
         computePoses(w, lw, lh);
         if (four && w.boards) placeBoards(el, w, lw, lh);
+        warpOn = null;
+        if (w.miage) ensureHang(el.dataset.tsuri === "2" ? 2 : 1).group.visible = true;
+        else if (hang) hang.group.visible = false;
+        if (w.miage) {
+          for (const t of w.trains) t.shift(0);
+          // 中央の電車と上下の位置は、文字の層（../miageLayer.tsx）が決めて書いた値を読む（同じ写し方にするため）
+          const fy = Number(el.dataset.focusY);
+          const v = miageView(lw, lh, Number(el.dataset.focus ?? "1"), { ...MIAGE_TUNE, focusY: Number.isFinite(fy) ? fy : MIAGE_TUNE.focusY });
+          setMiageCamera(w.camF, v);
+          if (!f.turn) warpOn = v;
+        }
         applyCamera(camera, w, "front", f);
         stepWorld(w, f, w.camF.fov);
         if (!f.reduced) time += f.dt;
@@ -598,6 +694,7 @@ export function createHeroFrontType(shared: Shared): ElementType {
         else placing = false;
       },
       dispose() {
+        dropHang();
         forgetAnchors(el);
         release(shared);
       },

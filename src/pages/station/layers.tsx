@@ -458,6 +458,8 @@ export function TrainBoard({
   nige = [],
   reduced,
   rows,
+  track,
+  extraClass = "",
 }: {
   line: Line4;
   s: LineState;
@@ -472,6 +474,9 @@ export function TrainBoard({
   reduced: boolean;
   /** 印なしの既定で決めた行の数（3・1・0。0 は見出しだけ）。決めていない時は逃げ道の印に従う */
   rows?: number;
+  /** ?an=4 &tsuri=2: 見出しの前の番線の札 */
+  track?: string;
+  extraClass?: string;
 }) {
   const name = LINE_NAME[line];
   const lit = s.status === "ok" && (s.fresh > 0 || s.near > 0);
@@ -540,7 +545,7 @@ export function TrainBoard({
     <button
       ref={btnRef}
       type="button"
-      className={`ly-board${lit ? " is-lit" : ""}${nige.map((n) => ` is-nige${n}`).join("")}${flip ? " is-flip" : ""}${hold ? " is-hold" : ""}`}
+      className={`ly-board${lit ? " is-lit" : ""}${nige.map((n) => ` is-nige${n}`).join("")}${flip ? " is-flip" : ""}${hold ? " is-hold" : ""}${extraClass}`}
       data-board={line}
       data-visible="false"
       data-rows={flip ? 1 : rowsN}
@@ -551,10 +556,11 @@ export function TrainBoard({
       onFocus={() => setFocus(true)}
       onBlur={() => setFocus(false)}
       // 見本の電車は「メディア 見本（9件、…）」と、名前のすぐ後に見本と読む（括弧を2つ続けない）
-      aria-label={`${stateLabel(sample ? `${name} ${LAYER.sampleTag}` : name, s, filter, zentai, true)} ${LAYER.openList}`}
+      aria-label={`${track ? `${track} ` : ""}${stateLabel(sample ? `${name} ${LAYER.sampleTag}` : name, s, filter, zentai, true)} ${LAYER.openList}`}
       aria-describedby={rowsN > 0 ? `ly-board-rows-${line}` : undefined}
     >
       <span className="ly-board-head" aria-hidden="true">
+        {track && <span className="ly-track">{track}</span>}
         <span className="ly-board-name">{name}</span>
         {sample ? <span className="ly-sample">{LAYER.sampleTag}</span> : <Count s={s} filter={filter} zentai={zentai} />}
         <Marks s={s} one zentai={zentai} />

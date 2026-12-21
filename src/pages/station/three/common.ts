@@ -41,7 +41,21 @@ export interface ElementInstance {
   update(f: FrameInfo): void;
   // 札（HTML）の置き場所を、今のカメラで書く（平面の絵から立体へ入れ替えたコマで使う）
   place?(): void;
+  // ?an=4: 描いた絵を一度別の紙に描いてから曲げて貼る時の決まり（null の時は今の描き方。式は src/pages/station/miage.ts）
+  warp?(): WarpSpec | null;
   dispose(): void;
+}
+
+export interface WarpSpec {
+  /** 画面の横÷縦、曲げの中心（素の写しの点と画面の点。u = x·A, v = y の単位）、中央の拡大率 */
+  A: number;
+  fs: [number, number];
+  fo: [number, number];
+  mag: number;
+  /** 端の傾きの下限（0 で Sarkar–Brown の魚眼のまま） */
+  floorE: number;
+  /** 別の紙の細かさ（描く範囲の画素の何倍か） */
+  scale: number;
 }
 
 export interface FrameInfo {

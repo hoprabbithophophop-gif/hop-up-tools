@@ -1,16 +1,17 @@
 // 「縦に伸ばさない。1画面の中で重ねる」（Hop が固定 2026-12-20）の試作の切り替えと、作り物のデータ。
 // 動くのはこの枝の確認用の住所と手元だけ。ほかの住所では、住所の後ろに何を付けても今の形（?an=0）のまま。
 // ?an=1 電車を押すと一覧が景色の上に重なって開く ／ ?an=3 電車ごとの隣に電光掲示板、お店側の景色に掲示板 ／ ?an=0 今の形
+// ?an=4 1階のホームから見上げる形（電車の間に吊った発車案内・魚眼レンズ風。見比べ用の試作 2026-12-21）
 // ?an=2（吊った案内。2026-12-21 Hop の言葉でやめた）は 3 として開く
 // 倉庫には何も読みに行かない・書かない。メディアと SNS の電車の中身は、見本の文だけで作る。
 
-const PREVIEW_HOSTS = ["feature-station-top.hop-up-tools.pages.dev", "localhost", "127.0.0.1"];
+export const PREVIEW_HOSTS = ["feature-station-top.hop-up-tools.pages.dev", "localhost", "127.0.0.1"];
 // 印を付けて開いた形を、そのブラウザのタブの中だけ覚える（アプリの中の「←」で戻っても同じ形で開くように）
 const KEY_AN = "hut-station-an";
 
-export type AnMode = 0 | 1 | 3;
+export type AnMode = 0 | 1 | 3 | 4;
 
-const parseAn = (v: string | null): AnMode | null => (v === "0" ? 0 : v === "1" ? 1 : v === "2" || v === "3" ? 3 : null);
+const parseAn = (v: string | null): AnMode | null => (v === "0" ? 0 : v === "1" ? 1 : v === "2" || v === "3" ? 3 : v === "4" ? 4 : null);
 
 /** 確認用の住所と手元だけで切り替わる。それ以外の住所では、いつも 0。
  *  印が無い時は、そのタブで前に付けた印、それも無ければ localhost と確認用の住所は 3、127.0.0.1 は 0
@@ -52,9 +53,23 @@ function pick<T extends number>(key: string, allowed: T[], fallback: T): T {
   return (allowed as number[]).includes(v) ? (v as T) : fallback;
 }
 export const tonariMode = (): Tonari => pick<Tonari>("tonari", [1, 2, 3], 2);
+/** ?an=4 の見比べの印（確認用の住所と手元だけ）。
+ *  tsuri: 間に吊った発車案内の見せ方 1=電車1本に1台（その電車のすぐ横に吊る） 2=ホーム1つに1台（左右の電車の分を番線ごとに分けて出す）
+ *  mejirushi: 確かめ用の目印の点（電車の中心と吊り位置）を重ねる */
+export type Tsuri = 1 | 2;
+export const tsuriMode = (): Tsuri => pick<Tsuri>("tsuri", [1, 2], 1);
+export const mejirushiMode = (): boolean => pick<0 | 1>("mejirushi", [0, 1], 0) === 1;
 export const miseMode = (): Mise => pick<Mise>("mise", [1, 2, 3, 4], 1);
 /** 住所に読める &mise= がある時は、その形に固定する。無い時は、画面の大きさで成り立つ置き方を自動で選ぶ（plateLayout.ts の backFits） */
 export const miseGiven = (): boolean => pick<0 | Mise>("mise", [1, 2, 3, 4], 0) !== 0;
+/** ?an=4 の見比べ用: &iki=2（階段を上がってから振り向く）・&iki=3（横へ歩いてから振り向く）。既定は 1（その場で振り向く） */
+export const ikiMode = (): 1 | 2 | 3 => {
+  if (typeof window === "undefined") return 1;
+  const v = new URLSearchParams(window.location.search).get("iki");
+  return v === "2" ? 2 : v === "3" ? 3 : 1;
+};
+/** ?an=4 の見比べ用: &waki=ten で脇の発車案内を色の点と印だけにする */
+export const wakiMode = (): boolean => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("waki") === "ten";
 /** zentai: 「全体」の印の直し案（layers.tsx の Zentai）。nige: 電光掲示板が読めない時の逃げ道（layers.tsx の Nige） */
 export const zentaiMode = (): 0 | 1 | 2 => pick<0 | 1 | 2>("zentai", [0, 1, 2], 1);
 /** 逃げ道は数字を並べると重ねて試せる（例 &nige=14 は2行に減らす＋一言を隠す） */
