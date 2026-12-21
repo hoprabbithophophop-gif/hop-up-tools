@@ -9,7 +9,8 @@ import IconCredit from "@/components/IconCredit";
 import { SHOP_SHOTS } from "./shopShots";
 import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
 import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_FRONT, GUIDE_LAYER, LAYER, SHOPS, SITE, UI, type GuideLine } from "./copy";
-import { anMode, autoBoards, miseGiven, miseMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, zentaiMode, type MiniItem } from "./anPrototype";
+import { anMode, autoBoards, mejirushiMode, miseGiven, miseMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, tsuriMode, zentaiMode, type MiniItem } from "./anPrototype";
+import { MiageLayer } from "./miageLayer";
 import { KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, type FilterMark, type Line4, type LineState } from "./layers";
 import "./layers.css";
 import {
@@ -136,6 +137,14 @@ export default function StationPage() {
   // 試作の切り替え（確認用の住所と手元だけ。ほかの住所ではいつも今の形）。?an=0 今の形 ／ 1 電車を押すと一覧が重なる ／ 3 電車ごとの隣に電光掲示板・お店側の景色に掲示板
   const [an] = useState(anMode);
   const layered = an !== 0;
+  // ?an=4（1階から見上げる形）は、視点に関係しない物を ?an=3 から引き継ぐ。an34 は引き継ぐ物、miage は見上げる形だけの物
+  const an34 = an === 3 || an === 4;
+  const miage = an === 4;
+  // ?an=4 の見比べ（&tsuri= 吊った発車案内の見せ方、&mejirushi= 確かめ用の目印の点）と、中央の電車（並びの何本目。最初は【仮】チケット）
+  const [tsuri] = useState(tsuriMode);
+  const [mejirushi] = useState(mejirushiMode);
+  const [center, setCenter] = useState(1);
+  const moveCenter = useCallback((d: 1 | -1) => setCenter((c) => Math.max(0, Math.min(LINES4.length - 1, c + d))), []);
   // ?an=3 の見比べ（&tonari= 電光掲示板の置き方、&mise= お店側の掲示板の置き方）
   const [tonariSet] = useState(tonariMode);
   const [miseSet] = useState(miseMode);
@@ -202,7 +211,7 @@ export default function StationPage() {
   const fcAll = useMemo(() => (data?.fc.ok ? data.fc.value : []).filter((f) => f.deadlineAt > now), [data, now]);
   const videosAll = useMemo(() => (data?.videos.ok ? data.videos.value : []), [data]);
   // メディアと SNS の電車は、試作の間は見本の文だけ（倉庫には読みに行かない）
-  const mediaAll = useMemo<MiniItem[]>(() => (layered ? mihonMedia(an === 3) : []), [layered]);
+  const mediaAll = useMemo<MiniItem[]>(() => (layered ? mihonMedia(an34) : []), [layered]);
 
   // ─── 推しメン（端末の中だけに覚える） ───
   const [oshiRaw, setOshiRaw] = useState<Oshi | null>(() => readOshi());
@@ -238,7 +247,7 @@ export default function StationPage() {
   // グループ全体に倒すと、開いていないのにグループ全体の「見た時刻」が書き換わり、バッジが付かなくなる
   const tab = tabs.find((t) => t.key === tabKey) ?? tabs.find((t) => t.key === defaultTab) ?? tabs[0];
 
-  const snsAll = useMemo<MiniItem[]>(() => (layered ? mihonSns(an === 3) : []), [layered]);
+  const snsAll = useMemo<MiniItem[]>(() => (layered ? mihonSns(an34) : []), [layered]);
   const groupAllMembers = useCallback((g: string) => members.filter((m) => m.group === g), [members]);
   const itemsFor = useCallback(
     (t: Tab): { fc: FcItem[]; videos: VideoItem[]; media: MiniItem[]; sns: MiniItem[] } => {
@@ -349,7 +358,7 @@ export default function StationPage() {
     (l, fresh, near) => tab.kind === "member" && !!groupTab && !!groupItems && (freshOf(groupItems, l, sinceFor(groupTab.key, l)) > fresh || nearOf(groupItems, l, now) > near),
     // ?an=3 の「全体」の印の直し案で、グループ全体の数を添える
     (l) =>
-      an === 3 && tab.kind === "member" && groupTab && groupItems
+      an34 && tab.kind === "member" && groupTab && groupItems
         ? { count: (l === "fc" ? groupItems.fc : l === "youtube" ? groupItems.videos : l === "media" ? groupItems.media : groupItems.sns).length, fresh: freshOf(groupItems, l, sinceFor(groupTab.key, l)), near: nearOf(groupItems, l, now) }
         : undefined,
   );
@@ -367,10 +376,10 @@ export default function StationPage() {
   // 見たことにするのは、振り向いて掲示板が見えた時。見えている間の印は、この画面を開いている間の「前に見た時刻」で決める
   const [newsAt, setNewsAt] = useState<{ at: number; mihon: boolean }[]>([]);
   useEffect(() => {
-    if (an !== 3) return;
+    if (!an34) return;
     let alive = true;
     import("../news/news").then((m) => {
-      if (alive) setNewsAt([...m.NEWS.map((n) => ({ at: Date.parse(`${n.date}T00:00:00+09:00`), mihon: false })), { at: mihonNewsAt(an === 3), mihon: true }]);
+      if (alive) setNewsAt([...m.NEWS.map((n) => ({ at: Date.parse(`${n.date}T00:00:00+09:00`), mihon: false })), { at: mihonNewsAt(an34), mihon: true }]);
     });
     return () => {
       alive = false;
@@ -379,7 +388,7 @@ export default function StationPage() {
   const backOpen = side === "back" && !turning;
   const newsPrev = useRef<number | null>(null);
   useEffect(() => {
-    if (an !== 3 || !backOpen) return;
+    if (!an34 || !backOpen) return;
     newsPrev.current = seen[NEWS_KEY] ?? Date.now() - FIRST_LOOKBACK_MS;
     setSeen(markSeen(seen, NEWS_KEY, Date.now()));
     return () => {
@@ -392,7 +401,7 @@ export default function StationPage() {
   const newsFresh = newsAt.filter((n) => n.at > newsSince);
   const newsMihon = newsFresh.some((n) => n.mihon);
   const newsMark =
-    an === 3 && newsFresh.length > 0 ? (
+    an34 && newsFresh.length > 0 ? (
       <span className="ly-marks ly-news-mark" aria-hidden="true">
         <span className="ly-mark is-new">
           {UI.newMark}
@@ -401,7 +410,7 @@ export default function StationPage() {
         {newsMihon && <span className="ly-sample">{LAYER.sampleTag}</span>}
       </span>
     ) : null;
-  const newsText = an === 3 && newsFresh.length > 0 ? `${LAYER.newsFreshAria(newsFresh.length)}${newsMihon ? `（${LAYER.sampleTag}）` : ""}` : "";
+  const newsText = an34 && newsFresh.length > 0 ? `${LAYER.newsFreshAria(newsFresh.length)}${newsMihon ? `（${LAYER.sampleTag}）` : ""}` : "";
   const newsAria = newsText ? `、${newsText}` : "";
 
   // ─── 前と後ろ ───
@@ -490,6 +499,9 @@ export default function StationPage() {
 
   // 画面を横に払うと振り向く（指でもマウスでも）。横に送れる所（名前タブ）・窓・端から始めた払いは数えない
   const swipe = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
+  // ?an=4 で前側が見えていて、振り向きの途中でない（払う操作は中央の電車を替える）
+  const miageFrontRef = useRef(false);
+  miageFrontRef.current = miage && side === "front" && !turning;
   const swiped = useRef(false);
   const overlayOpen = useRef(false);
   const onPointerDown = (e: React.PointerEvent) => {
@@ -510,7 +522,9 @@ export default function StationPage() {
     const selecting = (window.getSelection()?.toString() ?? "").length > 0;
     if (!selecting && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6 && performance.now() - s.t < 800) {
       swiped.current = true;
-      turn(undefined, { dir: dx < 0 ? "left" : "right" });
+      // ?an=4 の前側では、払うと中央の電車が替わる（左へ払うと右の電車が中央へ来る）。振り向くのはうさぎと札
+      if (miageFrontRef.current) moveCenter(dx < 0 ? 1 : -1);
+      else turn(undefined, { dir: dx < 0 ? "left" : "right" });
     }
   };
   // 払った後に指を離した所のリンクが開かないようにする
@@ -590,13 +604,15 @@ export default function StationPage() {
       a.v += e.deltaX;
       if (Math.abs(a.v) > 160) {
         a.locked = true;
+        const dir = a.v > 0 ? 1 : -1;
         a.v = 0;
-        turn(undefined, { dir: e.deltaX > 0 ? "left" : "right" });
+        if (miageFrontRef.current) moveCenter(dir);
+        else turn(undefined, { dir: e.deltaX > 0 ? "left" : "right" });
       }
     };
     window.addEventListener("wheel", onWheel, { passive: true });
     return () => window.removeEventListener("wheel", onWheel);
-  }, [turn]);
+  }, [turn, moveCenter]);
 
   // ─── 名前タブの列（横に送る） ───
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -870,7 +886,7 @@ export default function StationPage() {
   const miseKey = useRef("");
   useLayoutEffect(() => {
     const el = backHeroRef.current;
-    if (an !== 3 || miseFixed || !showBack || !el) return;
+    if (!an34 || miseFixed || !showBack || !el) return;
     const decide = () => {
       if (el.clientWidth < 1 || el.clientHeight < 1) return;
       const key = `${el.clientWidth}x${el.clientHeight}`;
@@ -924,7 +940,7 @@ export default function StationPage() {
   );
   // 試作: 案内端末の横の、振り向いた先（店と掲示板）を知らせる札。押すと振り向く
   const turnChip = (
-    <button type="button" className={`ly-turnchip${newsMark ? " is-lit" : ""}`} onClick={() => turn("back")} aria-label={`${an === 3 ? LAYER.turnChipAria3(SHOPS.length, PAPERS) : LAYER.turnChipAria(SHOPS.length, PAPERS)}${newsAria}`}>
+    <button type="button" className={`ly-turnchip${newsMark ? " is-lit" : ""}`} onClick={() => turn("back")} aria-label={`${an34 ? LAYER.turnChipAria3(SHOPS.length, PAPERS) : LAYER.turnChipAria(SHOPS.length, PAPERS)}${newsAria}`}>
       <span className="ly-turnchip-top">
         <CopyText c={LAYER.turnChip} className="ly-turnchip-label" />
         {newsMark && (
@@ -1144,12 +1160,13 @@ export default function StationPage() {
         <section className={`st-face st-front${faceClass("front")}`} hidden={!showFront} inert={!frontLive || overlayOpenNow ? true : undefined} aria-label="改札の中">
           {/* 開いた最初の1画面は、まるごと駅の視界（2階の改札を通った先の手すりから、1階のホームと停まっている電車を見下ろす） */}
           <div
-            className={`st-hero is-front${layered ? " is-layered" : ""}${an === 3 ? ` is-boards${nige.map((n) => ` is-nige${n}`).join("")}` : ""}`}
+            className={`st-hero is-front${layered ? " is-layered" : ""}${an === 3 ? ` is-boards${nige.map((n) => ` is-nige${n}`).join("")}` : miage ? " is-boards is-miage" : ""}`}
             data-3d="hero-front"
             data-layout={layered ? "four" : undefined}
             ref={frontHeroRef}
             data-boards={an === 3 ? tonari : undefined}
             data-auto={an === 3 && auto ? "1" : undefined}
+            data-miage={miage ? "1" : undefined}
             data-fc-new={(layered ? lit4("fc") : fcArrived) ? "true" : "false"}
             data-youtube-new={(layered ? lit4("youtube") : ytArrived) ? "true" : "false"}
             data-media-new={layered ? (lit4("media") ? "true" : "false") : undefined}
@@ -1189,6 +1206,23 @@ export default function StationPage() {
                 <TrainBoard key={l} line={l} s={states4[l]} cur={cur} now={now} newSince={newSinceOf(l)} emptyText={emptyText} filter={filter} onOpen={() => setSheet({ type: "list", line: l })} zentai={zentai} nige={nige} reduced={reduced} rows={rowsOf(l)} />
               ))}
             </div>
+          ) : miage ? (
+            <MiageLayer
+              heroRef={frontHeroRef}
+              center={center}
+              onCenter={(i) => setCenter(Math.max(0, Math.min(LINES4.length - 1, i)))}
+              tsuri={tsuri}
+              mejirushi={mejirushi}
+              reduced={reduced}
+              states={states4}
+              cur={cur}
+              now={now}
+              newSinceOf={newSinceOf}
+              emptyText={emptyText}
+              filter={filter}
+              zentai={zentai}
+              onOpen={(l) => setSheet({ type: "list", line: l })}
+            />
           ) : layered ? (
             <div className="st-plates">
               {LINES4.map((l) => (
@@ -1212,7 +1246,7 @@ export default function StationPage() {
               lines={frontLines}
               onGo={onGuide}
               onTurn={() => turn("back")}
-              turnLabel={an === 3 ? LAYER.rabbitBack : UI.turnBack}
+              turnLabel={an34 ? LAYER.rabbitBack : UI.turnBack}
               reduced={reduced}
               active={side === "front" && !turning}
               rabbitRef={frontRabbit}
@@ -1264,19 +1298,19 @@ export default function StationPage() {
         {/* ───────── 後ろ側（改札の外） ───────── */}
         <section className={`st-face st-back${faceClass("back")}`} hidden={!showBack} inert={!backLive || overlayOpenNow ? true : undefined} aria-label="改札の外">
           {/* 振り向いた最初の1画面は、店が横一列に並ぶ駅の視界 */}
-          <div ref={backHeroRef} className={`st-hero is-back${an === 3 ? ` is-mise is-mise-${mise}` : ""}`} data-3d="hero-back" data-shop-colors={SHOPS.map((s) => s.paint).join(",")} data-mise={an === 3 ? mise : undefined}>
-            {flat && (showBack || backArtIdle) && <HeroBackArt colors={SHOPS.map((s) => s.paint)} mise={an === 3 ? mise : 0} shots={backSeen ? SHOPS.map((s) => SHOP_SHOTS[s.key] ?? "") : null} />}
+          <div ref={backHeroRef} className={`st-hero is-back${an34 ? ` is-mise is-mise-${mise}` : ""}`} data-3d="hero-back" data-shop-colors={SHOPS.map((s) => s.paint).join(",")} data-mise={an34 ? mise : undefined}>
+            {flat && (showBack || backArtIdle) && <HeroBackArt colors={SHOPS.map((s) => s.paint)} mise={an34 ? mise : 0} shots={backSeen ? SHOPS.map((s) => SHOP_SHOTS[s.key] ?? "") : null} />}
             <div className="st-concourse is-back" data-3d-off={turning ? "" : undefined}>
               <RabbitLane
                 lines={backLines}
                 onGo={onGuide}
                 onTurn={() => turn("front")}
-                turnLabel={an === 3 ? LAYER.rabbitFront : layered ? LAYER.turnFront : UI.turnFront}
+                turnLabel={an34 ? LAYER.rabbitFront : layered ? LAYER.turnFront : UI.turnFront}
                 reduced={reduced}
                 active={side === "back" && !turning}
                 rabbitRef={backRabbit}
                 aside={
-                  an === 3 ? (
+                  an34 ? (
                     // 前側の「後ろ」の札と同じ形・同じ場所の、前側へ戻る札
                     <div className="ly-aside">
                       <button type="button" className="ly-turnchip is-front" onClick={() => turn("front")} aria-label={LAYER.turnChipFrontAria(LINES4.length)}>
@@ -1299,7 +1333,7 @@ export default function StationPage() {
                 }
               />
             </div>
-            {an === 3 &&
+            {an34 &&
               (mise === 2 ? (
                 // 店の並びの端に、店1軒分の掲示板。貼り紙1枚1枚は押せる大きさが取れないので、掲示板全体を押すと貼り紙の窓が開く
                 <button type="button" className="ly-backboard is-m2" data-back-board="2" onClick={() => setSheet({ type: "back", tab: "bulletin" })} aria-label={`${LAYER.backBoardOpenAria(PAPERS)}${newsAria}`}>
@@ -1382,19 +1416,19 @@ export default function StationPage() {
           labelId="st-sheet-list"
           onClose={() => setSheet(null)}
           closerRef={sheetCloser}
-          className={`ly-sheet${an === 3 ? " is-an3" : ""}`}
+          className={`ly-sheet${an34 ? " is-an3" : ""}`}
           layered
           headExtra={
             // 道具への入口は見出しの横（窓を開いた時の履歴の1段を置き換えて移る。戻るで駅の窓の跡に止まらない）
             sheet.line === "fc" || sheet.line === "youtube" ? (
               <Link className="ly-head-go" replace to={sheet.line === "fc" ? "/fc-ticket" : "/youtube"}>
-                {ph(sheet.line === "fc" ? UI.homeFc : UI.homeYoutube, an !== 3)}
+                {ph(sheet.line === "fc" ? UI.homeFc : UI.homeYoutube, !an34)}
                 <span aria-hidden="true"> →</span>
               </Link>
             ) : undefined
           }
         >
-          <LineTabs current={sheet.line} states={states4} onPick={(l) => setSheet({ type: "list", line: l })} idPrefix="ly-sheet" filter={filter} autoFocus zentai={an === 3 ? zentai : 0} an3={an === 3} />
+          <LineTabs current={sheet.line} states={states4} onPick={(l) => setSheet({ type: "list", line: l })} idPrefix="ly-sheet" filter={filter} autoFocus zentai={an34 ? zentai : 0} an3={an34} />
           {/* 一覧の枠はキーボードでも止まれる（行に押せる物が無いメディアと SNS でも、矢印・PageDown で下まで読めるように） */}
           <div id="ly-sheet-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-sheet-tab-${sheet.line}`} className="ly-panel">
             <LineHint line={sheet.line} />
@@ -1405,7 +1439,7 @@ export default function StationPage() {
               if (st.status === "loading") return <p className="st-sheet-msg">{UI.boardLoading}</p>;
               if (st.status === "error") return <p className="st-sheet-msg">{LAYER.boardError}</p>;
               if (st.count === 0) return <p className="st-sheet-msg">{emptyText}</p>;
-              if (l === "fc" || l === "youtube") return <FullList line={l} fc={cur.fc} videos={cur.videos} now={now} newSince={newSinceOf(l)} kariFirstOnly soonMark={an === 3} />;
+              if (l === "fc" || l === "youtube") return <FullList line={l} fc={cur.fc} videos={cur.videos} now={now} newSince={newSinceOf(l)} kariFirstOnly soonMark={an34} />;
               return <MiniList line={l} items={l === "media" ? cur.media : cur.sns} newSince={newSinceOf(l)} />;
             })()}
             <p className="ly-unofficial">{UI.unofficial}</p>
@@ -1418,7 +1452,7 @@ export default function StationPage() {
             items={(["shops", "bulletin"] as const).map((k) => {
               const n = k === "shops" ? SHOPS.length : PAPERS;
               const name = k === "shops" ? UI.shopsTitle : UI.bulletinTitle;
-              return { key: k, name, aria: `${name}（${n}${k === "shops" ? "軒" : an === 3 ? LAYER.paperUnit : UI.countUnit}）`, sub: <span className="ly-count">{n}</span> };
+              return { key: k, name, aria: `${name}（${n}${k === "shops" ? "軒" : an34 ? LAYER.paperUnit : UI.countUnit}）`, sub: <span className="ly-count">{n}</span> };
             })}
             current={sheet.tab}
             onPick={(k) => setSheet({ type: "back", tab: k })}
@@ -1464,7 +1498,7 @@ export default function StationPage() {
               </p>
             ))}
             {/* ?an=3: お店側の景色の掲示板に載せきれないアイコンの権利表示は、この窓の終わりに置く（今の形は掲示板の下） */}
-            {an === 3 && (
+            {an34 && (
               <p className="st-credit is-about">
                 <IconCredit label="Icons" material />
               </p>

@@ -10,6 +10,7 @@ import { GATES_DEPTH, GATES_TOTAL_W, type GatesType } from "./gates";
 import type { TrainType } from "./train";
 import type { BarrierType } from "./barrier";
 import { SHOP_H, SHOP_W, type ShopType } from "./shop";
+import { MIAGE_TUNE, miageView, type MiageView } from "../miage";
 
 const DECK_Y = HERO.DECK_Y;
 const TRAIN_SCALE = HERO.TRAIN_SCALE;
@@ -53,6 +54,8 @@ interface HeroWorld {
   barriers: { key: string; x: number; z0: number; zWide: number; animate(t: number): void; anchor: THREE.Vector3; place(z: number): void; group: THREE.Object3D }[];
   /** 電車4本の形か（null は まだ決めていない）。試作 ?an=1・2（docs/station-top/decisions.md 12-20） */
   four: boolean | null;
+  /** ?an=4: 1階のホームから見上げる形（前側のカメラを ../miage.ts の決まりに替え、外側の2本も奥へずらさない） */
+  miage: boolean;
   /** 外側の2本を組み立てる（電車4本の形の画面が初めて来た時に1回だけ） */
   addOuterTrains(): HeroTrain[];
   shops: { root: THREE.Object3D; applyColor(c: string): void; animate(t: number): void; anchor: THREE.Vector3 }[];
@@ -229,6 +232,7 @@ function buildWorld(shared: Shared): HeroWorld {
     boards: "",
     boardKey: "",
     four: null,
+    miage: false,
     addOuterTrains: () => outerDefs.map(makeTrain),
     camF: new THREE.PerspectiveCamera(60, 0.5, 0.1, 400),
     camB: new THREE.PerspectiveCamera(60, 0.5, 0.1, 400),
@@ -343,8 +347,8 @@ function placeBarriers(cam: THREE.PerspectiveCamera, w: HeroWorld, lw: number, l
   };
   const hits = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   const trainBoxes = w.trains.filter((t) => !t.outer).map((t) => plateBox(t.anchor, true));
-  // ?an=3 の電光掲示板の形: 停める深さは掲示板の置き方が決める（planBoards）
-  if (w.four && w.boards) return;
+  // ?an=3 の電光掲示板の形: 停める深さは掲示板の置き方が決める（planBoards）。?an=4 は4本とも同じ深さに停める
+  if (w.four && (w.boards || w.miage)) return;
   if (w.four) {
     // 電車4本の形: 外側の2本は、車体が画面の端で切れず、札が中央の2本の札に重ならない所まで奥に停める（柵は出さない）。
     // ?an=2 は、吊った発車案内の陰に隠れる深さまでは奥へ行かない。初めから隠れる時は手前へ寄せる
@@ -486,6 +490,20 @@ function applyCamera(out: THREE.PerspectiveCamera, w: HeroWorld, side: "front" |
   out.updateMatrixWorld();
 }
 
+/** ?an=4: 前側のカメラを、1階のホームの目の高さに立って先頭を正面に見る素の写しにする（曲げは stage.ts が貼る時に掛ける） */
+function setMiageCamera(cam: THREE.PerspectiveCamera, v: MiageView) {
+  const n = 0.1;
+  cam.position.set(v.cam.x, v.cam.y, v.cam.z);
+  cam.rotation.set(0, 0, 0, "YXZ");
+  cam.updateMatrixWorld();
+  cam.near = n;
+  cam.far = 400;
+  cam.aspect = v.A;
+  cam.fov = THREE.MathUtils.radToDeg(Math.atan(v.cam.t) - Math.atan(v.cam.b));
+  cam.projectionMatrix.makePerspective(v.cam.l * n, v.cam.r * n, v.cam.t * n, v.cam.b * n, n, cam.far);
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+}
+
 /** ?an=3: 電光掲示板を置き、電車を停める深さを合わせる（大きさや吹き出しが変わった時だけ計算し直す） */
 function placeBoards(el: HTMLElement, w: HeroWorld, lw: number, lh: number) {
   const heights = boardHeights(el);
@@ -521,6 +539,8 @@ export function createHeroFrontType(shared: Shared): ElementType {
     let placing = false;
     let lw = 0;
     let lh = 0;
+    // ?an=4 の曲げ（振り向きの途中は曲げない）
+    let warpOn: MiageView | null = null;
     const place = () => {
       if (!lw || !lh) return;
       if (!placing) forgetAnchors(el);
@@ -533,6 +553,7 @@ export function createHeroFrontType(shared: Shared): ElementType {
       layer: "hero",
       heroSide: "front",
       place,
+      warp: () => (warpOn ? { A: warpOn.A, fs: warpOn.fs, fo: warpOn.fo, mag: warpOn.mag, scale: Math.min(1.6, warpOn.mag) } : null),
       update(f: FrameInfo) {
         // カメラと札は、レイアウトの大きさで合わせる
         lw = el.clientWidth || f.w;
@@ -552,8 +573,18 @@ export function createHeroFrontType(shared: Shared): ElementType {
           for (const tr of w.trains) if (tr.outer) tr.model.visible = tr.glow.visible = tr.lamp.visible = four;
           for (const b of w.barriers) b.group.visible = !four;
         }
+        w.miage = el.dataset.miage === "1";
         computePoses(w, lw, lh);
         if (four && w.boards) placeBoards(el, w, lw, lh);
+        warpOn = null;
+        if (w.miage) {
+          for (const t of w.trains) t.shift(0);
+          // 中央の電車と上下の位置は、文字の層（../miageLayer.tsx）が決めて書いた値を読む（同じ写し方にするため）
+          const fy = Number(el.dataset.focusY);
+          const v = miageView(lw, lh, Number(el.dataset.focus ?? "1"), { ...MIAGE_TUNE, focusY: Number.isFinite(fy) ? fy : MIAGE_TUNE.focusY });
+          setMiageCamera(w.camF, v);
+          if (!f.turn) warpOn = v;
+        }
         applyCamera(camera, w, "front", f);
         stepWorld(w, f, w.camF.fov);
         if (!f.reduced) time += f.dt;

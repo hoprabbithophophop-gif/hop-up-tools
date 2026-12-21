@@ -133,6 +133,13 @@ export const LAYER = {
   sns: "SNS",
   linesLabel: "電車",
   openList: "一覧を開く",
+  /** ?an=4: 中央の電車を替える札（見える字は矢印だけ。電車の名前は発車案内の見出しと2回並べないので読み上げにだけ入れる） */
+  centerPrev: "‹",
+  centerNext: "›",
+  centerToAria: (name: string) => `${name}の電車を中央へ`,
+  centerNowAria: (name: string, i: number, n: number) => `中央の電車 ${name}（${i}本目／${n}本）`,
+  /** ?an=4 &tsuri=2: ホーム1つに1台の発車案内の、番線の札 */
+  track: (n: number) => `${n}番線`,
   near: "間近",
   nearLong: "締切間近",
   onSale: "発売",
