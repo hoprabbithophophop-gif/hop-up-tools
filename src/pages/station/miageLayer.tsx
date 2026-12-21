@@ -1,6 +1,6 @@
 // ?an=4（1階のホームから見上げる形）の文字の層: 間に吊った発車案内・電車の見えない押せる所・中央を替える札・確かめ用の目印の点。
 // 置き場所は、立体の絵と同じ式（./miage.ts）で、景色を曲げたのと同じ写し方に通して決める
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { LAYER } from "./copy";
 import { LINES4, LINE_NAME, TrainBoard, type FilterMark, type Items4, type Line4, type LineState, type Zentai } from "./layers";
 import { MIAGE, MIAGE_TUNE, fitFocusY, hangPoint, hangX, miageView, noseBox, selfCheck, toScreen, trainBox, type Box } from "./miage";
@@ -52,6 +52,17 @@ export function MiageLayer({
   // 中央の電車の今の位置（替える途中は小数）
   const focus = useRef(center);
   const anim = useRef(0);
+  // 発車案内の中身（3行か見出しだけか）を替える電車。替える途中で、動く位置が半分を越えた時に替える
+  // （替え始めの1コマ目に、新しい中央の台が元の位置のまま3行に膨らまないように）。札と読み上げは center のまま
+  const [shown, setShown] = useState(center);
+  const shownRef = useRef(center);
+  const syncShown = () => {
+    const r = Math.max(0, Math.min(LINES4.length - 1, Math.round(focus.current)));
+    if (r !== shownRef.current) {
+      shownRef.current = r;
+      setShown(r);
+    }
+  };
 
   const layout = () => {
     const hero = heroRef.current;
@@ -147,6 +158,7 @@ export function MiageLayer({
     const from = focus.current;
     if (reduced || from === center) {
       focus.current = center;
+      syncShown();
       layout();
       return;
     }
@@ -155,6 +167,7 @@ export function MiageLayer({
       const k = Math.min(1, (t - t0) / ANIM_MS);
       const e = 1 - Math.pow(1 - k, 3);
       focus.current = from + (center - from) * e;
+      syncShown();
       layout();
       if (k < 1) anim.current = requestAnimationFrame(step);
     };
@@ -184,6 +197,7 @@ export function MiageLayer({
   }, [heroRef, tsuri, mejirushi]);
 
   const centerLine = LINES4[center];
+  const shownLine = LINES4[shown];
   const board = (l: Line4, extra = "", track?: string) => (
     <TrainBoard
       key={l}
@@ -197,9 +211,9 @@ export function MiageLayer({
       onOpen={() => onOpen(l)}
       zentai={zentai}
       reduced={reduced}
-      rows={l === centerLine ? 3 : 0}
+      rows={l === shownLine ? 3 : 0}
       track={track}
-      extraClass={`${l === centerLine ? " is-center" : " is-side"}${extra}`}
+      extraClass={`${l === shownLine ? " is-center" : " is-side"}${extra}`}
     />
   );
   // 中央を替える札（払う・キーボードの左右と同じ働き）。中央の発車案内の左右に付ける。端の電車が中央の時は、外側の札は空けておく
@@ -241,12 +255,12 @@ export function MiageLayer({
       ))}
       {tsuri === 1
         ? LINES4.map((l) => (
-            <div key={l} className={`ly-hangbox${l === centerLine ? " has-center" : ""}`} data-hang={l} data-visible="false">
+            <div key={l} className={`ly-hangbox${l === shownLine ? " has-center" : ""}`} data-hang={l} data-visible="false">
               {board(l)}
             </div>
           ))
         : hangX(2).map((h, i) => {
-            const has = h.lines.includes(centerLine);
+            const has = h.lines.includes(shownLine);
             return (
               <div key={h.key} className={`ly-hangbox is-split${has ? " has-center" : ""}`} data-hang={h.key} data-visible="false">
                 <div className="ly-splitstack">{h.lines.map((l, j) => board(l, " is-half", LAYER.track(i * 2 + j + 1)))}</div>

@@ -553,7 +553,7 @@ export function createHeroFrontType(shared: Shared): ElementType {
       layer: "hero",
       heroSide: "front",
       place,
-      warp: () => (warpOn ? { A: warpOn.A, fs: warpOn.fs, fo: warpOn.fo, mag: warpOn.mag, scale: Math.min(1.6, warpOn.mag) } : null),
+      warp: () => (warpOn ? { A: warpOn.A, fs: warpOn.fs, fo: warpOn.fo, mag: warpOn.mag, floorE: warpOn.floorE, scale: Math.min(1.6, warpOn.mag) } : null),
       update(f: FrameInfo) {
         // カメラと札は、レイアウトの大きさで合わせる
         lw = el.clientWidth || f.w;

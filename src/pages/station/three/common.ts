@@ -52,6 +52,8 @@ export interface WarpSpec {
   fs: [number, number];
   fo: [number, number];
   mag: number;
+  /** 端の傾きの下限（0 で Sarkar–Brown の魚眼のまま） */
+  floorE: number;
   /** 別の紙の細かさ（描く範囲の画素の何倍か） */
   scale: number;
 }

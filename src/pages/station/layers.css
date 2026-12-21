@@ -647,8 +647,6 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 .ly-dots { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
 .ly-dot { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; background: #ff2fd0; box-shadow: 0 0 0 2px #fff; }
 .ly-dot.is-train { border-radius: 50%; background: #20e0ff; }
-/* 払う操作を、ページの横・縦の動きに取られないようにする */
-.st-hero.is-miage { touch-action: none; }
 /* 脇の発車案内は、見出し（名前）と新着・間近の印だけ（件数は中央に来た時と一覧で分かる） */
 .ly-miage .ly-board.is-side .ly-board-head > .ly-count, .ly-miage .ly-board.is-side .ly-board-head > .ly-filter-dot { display: none; }
 .ly-miage .ly-board.is-side { max-width: none; }

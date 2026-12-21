@@ -72,6 +72,7 @@ uniform float A;
 uniform vec2 fs;
 uniform vec2 fo;
 uniform float mag;
+uniform float floorE;
 varying vec2 vUv;
 float toEdge(vec2 p, vec2 d) {
   float tx = d.x > 1e-6 ? (A - p.x) / d.x : (d.x < -1e-6 ? (-A - p.x) / d.x : 1e9);
@@ -87,9 +88,19 @@ void main() {
     vec2 d = e / rr;
     float ds = toEdge(fs, d);
     float dd = toEdge(fo, d);
-    float k = mag * ds / dd - 1.0;
+    // ../miage.ts の curveOf と invCurve と同じ式
+    float g0 = mag * ds / dd;
+    float ee = min(floorE, 0.9 * g0);
+    float kp1 = max(1e-3, (g0 - ee) / (1.0 - ee));
+    float k = kp1 - 1.0;
     float g = rr / dd;
-    float x = g <= 1.0 ? g / (k + 1.0 - k * g) : 1.0 + (g - 1.0) * (k + 1.0);
+    float x;
+    if (g > 1.0) x = 1.0 + (g - 1.0) / (ee + (1.0 - ee) / kp1);
+    else {
+      float a = ee * k;
+      float b = ee + (1.0 - ee) * kp1 - g * k;
+      x = 2.0 * g / (b + sqrt(max(0.0, b * b + 4.0 * a * g)));
+    }
     s = fs + d * x * ds;
   }
   gl_FragColor = vec4(texture2D(map, vec2((s.x / A + 1.0) * 0.5, (s.y + 1.0) * 0.5)).rgb, 1.0);
@@ -291,7 +302,7 @@ export function createStationStage(
   // ?an=4 の曲げて貼る描き方（ElementInstance.warp がある時だけ使う）
   const warpMat = bag.add(
     new THREE.ShaderMaterial({
-      uniforms: { map: { value: null }, A: { value: 1 }, fs: { value: new THREE.Vector2() }, fo: { value: new THREE.Vector2() }, mag: { value: 1 } },
+      uniforms: { map: { value: null }, A: { value: 1 }, fs: { value: new THREE.Vector2() }, fo: { value: new THREE.Vector2() }, mag: { value: 1 }, floorE: { value: 0 } },
       vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
       fragmentShader: WARP_FRAG,
       depthTest: false,
@@ -324,6 +335,7 @@ export function createStationStage(
     (u.fs.value as THREE.Vector2).set(ws.fs[0], ws.fs[1]);
     (u.fo.value as THREE.Vector2).set(ws.fo[0], ws.fo[1]);
     u.mag.value = ws.mag;
+    u.floorE.value = ws.floorE;
     renderer.render(warpScene, blitCam);
   }
   function dropBackTex(contextGone = false) {
