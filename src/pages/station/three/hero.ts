@@ -56,6 +56,8 @@ interface HeroWorld {
   four: boolean | null;
   /** ?an=4: 1階のホームから見上げる形（前側のカメラを ../miage.ts の決まりに替え、外側の2本も奥へずらさない） */
   miage: boolean;
+  /** ?an=4 の見比べ: お店側への行き方（1 = その場で振り向く・2 = 階段を上がってから振り向く・3 = 横へ歩いてから振り向く） */
+  iki: 1 | 2 | 3;
   /** 外側の2本を組み立てる（電車4本の形の画面が初めて来た時に1回だけ） */
   addOuterTrains(): HeroTrain[];
   shops: { root: THREE.Object3D; applyColor(c: string): void; animate(t: number): void; anchor: THREE.Vector3 }[];
@@ -233,6 +235,7 @@ function buildWorld(shared: Shared): HeroWorld {
     boardKey: "",
     four: null,
     miage: false,
+    iki: 1,
     addOuterTrains: () => outerDefs.map(makeTrain),
     camF: new THREE.PerspectiveCamera(60, 0.5, 0.1, 400),
     camB: new THREE.PerspectiveCamera(60, 0.5, 0.1, 400),
@@ -458,11 +461,30 @@ function computePoses(w: HeroWorld, lw: number, lh: number) {
 }
 
 /** 振り向きの途中：表のカメラから裏のカメラへ、位置・向き・画角をつなぐ（回る向きは yaw の符号のまま） */
-function blendCamera(out: THREE.PerspectiveCamera, a: THREE.PerspectiveCamera, b: THREE.PerspectiveCamera, yaw: number) {
+function blendCamera(out: THREE.PerspectiveCamera, a: THREE.PerspectiveCamera, b: THREE.PerspectiveCamera, yaw: number, iki: 1 | 2 | 3 = 1) {
   const yN = Math.atan2(Math.sin(yaw), Math.cos(yaw));
   const u = Math.abs(yN) / Math.PI;
-  out.position.lerpVectors(a.position, b.position, u);
-  out.rotation.set(a.rotation.x * (1 - u) + b.rotation.x * u, yN, 0, "YXZ");
+  if (iki === 1) {
+    out.position.lerpVectors(a.position, b.position, u);
+    out.rotation.set(a.rotation.x * (1 - u) + b.rotation.x * u, yN, 0, "YXZ");
+  } else {
+    // 2・3: 前半で動いて（上がる／横へ歩く）、後半で振り向く。回る向きは yaw の符号のまま
+    const m = Math.min(1, u / 0.55);
+    const r = Math.max(0, (u - 0.45) / 0.55);
+    const sm = (t: number) => t * t * (3 - 2 * t);
+    const yawE = Math.sign(yN || 1) * Math.PI * sm(r);
+    if (iki === 2) {
+      // 上がる: 高さと奥行きは前半で着く側へ。上がる間は少し上を向き、振り向く間に戻す
+      out.position.set(a.position.x + (b.position.x - a.position.x) * sm(r), a.position.y + (b.position.y - a.position.y) * sm(m), a.position.z + (b.position.z - a.position.z) * sm(m));
+      const lift = Math.sin(Math.PI * m) * 0.35 * (1 - r);
+      out.rotation.set(a.rotation.x * (1 - sm(r)) + b.rotation.x * sm(r) + lift, yawE, 0, "YXZ");
+    } else {
+      // 横へ歩く: 前半で横（右）へ 5m 歩き、後半で振り向きながら着く側の位置へ
+      const side = 5 * Math.sin(Math.PI * Math.min(1, u)) ;
+      out.position.set(a.position.x + (b.position.x - a.position.x) * sm(r) + side, a.position.y + (b.position.y - a.position.y) * sm(r), a.position.z + (b.position.z - a.position.z) * sm(r));
+      out.rotation.set(a.rotation.x * (1 - sm(r)) + b.rotation.x * sm(r), yawE + Math.sin(Math.PI * m) * 0.25 * (1 - r), 0, "YXZ");
+    }
+  }
   out.updateMatrixWorld();
   const pa = a.projectionMatrix.elements;
   const pb = b.projectionMatrix.elements;
@@ -475,7 +497,7 @@ function blendCamera(out: THREE.PerspectiveCamera, a: THREE.PerspectiveCamera, b
 /** この面のカメラ：振り向きの途中は2つの間、そうでなければ自分の側の構図 */
 function applyCamera(out: THREE.PerspectiveCamera, w: HeroWorld, side: "front" | "back", f: FrameInfo) {
   if (f.turn) {
-    blendCamera(out, w.camF, w.camB, f.turn.yaw);
+    blendCamera(out, w.camF, w.camB, f.turn.yaw, w.miage || w.iki !== 1 ? w.iki : 1);
     return;
   }
   const src = side === "front" ? w.camF : w.camB;
@@ -614,6 +636,7 @@ export function createHeroFrontType(shared: Shared): ElementType {
           for (const b of w.barriers) b.group.visible = !four;
         }
         w.miage = el.dataset.miage === "1";
+        w.iki = el.dataset.iki === "2" ? 2 : el.dataset.iki === "3" ? 3 : 1;
         computePoses(w, lw, lh);
         if (four && w.boards) placeBoards(el, w, lw, lh);
         warpOn = null;

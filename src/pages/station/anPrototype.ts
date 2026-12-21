@@ -62,6 +62,12 @@ export const mejirushiMode = (): boolean => pick<0 | 1>("mejirushi", [0, 1], 0) 
 export const miseMode = (): Mise => pick<Mise>("mise", [1, 2, 3, 4], 1);
 /** 住所に読める &mise= がある時は、その形に固定する。無い時は、画面の大きさで成り立つ置き方を自動で選ぶ（plateLayout.ts の backFits） */
 export const miseGiven = (): boolean => pick<0 | Mise>("mise", [1, 2, 3, 4], 0) !== 0;
+/** ?an=4 の見比べ用: &iki=2（階段を上がってから振り向く）・&iki=3（横へ歩いてから振り向く）。既定は 1（その場で振り向く） */
+export const ikiMode = (): 1 | 2 | 3 => {
+  if (typeof window === "undefined") return 1;
+  const v = new URLSearchParams(window.location.search).get("iki");
+  return v === "2" ? 2 : v === "3" ? 3 : 1;
+};
 /** ?an=4 の見比べ用: &waki=ten で脇の発車案内を色の点と印だけにする */
 export const wakiMode = (): boolean => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("waki") === "ten";
 /** zentai: 「全体」の印の直し案（layers.tsx の Zentai）。nige: 電光掲示板が読めない時の逃げ道（layers.tsx の Nige） */

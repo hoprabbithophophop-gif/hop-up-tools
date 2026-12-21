@@ -9,7 +9,7 @@ import IconCredit from "@/components/IconCredit";
 import { SHOP_SHOTS } from "./shopShots";
 import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
 import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_FRONT, GUIDE_LAYER, LAYER, SHOPS, SITE, UI, type GuideLine } from "./copy";
-import { anMode, autoBoards, wakiMode, mejirushiMode, miseGiven, miseMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, tsuriMode, zentaiMode, type MiniItem } from "./anPrototype";
+import { anMode, autoBoards, wakiMode, ikiMode, mejirushiMode, miseGiven, miseMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, tsuriMode, zentaiMode, type MiniItem } from "./anPrototype";
 import { MiageLayer } from "./miageLayer";
 import { KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, type FilterMark, type Line4, type LineState } from "./layers";
 import "./layers.css";
@@ -152,6 +152,7 @@ export default function StationPage() {
   const [tsuri] = useState(tsuriMode);
   const [mejirushi] = useState(mejirushiMode);
   const [waki] = useState(wakiMode);
+  const [iki] = useState(ikiMode);
   const [center, setCenter] = useState(1);
   const moveCenter = useCallback((d: 1 | -1) => setCenter((c) => Math.max(0, Math.min(LINES4.length - 1, c + d))), []);
   // ?an=3 の見比べ（&tonari= 電光掲示板の置き方、&mise= お店側の掲示板の置き方）
@@ -175,7 +176,7 @@ export default function StationPage() {
   // 絵の側が測って知らせる既定を、描く前の段で受ける（最初の1コマから選んだ形で出す）
   useLayoutEffect(() => {
     const el = frontHeroRef.current;
-    if (!el || an !== 3 || !auto) return;
+    if (!el || !an3Look || !auto) return;
     const on = (e: Event) => {
       const p = (e as CustomEvent<AutoPick>).detail;
       if (isAutoPick(p)) setAutoPick(p);
@@ -185,7 +186,7 @@ export default function StationPage() {
     const p0 = el.dataset.autoPick;
     if (isAutoPick(p0)) setAutoPick(p0);
     return () => el.removeEventListener("st-autopick", on);
-  }, [an, auto]);
+  }, [an3Look, auto]);
   const wide = useMedia("(min-width: 900px)");
   const rows = wide ? 6 : 3;
 
@@ -1171,6 +1172,7 @@ export default function StationPage() {
             data-auto={an3Look && auto ? "1" : undefined}
             data-miage={miage ? "1" : undefined}
             data-tsuri={miage ? tsuri : undefined}
+            data-iki={miage && iki !== 1 ? iki : undefined}
             data-fc-new={(layered ? lit4("fc") : fcArrived) ? "true" : "false"}
             data-youtube-new={(layered ? lit4("youtube") : ytArrived) ? "true" : "false"}
             data-media-new={layered ? (lit4("media") ? "true" : "false") : undefined}
