@@ -1,3 +1,4 @@
+import "./previewClock"; // 保存の確かめの枝だけ。必ず一番先に読む
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
