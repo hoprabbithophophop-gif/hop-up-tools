@@ -2,9 +2,10 @@
 export const SITE_HOST = 'hop-up.dev';
 export const OLD_HOST = 'hop-up-tools.pages.dev';
 
-/** 共有カードに書く住所。古い住所で開かれた時も正式な住所にする。確認用の住所ではそのまま */
+/** 共有カードに書く住所。hop-up.dev はまだ公表していないので、公表までは本番のどちらの住所で開かれても古い住所にする
+ *  （Hop 2026-12-22）。公表したら「古い住所 → SITE_HOST」に戻す。確認用の住所ではそのまま */
 export function formalUrl(url: URL): URL {
   const u = new URL(url);
-  if (u.host === OLD_HOST) u.host = SITE_HOST;
+  if (u.host === SITE_HOST) u.host = OLD_HOST;
   return u;
 }

@@ -9,6 +9,7 @@ import { C, labelStyle } from "../ui";
 import { MemberEmph } from "./Emph";
 import YouTubePlayer, { type YouTubePlayerApi } from "./YouTubePlayer";
 import { useBackClose } from "@/hooks/useBackClose";
+import { SHARE_SITE_ORIGIN } from "@/lib/siteUrl";
 
 // 難易度の出題プラン（易→難）: 4人×3 → 6人×3 → 8人×4 の全10問
 const PLAN: number[] = [4, 4, 4, 6, 6, 6, 8, 8, 8, 8];
@@ -67,7 +68,7 @@ function buildQuestions(): Question[] {
 }
 
 // X(旧Twitter)シェア。文面は暫定(hop確認まで最小限・ハッシュタグなし)。Web Intent方式。
-const SHARE_URL = "https://hop-up.dev/the-ballad";
+const SHARE_URL = `${SHARE_SITE_ORIGIN}/the-ballad`; // 公表までは古い住所（src/lib/siteUrl.ts）
 function shareToX(ok: number, total: number) {
   const text = ["The Ballad「どの公演のふるさと？」", `${total}問中 ${ok}問正解`, "#TheBalladどのふるさと", SHARE_URL].join("\n");
   window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
