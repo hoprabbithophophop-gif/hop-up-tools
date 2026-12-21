@@ -154,20 +154,35 @@ export function MiageLayer({
       el.dataset.fail = s.fail ? "1" : "";
       for (const b of el.querySelectorAll<HTMLElement>("[data-board]")) b.dataset.visible = "true";
     }
-    // 吊り線: 字の箱が吊る点より下にずれた時、吊る点から箱の上の端まで細い線を引く（景色の板とつながって見えるように）
+    // 吊り線: 字の箱が吊る点（景色の板の下の端の真ん中）から上下にずれた時、吊る点から箱の近い方の端まで細い線を引く（景色の板とつながって見えるように）。
+    // 吊る点と箱の離れ（px）は確かめ用に書く
+    const gaps: string[] = [];
     for (const ln of root.querySelectorAll<HTMLElement>("[data-line]")) {
-      const p = hangs[ln.dataset.line ?? ""];
-      const box = root.querySelector<HTMLElement>(`[data-hang="${ln.dataset.line}"]`);
+      const k = ln.dataset.line ?? "";
+      const p = hangs[k];
+      const box = root.querySelector<HTMLElement>(`[data-hang="${k}"]`);
       const t = box ? parseFloat(box.style.top) : NaN;
-      if (!p || !Number.isFinite(t) || t - p[1] < 3 || box?.dataset.visible !== "true") {
+      const b = box ? t + box.offsetHeight : NaN;
+      const l = box ? parseFloat(box.style.left) : NaN;
+      const r = box ? l + box.offsetWidth : NaN;
+      if (!p || !Number.isFinite(t) || box?.dataset.visible !== "true") {
         ln.style.display = "none";
         continue;
       }
-      ln.style.display = "";
+      const dx = Math.max(0, l - p[0], p[0] - r);
+      const y0 = p[1] > b ? b : p[1] < t ? p[1] : NaN;
+      const y1 = p[1] > b ? p[1] : p[1] < t ? t : NaN;
+      gaps.push(`${k}:${Math.round(Math.hypot(dx, Number.isFinite(y0) ? y1 - y0 : 0))}`);
+      if (!Number.isFinite(y0) || y1 - y0 < 3 || dx > 0) {
+        ln.style.display = "none";
+        continue;
+      }
+      ln.style.display = "block";
       ln.style.left = `${Math.round(p[0]) - 1}px`;
-      ln.style.top = `${Math.round(p[1])}px`;
-      ln.style.height = `${Math.round(t - p[1])}px`;
+      ln.style.top = `${Math.round(y0)}px`;
+      ln.style.height = `${Math.round(y1 - y0)}px`;
     }
+    hero.dataset.miageGaps = gaps.join(" ");
     hero.dataset.miageFail = fails.join(" ");
     // 確かめ用の目印の点: 電車の先頭の真ん中（丸）と、吊る所（四角）
     if (mejirushi) {
