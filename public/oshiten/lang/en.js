@@ -80,6 +80,7 @@ window.__DICT = {
   '来てくれた人の顔 ちゃんと見てあげてね': 'Look each fan in the face',
   '話しかけてくれたら 返してあげてね': 'If they talk to you, reply',
   '列のみんなに 手を振ってあげて！': 'Wave to everyone in line!',
+  '一人の人だけ見ないでみんなを見てね': "Don't just look at one person. Look at everyone!",  // 【仮】訳は CC（2026-12-02）
   // ---- 題名の下に添える訳と、訳についての断り書き（日本語の題名の絵はそのまま残す）
   '__title': 'Temporarily reborn as my oshi, I\'ll survive a 300-person send-off event on otaku knowledge',
   // 題名の画面で 題名そのものを英語で動かす時の8段と、動画の幕開けの5行。12月1日 Muse に切り方を見てもらった（大文字は OSHI だけ）
