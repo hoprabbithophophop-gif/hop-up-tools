@@ -609,3 +609,6 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 @media (min-width: 700px) {
   .ly-backboard.is-m4 { right: max(12px, calc((100% - 1096px) / 2)); }
 }
+/* 印なしのお店側で置き方を選んでいる間（StationPage.tsx の data-mise-deciding）は、掲示板と名札を出さない */
+.st-hero.is-mise[data-mise-deciding] .ly-backboard,
+.st-hero.is-mise[data-mise-deciding] .st-plate.is-shop { visibility: hidden; }

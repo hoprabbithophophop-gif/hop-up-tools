@@ -3,7 +3,7 @@
 // 振り向きの途中は1つのカメラがその場で向き・画角をなめらかに変えて、表の構図から裏の構図へつなぐ。
 // 列車の行き先札・柵の札・店の名札は HTML で、ここでは置き場所（data-3d-anchor）の座標だけ書く
 import * as THREE from "three";
-import { aspectK, avoidPlateOverlaps, spreadTrainPlates, bubbleBox, plateBand, frontFracsFor, frontView, shopFeetFrac, shopPlateStack, hangBottom, HANG_CLEAR, planBoards, writeBoards, boardHeights, pickAuto, writeAutoPick, boardEdge, backInputs, writeBackBoard, writePlateFold, type FrontFracs, type BoardLine, type V3 } from "../plateLayout";
+import { aspectK, avoidPlateOverlaps, spreadTrainPlates, bubbleBox, plateBand, frontFracsFor, frontView, shopFeetFrac, shopPlateStack, hangBottom, HANG_CLEAR, planBoards, writeBoards, boardHeights, pickAuto, writeAutoPick, boardEdge, backInputs, writeBackBoard, writePlateFold, foldKey, type FrontFracs, type BoardLine, type V3 } from "../plateLayout";
 import { createBackdrop, HERO, type Backdrop } from "./backdrop";
 import { Bag, KEY_COLOR, makeHalo, setColorSafe, type ElementInstance, type ElementType, type FrameInfo, type Shared } from "./common";
 import { GATES_DEPTH, GATES_TOTAL_W, type GatesType } from "./gates";
@@ -652,7 +652,7 @@ export function createHeroBackType(shared: Shared): ElementType {
         const row = w.lay.shopRow;
         if (bi.mise && row) {
           const v = JSON.stringify(row.xs.map((x) => [toPx(x + row.w / 2, DECK_Y + row.h, row.z), toPx(x - row.w / 2, DECK_Y, row.z)].flat().map(Math.round)));
-          if (el.dataset.shopBoxes !== v) {
+          if (el.dataset.shopBoxes !== v || el.dataset.foldFor !== foldKey(el)) {
             el.dataset.shopBoxes = v;
             // 広い画面で名札が隣とぶつかる時は折る
             writePlateFold(el, row.xs.map((x) => toPx(x, DECK_Y, row.z)[0]));

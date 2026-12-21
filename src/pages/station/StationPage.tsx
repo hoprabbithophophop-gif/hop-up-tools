@@ -865,27 +865,45 @@ export default function StationPage() {
   const showFront = side === "front" || !!turning;
   const showBack = side === "back" || !!turning;
   // お店側の置き方を、見えている時に測って選ぶ。選んだ形はその画面の大きさの間は保ち、大きさが変わったら最初から選び直す。
-  // 測るのは、絵がその置き方と大きさで名札の折り方を決めた後（前の置き方の折り方のまま測ると、選ぶ形が来た道で変わる）
+  // 測るのは、絵がその置き方と大きさで名札の折り方を決めた後（前の置き方の折り方のまま測ると、選ぶ形が来た道で変わる）。
+  // 選び終わるまでは掲示板と名札を出さない（data-mise-deciding。店にかぶる途中の形を見せない）。決まらないまま 1.2 秒たったら出す
   const backHeroRef = useRef<HTMLDivElement>(null);
   const miseKey = useRef("");
   useLayoutEffect(() => {
     const el = backHeroRef.current;
     if (an !== 3 || miseFixed || !showBack || !el) return;
+    let safety = 0;
+    // 置き方を変えたら、この回の見張りはもう選ばない（描き直した後の回が選ぶ。古い置き方のまま続けて選ぶと、戻したのを上書きする）
+    let asked = false;
+    const step = (n: number) => {
+      asked = true;
+      hold(true);
+      setMiseStep(n);
+    };
+    const hold = (on: boolean) => {
+      window.clearTimeout(safety);
+      if (!on) {
+        if (el.dataset.miseDeciding) delete el.dataset.miseDeciding;
+        return;
+      }
+      if (!el.dataset.miseDeciding) el.dataset.miseDeciding = "1";
+      safety = window.setTimeout(() => hold(false), 1200);
+    };
     const decide = () => {
-      if (el.clientWidth < 1 || el.clientHeight < 1) return;
+      if (asked || el.clientWidth < 1 || el.clientHeight < 1) return;
       const key = `${el.clientWidth}x${el.clientHeight}`;
       if (miseKey.current !== key) {
         miseKey.current = key;
-        if (miseStep !== 0) {
-          setMiseStep(0);
-          return;
-        }
+        if (miseStep !== 0) return step(0);
       }
-      if (el.dataset.foldFor !== foldKey(el)) return;
-      if (miseStep < MISE_ORDER.length - 1 && !backFits(el)) setMiseStep(miseStep + 1);
+      // 絵がまだ今の形と大きさで描き終えていない時は、選ばずに待つ。ただし店の上の壁に収まる時は、掲示板を先に出す（選び直しは絵が描き終えてから）。
+      // 狭い画面の名札はいつも同じ折り方なので、そのまま測る。広い画面は、一段下げる 52px と名札1枚の高さの 44px を見込む
+      if (el.dataset.foldFor !== foldKey(el)) return hold(!(miseStep === 0 && backFits(el, el.clientWidth < 700 ? 0 : 52 + 44)));
+      if (miseStep < MISE_ORDER.length - 1 && !backFits(el)) step(miseStep + 1);
+      else hold(false);
     };
     decide();
-    // 大きさが変わった時と、絵が折り方を決め直した時は、次のコマで選び直す（見張りの中で大きさを変え直さない）
+    // 大きさが変わった時は次のコマで選び直す（見張りの中で大きさを変え直さない）。絵が折り方を決め直した時は、その場で選び直す（描く前に掲示板を隠せるように）
     let raf = 0;
     const later = () => {
       cancelAnimationFrame(raf);
@@ -893,12 +911,13 @@ export default function StationPage() {
     };
     const ro = new ResizeObserver(later);
     ro.observe(el);
-    const mo = new MutationObserver(later);
+    const mo = new MutationObserver(decide);
     mo.observe(el, { attributes: true, attributeFilter: ["data-fold-for", "data-plate-fold"] });
     return () => {
       ro.disconnect();
       mo.disconnect();
       cancelAnimationFrame(raf);
+      window.clearTimeout(safety);
     };
   }, [an, miseFixed, showBack, miseStep]);
   const faceClass = (f: "front" | "back") => {

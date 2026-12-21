@@ -572,13 +572,14 @@ export const foldKey = (root: HTMLElement) => `${root.dataset.mise ?? ""}|${root
 /** 店の扉の絵の高さの下限（px）。押せる大きさの最低限（WCAG 2.5.8 の 24px）にそろえた */
 export const MIN_SHOP_PX = 24;
 /** ?an=3 の印なしのお店側: 今の置き方（data-mise の 1 店の上の壁・4 店の横）で、店6軒と掲示板と名札を互いに隠さずに置けるか。
- *  立体と平面の絵が同じ物（掲示板・吹き出し・名札の大きさ）から決めるので、どちらの絵でも同じ答えになる。2 と 3 はいつも true */
-export function backFits(root: HTMLElement): boolean {
+ *  絵でなく掲示板・吹き出し・名札の大きさから決める（広い画面の名札の折り方だけは絵が決める。writePlateFold）。2 と 3 はいつも true。
+ *  slack: 店の下の端をさらに上げて測る分（px。名札の折り方がまだ決まっていない時に、どう折っても収まるかを見る） */
+export function backFits(root: HTMLElement, slack = 0): boolean {
   const bi = backInputs(root);
   const h = root.clientHeight;
   if (!(h > 0) || !Number.isFinite(bi.bubbleTop)) return true;
   // 店の下の端（平面の絵の SHOP_BASE と同じ。名札の点の 8 上）
-  const base = shopFeetFrac(h, bi.bubbleTop, shopPlateStack(root), bi.feetMin) * h - 8 * (h / 800);
+  const base = shopFeetFrac(h, bi.bubbleTop, shopPlateStack(root), bi.feetMin) * h - 8 * (h / 800) - slack;
   if (bi.mise === 1) return base - bi.ceil >= MIN_SHOP_PX;
   if (bi.mise !== 4 || !bi.row) return true;
   const board = root.querySelector<HTMLElement>("[data-back-board]");

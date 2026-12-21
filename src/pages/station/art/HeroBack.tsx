@@ -9,11 +9,12 @@ import "./hero.css";
 
 const H = HERO_VB_H;
 
-type Feet = { feet: number; ceil: number; slots: number; an3: boolean; rowL: number; rowR: number };
+/** at: どの置き方（data-mise）で測った値か */
+type Feet = { feet: number; ceil: number; slots: number; an3: boolean; rowL: number; rowR: number; at: number };
 /** 店の足元の高さ（画面の上から 0〜1）を、吹き出しと名札の大きさから測る。?an=3 の掲示板の置き方（店の上の端・区画の数・店の横の時の並びの左右の端）も一緒に読む。
  *  mise: ?an=3 のお店側の置き方（変わった時に読み直す） */
 function useShopFeet(ref: RefObject<SVGSVGElement | null>, size: { w: number; h: number }, mise: number): Feet {
-  const [f, setF] = useState<Feet>({ feet: 0.6, ceil: -Infinity, slots: 6, an3: false, rowL: NaN, rowR: NaN });
+  const [f, setF] = useState<Feet>({ feet: 0.6, ceil: -Infinity, slots: 6, an3: false, rowL: NaN, rowR: NaN, at: -1 });
   useLayoutEffect(() => {
     const parent = ref.current?.parentElement;
     if (!parent) return;
@@ -26,7 +27,7 @@ function useShopFeet(ref: RefObject<SVGSVGElement | null>, size: { w: number; h:
       const rowL = bi.row ? Math.round(bi.row.l) : NaN;
       const rowR = bi.row ? Math.round(bi.row.r) : NaN;
       const same = (a: number, b: number) => a === b || (Number.isNaN(a) && Number.isNaN(b));
-      setF((o) => (o.feet === v && o.ceil === ceil && o.slots === bi.slots && o.an3 === an3 && same(o.rowL, rowL) && same(o.rowR, rowR) ? o : { feet: v, ceil, slots: bi.slots, an3, rowL, rowR }));
+      setF((o) => (o.feet === v && o.ceil === ceil && o.slots === bi.slots && o.an3 === an3 && same(o.rowL, rowL) && same(o.rowR, rowR) && o.at === bi.mise ? o : { feet: v, ceil, slots: bi.slots, an3, rowL, rowR, at: bi.mise }));
     };
     read();
     const ro = new ResizeObserver(read);
@@ -257,13 +258,13 @@ export function HeroBackArt({ colors, shots = null, mise = 0 }: { colors: string
     return o;
   }, [uid]);
   const key = colors.join("|");
-  const { feet, ceil, slots, an3, rowL, rowR } = useShopFeet(ref, size, mise);
+  const { feet, ceil, slots, an3, rowL, rowR, at } = useShopFeet(ref, size, mise);
   const shotKey = shots ? shots.join("|") : "";
   const ceilVb = Number.isFinite(ceil) && size.h > 0 ? (ceil / size.h) * H : -Infinity;
-  // 店の横の時の並びの左右の端（px）を絵の単位に直す
+  // 店の横の時の並びの左右の端（px）を絵の単位に直す（置き方が変わった直後は前の置き方の値が残っているので、店の横の時だけ使う）
   const sc = Math.max(size.w / vbW, size.h / H);
-  const rowVbL = Number.isFinite(rowL) && sc > 0 ? (rowL - (size.w - vbW * sc) / 2) / sc : NaN;
-  const rowVbR = Number.isFinite(rowR) && sc > 0 ? (rowR - (size.w - vbW * sc) / 2) / sc : NaN;
+  const rowVbL = mise === 4 && Number.isFinite(rowL) && sc > 0 ? (rowL - (size.w - vbW * sc) / 2) / sc : NaN;
+  const rowVbR = mise === 4 && Number.isFinite(rowR) && sc > 0 ? (rowR - (size.w - vbW * sc) / 2) / sc : NaN;
   const g = useMemo(
     () => (size.ok ? buildBack(vbW, key.split("|"), id, feet, shotKey ? shotKey.split("|") : null, ceilVb, slots, an3, Number.isFinite(rowVbL) && Number.isFinite(rowVbR) ? { l: rowVbL, r: rowVbR } : null) : null),
     [size.ok, vbW, key, id, feet, shotKey, ceilVb, slots, an3, rowVbL, rowVbR],
@@ -280,10 +281,10 @@ export function HeroBackArt({ colors, shots = null, mise = 0 }: { colors: string
     const oy = (size.h - H * scale) / 2;
     // 確かめ用: 店の体の範囲（画面には出ない。?an=3 の時だけ）
     parent.dataset.shopBoxes = JSON.stringify(gs.map(([l, t, r, b]) => [ox + l * scale, oy + t * scale, ox + r * scale, oy + b * scale].map(Math.round)));
-    // 広い画面で名札が隣とぶつかる時は折る
-    writePlateFold(parent, gs.map(([l, , r]) => ox + ((l + r) / 2) * scale));
+    // 広い画面で名札が隣とぶつかる時は折る（置き方が変わった直後で、まだ前の置き方で測った区画のまま描いている時は折り方を決めない）
+    if (at === mise) writePlateFold(parent, gs.map(([l, , r]) => ox + ((l + r) / 2) * scale));
     if (gb) writeBackBoard(parent, { l: ox + gb.l * scale, r: ox + gb.r * scale, t: oy + gb.t * scale, b: oy + gb.b * scale });
-  }, [gb, gs, size, vbW]);
+  }, [gb, gs, size, vbW, mise, at]);
   // 測る前（最初の描画）は空の絵だけ置く。測った直後の描き直しで組み立てる（画面に出る前に済む）
   if (!g) return <svg ref={ref} className="st-hero-svg" viewBox={`0 0 ${vbW} ${HERO_VB_H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" />;
 
