@@ -266,3 +266,12 @@ test("buildIcsLegacyFromEvents: forever指定なら旧形式でも古い予定�
   );
   assert.ok(ics.includes("UID:old@x"));
 });
+
+test("assembleFromOrder: 「通知の変更」は登録した時の住所へ向ける。覚えていない注文票は古い住所", () => {
+  const dl = deadline({});
+  const oldIcs = assembleFromOrder(baseOrder({ includedIds: ["d1"] }), [dl], new Map(), NOW);
+  assert.ok(oldIcs.replace(/\r\n /g, "").includes("https://hop-up-tools.pages.dev/fc-ticket?tab=subscribe&focus="));
+  const newIcs = assembleFromOrder(baseOrder({ includedIds: ["d1"], site: "https://hop-up.dev" }), [dl], new Map(), NOW);
+  assert.ok(newIcs.replace(/\r\n /g, "").includes("https://hop-up.dev/fc-ticket?tab=subscribe&focus="));
+  assert.ok(!newIcs.includes("pages.dev"));
+});

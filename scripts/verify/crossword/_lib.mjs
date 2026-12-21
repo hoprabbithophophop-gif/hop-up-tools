@@ -5,6 +5,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 import { chromium, webkit, firefox } from 'playwright';
+import { db } from '../_dbStock.mjs';
 
 export const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -30,7 +31,10 @@ const seenScript = (marks) => {
     for (const [k, v] of Object.entries(marks)) if (!localStorage.getItem(k)) localStorage.setItem(k, v);
   } catch { /* 記録を使えないページ（about:blank など）では何もしない */ }
 };
+// 写しに替えられない台本（本物の回や点数を確かめる物）も含めて、本番の棚が読み書きされる件数を控え室の台帳に付ける。写しも止める事もしない。
+// 受け止め役は後から足した物が先に効くので、ここで一番先に掛ければ、台本が自分で返した分は数えない
 const withMarks = async (ctx) => {
+  await db?.note(ctx);
   if (markSeen) await ctx.addInitScript(seenScript, SEEN_MARKS);
   return ctx;
 };
@@ -43,10 +47,18 @@ for (const type of [chromium, webkit, firefox]) {
     const newPage = b.newPage.bind(b);
     b.newPage = async (...a) => {
       const page = await newPage(...a);
-      if (markSeen) await page.context().addInitScript(seenScript, SEEN_MARKS);
+      await withMarks(page.context());
       return page;
     };
     return b;
+  };
+}
+// ブラウザの外から受付係へ送る分（答えの配置を聞く・上限の連投など）も台帳に付ける
+if (db) {
+  const send = globalThis.fetch;
+  globalThis.fetch = (to, init) => {
+    db.mark(String(to?.url ?? to), { method: init?.method ?? to?.method, body: init?.body });
+    return send(to, init);
   };
 }
 export const ROOT = path.resolve(SCRIPT_DIR, '..', '..', '..');
@@ -80,7 +92,8 @@ export async function interceptCount(ctx, onCount = () => {}) {
 
 // 行き先（プレビュー・本番）へ書き込みが出ないようにする見張り（2026-10-21）。ブラウザの記録を作った直後、ほかの受け止め役より先に呼ぶ。
 // 後から足した受け止め役が先に効くので、ここまで届いた物は「どの受け止め役も返さなかった通信」。
-// 行き先の受付係（/api/）への通信と、棚（/rest/v1/）への GET・HEAD・OPTIONS 以外（読むだけの rpc/crossword_is_hidden は通す）は外へ出さずに断り、writes に控える
+// 行き先の受付係（/api/）への通信と、棚（/rest/v1/）への GET・HEAD・OPTIONS 以外（読むだけの rpc/crossword_is_hidden は通す）は外へ出さずに断り、writes に控える。
+// 書き込みを断っている間は棚の中身が変わらないので、残りの棚の読み取りは手元の写しで返す（../_dbStock.mjs）。受付が中で棚を読むページ本体は、件数を付けてから通す
 export const READ_ONLY_RPC = ['/rest/v1/rpc/crossword_is_hidden'];
 // 台本が途中で止まっても、断った件数は終わりに必ず1行出す
 const guarded = new Set();
@@ -105,7 +118,9 @@ export async function guardWrites(ctx, writes, base = BASE_DEFAULT) {
       writes.push(`${m} ${u.origin}${u.pathname}`);
       return r.abort('blockedbyclient');
     }
-    return r.fallback();
+    if (!db) return r.fallback();
+    const isShelfRead = db.isTarget(u) && !u.pathname.startsWith('/api/') && (/^(GET|HEAD|OPTIONS)$/.test(m) || READ_ONLY_RPC.includes(u.pathname));
+    return isShelfRead ? db.answer(r) : db.toll(r);
   });
 }
 
@@ -142,6 +157,10 @@ export async function puzzleLayout(base, id) {
       if (c && c.cells && Object.keys(c.cells).length) return c;
     } catch { /* 読めなければ取り直す */ }
   }
+  // 全部のマスを聞くと、マスの数×4件ほど本番の棚に届く（32マスで約140件）。一度に送らず、控え室の台帳（10分で40件まで）の空きを待ちながら聞く
+  const room = (n) => db?.waitRoom(n, () => { if (!told) { told = true; console.log('答えの配置の控えが無いので、本番の負担にならない速さで聞き直す（32マスで30分ほど。控えができれば次からは要らない）'); } });
+  let told = false;
+  await room(16); // ページを開く・問題を読む・回を始める
   const browser = await chromium.launch();
   let record = null;
   try {
@@ -173,6 +192,7 @@ export async function puzzleLayout(base, id) {
   const cells = {};
   for (const key of keys) {
     const [x, y] = key.split(',').map(Number);
+    await room(4);
     cells[key] = (await post({ action: 'reveal', token, x, y })).char;
   }
   // 台本が受け取る「答えの配置 JSON」の形（画面の座標・左上が 0,0）

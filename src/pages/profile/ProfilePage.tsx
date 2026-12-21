@@ -1,3 +1,4 @@
+import { shareOrigin } from "../../lib/siteUrl";
 import { useState, useEffect } from "react";
 import { HELLO_GROUPS } from "@/data/groups";
 import { FREE_SUGGESTIONS } from "@/data/members";
@@ -379,8 +380,8 @@ export default function ProfilePage() {
               const slug = generateSlug();
               const { error } = await supabase.from("short_urls").insert({ slug, data: encoded, template });
               const shareUrl = error
-                ? `${location.origin}/profile?d=${encoded}`
-                : `${location.origin}/p/${slug}`;
+                ? `${shareOrigin()}/profile?d=${encoded}`
+                : `${shareOrigin()}/p/${slug}`;
               window.open(
                 `https://twitter.com/intent/tweet?text=${encodeURIComponent("わたしのハロプロプロフィール帳できた！🎤✨\n#ハロプロプロフィール帳 #ハロプロ")}&url=${encodeURIComponent(shareUrl)}`,
                 "_blank"

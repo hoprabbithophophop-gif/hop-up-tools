@@ -67,7 +67,7 @@ function buildQuestions(): Question[] {
 }
 
 // X(旧Twitter)シェア。文面は暫定(hop確認まで最小限・ハッシュタグなし)。Web Intent方式。
-const SHARE_URL = "https://hop-up-tools.pages.dev/the-ballad";
+const SHARE_URL = "https://hop-up.dev/the-ballad";
 function shareToX(ok: number, total: number) {
   const text = ["The Ballad「どの公演のふるさと？」", `${total}問中 ${ok}問正解`, "#TheBalladどのふるさと", SHARE_URL].join("\n");
   window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");

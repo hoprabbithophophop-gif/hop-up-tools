@@ -1,0 +1,57 @@
+/* 説明のページの、本番の画面の写しと、その上の番号・囲み・短い説明 */
+.shot { margin: 0.4rem 0 1.6rem; }
+.sh-cap { font-size: 0.8125rem; line-height: 1.6; color: #585f6c; margin: 0 0 0.4rem; }
+/* 写しは縮めても縦横の割合を変えない。札の字は写しの幅につなげ、写しと一緒に大きくなったり小さくなったりする（文字だけ大きくすると、札どうしが重なって画面の写しを隠すため） */
+.sh-pic { position: relative; width: 100%; container-type: inline-size; outline: 1px solid #c6c6c6; line-height: 1; break-inside: avoid; }
+.sh-pic img { display: block; width: 100%; height: 100%; }
+.sh { display: none; }
+.sh-p { max-width: 375px; --f: 3.6cqw; }
+/* 狭い画面では、本文の左右の余白まで広げて、実際の画面に近い大きさで見せる（文字を大きくする設定で余白が広がっても、写しは小さくならない） */
+@media (max-width: 440px) { .sh-p { width: min(375px, 100vw - 20px); margin-left: 50%; transform: translateX(-50%); } }
+/* 横の写しは、本文の幅（640px）より広く見せる */
+.sh-l { width: min(812px, 100vw - 40px); --f: max(1.65cqw, 10px); }
+.sh-d { width: min(1100px, 100vw - 56px); --f: max(1.25cqw, 10px); }
+.sh-l, .sh-d { margin-left: 50%; transform: translateX(-50%); }
+
+/* 横にした時の案内の写し。縦の画面で見ると横長の写しが小さくなるので、番号と札の字だけ、ほかの図と同じくらいにする */
+@media (orientation: portrait) and (max-width: 600px) { .sh-note .sh-l { --f: max(3.8cqw, 11px); } }
+
+/* 出す写しを1枚だけ選ぶ。その向きの写しが無い図は、ある物を出す。横長でも幅が足りない窓では、横とパソコンの写しは縮みすぎて札の字が10pxを切るので、縦の写しを出す。同じ条件が HiTensionAboutPage.tsx と AboutPage.tsx にもある */
+@media screen and (orientation: portrait), screen and (max-width: 645px), screen and (min-height: 540.02px) and (max-width: 859px) {
+  .has-p .sh-p, .has-l:not(.has-p) .sh-l, .has-d:not(.has-p):not(.has-l) .sh-d { display: block; }
+}
+@media screen and (orientation: landscape) and (max-height: 540px) and (min-width: 645.02px) {
+  .has-l .sh-l, .has-p:not(.has-l) .sh-p, .has-d:not(.has-l):not(.has-p) .sh-d { display: block; }
+}
+@media screen and (orientation: landscape) and (min-height: 540.02px) and (min-width: 859.02px) {
+  .has-d .sh-d, .has-l:not(.has-d) .sh-l, .has-p:not(.has-d):not(.has-l) .sh-p { display: block; }
+}
+
+/* 印刷では、紙の向きではなく、画面で見ていた写しを出す（紙の向きに合う写しはまだ読み込んでいない事があり、白く抜けるため）。data-shot は AboutPage.tsx が付ける */
+@media print {
+  [data-shot="p"] .has-p .sh-p, [data-shot="p"] .has-l:not(.has-p) .sh-l, [data-shot="p"] .has-d:not(.has-p):not(.has-l) .sh-d,
+  [data-shot="l"] .has-l .sh-l, [data-shot="l"] .has-p:not(.has-l) .sh-p, [data-shot="l"] .has-d:not(.has-l):not(.has-p) .sh-d,
+  [data-shot="d"] .has-d .sh-d, [data-shot="d"] .has-l:not(.has-d) .sh-l, [data-shot="d"] .has-p:not(.has-d):not(.has-l) .sh-p { display: block; }
+}
+
+/* 黒い画面でも白い画面でも見えるように、黒の線を白の線で挟む */
+.sh-box { position: absolute; box-sizing: border-box; border: max(1.5px, 0.14em) solid #191c1d; outline: max(1px, 0.1em) solid #fff; box-shadow: inset 0 0 0 max(1px, 0.1em) #fff; font-size: var(--f); pointer-events: none; }
+.sh-tag { position: absolute; box-sizing: border-box; display: inline-flex; align-items: center; height: 1.7em; font-size: var(--f); white-space: nowrap; background: #fff; color: #191c1d; outline: max(1px, 0.1em) solid #191c1d; pointer-events: none; }
+.sh-tag b { display: inline-flex; align-items: center; justify-content: center; min-width: 1.7em; height: 1.7em; background: #191c1d; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sh-tag span { padding: 0 0.35em; font-weight: 700; }
+@media (forced-colors: active) { .sh-tag b { border: 1px solid CanvasText; } }
+
+/* 本文の番号。透明の枠は、背景の色を消す表示（Windows のハイコントラスト）でだけ線として出て、番号だと分かるようにする */
+.fg-n {
+  border: 1px solid transparent;
+  display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 1.7em; height: 1.7em;
+  padding: 0 0.2em; background: #191c1d; color: #fff; font-size: 0.85em; font-weight: 700;
+  line-height: 1; margin-right: 0.3em; vertical-align: 0.05em; font-variant-numeric: tabular-nums;
+}
+/* 本文の中では字と同じ流れに置く（箱にすると、番号だけが行の終わりに取り残される） */
+.fg-n[data-text-n] { display: inline; padding: 0.1em 0.45em; white-space: nowrap; margin-left: 0.15em; }
+.fg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media print { .sh-pic { break-inside: avoid; } }
+/* 説明のページの戻るリンク。マウスを乗せると黒くなる（docs/DESIGN.md） */
+.about-back { color: #585f6c; }
+.about-back:hover { color: #000; }

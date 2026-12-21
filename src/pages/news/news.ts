@@ -34,6 +34,8 @@ export type NewsItem = {
     /** 写しの下に置く但し書き */
     note: string;
   };
+  /** 任意。true の時だけ、道具ごとの再生回数の状態（src/data/play-count.json）を本文の後に出す */
+  playCountStatus?: boolean;
   /** 任意。「更新履歴」 */
   changelog?: {
     heading: string;

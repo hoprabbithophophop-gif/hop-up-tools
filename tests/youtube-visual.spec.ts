@@ -18,10 +18,19 @@ async function waitForGrid(page: import('@playwright/test').Page) {
 
 test.describe('HELLO! VIDEO — ビジュアルリグレッション', () => {
   test.beforeEach(async ({ page }) => {
+    // 倉庫の読み取りは手元の写しで返す（scripts/verify/_dbStock.mjs。部品の無い所では素通し）
+    const { guardDb } = await import('../scripts/verify/_dbStock.mjs');
+    await guardDb(page.context());
     await page.goto('/youtube');
     await waitForGrid(page);
     // アニメーション終了を待つ
     await page.waitForTimeout(500);
+  });
+
+  // 上限・失敗・古い写しで中身が欠けた画面を、合格にしない
+  test.afterEach(async () => {
+    const { dbTrouble } = await import('../scripts/verify/_dbStock.mjs');
+    expect(dbTrouble()).toBe('');
   });
 
   // ---------------------------------------------------------------

@@ -12,6 +12,7 @@
 //     「レクチャーで答えを見る」リンク（コールレクチャー動画の数小節前へ）。
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import YouTubePlayer, { type YouTubePlayerApi } from "./components/YouTubePlayer";
+import { SIDEWAYS_EVENT } from "../../lib/sideways";
 import { ARIGATO_BEAT_CALLS, ARIGATO_BEAT_VIDEO, ARIGATO_BEAT_BPM, ARIGATO_BEAT_SECTIONS } from "./arigatoBeatCalls";
 import { accentColor, accentRgb } from "../../lib/accentColor";
 
@@ -42,7 +43,7 @@ const CHANT_FU = "Fu";
 
 // X(旧Twitter)シェア。文面・タグ・URLは hop 指定（勝手に足さない）。本編EndCardと同じ Web Intent 方式
 // （ログイン/API不要・URLは &url= でなく本文に独立行で入れる）。ハッシュタグは #ありがとビートpractice のみ。
-const SHARE_URL = "https://hop-up-tools.pages.dev/arigato-beat";
+const SHARE_URL = "https://hop-up.dev/arigato-beat";
 export function buildArigatoShareText(ok: number, total: number, perfect: number, good: number, level: 1 | 2): string {
   // 案A: 遊んだレベルで流れてた動画を載せる（Lv1=レクチャー / Lv2=ステージ練習）
   const video = level === 1 ? LECTURE_VIDEO : ARIGATO_BEAT_VIDEO;
@@ -193,6 +194,24 @@ export default function ArigatoBeatQuizPage() {
   const startFramesRef = useRef(0);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const kickTimer = useRef<ReturnType<typeof setInterval> | null>(null); // 黒画面で固まる対策：再生が始まるまでキック
+
+  // 横にされて画面が隠れたら、再生の頼み直しもやめる。動画は YouTubePlayer が止める
+  useEffect(() => {
+    const stopKick = () => { if (kickTimer.current) { clearInterval(kickTimer.current); kickTimer.current = null; } };
+    window.addEventListener(SIDEWAYS_EVENT, stopKick);
+    return () => window.removeEventListener(SIDEWAYS_EVENT, stopKick);
+  }, []);
+
+  // 横長の窓で、左右の余白の上でホイールを回した時も、真ん中の一覧を送る（低い窓では画面ごと送れるので、そちらに任せる）
+  useEffect(() => {
+    const onWheel = (e: WheelEvent) => {
+      const col = document.querySelector(".ab-col")?.getBoundingClientRect();
+      if (e.ctrlKey || !col || (e.clientX >= col.left && e.clientX <= col.right) || col.height > window.innerHeight) return;
+      document.querySelector(".ab-scroll")?.scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 32 : 1), behavior: "instant" });
+    };
+    window.addEventListener("wheel", onWheel, { passive: true });
+    return () => window.removeEventListener("wheel", onWheel);
+  }, []);
 
   const lastT = calls.length ? calls[calls.length - 1].t : 0;
 
@@ -416,7 +435,9 @@ export default function ArigatoBeatQuizPage() {
   const verdictColor: Record<Verdict, string> = { perfect: "#36d399", good: "#7cc4ff", wrong: "#ff6b8a", notap: "#888" };
 
   return (
-    <div style={{ height: "100dvh", overflow: "hidden", background: ARENA_BG, color: "#eef1f5", display: "flex", flexDirection: "column", fontFamily: "Inter, system-ui, sans-serif", padding: "10px 14px", boxSizing: "border-box" }}>
+    <div className="ab-col" style={{ height: "100dvh", overflow: "hidden", background: ARENA_BG, color: "#eef1f5", display: "flex", flexDirection: "column", fontFamily: "Inter, system-ui, sans-serif", padding: "10px 14px", boxSizing: "border-box" }}>
+      {/* 横長の窓では、横用の並びを作らず、スマートフォンと同じ縦の画面を真ん中に出す（推し転と同じ480px。低い窓では下へ送れる。2026-12-14 Hop 決定） */}
+      <style>{`@media (orientation: landscape) { .ab-col { max-width: 480px; min-height: 570px; margin: 0 auto; } .ab-ready { justify-content: safe center !important; } .ab-col::before { content: ""; position: fixed; inset: 0; z-index: -1; background: #07080c; } }`}</style>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "0 0 auto" }}>
         <h1 style={{ fontSize: 15, fontWeight: 800, margin: 0 }}>コール練習クイズ</h1>
         {phase === "playing" && <button style={{ ...btn, marginLeft: "auto", padding: "5px 12px", fontSize: 12 }} onClick={stop}>やめる</button>}
@@ -450,7 +471,7 @@ export default function ArigatoBeatQuizPage() {
 
       {/* ===== ready（レベル選択）===== */}
       {phase === "ready" && (
-        <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, textAlign: "center", padding: "8px 0" }}>
+        <div className="ab-ready ab-scroll" style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, textAlign: "center", padding: "8px 0" }}>
           <p style={{ fontSize: 14, color: "#cbd2dc", maxWidth: 360, lineHeight: 1.8, margin: 0 }}>
             正しいコールを正しいタイミングでタップ！<br />
             バーよりも、コールの頭の一文字目にタイミングを合わせてみよう！<br />
@@ -648,7 +669,7 @@ function ResultView({ results, onRetry, onReview, reviewIdx, offsets, onExport, 
   const btn: React.CSSProperties = { fontSize: 14, padding: "10px 16px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.18)", background: "rgba(255,255,255,0.06)", color: "#eee", fontWeight: 700, cursor: "pointer" };
 
   return (
-    <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: "8px 2px" }}>
+    <div className="ab-scroll" style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: "8px 2px" }}>
       {/* レベル切替タブ。やったレベルだけ押せる＝両方プレイ後は結果を見比べられる（未プレイは薄く無効）。 */}
       <div style={{ display: "flex", gap: 8, justifyContent: "center", margin: "2px 0 10px" }}>
         {([1, 2] as const).map(lv => {

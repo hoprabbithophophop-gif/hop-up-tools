@@ -11,7 +11,7 @@
 //
 // 呼べるのは service_role の鍵だけ（公開用の鍵で叩かれて、こちらの名前で外部 API を大量に呼ばれないように）。
 
-const USER_AGENT = "hop-up-tools-geocoder/1.0 (https://hop-up-tools.pages.dev; https://x.com/hop_rabbit_hop)";
+const USER_AGENT = "hop-up-tools-geocoder/1.0 (https://hop-up.dev; https://x.com/hop_rabbit_hop)";
 
 const PREFS = [
   "北海道", "青森", "岩手", "宮城", "秋田", "山形", "福島", "茨城", "栃木", "群馬", "埼玉", "千葉", "東京", "神奈川",

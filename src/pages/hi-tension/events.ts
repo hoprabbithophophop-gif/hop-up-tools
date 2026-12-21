@@ -6,7 +6,7 @@
 //
 // kind: "birthday"=個人企画(各メンバー1回・公平)／"group"=グループ企画(横アリ等・個人を贔屓しない)。
 
-const SHARE_URL = "https://hop-up-tools.pages.dev/hi-tension";
+const SHARE_URL = "https://hop-up.dev/hi-tension";
 
 export type SpecialEventKind = "birthday" | "group";
 

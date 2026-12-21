@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import HandIcon from "./hi-tension/components/HandIcon";
 import FaIcon from "./hi-tension/components/FaIcon";
 import { faBullhorn, faGem } from "@fortawesome/free-solid-svg-icons";
@@ -36,9 +36,19 @@ const TOOLS: { to: string; num: string; section: string; title: string; desc: st
 // Material Symbols は形の周りに余白があるので、上の段と同じ大きさに見えるよう一回り大きくし、はみ出した分を外の余白で戻す
 const symbolStyle = { fontSize: 43, margin: "-3.5px", color: "#191c1d", fontVariationSettings: "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24" } as const;
 
+const CONTACT_HASH = "#contact";
+
 export default function TopPage() {
   const [contactOpen, setContactOpen] = useState(false);
   useEffect(() => { document.title = "hop-up-tools"; }, []);
+  // 規約・プライバシーポリシー・道具の画面の案内の「お問い合わせ」は /#contact へ来る。その印があれば、お問い合わせの小窓を開いておく
+  const { hash } = useLocation();
+  useEffect(() => { if (hash === CONTACT_HASH) setContactOpen(true); }, [hash]);
+  // 閉じたら住所の印も消す（読み込み直した時に、また開かないようにする）
+  const closeContact = () => {
+    setContactOpen(false);
+    if (window.location.hash === CONTACT_HASH) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  };
 
   return (
     <div style={{ background: "#f8f9fa", minHeight: "100vh", fontFamily: "Inter, 'Noto Sans JP', sans-serif", color: "#191c1d" }}>
@@ -122,7 +132,7 @@ export default function TopPage() {
       {/* フッター */}
       <footer style={{ padding: "3rem 2rem", marginTop: "3rem", borderTop: "1px solid rgba(198,198,198,0.2)" }}>
         <p style={{ fontSize: "0.625rem", color: "#c6c6c6", margin: "0 0 1rem" }}>
-          非公式ファンツール。株式会社アップフロントグループとは無関係です。
+          非公式のファンツールです。株式会社アップフロントグループとは関係がありません。
         </p>
         {/* 「お知らせ」が増えて4つになり、390pxでは横一列に収まらなくなった。
             間隔を詰めた上で、入らない時は折り返して次の行へ回す */}
@@ -138,7 +148,7 @@ export default function TopPage() {
         </p>
       </footer>
 
-      {contactOpen && <ContactModal onClose={() => setContactOpen(false)} />}
+      {contactOpen && <ContactModal onClose={closeContact} />}
     </div>
   );
 }

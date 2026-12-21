@@ -214,6 +214,8 @@ export type RetentionMode = "after-event-1m" | "6m" | "forever";
 
 export interface OrderTicket {
   v: 2;
+  /** 登録した画面の住所。予定の「通知の変更」をそこへ向ける（設定は住所ごとに端末に残るため）。画面からは送らず、受付が付ける。無い注文票は古い住所で登録した物 */
+  site?: string;
   includedIds: string[]; // 含める fc_deadlines.id の一覧（双子は全id含む）
   retention: RetentionMode;
   eventLead: EventLeadSetting; // 公演出発通知の既定値

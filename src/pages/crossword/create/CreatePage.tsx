@@ -5,6 +5,7 @@
 //   下:     貼り付けの段（60px）「試しに解く」「共有へ」。共有の窓で題名などを入れ、人間確認（Turnstile）を通って保存
 // 細かい所から全体へ一方向に進み、途中では止めない。足りない物は共有の直前に「カギがあと◯語・ヒントがあと◯語」とだけ出す（Hop 決定 2026-10-22）。
 // 中身の部品は本番の物をそのまま使う（BulkEntry・bulkSelect・MovableBoard・engine・suggest・HintField・SaveCheckModal・解く画面）。
+import { shareOrigin } from "../../../lib/siteUrl";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -1452,7 +1453,7 @@ export function CreatePage({ draftEnabled, renderTrial }: { draftEnabled: boolea
         const updated = { ...target, title };
         addMyPuzzle(updated);
         setEditTarget(updated);
-        setShareUrl(`${window.location.origin}/crossword/${target.id}`);
+        setShareUrl(`${shareOrigin()}/crossword/${target.id}`);
         setSharedTitle(title);
         setShareOpen(false);
         setShowShareModal(true);
@@ -1556,7 +1557,7 @@ export function CreatePage({ draftEnabled, renderTrial }: { draftEnabled: boolea
         settleSave(job);
         // 合言葉をこの端末に残せなかった時は、公開しましたの窓で知らせる（2026-10-26）
         setKeyNotKept(!addMyPuzzle({ id, title, key, createdAt: Date.now() }));
-        setShareUrl(`${window.location.origin}/crossword/${id}`);
+        setShareUrl(`${shareOrigin()}/crossword/${id}`);
         setSharedTitle(title);
         // 保存できたので作りかけの控えは空にする（このあと中身を変えたら、また新しく残り始める）。
         // 返事を待つ間に書き足していた時は、書き足した分を残す（空にしない）

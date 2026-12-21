@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import type { Genre, HintRef } from "../../../lib/crossword/puzzleStore";
 import { listedTagOfUrl } from "../../../lib/crossword/socialUrl";
 import { PAUSE_PLAYERS_EVENT } from "../../../lib/pageWave";
+import { isHiddenSideways } from "../../../lib/sideways";
 import { loadYouTubeAPI, UNAVAILABLE_CODES } from "./HintPlayer";
 import { C } from "../style";
 
@@ -45,7 +46,7 @@ const HintVideo: React.FC<{ videoId: string; startSec: number }> = ({ videoId, s
         height: "100%",
         videoId,
         playerVars: { autoplay: 0, controls: 1, rel: 0, playsinline: 1, start: Math.max(0, Math.floor(startSec)) },
-        events: { onError: (e: { data: number }) => { if (mounted && UNAVAILABLE_CODES.has(e.data)) setGone(true); } },
+        events: { onStateChange: (e: { data: number }) => { if ((e.data === 1 || e.data === 3) && isHiddenSideways()) playerRef.current?.pauseVideo?.(); }, onError: (e: { data: number }) => { if (mounted && UNAVAILABLE_CODES.has(e.data)) setGone(true); } },
       });
     })();
     return () => {

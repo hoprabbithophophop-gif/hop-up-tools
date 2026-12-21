@@ -1,6 +1,7 @@
 // お知らせ1件（/news/<記事のid>）。中身は src/data/news.json。
 import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
+import { PlayCountStatusList } from "../../components/PlayCount";
 import { findNews, formatDate } from "./news";
 import { s, quote, LIST_CSS } from "./style";
 
@@ -81,6 +82,8 @@ export default function NewsArticlePage() {
           {bodyAfter}
         </div>
       )}
+
+      {item.playCountStatus && <PlayCountStatusList />}
 
       {changelog && (
         <>

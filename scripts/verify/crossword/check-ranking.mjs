@@ -2,6 +2,7 @@
 // 使い方: node scripts/verify/crossword/check-ranking.mjs [サイト] [問題の番号]
 import { chromium } from 'playwright';
 import { arg, outDir, BASE_DEFAULT, ID_DEFAULT } from './_lib.mjs';
+import { guardDb } from '../_dbStock.mjs';
 
 const BASE = arg(2, BASE_DEFAULT);
 const ID = arg(3, ID_DEFAULT);
@@ -14,6 +15,7 @@ const check = (ok, msg) => {
 const text = (page) => page.evaluate(() => document.body.innerText);
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+await guardDb(ctx);
 const calls = [];
 await ctx.route('**/api/crossword-play', (r) => {
   calls.push(JSON.parse(r.request().postData() || '{}').action);

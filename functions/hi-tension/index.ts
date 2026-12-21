@@ -1,10 +1,12 @@
 /**
  * Cloudflare Pages Function: /hi-tension
  *
- * index.html の <head> に hi-tension 用の OGP / Twitter Card メタタグを注入して返す。
+ * このページの入口のファイル（hi-tension.html）の <head> に hi-tension 用の OGP / Twitter Card メタタグを注入して返す。
  * 動的データ取得は不要なため、常に静的 OGP を注入する。
  */
 
+import { formalUrl } from '../_shared/siteUrl';
+import { pageShell } from '../_shared/pageShell';
 import { buildMetaTags } from '../_shared/ogp';
 
 interface Env {
@@ -18,15 +20,13 @@ export async function onRequest(context: {
   const { request, env } = context;
   const url = new URL(request.url);
 
-  const indexRes = await env.ASSETS.fetch(
-    new Request(new URL('/index.html', url.origin).toString())
-  );
+  const indexRes = await pageShell(env.ASSETS, url);
 
   const metaHtml = buildMetaTags({
-    canonicalUrl: `${url.origin}/hi-tension`,
+    canonicalUrl: `${formalUrl(url).origin}/hi-tension`,
     title: 'ハイ！テンション✋ Practice ver. | hop-up-tools',
     description: 'ハイ！テンションに合わせて✋を叩こう。ハロプロファン向け非公式ツール。',
-    image: `${url.origin}/ogp/hi-tension.png`,
+    image: `${formalUrl(url).origin}/ogp/hi-tension.png`,
   });
 
   // @ts-ignore

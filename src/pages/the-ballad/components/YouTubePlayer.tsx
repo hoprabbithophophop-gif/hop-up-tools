@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import LoadingDots from "../../hi-tension/components/LoadingDots";
 import { tbLog, reportIncidentThrottled } from "@/utils/debugLog";
 import { PAUSE_PLAYERS_EVENT } from "@/lib/pageWave";
+import { isHiddenSideways } from "@/lib/sideways";
 
 // 聴き比べ用の1枚プレイヤー。hi-tension の YouTubePlayer を流用（CONTAINER_ID と LoadingDots パスのみ変更）。
 // iOS対策の要: 再生開始/動画切替はユーザーのタップハンドラ内で同期的に loadVideo/unMute を呼ぶこと。
@@ -152,11 +153,14 @@ const YouTubePlayer = forwardRef<YouTubePlayerApi, Props>(function YouTubePlayer
               const { id, opts } = wantLoadRef.current;
               wantLoadRef.current = null;
               try {
-                playerRef.current?.loadVideoById?.({
+                // スマートフォンを横にされて画面が隠れている間は、読み込むだけで再生しない（lib/sideways.ts）
+                const args = {
                   videoId: id,
                   startSeconds: opts?.startSeconds ?? 0,
                   ...(opts?.endSeconds !== undefined ? { endSeconds: opts.endSeconds } : {}),
-                });
+                };
+                if (isHiddenSideways()) playerRef.current?.cueVideoById?.(args);
+                else playerRef.current?.loadVideoById?.(args);
               } catch { /* ignore */ }
             }
             if (wantPlayRef.current) {
@@ -168,6 +172,8 @@ const YouTubePlayer = forwardRef<YouTubePlayerApi, Props>(function YouTubePlayer
           onStateChange: (event: any) => {
             if (!mounted) return;
             const state = event.data;
+            // 画面が隠れている間に始まった再生は、その場で止める
+            if ((state === 1 || state === 3) && isHiddenSideways()) { try { playerRef.current?.pauseVideo(); } catch { /* ignore */ } }
             onPlayerStateChangeRef.current?.(state);
             if (state === 1 /* PLAYING */) {
               startPolling();
@@ -219,6 +225,7 @@ const YouTubePlayer = forwardRef<YouTubePlayerApi, Props>(function YouTubePlayer
 
   useImperativeHandle(ref, () => ({
     play() {
+      if (isHiddenSideways()) return;
       beginLoadingTimer();
       const p = playerRef.current;
       if (p && isReadyRef.current) {
@@ -233,7 +240,7 @@ const YouTubePlayer = forwardRef<YouTubePlayerApi, Props>(function YouTubePlayer
     pause() { try { playerRef.current?.pauseVideo(); } catch { /* ignore */ } },
     replay() {
       const p = playerRef.current;
-      if (!p) return;
+      if (!p || isHiddenSideways()) return;
       try { p.seekTo(0, true); p.playVideo(); } catch { /* ignore */ }
     },
     seekTo(seconds: number) {
@@ -260,11 +267,13 @@ const YouTubePlayer = forwardRef<YouTubePlayerApi, Props>(function YouTubePlayer
       const p = playerRef.current;
       if (p && isReadyRef.current) {
         try {
-          p.loadVideoById?.({
+          const args = {
             videoId: id,
             startSeconds: opts?.startSeconds ?? 0,
             ...(opts?.endSeconds !== undefined ? { endSeconds: opts.endSeconds } : {}),
-          });
+          };
+          if (isHiddenSideways()) p.cueVideoById?.(args);
+          else p.loadVideoById?.(args);
         } catch { /* ignore */ }
       } else {
         wantLoadRef.current = { id, opts };

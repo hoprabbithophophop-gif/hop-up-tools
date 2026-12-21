@@ -13,7 +13,7 @@ const ROOT = path.resolve(SCRIPT_DIR, '..', '..', '..');
 const script = (name) => path.join(SCRIPT_DIR, name);
 
 const PREVIEW = process.env.PREVIEW || 'https://feature-hai-to-diamond.hop-up-tools.pages.dev';
-const PROD = process.env.PROD || 'https://hop-up-tools.pages.dev';
+const PROD = process.env.PROD || 'https://hop-up.dev';
 const PORT = 5199;
 const sha = execSync('git rev-parse --short=7 HEAD', { cwd: ROOT }).toString().trim();
 const results = [];
@@ -31,7 +31,7 @@ function run(name, paperLine, cmd, args, opts = {}) {
   }
   const out = ((r.stdout || '') + (r.stderr || '')).trim().split(/\r?\n/).filter(Boolean);
   const ok = r.status === 0;
-  results.push({ name, paperLine, ok, sec: ((Date.now() - t0) / 1000).toFixed(1), tail: out.slice(-(opts.tail ?? 2)).join(' ｜ ') });
+  results.push({ name, paperLine, ok, sec: ((Date.now() - t0) / 1000).toFixed(1), tail: out.filter((l) => !l.startsWith('[hop-db-stock]') || l.includes('合格にしない')).slice(-(opts.tail ?? 2)).join(' ｜ ') });
   console.log(`${ok ? '合' : '否'} ${name}（${results.at(-1).sec}秒）`);
   if (!ok) console.log('   ' + out.slice(-8).join('\n   '));
   return ok;

@@ -95,6 +95,9 @@ export default function TheBalladPage() {
         <p style={{ fontSize: "0.8125rem", color: C.meta, margin: "0.8rem 0 0", lineHeight: 1.5 }}>
           Hello! Project 2020 〜The Ballad〜 秋ツアーで歌われた{SHOWS.length}公演・{SETLIST.length}曲のソロカバーを、曲・メンバー・公演から検索できます。公式ダイジェスト映像のある曲はその箇所から再生できます。
         </p>
+        <Link to="/the-ballad/about" style={{ ...labelStyle, textDecoration: "none", display: "inline-block", marginTop: "0.8rem" }}>
+          このデータベースについて →
+        </Link>
       </header>
 
       <main style={{ maxWidth: 720, margin: "0 auto", padding: "0 1.6rem 4rem" }}>
@@ -183,7 +186,7 @@ export default function TheBalladPage() {
       {/* フッター */}
       <footer style={{ maxWidth: 720, margin: "0 auto", padding: "2.4rem 1.6rem", borderTop: `1px solid ${C.line}` }}>
         <p style={{ fontSize: "0.625rem", color: C.hair, margin: "0 0 0.8rem", lineHeight: 1.6 }}>
-          非公式ファンツール。株式会社アップフロントグループとは無関係です。映像は公式チャンネルへのリンク（埋め込み）であり、本サイトは映像を保持していません。
+          非公式のファンツールです。株式会社アップフロントグループとは関係がありません。映像は公式チャンネルへのリンク（埋め込み）であり、本サイトは映像を保持していません。
         </p>
         <p style={{ fontSize: "0.625rem", color: C.hair, margin: 0, lineHeight: 1.6 }}>
           セットリスト・歌唱者データは有志のまとめ（出典：鳩スレ）を元に作成しています。
