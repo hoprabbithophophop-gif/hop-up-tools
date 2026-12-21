@@ -22,6 +22,7 @@ export function MiageLayer({
   onCenter,
   tsuri,
   mejirushi,
+  waki,
   reduced,
   states,
   cur,
@@ -37,6 +38,8 @@ export function MiageLayer({
   onCenter: (i: number) => void;
   tsuri: 1 | 2;
   mejirushi: boolean;
+  /** 見比べ用の印 &waki=ten: 脇の発車案内を、色の点と新着・間近の印だけにする（名前は読み上げにだけ残す） */
+  waki: boolean;
   reduced: boolean;
   states: Record<Line4, LineState>;
   cur: Items4;
@@ -103,7 +106,7 @@ export function MiageLayer({
     const placed: Box[] = [];
     const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l) + GAP) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t) + GAP);
     /** 幅 w・高さ h の物を、(ax, ay) に下の端の真ん中が来る所の近くで、空いている所に置く。
-     *  横は [lo, hi] の中だけで探す（発車案内は吊る所の点の真下から外れない。札は中央の台のそれぞれの側） */
+     *  横は [lo, hi] の中だけで探す（発車案内は吊る所の点の真下から外れない） */
     const findSpot = (w: number, h: number, ax: number, ay: number, lo: number, hi: number): { l: number; t: number; fail: boolean } => {
       let best = { l: Math.max(EDGE, Math.min(lo, W - w - EDGE)), t: top, cost: Infinity, hit: Infinity };
       const lMin = Math.max(EDGE, lo);
@@ -123,6 +126,14 @@ export function MiageLayer({
       return { l: best.l, t: best.t, fail: best.hit > 0.5 };
     };
     const fails: string[] = [];
+    // 中央を替える札は、中央が替わっても動かない決まった場所（一言の下の、画面の左右の端）に置き、発車案内はそれを避ける
+    for (const a of root.querySelectorAll<HTMLButtonElement>("[data-center]")) {
+      const l = a.dataset.center === "prev" ? EDGE : W - EDGE - BTN;
+      a.style.left = `${l}px`;
+      a.style.top = `${Math.round(top)}px`;
+      a.style.height = `${BTN}px`;
+      placed.push({ l, t: top, r: l + BTN, b: top + BTN });
+    }
     for (const d of order) {
       const el = root.querySelector<HTMLElement>(`[data-hang="${d.key}"]`);
       const p = hangs[d.key];
@@ -142,21 +153,20 @@ export function MiageLayer({
       el.dataset.visible = "true";
       el.dataset.fail = s.fail ? "1" : "";
       for (const b of el.querySelectorAll<HTMLElement>("[data-board]")) b.dataset.visible = "true";
-      // 中央の台の左右の札: 台の左右の真ん中の高さを目当てに、空いている所へ置く
-      if (el.classList.contains("has-center")) {
-        for (const a of root.querySelectorAll<HTMLButtonElement>("[data-center]")) {
-          const prev = a.dataset.center === "prev";
-          const ax = prev ? s.l - GAP - BTN / 2 : s.l + w + GAP + BTN / 2;
-          // 「‹」は中央の台の真ん中より左、「›」は右だけで探す
-          const mid = s.l + w / 2;
-          const sp = prev ? findSpot(BTN, BTN, ax, s.t + h / 2 + BTN / 2, EDGE, mid - BTN - GAP) : findSpot(BTN, BTN, ax, s.t + h / 2 + BTN / 2, mid + GAP, W);
-          if (!a.disabled) placed.push({ l: sp.l, t: sp.t, r: sp.l + BTN, b: sp.t + BTN });
-          if (sp.fail && !a.disabled) fails.push(`btn-${a.dataset.center}`);
-          a.style.left = `${Math.round(sp.l)}px`;
-          a.style.top = `${Math.round(sp.t)}px`;
-          a.style.height = `${BTN}px`;
-        }
+    }
+    // 吊り線: 字の箱が吊る点より下にずれた時、吊る点から箱の上の端まで細い線を引く（景色の板とつながって見えるように）
+    for (const ln of root.querySelectorAll<HTMLElement>("[data-line]")) {
+      const p = hangs[ln.dataset.line ?? ""];
+      const box = root.querySelector<HTMLElement>(`[data-hang="${ln.dataset.line}"]`);
+      const t = box ? parseFloat(box.style.top) : NaN;
+      if (!p || !Number.isFinite(t) || t - p[1] < 3 || box?.dataset.visible !== "true") {
+        ln.style.display = "none";
+        continue;
       }
+      ln.style.display = "";
+      ln.style.left = `${Math.round(p[0]) - 1}px`;
+      ln.style.top = `${Math.round(p[1])}px`;
+      ln.style.height = `${Math.round(t - p[1])}px`;
     }
     hero.dataset.miageFail = fails.join(" ");
     // 確かめ用の目印の点: 電車の先頭の真ん中（丸）と、吊る所（四角）
@@ -272,7 +282,10 @@ export function MiageLayer({
     e.preventDefault();
   };
   return (
-    <div ref={rootRef} className={`st-plates ly-boards ly-miage is-tsuri${tsuri}`} onKeyDown={onKey}>
+    <div ref={rootRef} className={`st-plates ly-boards ly-miage is-tsuri${tsuri}${waki ? " is-waki-ten" : ""}`} onKeyDown={onKey}>
+      {hangX(tsuri).map((h) => (
+        <span key={`ln-${h.key}`} className="ly-hangline" data-line={h.key} aria-hidden="true" />
+      ))}
       <h2 className="st-visually-hidden">{LAYER.linesLabel}</h2>
       {/* 電車の先頭の範囲の、見えない押せる所。押すとその電車の一覧が開く（キーボードと読み上げは発車案内で同じ働き） */}
       {LINES4.map((l) => (

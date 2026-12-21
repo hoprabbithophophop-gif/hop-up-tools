@@ -52,8 +52,14 @@ export interface MiageTune {
   bottomTan: number;
   /** 中央の電車の点の、画面の上下の位置（0 = 上の端、1 = 下の端） */
   focusY: number;
+  /** 見比べ用の印（既定は 1・false・MIAGE.HANG_Y）。
+   *  stand 2 = 線路の正面でなく、島のホームの上に立つ（&tachi=2）。shiftEnds = 端の電車の時だけ中央の電車を真ん中からずらす（&zure=1）。
+   *  hangY = 発車案内を吊る高さ m（&takasa=） */
+  stand: 1 | 2;
+  shiftEnds: boolean;
+  hangY: number;
 }
-const TUNE0: MiageTune = { mag: 2.6, floorE: 0.85, follow: 0.35, coverX: 11.8, bottomTan: -0.9, focusY: 0.58 };
+const TUNE0: MiageTune = { mag: 2.6, floorE: 0.85, follow: 0.35, coverX: 11.8, bottomTan: -0.9, focusY: 0.58, stand: 1, shiftEnds: false, hangY: MIAGE.HANG_Y };
 /** 確かめ用: 住所の &magari= で曲げの強さだけ替えて測れる（確認用の住所と手元だけ） */
 function tuneFromUrl(): MiageTune {
   if (typeof window === "undefined") return TUNE0;
@@ -64,7 +70,16 @@ function tuneFromUrl(): MiageTune {
     const v = raw === null || raw.trim() === "" ? NaN : Number(raw);
     return Number.isFinite(v) && v >= lo && v <= hi ? v : null;
   };
-  return { ...TUNE0, mag: num("magari", 1, 8) ?? TUNE0.mag, floorE: num("geni", 0, 0.95) ?? TUNE0.floorE, coverX: num("haba", 11.3, 20) ?? TUNE0.coverX, follow: num("yoru", 0, 1) ?? TUNE0.follow };
+  return {
+    ...TUNE0,
+    mag: num("magari", 1, 8) ?? TUNE0.mag,
+    floorE: num("geni", 0, 0.95) ?? TUNE0.floorE,
+    coverX: num("haba", 11.3, 20) ?? TUNE0.coverX,
+    follow: num("yoru", 0, 1) ?? TUNE0.follow,
+    stand: q.get("tachi") === "2" ? 2 : 1,
+    shiftEnds: q.get("zure") === "1",
+    hangY: num("takasa", 4.0, 12) ?? TUNE0.hangY,
+  };
 }
 export const MIAGE_TUNE: MiageTune = tuneFromUrl();
 
@@ -87,10 +102,18 @@ export interface MiageView {
 }
 
 /** 画面の大きさ（CSS px）と中央の電車から、写し方を決める */
+/** &tachi=2 で立つ島のホームの横の位置（中央の電車の側の島。メディアとチケットは 1・2番線のあいだ、YouTube と SNS は 3・4番線のあいだ） */
+const STAND_X = [MIAGE.ISLAND_X[0], MIAGE.ISLAND_X[0], MIAGE.ISLAND_X[1], MIAGE.ISLAND_X[1]];
+function standX(f: number): number {
+  const i = Math.max(0, Math.min(2, Math.floor(f)));
+  const k = Math.max(0, Math.min(3, f)) - i;
+  return STAND_X[i] * (1 - k) + STAND_X[i + 1] * k;
+}
 export function miageView(W: number, H: number, f: number, tune: MiageTune = MIAGE_TUNE): MiageView {
   const A = W / Math.max(1, H);
-  const fx = focusX(f);
-  const cx = fx * tune.follow;
+  // &tachi=2 では、立つホームの正面（ホームの先の真ん中）を曲げの中心にし、カメラもそのホームの上に置く
+  const fx = tune.stand === 2 ? standX(f) : focusX(f);
+  const cx = tune.stand === 2 ? fx : fx * tune.follow;
   const d = MIAGE.EYE_Z - MIAGE.NOSE_Z;
   const l = (-tune.coverX - cx) / d;
   const r = (tune.coverX - cx) / d;
@@ -101,6 +124,11 @@ export function miageView(W: number, H: number, f: number, tune: MiageTune = MIA
   // 曲げの中心は、中央の電車の先頭の真ん中の高さ
   const p = srcU(v0, [fx, (MIAGE.TRAIN_BOTTOM + MIAGE.TRAIN_TOP) / 2, MIAGE.NOSE_Z]);
   v0.fs = [p[0], p[1]];
+  // &zure=1: 端の電車が中央の時だけ、中央の電車を画面の真ん中から外側へ寄せる（真ん中の2本の時は寄せない。途中はなめらかにつなぐ）
+  if (tune.shiftEnds) {
+    const w = Math.max(0, Math.min(1, Math.abs(Math.max(0, Math.min(3, f)) - 1.5) - 0.5));
+    v0.fo = [p[0] * 0.5 * w, v0.fo[1]];
+  }
   return v0;
 }
 
@@ -273,6 +301,6 @@ export function fitFocusY(W: number, H: number, f: number, bottomPx: number, tun
 }
 
 /** 吊る所の点（画面の px） */
-export function hangPoint(v: MiageView, W: number, H: number, x: number): [number, number] | null {
-  return toScreen(v, W, H, [x, MIAGE.HANG_Y, MIAGE.HANG_Z]);
+export function hangPoint(v: MiageView, W: number, H: number, x: number, hangY: number = MIAGE_TUNE.hangY): [number, number] | null {
+  return toScreen(v, W, H, [x, hangY, MIAGE.HANG_Z]);
 }

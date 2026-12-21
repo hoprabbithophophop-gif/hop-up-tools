@@ -9,7 +9,7 @@ import IconCredit from "@/components/IconCredit";
 import { SHOP_SHOTS } from "./shopShots";
 import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
 import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_FRONT, GUIDE_LAYER, LAYER, SHOPS, SITE, UI, type GuideLine } from "./copy";
-import { anMode, autoBoards, mejirushiMode, miseGiven, miseMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, tsuriMode, zentaiMode, type MiniItem } from "./anPrototype";
+import { anMode, autoBoards, wakiMode, mejirushiMode, miseGiven, miseMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, tsuriMode, zentaiMode, type MiniItem } from "./anPrototype";
 import { MiageLayer } from "./miageLayer";
 import { KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, type FilterMark, type Line4, type LineState } from "./layers";
 import "./layers.css";
@@ -139,10 +139,19 @@ export default function StationPage() {
   const layered = an !== 0;
   // ?an=4（1階から見上げる形）は、視点に関係しない物を ?an=3 から引き継ぐ。an34 は引き継ぐ物、miage は見上げる形だけの物
   const an34 = an === 3 || an === 4;
-  const miage = an === 4;
+  // 立体が使えない端末（WebGL が無い等）の時は、平面の絵を代わりに出す
+  const [no3d, setNo3d] = useState(false);
+  // 立体を描ける端末でも、最初は平面の絵（立体と同じ構図）を出して押せるようにしておき、立体は裏で準備する。
+  // 準備が済んで平面の絵の下に立体を描けたら、平面の絵を外す（暗くならない・明滅しない）。振り向きの途中は入れ替えない
+  const [stageReady, setStageReady] = useState(false);
+  const [shown3d, setShown3d] = useState(false);
+  // ?an=4 で立体が出ていない間（準備中と、立体が使えない端末）は、?an=3 の形をそのまま出す【仮】（見上げる構図の平面の絵はまだ無い）
+  const miage = an === 4 && shown3d && !no3d;
+  const an3Look = an === 3 || (an === 4 && !miage);
   // ?an=4 の見比べ（&tsuri= 吊った発車案内の見せ方、&mejirushi= 確かめ用の目印の点）と、中央の電車（並びの何本目。最初は【仮】チケット）
   const [tsuri] = useState(tsuriMode);
   const [mejirushi] = useState(mejirushiMode);
+  const [waki] = useState(wakiMode);
   const [center, setCenter] = useState(1);
   const moveCenter = useCallback((d: 1 | -1) => setCenter((c) => Math.max(0, Math.min(LINES4.length - 1, c + d))), []);
   // ?an=3 の見比べ（&tonari= 電光掲示板の置き方、&mise= お店側の掲示板の置き方）
@@ -833,12 +842,6 @@ export default function StationPage() {
   const emptyText = tab.kind === "member" && tab.name ? UI.boardEmptyMember(tab.name) : UI.boardEmpty;
   // 振り向きの途中は、出ていく面を押せなくする（入ってくる面だけが生きている）
   const frontLive = turning ? turning.to === "front" : side === "front";
-  // 立体が使えない端末（WebGL が無い等）の時は、平面の絵を代わりに出す
-  const [no3d, setNo3d] = useState(false);
-  // 立体を描ける端末でも、最初は平面の絵（立体と同じ構図）を出して押せるようにしておき、立体は裏で準備する。
-  // 準備が済んで平面の絵の下に立体を描けたら、平面の絵を外す（暗くならない・明滅しない）。振り向きの途中は入れ替えない
-  const [stageReady, setStageReady] = useState(false);
-  const [shown3d, setShown3d] = useState(false);
   useEffect(() => {
     if (stageReady && !turning && !shown3d && !no3d) setShown3d(true);
   }, [stageReady, turning, shown3d, no3d]);
@@ -961,7 +964,7 @@ export default function StationPage() {
       fcColor={FC_PAINT}
       ytColor={YT_PAINT}
       outer={layered ? { mediaNew: lit4("media"), snsNew: lit4("sns"), mediaColor: MEDIA_PAINT, snsColor: SNS_PAINT } : undefined}
-      boards={an === 3 ? tonari : undefined}
+      boards={an3Look ? tonari : undefined}
     />
   );
 
@@ -1160,13 +1163,14 @@ export default function StationPage() {
         <section className={`st-face st-front${faceClass("front")}`} hidden={!showFront} inert={!frontLive || overlayOpenNow ? true : undefined} aria-label="改札の中">
           {/* 開いた最初の1画面は、まるごと駅の視界（2階の改札を通った先の手すりから、1階のホームと停まっている電車を見下ろす） */}
           <div
-            className={`st-hero is-front${layered ? " is-layered" : ""}${an === 3 ? ` is-boards${nige.map((n) => ` is-nige${n}`).join("")}` : miage ? " is-boards is-miage" : ""}`}
+            className={`st-hero is-front${layered ? " is-layered" : ""}${an3Look ? ` is-boards${nige.map((n) => ` is-nige${n}`).join("")}` : miage ? " is-boards is-miage" : ""}`}
             data-3d="hero-front"
             data-layout={layered ? "four" : undefined}
             ref={frontHeroRef}
-            data-boards={an === 3 ? tonari : undefined}
-            data-auto={an === 3 && auto ? "1" : undefined}
+            data-boards={an3Look ? tonari : undefined}
+            data-auto={an3Look && auto ? "1" : undefined}
             data-miage={miage ? "1" : undefined}
+            data-tsuri={miage ? tsuri : undefined}
             data-fc-new={(layered ? lit4("fc") : fcArrived) ? "true" : "false"}
             data-youtube-new={(layered ? lit4("youtube") : ytArrived) ? "true" : "false"}
             data-media-new={layered ? (lit4("media") ? "true" : "false") : undefined}
@@ -1193,7 +1197,7 @@ export default function StationPage() {
 
 
           {/* 押せる物の並び（Tab の順）を、画面の真ん中の行き先表示 → 下の案内端末とうさぎ、にそろえる */}
-          {an === 3 ? (
+          {an3Look ? (
             // 電車ごとの隣に立つ電光掲示板（電車の上の名札は出さない。名前・件数・印は掲示板の見出しにまとめる）
             <div className="st-plates ly-boards">
               {/* 読み上げで見出しを飛ぶ人が、掲示板の並びへ一気に行けるように（見えない見出し） */}
@@ -1213,6 +1217,7 @@ export default function StationPage() {
               onCenter={(i) => setCenter(Math.max(0, Math.min(LINES4.length - 1, i)))}
               tsuri={tsuri}
               mejirushi={mejirushi}
+              waki={waki}
               reduced={reduced}
               states={states4}
               cur={cur}

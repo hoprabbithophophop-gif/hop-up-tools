@@ -650,3 +650,7 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 /* 脇の発車案内は、見出し（名前）と新着・間近の印だけ（件数は中央に来た時と一覧で分かる） */
 .ly-miage .ly-board.is-side .ly-board-head > .ly-count, .ly-miage .ly-board.is-side .ly-board-head > .ly-filter-dot { display: none; }
 .ly-miage .ly-board.is-side { max-width: none; }
+/* ?an=4 の吊り線（字の箱が吊る点より下にずれた時だけ出る） */
+.ly-hangline { position: absolute; width: 2px; background: var(--st-brass); pointer-events: none; display: none; }
+/* ?an=4 の見比べ &waki=ten: 脇の発車案内は色の点と印だけ（名前は読み上げの名前にだけ残る） */
+.ly-miage.is-waki-ten .ly-board.is-side .ly-board-name { display: none; }

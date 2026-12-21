@@ -10,7 +10,7 @@ import { GATES_DEPTH, GATES_TOTAL_W, type GatesType } from "./gates";
 import type { TrainType } from "./train";
 import type { BarrierType } from "./barrier";
 import { SHOP_H, SHOP_W, type ShopType } from "./shop";
-import { MIAGE_TUNE, miageView, type MiageView } from "../miage";
+import { MIAGE, MIAGE_TUNE, hangX, miageView, type MiageView } from "../miage";
 
 const DECK_Y = HERO.DECK_Y;
 const TRAIN_SCALE = HERO.TRAIN_SCALE;
@@ -541,6 +541,46 @@ export function createHeroFrontType(shared: Shared): ElementType {
     let lh = 0;
     // ?an=4 の曲げ（振り向きの途中は曲げない）
     let warpOn: MiageView | null = null;
+    // ?an=4 の、ホームの上に吊った発車案内の板（枠と吊り金具）。字は文字の層が平らなまま重ねる。吊り方（data-tsuri）が替わったら作り直す
+    let hang: { group: THREE.Group; key: string; bag: Bag } | null = null;
+    const dropHang = () => {
+      if (!hang) return;
+      w.scene.remove(hang.group);
+      hang.bag.dispose();
+      hang = null;
+    };
+    const ensureHang = (tsuri: 1 | 2) => {
+      const key = `${tsuri}|${MIAGE_TUNE.hangY}`;
+      if (hang?.key === key) return hang;
+      dropHang();
+      const bag = new Bag();
+      const group = new THREE.Group();
+      const frame = bag.add(new THREE.MeshStandardMaterial({ color: 0x0b0d12, roughness: 0.6, metalness: 0.2 }));
+      const brass = bag.add(new THREE.MeshStandardMaterial({ color: 0xc9a45c, roughness: 0.35, metalness: 0.8 }));
+      // 板の大きさ: 1台に1本は 2.4×0.7m、ホーム1つに1台は 3.4×1.1m。吊り金具は板の上から屋根の方へ 2.5m
+      const bw = tsuri === 2 ? 3.4 : 2.4;
+      const bh = tsuri === 2 ? 1.1 : 0.7;
+      const board = bag.add(new THREE.BoxGeometry(bw, bh, 0.12));
+      const edge = bag.add(new THREE.BoxGeometry(bw + 0.12, bh + 0.12, 0.08));
+      const rod = bag.add(new THREE.CylinderGeometry(0.025, 0.025, 2.5, 6));
+      for (const h of hangX(tsuri)) {
+        const g = new THREE.Group();
+        const y = MIAGE_TUNE.hangY + bh / 2;
+        const back = new THREE.Mesh(edge, brass);
+        back.position.set(0, 0, -0.03);
+        g.add(back, new THREE.Mesh(board, frame));
+        for (const sx of [-1, 1]) {
+          const r = new THREE.Mesh(rod, brass);
+          r.position.set((sx * bw) / 2 - sx * 0.2, bh / 2 + 1.25, 0);
+          g.add(r);
+        }
+        g.position.set(h.x, y, MIAGE.HANG_Z);
+        group.add(g);
+      }
+      w.scene.add(group);
+      hang = { group, key, bag };
+      return hang;
+    };
     const place = () => {
       if (!lw || !lh) return;
       if (!placing) forgetAnchors(el);
@@ -577,6 +617,8 @@ export function createHeroFrontType(shared: Shared): ElementType {
         computePoses(w, lw, lh);
         if (four && w.boards) placeBoards(el, w, lw, lh);
         warpOn = null;
+        if (w.miage) ensureHang(el.dataset.tsuri === "2" ? 2 : 1).group.visible = true;
+        else if (hang) hang.group.visible = false;
         if (w.miage) {
           for (const t of w.trains) t.shift(0);
           // 中央の電車と上下の位置は、文字の層（../miageLayer.tsx）が決めて書いた値を読む（同じ写し方にするため）
@@ -629,6 +671,7 @@ export function createHeroFrontType(shared: Shared): ElementType {
         else placing = false;
       },
       dispose() {
+        dropHang();
         forgetAnchors(el);
         release(shared);
       },
