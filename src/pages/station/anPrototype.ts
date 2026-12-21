@@ -40,9 +40,9 @@ export function anMode(): AnMode {
 
 /** ?an=3 の見比べの印（確認用の住所と手元だけ。住所の後ろの &tonari= &mise=）。
  *  tonari: 電光掲示板の「隣」の置き方 1=頭上（電車の真上に立つ） 2=脇（電車の横に立つ。停める位置を段にずらす） 3=足元（4本を横一列に停め、手前に並べる）
- *  mise: お店側の掲示板の置き方 1=店の上の壁 2=店の並びの端 3=店の手前の床 */
+ *  mise: お店側の掲示板の置き方 1=店の上の壁 2=店の並びの端 3=店の手前の床 4=店の横（掲示板は右の壁、店は左に寄せる） */
 export type Tonari = 1 | 2 | 3;
-export type Mise = 1 | 2 | 3;
+export type Mise = 1 | 2 | 3 | 4;
 function pick<T extends number>(key: string, allowed: T[], fallback: T): T {
   if (typeof window === "undefined") return fallback;
   // 印が無い・空の時は、数に直す前に既定へ落とす（Number(null) と Number("") は 0 になるため）
@@ -52,7 +52,9 @@ function pick<T extends number>(key: string, allowed: T[], fallback: T): T {
   return (allowed as number[]).includes(v) ? (v as T) : fallback;
 }
 export const tonariMode = (): Tonari => pick<Tonari>("tonari", [1, 2, 3], 2);
-export const miseMode = (): Mise => pick<Mise>("mise", [1, 2, 3], 1);
+export const miseMode = (): Mise => pick<Mise>("mise", [1, 2, 3, 4], 1);
+/** 住所に読める &mise= がある時は、その形に固定する。無い時は、画面の大きさで成り立つ置き方を自動で選ぶ（plateLayout.ts の backFits） */
+export const miseGiven = (): boolean => pick<0 | Mise>("mise", [1, 2, 3, 4], 0) !== 0;
 /** zentai: 「全体」の印の直し案（layers.tsx の Zentai）。nige: 電光掲示板が読めない時の逃げ道（layers.tsx の Nige） */
 export const zentaiMode = (): 0 | 1 | 2 => pick<0 | 1 | 2>("zentai", [0, 1, 2], 1);
 /** 逃げ道は数字を並べると重ねて試せる（例 &nige=14 は2行に減らす＋一言を隠す） */

@@ -9,7 +9,7 @@ import IconCredit from "@/components/IconCredit";
 import { SHOP_SHOTS } from "./shopShots";
 import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
 import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_FRONT, GUIDE_LAYER, LAYER, SHOPS, SITE, UI, type GuideLine } from "./copy";
-import { anMode, autoBoards, miseMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, zentaiMode, type MiniItem } from "./anPrototype";
+import { anMode, autoBoards, miseGiven, miseMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, zentaiMode, type MiniItem } from "./anPrototype";
 import { KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, type FilterMark, type Line4, type LineState } from "./layers";
 import "./layers.css";
 import {
@@ -41,7 +41,7 @@ import {
   writeOshi,
   type Oshi,
 } from "./storage";
-import { isAutoPick, type AutoPick } from "./plateLayout";
+import { backFits, foldKey, isAutoPick, type AutoPick } from "./plateLayout";
 import "./station.css";
 import "./three-slots.css";
 
@@ -51,6 +51,8 @@ const PAPERS = 6;
 const TURN_MS = 640;
 // 印なしの既定では逃げ道を使わない（めくる・流すは印で選んだ時だけ）
 const NIGE_NONE: number[] = [];
+/** ?an=3 の印なしのお店側の掲示板の置き方を試す順: 1 店の上の壁 → 4 店の横 → 2 店の並びの端（anPrototype.ts の Mise） */
+const MISE_ORDER = [1, 4, 2] as const;
 
 function easeInOutCubic(x: number): number {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
@@ -136,7 +138,11 @@ export default function StationPage() {
   const layered = an !== 0;
   // ?an=3 の見比べ（&tonari= 電光掲示板の置き方、&mise= お店側の掲示板の置き方）
   const [tonariSet] = useState(tonariMode);
-  const [mise] = useState(miseMode);
+  const [miseSet] = useState(miseMode);
+  const [miseFixed] = useState(miseGiven);
+  // 印なしのお店側は、店の上の壁 → 店の横 → 店の並びの端 の順に、店6軒と掲示板と名札を互いに隠さずに置ける物を選ぶ（下の useLayoutEffect）
+  const [miseStep, setMiseStep] = useState(0);
+  const mise = miseFixed ? miseSet : MISE_ORDER[miseStep];
   // ?an=3 の「全体」の印の直し案（&zentai=）と、電光掲示板が読めない時の逃げ道（&nige=）
   const [zentai] = useState(zentaiMode);
   const [nigeSet] = useState(nigeMode);
@@ -858,6 +864,43 @@ export default function StationPage() {
   const backLive = turning ? turning.to === "back" : side === "back";
   const showFront = side === "front" || !!turning;
   const showBack = side === "back" || !!turning;
+  // お店側の置き方を、見えている時に測って選ぶ。選んだ形はその画面の大きさの間は保ち、大きさが変わったら最初から選び直す。
+  // 測るのは、絵がその置き方と大きさで名札の折り方を決めた後（前の置き方の折り方のまま測ると、選ぶ形が来た道で変わる）
+  const backHeroRef = useRef<HTMLDivElement>(null);
+  const miseKey = useRef("");
+  useLayoutEffect(() => {
+    const el = backHeroRef.current;
+    if (an !== 3 || miseFixed || !showBack || !el) return;
+    const decide = () => {
+      if (el.clientWidth < 1 || el.clientHeight < 1) return;
+      const key = `${el.clientWidth}x${el.clientHeight}`;
+      if (miseKey.current !== key) {
+        miseKey.current = key;
+        if (miseStep !== 0) {
+          setMiseStep(0);
+          return;
+        }
+      }
+      if (el.dataset.foldFor !== foldKey(el)) return;
+      if (miseStep < MISE_ORDER.length - 1 && !backFits(el)) setMiseStep(miseStep + 1);
+    };
+    decide();
+    // 大きさが変わった時と、絵が折り方を決め直した時は、次のコマで選び直す（見張りの中で大きさを変え直さない）
+    let raf = 0;
+    const later = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(decide);
+    };
+    const ro = new ResizeObserver(later);
+    ro.observe(el);
+    const mo = new MutationObserver(later);
+    mo.observe(el, { attributes: true, attributeFilter: ["data-fold-for", "data-plate-fold"] });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [an, miseFixed, showBack, miseStep]);
   const faceClass = (f: "front" | "back") => {
     if (!turning) return "";
     const dir = turning.dir;
@@ -1221,8 +1264,8 @@ export default function StationPage() {
         {/* ───────── 後ろ側（改札の外） ───────── */}
         <section className={`st-face st-back${faceClass("back")}`} hidden={!showBack} inert={!backLive || overlayOpenNow ? true : undefined} aria-label="改札の外">
           {/* 振り向いた最初の1画面は、店が横一列に並ぶ駅の視界 */}
-          <div className={`st-hero is-back${an === 3 ? ` is-mise is-mise-${mise}` : ""}`} data-3d="hero-back" data-shop-colors={SHOPS.map((s) => s.paint).join(",")} data-mise={an === 3 ? mise : undefined}>
-            {flat && (showBack || backArtIdle) && <HeroBackArt colors={SHOPS.map((s) => s.paint)} shots={backSeen ? SHOPS.map((s) => SHOP_SHOTS[s.key] ?? "") : null} />}
+          <div ref={backHeroRef} className={`st-hero is-back${an === 3 ? ` is-mise is-mise-${mise}` : ""}`} data-3d="hero-back" data-shop-colors={SHOPS.map((s) => s.paint).join(",")} data-mise={an === 3 ? mise : undefined}>
+            {flat && (showBack || backArtIdle) && <HeroBackArt colors={SHOPS.map((s) => s.paint)} mise={an === 3 ? mise : 0} shots={backSeen ? SHOPS.map((s) => SHOP_SHOTS[s.key] ?? "") : null} />}
             <div className="st-concourse is-back" data-3d-off={turning ? "" : undefined}>
               <RabbitLane
                 lines={backLines}

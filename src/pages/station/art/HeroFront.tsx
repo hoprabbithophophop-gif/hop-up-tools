@@ -165,9 +165,18 @@ function useBoardPlan(ref: RefObject<SVGSVGElement | null>, size: { w: number; h
       setDz((o) => (o && o.media === plan.dz.media && o.fc === plan.dz.fc && o.youtube === plan.dz.youtube && o.sns === plan.dz.sns ? o : plan.dz));
     };
     run();
-    const ro = new ResizeObserver(run);
+    // 見張りから呼ばれた時は、次のコマで置き直す。見張っている掲示板の幅を同じコマの中で書き換えると、
+    // ブラウザが「ResizeObserver loop」の知らせを出し、サイトの異常の記録に送られるため
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(run);
+    });
     for (const b of parent.querySelectorAll("[data-board], .st-bubble-wrap, .st-tagline, .st-lane, .st-head, .ly-aside")) ro.observe(b);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+    };
   }, [ref, size, vbW, cam, boards]);
   return boards ? dz : null;
 }

@@ -123,6 +123,9 @@ export const UI = {
   kariMark: "仮",
 };
 
+/** ?an=3 のお店側の、前側へ戻る札の見える字（読み上げの名前もこの字から始める） */
+const TURN_FRONT = kari("前");
+
 /** 試作「1画面の中で重ねる」（?an=1・2）の言葉。電車の名前は Hop の決定（12月20日）。hints とうさぎの台詞は Hop が決める物なので仮 */
 export const LAYER = {
   ticket: "チケット",
@@ -171,9 +174,9 @@ export const LAYER = {
   rabbitBack: "駅員うさぎ 後ろを向く",
   rabbitFront: "駅員うさぎ 改札の方を向く",
   /** ?an=3 のお店側の、前側へ戻る札（前側の「後ろ」の札と同じ形・同じ場所） */
-  turnChipFront: kari("前"),
+  turnChipFront: TURN_FRONT,
   turnChipFrontState: (lines: number) => `電車${lines}本`,
-  turnChipFrontAria: (lines: number) => `改札の方を向く（電車${lines}本）`,
+  turnChipFrontAria: (lines: number) => `${TURN_FRONT.text}へ 改札の方を向く（電車${lines}本）`,
   /** ?an=3 のお店側の掲示板を開く（並びの端）の読み上げ */
   backBoardOpenAria: (papers: number) => `掲示板を開く（貼り紙${papers}枚）`,
   /** ?an=3 の貼り紙・断りの文・窓の見出しの入口の、言葉の切れ目（「|」で折ってよい所。ここ以外では折らない） */

@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type RefObject } from "react";
 import { HERO_VB_H, NO_ANCHORS, heroVbWidth, useHeroAnchors, useHeroSize, type HeroAnchors } from "./HeroFront";
-import { aspectK, backInputs, shopFeetFrac, shopPlateStack, writeBackBoard } from "../plateLayout";
+import { aspectK, backInputs, shopFeetFrac, shopPlateStack, writeBackBoard, writePlateFold } from "../plateLayout";
 import "./hero.css";
 
 /* 立体が使えない時の、振り向いた画面の平面の絵（同じ上の階で振り向くと、手前に改札、その向こうに店が横一列に6軒並ぶ）。
@@ -9,10 +9,11 @@ import "./hero.css";
 
 const H = HERO_VB_H;
 
-type Feet = { feet: number; ceil: number; slots: number; an3: boolean };
-/** 店の足元の高さ（画面の上から 0〜1）を、吹き出しと名札の大きさから測る。?an=3 の掲示板の置き方（店の上の端・区画の数）も一緒に読む */
-function useShopFeet(ref: RefObject<SVGSVGElement | null>, size: { w: number; h: number }): Feet {
-  const [f, setF] = useState<Feet>({ feet: 0.6, ceil: -Infinity, slots: 6, an3: false });
+type Feet = { feet: number; ceil: number; slots: number; an3: boolean; rowL: number; rowR: number };
+/** 店の足元の高さ（画面の上から 0〜1）を、吹き出しと名札の大きさから測る。?an=3 の掲示板の置き方（店の上の端・区画の数・店の横の時の並びの左右の端）も一緒に読む。
+ *  mise: ?an=3 のお店側の置き方（変わった時に読み直す） */
+function useShopFeet(ref: RefObject<SVGSVGElement | null>, size: { w: number; h: number }, mise: number): Feet {
+  const [f, setF] = useState<Feet>({ feet: 0.6, ceil: -Infinity, slots: 6, an3: false, rowL: NaN, rowR: NaN });
   useLayoutEffect(() => {
     const parent = ref.current?.parentElement;
     if (!parent) return;
@@ -22,7 +23,10 @@ function useShopFeet(ref: RefObject<SVGSVGElement | null>, size: { w: number; h:
       const v = Math.round(shopFeetFrac(size.h, bi.bubbleTop, shopPlateStack(parent), bi.feetMin) * 400) / 400;
       const ceil = Number.isFinite(bi.ceil) ? Math.round(bi.ceil) : -Infinity;
       const an3 = bi.mise !== 0;
-      setF((o) => (o.feet === v && o.ceil === ceil && o.slots === bi.slots && o.an3 === an3 ? o : { feet: v, ceil, slots: bi.slots, an3 }));
+      const rowL = bi.row ? Math.round(bi.row.l) : NaN;
+      const rowR = bi.row ? Math.round(bi.row.r) : NaN;
+      const same = (a: number, b: number) => a === b || (Number.isNaN(a) && Number.isNaN(b));
+      setF((o) => (o.feet === v && o.ceil === ceil && o.slots === bi.slots && o.an3 === an3 && same(o.rowL, rowL) && same(o.rowR, rowR) ? o : { feet: v, ceil, slots: bi.slots, an3, rowL, rowR }));
     };
     read();
     const ro = new ResizeObserver(read);
@@ -32,7 +36,7 @@ function useShopFeet(ref: RefObject<SVGSVGElement | null>, size: { w: number; h:
     if (bb) ro.observe(bb);
     for (const p of parent.querySelectorAll(".st-plate.is-shop")) ro.observe(p);
     return () => ro.disconnect();
-  }, [ref, size]);
+  }, [ref, size, mise]);
   return f;
 }
 
@@ -145,11 +149,12 @@ function shopFront(x: number, w: number, paint: string, i: number, id: Ids, SHOP
   );
 }
 
-function buildBack(W: number, colors: string[], id: Ids, feet: number, shots: string[] | null, ceilVb = -Infinity, slots = 6, an3 = false) {
+/** row: 店の横（?an=3 の mise 4）の時の、店の並びの左右の端（絵の単位）。無い時は真ん中に並べる */
+function buildBack(W: number, colors: string[], id: Ids, feet: number, shots: string[] | null, ceilVb = -Infinity, slots = 6, an3 = false, row: { l: number; r: number } | null = null) {
   // 店の足元と上の端・床の始まり
   // 名札の点（足元の 8 下）が、立体と同じ足元の高さに来るようにする
   const SHOP_BASE = feet * H - 8;
-  const total = Math.min(W - 24, 1120);
+  const total = row ? row.r - row.l : Math.min(W - 24, 1120);
   // ?an=3 の「店の並びの端に掲示板」（7区画目）の時は、7区画に割る
   const bay = total / slots;
   const gap = Math.max(4, bay * 0.07);
@@ -180,9 +185,10 @@ function buildBack(W: number, colors: string[], id: Ids, feet: number, shots: st
   els.push(<rect key="frieze" x={0} y={wallTop} width={W} height={10} fill="#262c3b" />);
   els.push(<rect key="frieze-l" x={0} y={wallTop + 10} width={W} height={2} fill="#c9a45c" opacity={0.55} />);
 
-  const bx0 = cx - total / 2;
-  // 外側にも同じ柱と灯りを続けて、壁が途中で切れて見えないようにする
-  for (let k = -3; k <= 9; k++) {
+  const bx0 = row ? row.l : cx - total / 2;
+  // 外側にも同じ柱と灯りを続けて、壁が途中で切れて見えないようにする（店の横の時は、右の端まで続ける）
+  const kMax = row ? Math.max(9, Math.ceil((W - bx0) / bay) + 1) : 9;
+  for (let k = -3; k <= kMax; k++) {
     const bxk = bx0 + k * bay;
     const archTop = SHOP_TOP - Math.min(bay * 0.36, 46);
     const ax0 = bxk + gap * 0.5;
@@ -239,7 +245,7 @@ function buildBack(W: number, colors: string[], id: Ids, feet: number, shots: st
 }
 
 /** shots: 店ごとの遊ぶ画面の写真。振り向いた後で渡す（最初の1画面の読み込みに載せない） */
-export function HeroBackArt({ colors, shots = null }: { colors: string[]; shots?: string[] | null }) {
+export function HeroBackArt({ colors, shots = null, mise = 0 }: { colors: string[]; shots?: string[] | null; mise?: number }) {
   const ref = useRef<SVGSVGElement>(null);
   const size = useHeroSize(ref);
   const vbW = heroVbWidth(size.w, size.h);
@@ -251,10 +257,17 @@ export function HeroBackArt({ colors, shots = null }: { colors: string[]; shots?
     return o;
   }, [uid]);
   const key = colors.join("|");
-  const { feet, ceil, slots, an3 } = useShopFeet(ref, size);
+  const { feet, ceil, slots, an3, rowL, rowR } = useShopFeet(ref, size, mise);
   const shotKey = shots ? shots.join("|") : "";
   const ceilVb = Number.isFinite(ceil) && size.h > 0 ? (ceil / size.h) * H : -Infinity;
-  const g = useMemo(() => (size.ok ? buildBack(vbW, key.split("|"), id, feet, shotKey ? shotKey.split("|") : null, ceilVb, slots, an3) : null), [size.ok, vbW, key, id, feet, shotKey, ceilVb, slots, an3]);
+  // 店の横の時の並びの左右の端（px）を絵の単位に直す
+  const sc = Math.max(size.w / vbW, size.h / H);
+  const rowVbL = Number.isFinite(rowL) && sc > 0 ? (rowL - (size.w - vbW * sc) / 2) / sc : NaN;
+  const rowVbR = Number.isFinite(rowR) && sc > 0 ? (rowR - (size.w - vbW * sc) / 2) / sc : NaN;
+  const g = useMemo(
+    () => (size.ok ? buildBack(vbW, key.split("|"), id, feet, shotKey ? shotKey.split("|") : null, ceilVb, slots, an3, Number.isFinite(rowVbL) && Number.isFinite(rowVbR) ? { l: rowVbL, r: rowVbR } : null) : null),
+    [size.ok, vbW, key, id, feet, shotKey, ceilVb, slots, an3, rowVbL, rowVbR],
+  );
   useHeroAnchors(ref, size, vbW, g?.anchors ?? NO_ANCHORS);
   // ?an=3 の「店の並びの端」の掲示板は、7区画目の箱に置く
   const gb = g?.board;
@@ -267,6 +280,8 @@ export function HeroBackArt({ colors, shots = null }: { colors: string[]; shots?
     const oy = (size.h - H * scale) / 2;
     // 確かめ用: 店の体の範囲（画面には出ない。?an=3 の時だけ）
     parent.dataset.shopBoxes = JSON.stringify(gs.map(([l, t, r, b]) => [ox + l * scale, oy + t * scale, ox + r * scale, oy + b * scale].map(Math.round)));
+    // 広い画面で名札が隣とぶつかる時は折る
+    writePlateFold(parent, gs.map(([l, , r]) => ox + ((l + r) / 2) * scale));
     if (gb) writeBackBoard(parent, { l: ox + gb.l * scale, r: ox + gb.r * scale, t: oy + gb.t * scale, b: oy + gb.b * scale });
   }, [gb, gs, size, vbW]);
   // 測る前（最初の描画）は空の絵だけ置く。測った直後の描き直しで組み立てる（画面に出る前に済む）

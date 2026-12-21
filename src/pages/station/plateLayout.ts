@@ -195,8 +195,8 @@ export function shopFeetFrac(height: number, bubbleTop: number, plateStack: numb
 export function shopPlateStack(root: HTMLElement): number {
   let m = 0;
   for (const p of root.querySelectorAll<HTMLElement>(".st-plate.is-shop")) {
-    // 名札は店の足元の 6px 下から始まり、狭い画面の1軒おきはさらに 52px 下がる（station.css）
-    const low = p.classList.contains("is-low") && root.clientWidth < 700 ? 52 : 0;
+    // 名札は店の足元の 6px 下から始まり、狭い画面の1軒おきはさらに 52px 下がる（station.css。?an=3 の広い画面は data-plate-fold="2" の時。writePlateFold）
+    const low = p.classList.contains("is-low") && (root.clientWidth < 700 || root.dataset.plateFold === "2") ? 52 : 0;
     m = Math.max(m, 6 + low + p.offsetHeight);
   }
   return m || 60;
@@ -495,15 +495,19 @@ export function boardHeights(root: HTMLElement): Record<BoardLine, number> | nul
 
 // ─── 試作 ?an=3: お店側の掲示板（立体の three/hero.ts と平面の絵の art/HeroBack.tsx で同じ置き方にする） ───
 /** mise: 0 今の形 ／ 1 店の上の壁（掲示板は画面の上、店はその下まで） ／ 2 店の並びの端（7区画目） ／ 3 店の手前の床（吹き出しのすぐ上。名札はその上まで）
- *  ceil: 店の上の端をこれより下にする（px）。bubbleTop: 名札の束をこれより上に収める（px）。slots: 並びの区画の数 */
-export function backInputs(root: HTMLElement): { mise: 0 | 1 | 2 | 3; ceil: number; bubbleTop: number; slots: number; feetMin: number } {
+ *  ／ 4 店の横（掲示板は右の壁、店は左に寄せて並べる。横長で背の低い画面）
+ *  ceil: 店の上の端をこれより下にする（px）。bubbleTop: 名札の束をこれより上に収める（px）。slots: 並びの区画の数。row: 店の並びの左右の端（px。4 の時だけ） */
+type BackIn = { mise: 0 | 1 | 2 | 3 | 4; ceil: number; bubbleTop: number; slots: number; row?: { l: number; r: number } };
+export function backInputs(root: HTMLElement): BackIn & { feetMin: number } {
   const r = backInputs0(root);
   // ?an=3 は、店の足元を今の形より上まで上げてよい（掲示板の分を空けるため）
   return { ...r, feetMin: r.mise ? 0.12 : 0.36 };
 }
-function backInputs0(root: HTMLElement): { mise: 0 | 1 | 2 | 3; ceil: number; bubbleTop: number; slots: number } {
+/** 店の横（mise 4）の、店の並びと画面の端・掲示板とのあいだ（px） */
+const ROW_EDGE = 12;
+function backInputs0(root: HTMLElement): BackIn {
   const m = Number(root.dataset.mise ?? 0);
-  const mise = (m === 1 || m === 2 || m === 3 ? m : 0) as 0 | 1 | 2 | 3;
+  const mise = (m === 1 || m === 2 || m === 3 || m === 4 ? m : 0) as 0 | 1 | 2 | 3 | 4;
   const board = root.querySelector<HTMLElement>("[data-back-board]");
   if (!mise || !board) return { mise: 0, ceil: -Infinity, bubbleTop: bubbleCeil(root), slots: 6 };
   // ?an=3 の狭い画面では吹き出しがうさぎの横に並ぶので、吹き出しとうさぎの床の高い方を、名札を収める下の端にする
@@ -511,6 +515,7 @@ function backInputs0(root: HTMLElement): { mise: 0 | 1 | 2 | 3; ceil: number; bu
   const ft = floor && floor.offsetHeight > 0 ? topIn(root, floor) : null;
   const bubble = Math.min(bubbleCeil(root), ft ?? Infinity);
   if (mise === 1) return { mise, ceil: board.offsetTop + board.offsetHeight + 8, bubbleTop: bubble, slots: 6 };
+  if (mise === 4) return { mise, ceil: 10, bubbleTop: bubble, slots: 6, row: { l: ROW_EDGE, r: board.offsetLeft - ROW_EDGE } };
   if (mise === 3) {
     if (!Number.isFinite(bubble)) return { mise, ceil: 10, bubbleTop: bubble, slots: 6 };
     const top = Math.round(bubble - 8 - board.offsetHeight);
@@ -532,4 +537,63 @@ export function writeBackBoard(root: HTMLElement, b: Box) {
   el.style.width = `${Math.round(b.r - b.l)}px`;
   el.style.height = `${Math.round(b.b - b.t)}px`;
   el.dataset.placed = "true";
+}
+
+/** 店の名札の幅の上限（station.css の .st-plate.is-shop の max-width） */
+const PLATE_MAXW = 112;
+/** 店の名札どうしが横にぶつかるか（rects は左から順。stagger: 1軒おきに一段下げている時は、同じ段の隣どうしだけを見る） */
+function platesCollide(rects: { l: number; r: number }[], stagger: boolean): boolean {
+  const step = stagger ? 2 : 1;
+  for (let i = step; i < rects.length; i++) if (rects[i].l < rects[i - step].r + GAP) return true;
+  return false;
+}
+/** ?an=3 の広い画面（700px 以上）で、店の名札が隣とぶつかる時は、決めた折れ目で折る（data-plate-fold="1"）。
+ *  折ってもぶつかる時は、狭い画面と同じく1軒おきに一段下げる（"2"）。centers: 店の真ん中の横の位置（px。左から順。名札はその下に並ぶ）。
+ *  狭い画面は station.css でいつも折って下げているので、何も書かない */
+export function writePlateFold(root: HTMLElement, centers: number[]) {
+  let v = "";
+  if (root.dataset.mise && root.clientWidth >= 700 && centers.length > 1 && Math.abs(centers[1] - centers[0]) < PLATE_MAXW + GAP) {
+    // 折った幅で測る（一段下げても幅は変わらない）
+    if (!root.dataset.plateFold) root.dataset.plateFold = "1";
+    const plates = [...root.querySelectorAll<HTMLElement>(".st-plate.is-shop")];
+    const rs = plates.map((p, i) => ({ l: (centers[i] ?? 0) - p.offsetWidth / 2, r: (centers[i] ?? 0) + p.offsetWidth / 2 }));
+    v = platesCollide(rs, false) ? "2" : "1";
+  }
+  if (v) {
+    if (root.dataset.plateFold !== v) root.dataset.plateFold = v;
+  } else if (root.dataset.plateFold) delete root.dataset.plateFold;
+  // どの置き方と大きさで折り方を決めたか（自動で選ぶ側は、これが今の物になってから backFits で測る）
+  const f = foldKey(root);
+  if (root.dataset.foldFor !== f) root.dataset.foldFor = f;
+}
+/** 名札の折り方を決めた時の置き方と大きさの印 */
+export const foldKey = (root: HTMLElement) => `${root.dataset.mise ?? ""}|${root.clientWidth}x${root.clientHeight}`;
+
+/** 店の扉の絵の高さの下限（px）。押せる大きさの最低限（WCAG 2.5.8 の 24px）にそろえた */
+export const MIN_SHOP_PX = 24;
+/** ?an=3 の印なしのお店側: 今の置き方（data-mise の 1 店の上の壁・4 店の横）で、店6軒と掲示板と名札を互いに隠さずに置けるか。
+ *  立体と平面の絵が同じ物（掲示板・吹き出し・名札の大きさ）から決めるので、どちらの絵でも同じ答えになる。2 と 3 はいつも true */
+export function backFits(root: HTMLElement): boolean {
+  const bi = backInputs(root);
+  const h = root.clientHeight;
+  if (!(h > 0) || !Number.isFinite(bi.bubbleTop)) return true;
+  // 店の下の端（平面の絵の SHOP_BASE と同じ。名札の点の 8 上）
+  const base = shopFeetFrac(h, bi.bubbleTop, shopPlateStack(root), bi.feetMin) * h - 8 * (h / 800);
+  if (bi.mise === 1) return base - bi.ceil >= MIN_SHOP_PX;
+  if (bi.mise !== 4 || !bi.row) return true;
+  const board = root.querySelector<HTMLElement>("[data-back-board]");
+  if (!board) return true;
+  // 掲示板が吹き出しにかからない
+  if (board.offsetTop + board.offsetHeight + 8 > bi.bubbleTop) return false;
+  // 名札が、隣どうしでも掲示板とも、ぶつからない（名札は店の真ん中の下に並ぶ）
+  const bay = (bi.row.r - bi.row.l) / 6;
+  const plates = [...root.querySelectorAll<HTMLElement>(".st-plate.is-shop")];
+  const rs = plates.map((p, i) => {
+    const c = bi.row!.l + bay * (i + 0.5);
+    return { l: c - p.offsetWidth / 2, r: c + p.offsetWidth / 2 };
+  });
+  const stagger = root.clientWidth < 700 || root.dataset.plateFold === "2";
+  if (platesCollide(rs, stagger)) return false;
+  if (Math.max(...rs.map((r) => r.r)) + GAP > board.offsetLeft) return false;
+  return base - bi.ceil >= MIN_SHOP_PX;
 }

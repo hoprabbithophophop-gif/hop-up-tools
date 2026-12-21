@@ -293,8 +293,9 @@
   height: calc(32svh + 12px);
   transform: translateX(-50%);
 }
+/* 一段下げた名札の押せる所は、上の段の名札の上の端から上へ伸ばす（上の段の名札に重ねない。重ねると名札の右の端で隣の店に入る） */
 @media (max-width: 699px) {
-  .station.is-layered .st-plate.is-shop.is-low::after { height: calc(32svh + 58px); }
+  .station.is-layered .st-plate.is-shop.is-low::after { bottom: calc(100% + 46px); height: calc(32svh + 12px); }
 }
 
 /* ─── 試作の間は、ページの右端に空のスクロールバーの帯を取らない（ページは画面の高さちょうどで、縦に動かないため） ─── */
@@ -594,4 +595,17 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
   .st-hero.is-mise .st-bubble-wrap { grid-column: 1; grid-row: 1 / span 2; }
   .st-hero.is-mise .ly-aside { grid-column: 2; grid-row: 1 / span 2; align-self: end; }
   .st-hero.is-mise .st-floor { grid-column: 3; }
+}
+/* お店側の広い画面（700px 以上）で名札が隣とぶつかる時（plateLayout.ts の writePlateFold）: 決めた折れ目で折る。折ってもぶつかる時は1軒おきに一段下げる */
+@media (min-width: 700px) {
+  .st-hero.is-mise[data-plate-fold] .st-plate.is-shop { width: min-content; overflow-wrap: normal; }
+  .st-hero.is-mise[data-plate-fold="2"] .st-plate.is-shop.is-low { margin-top: 52px; }
+  .st-hero.is-mise[data-plate-fold="2"] .st-plate.is-shop.is-low::before { height: 52px; }
+  .station.is-layered .st-hero.is-mise[data-plate-fold="2"] .st-plate.is-shop.is-low::after { bottom: calc(100% + 46px); height: calc(32svh + 12px); }
+}
+/* 店の横（mise=4。横長で背の低い画面）: 掲示板は右の壁に掛け、店は左に寄せて並べる（店の並びに 336px を残す） */
+.ly-backboard.is-m4 { top: 10px; right: 12px; width: clamp(240px, calc(100% - 336px), 360px); }
+.st-hero.is-mise-4 .ly-backboard { z-index: 4; }
+@media (min-width: 700px) {
+  .ly-backboard.is-m4 { right: max(12px, calc((100% - 1096px) / 2)); }
 }
