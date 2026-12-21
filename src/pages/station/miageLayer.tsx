@@ -8,9 +8,8 @@ import { plateBand } from "./plateLayout";
 
 /** 画面の端から離す px（発車案内と札） */
 const EDGE = 6;
-/** 中央を替える札の幅と、札と中央の台のあいだ */
+/** 中央を替える札の幅と高さ */
 const BTN = 44;
-const ARROW = BTN + 2;
 const ANIM_MS = 320;
 /** 発車案内どうしの隙間 */
 const GAP = 4;
@@ -91,14 +90,39 @@ export function MiageLayer({
       el.style.width = `${Math.max(0, r - l)}px`;
       el.style.height = `${Math.max(0, Math.round(b.b - b.t))}px`;
     }
-    // 発車案内: 箱の下の端の真ん中を、吊る所の点に合わせる（画面の端から EDGE px は離す）。
-    // 中央の電車の分を先に置き、ほかの台がそれとかぶる時は、かぶらない所まで下げる（吊る線を長くした扱い）
+    // 発車案内と中央を替える札の置き場所: 空いている所（電車の押せる所・置いた物・帯の外を除いた所）のうち、
+    // 吊る所の点に一番近い所に置く。空いている所が無い時は、かぶりが一番少ない所に置き、data-fail に印を付ける（測る台本が数える）
     const hangs: Record<string, [number, number] | null> = {};
     const defs = hangX(tsuri);
     for (const h of defs) hangs[h.key] = hangPoint(v, W, H, h.x);
     const ci0 = Math.round(f);
     const order = [...defs].sort((a, b) => dist(a.lines, ci0) - dist(b.lines, ci0));
+    const top = Number.isFinite(band.top) ? band.top + 4 : EDGE;
+    const bottom = Number.isFinite(band.bottom) ? band.bottom - 4 : H - EDGE;
+    const blocks: Box[] = LINES4.map((l) => boxes[l]).filter((b): b is Box => !!b);
     const placed: Box[] = [];
+    const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l) + GAP) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t) + GAP);
+    /** 幅 w・高さ h の物を、(ax, ay) に下の端の真ん中が来る所の近くで、空いている所に置く。
+     *  横は [lo, hi] の中だけで探す（発車案内は吊る所の点の真下から外れない。札は中央の台のそれぞれの側） */
+    const findSpot = (w: number, h: number, ax: number, ay: number, lo: number, hi: number): { l: number; t: number; fail: boolean } => {
+      let best = { l: Math.max(EDGE, Math.min(lo, W - w - EDGE)), t: top, cost: Infinity, hit: Infinity };
+      const lMin = Math.max(EDGE, lo);
+      const lMax = Math.min(Math.max(EDGE, W - w - EDGE), hi);
+      const tMax = Math.max(top, bottom - h);
+      for (let t = top; t <= tMax + 0.1; t += 3)
+        for (let l = lMin; l <= lMax + 0.1; l += 3) {
+          const r: Box = { l, t, r: l + w, b: t + h };
+          let hit = 0;
+          for (const q of blocks) hit += overlap(r, q);
+          for (const q of placed) hit += overlap(r, q) * 4;
+          const dx = l + w / 2 - ax;
+          const dy = t + h - ay;
+          const cost = dx * dx + dy * dy;
+          if (hit < best.hit - 0.5 || (Math.abs(hit - best.hit) <= 0.5 && cost < best.cost)) best = { l, t, cost, hit };
+        }
+      return { l: best.l, t: best.t, fail: best.hit > 0.5 };
+    };
+    const fails: string[] = [];
     for (const d of order) {
       const el = root.querySelector<HTMLElement>(`[data-hang="${d.key}"]`);
       const p = hangs[d.key];
@@ -109,31 +133,32 @@ export function MiageLayer({
       }
       const w = el.offsetWidth;
       const h = el.offsetHeight;
-      // 中央の台は、左右に中央を替える札（ARROW px）の場所を残す
-      const side = el.classList.contains("has-center") ? ARROW : 0;
-      const l = Math.min(Math.max(p[0] - w / 2, EDGE + side), W - w - EDGE - side);
-      // サイトの名前と一言にはかぶせない（その下 4px より上へは出さない）
-      let t = Math.max(p[1] - h, Number.isFinite(band.top) ? band.top + 4 : 0);
-      for (let i = 0; i < placed.length; i++) {
-        const q = placed[i];
-        if (l < q.r + GAP && q.l < l + w + GAP && t < q.b + GAP && q.t < t + h + GAP) {
-          t = q.b + GAP;
-          i = -1;
-        }
-      }
-      placed.push({ l: l - side, t, r: l + w + side, b: t + h });
-      if (side) {
-        for (const a of root.querySelectorAll<HTMLElement>("[data-center]")) {
-          a.style.left = `${Math.round(a.dataset.center === "prev" ? l - ARROW : l + w + ARROW - BTN)}px`;
-          a.style.top = `${Math.round(t)}px`;
-          a.style.height = `${Math.round(h)}px`;
-        }
-      }
-      el.style.left = `${Math.round(l)}px`;
-      el.style.top = `${Math.round(t)}px`;
+      // 吊る所の点が、台の左右の端から 12px 以上内側に入る範囲（台は吊る点の真下から外れない）
+      const s = findSpot(w, h, p[0], p[1], p[0] - w + 12, p[0] - 12);
+      placed.push({ l: s.l, t: s.t, r: s.l + w, b: s.t + h });
+      if (s.fail) fails.push(d.key);
+      el.style.left = `${Math.round(s.l)}px`;
+      el.style.top = `${Math.round(s.t)}px`;
       el.dataset.visible = "true";
+      el.dataset.fail = s.fail ? "1" : "";
       for (const b of el.querySelectorAll<HTMLElement>("[data-board]")) b.dataset.visible = "true";
+      // 中央の台の左右の札: 台の左右の真ん中の高さを目当てに、空いている所へ置く
+      if (el.classList.contains("has-center")) {
+        for (const a of root.querySelectorAll<HTMLButtonElement>("[data-center]")) {
+          const prev = a.dataset.center === "prev";
+          const ax = prev ? s.l - GAP - BTN / 2 : s.l + w + GAP + BTN / 2;
+          // 「‹」は中央の台の真ん中より左、「›」は右だけで探す
+          const mid = s.l + w / 2;
+          const sp = prev ? findSpot(BTN, BTN, ax, s.t + h / 2 + BTN / 2, EDGE, mid - BTN - GAP) : findSpot(BTN, BTN, ax, s.t + h / 2 + BTN / 2, mid + GAP, W);
+          if (!a.disabled) placed.push({ l: sp.l, t: sp.t, r: sp.l + BTN, b: sp.t + BTN });
+          if (sp.fail && !a.disabled) fails.push(`btn-${a.dataset.center}`);
+          a.style.left = `${Math.round(sp.l)}px`;
+          a.style.top = `${Math.round(sp.t)}px`;
+          a.style.height = `${BTN}px`;
+        }
+      }
     }
+    hero.dataset.miageFail = fails.join(" ");
     // 確かめ用の目印の点: 電車の先頭の真ん中（丸）と、吊る所（四角）
     if (mejirushi) {
       for (const el of root.querySelectorAll<HTMLElement>("[data-dot]")) {

@@ -619,10 +619,10 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 /* ホーム1つに1台: 左右の電車の分を、1台の額の中で番線ごとに上下に分ける（番線の小さい方が上） */
 .ly-splitstack .ly-board { border: 0; border-radius: 0; box-shadow: none; width: 100%; }
 .ly-splitstack .ly-board + .ly-board { border-top: 1px solid rgba(201, 164, 92, 0.45); }
-/* 中央の発車案内は、左右の札（44px と隙間 2px ずつ）を足して画面の幅から 12px 残す */
-.ly-miage .ly-hangbox.has-center .ly-board.is-center, .ly-miage .ly-hangbox.has-center .ly-splitstack { width: min(244px, calc(100vw - 12px - 92px)); }
+/* 中央の発車案内は、画面の幅から 104px 残す（脇の電車と中央を替える札の場所） */
+.ly-miage .ly-hangbox.has-center .ly-board.is-center, .ly-miage .ly-hangbox.has-center .ly-splitstack { width: min(244px, calc(100vw - 104px)); }
 .ly-miage .ly-hangbox.has-center .ly-splitstack .ly-board.is-center { width: 100%; }
-.ly-track { flex: none; font-size: 11px; font-weight: 700; line-height: 16px; padding: 0 3px; border-radius: 2px; color: #0b0d12; background: var(--st-brass-l); }
+.ly-track { flex: none; font-size: 12px; font-weight: 700; line-height: 16px; padding: 0 3px; border-radius: 2px; color: #0b0d12; background: var(--st-brass-l); }
 .ly-center-btn {
   position: absolute;
   left: 0;
@@ -640,7 +640,7 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
   pointer-events: auto;
   cursor: pointer;
 }
-/* 端の電車が中央の時、外側の札は場所だけ取って見せない（中央の発車案内の位置を跳ねさせない） */
+/* 端の電車が中央の時、外側の札は見せない */
 .ly-center-btn:disabled { visibility: hidden; }
 .ly-center-btn:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
 .ly-splitstack { display: flex; flex-direction: column; border: 2px solid var(--st-brass); border-radius: 3px; background: #0b0d12; box-shadow: 0 3px 12px rgba(0, 0, 0, 0.7); pointer-events: none; }
