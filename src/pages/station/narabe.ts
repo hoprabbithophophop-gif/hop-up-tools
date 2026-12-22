@@ -161,6 +161,8 @@ export interface Plan {
   /** 途中の道筋を作る途中（何通り試したかと、今の一番） */
   tries: ({ n: number; best: Move | null; run: Generator<void, Move> | null } | undefined)[];
   glide: (Rail[] | undefined)[];
+  /** 途中の電車の道を探す途中（下ごしらえで少しずつ進める） */
+  glideRun?: (Generator<void, Rail[] | null> | undefined)[];
   /** 2・3 の途中の、奥を回る電車の道筋（FO+1 点の x）と、その案内を消す所（真ん中と、そこから半分の長さ） */
   orbit: { lb: number[]; br: number[]; gone: { at: number; half: number }[] } | null;
 }
@@ -193,8 +195,10 @@ function glideOf(P: Plan, c: number): Rail[] {
   // 3本目 → 4本目は、1本目 → 2本目を左右に裏返して逆から見た物
   if (c === 2) return (P.glide[0] ??= glideOf(P, 0)).map((g) => mirror(g, P.in.W)).reverse();
   if (P.flow) {
-    const g = glideFlow(P, c);
-    if (g) return g;
+    const run = flowRun(P, c);
+    let r = run.next();
+    while (!r.done) r = run.next();
+    if (r.value) return r.value;
   }
   if (c === 0) {
     const g = glideEdge(P);
@@ -263,9 +267,10 @@ function glideOf(P: Plan, c: number): Rail[] {
   return best.g.length ? best.g : Array.from({ length: FR + 1 }, (_, t) => ({ p: lerp(A.p, B.p, t / FR), camX: lerp(A.camX, B.camX, t / FR), s: A.s.map((v, j) => lerp(v, B.s[j], t / FR)) }));
 }
 
+const flowRun = (P: Plan, c: number) => ((P.glideRun ??= [])[c] ??= glideFlow(P, c));
 /** 払う指の向きへ動く並びの途中。入れ替わる2本の離れ D は大きさと視点で決まるので、2本の真ん中を「D の変わる量の半分」以上ずつ左へ送る。
  *  こうすると、どの瞬間も2本とも右へは戻らない。小さくなる1本は小さくなる一方、大きくなる1本は大きくなる一方 */
-function glideFlow(P: Plan, c: number): Rail[] | null {
+function* glideFlow(P: Plan, c: number): Generator<void, Rail[] | null> {
   const A = P.rail[c];
   const B = P.rail[c + 1];
   const { W } = P.in;
@@ -283,12 +288,17 @@ function glideFlow(P: Plan, c: number): Rail[] | null {
   // 左へ送れる量のうち free の分は、離れるのに使わず2本で均等に動く（次に来る1本が、払いの前半から動く）
   const sizeAt = (free: number) => (fall * (1 - free) + (Da + Db) / 2) / gap;
   const cap = Math.min(P.s0 * 0.66, sizeAt(0));
-  let best = { v: Infinity, g: [] as Rail[] };
+  let best = { v: Infinity, g: [] as Rail[], short: 1 };
+  let was = 0;
   for (const free of [0.65, 0.53, 0.4, 0.2, 0.05]) {
     const at = Math.max(Math.min(cap, P.s0 * HERO_FLOW), Math.min(cap * 0.995, sizeAt(free)));
+    // 同じ大きさは2度探さない。前半から動ける道が見つかったら、動く量の少ない道は探さない
+    if (Math.abs(at - was) < 0.05 || (free < 0.5 && best.short === 0)) continue;
+    was = at;
     for (const uh of c === 1 ? [0.5] : [0.3, 0.38, 0.42, 0.46, 0.54])
       for (const m0 of [0.6, 1, 1.4])
-        for (const cv of c === 1 ? [0.5] : [0.25, 0.4, 0.55, 0.7])
+        for (const cv of c === 1 ? [0.5] : [0.25, 0.4, 0.55, 0.7]) {
+          yield;
           for (const cm of [0.7, 1, 1.5])
             for (const lean of c === 1 ? [0] : [-0.7, 0, 0.7]) {
               if (at <= Math.max(A.s[n], B.s[o]) + 1) continue;
@@ -309,6 +319,7 @@ function glideFlow(P: Plan, c: number): Rail[] | null {
               const rest = fall - need;
               if (rest < 0) continue;
               // 一番大きい1本は止まった時の HERO_FLOW 倍を割らない。割ってよいのは、2本を指の向きへだけ動かすと届かない時だけ
+              let short = 0;
               let v = Math.abs(uh - 0.5) * 60 + (1 - at / P.s0) * 60 + Math.max(0, Math.min(HERO_FLOW, cap / P.s0) - at / P.s0) * 4000;
               let mid = (xa[o] + xa[n]) / 2;
               const g: Rail[] = [A];
@@ -335,12 +346,16 @@ function glideFlow(P: Plan, c: number): Rail[] | null {
                 if (t === 3) v += Math.max(0, unit * 2 - (xa[o] - xo)) * 4;
                 if (t === FR - 3) v += Math.max(0, unit * 2 - (x[n] - xb[n])) * 4;
                 // 半分まで払ったら、手前へ来る1本も自分の動きの4分の1より多く動いている（左右どちらへ払っても）
-                if (t === FR / 2) v += (Math.max(0, 0.255 - (xa[n] - x[n]) / (xa[n] - xb[n])) + Math.max(0, 0.255 - (xo - xb[o]) / (xa[o] - xb[o]))) * 900;
+                if (t === FR / 2) {
+                  short = Math.max(0, 0.255 - (xa[n] - x[n]) / (xa[n] - xb[n])) + Math.max(0, 0.255 - (xo - xb[o]) / (xa[o] - xb[o]));
+                  v += short * 900;
+                }
                 g.push({ p, camX: cam[t], s });
                 last = x;
               }
-              if (v < best.v && g.length === FR + 1) best = { v, g: [...g.slice(0, FR), B] };
+              if (v < best.v && g.length === FR + 1) best = { v, g: [...g.slice(0, FR), B], short };
             }
+        }
   }
   return best.g.length ? best.g : null;
 }
@@ -1592,7 +1607,18 @@ export function warmPlan(P: Plan): boolean {
   const max = P.in.narabe === 1 ? N - 1 : N;
   for (let c = 0; c < max; c++)
     if (!P.moves[c]) {
-      if (P.in.narabe === 1 && !P.glide[c]) P.glide[c] = glideOf(P, c);
+      if (P.in.narabe === 1 && !P.glide[c]) {
+        if (P.flow && c < 2) {
+          // 端末を長く止めないように、少しずつ探す
+          const t0 = performance.now();
+          while (performance.now() - t0 < 8) {
+            const r = flowRun(P, c).next();
+            if (!r.done) continue;
+            P.glide[c] = r.value ?? glideOf(P, c);
+            break;
+          }
+        } else P.glide[c] = glideOf(P, c);
+      }
       else stepMove(P, c);
       return true;
     }
