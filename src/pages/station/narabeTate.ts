@@ -24,10 +24,15 @@ const SPACING = 285;
 /** 脇の先頭の大きさの上限（中央に対して。上の表から決まる値） */
 const SIDE = 0.44;
 
-/** 中央の発車案内の幅（画面の幅に対して）・途中で縮み切る所・入る1枚が上の段へ上がる間 */
+/** 中央の発車案内の幅（画面の幅に対して）と、入る1枚が上の段へ上がる間 */
 const CENTER = 0.535;
-const SHRINK = 0.5;
-const RISE = [0.34, 0.59];
+const RISE = [0.3, 0.46];
+/** 途中の案内の幅: ここまでに1行の幅まで縮み、真ん中を過ぎるまで保ち、ここで見出しだけになる（どのコマでも、行の出た案内が1枚はある） */
+const HOLD = [0.24, 0.51, 0.6];
+/** 1行だけ出る幅（見出しの札に足す分。px） */
+const ONE_ROW = 66;
+/** 2本の大小が真ん中で入れ替わる速さ（0 = 一定） */
+const CROSS = 0.4;
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -89,8 +94,9 @@ export function tatePlan(inp: PlanInput): Plan | null {
       if (t === 0) return A;
       if (t === FR) return B;
       const u = t / FR;
-      const so = bend(s0, B.s[c], u);
-      const sn = bend(A.s[n], s0, u);
+      const v = lerp(u, sm(u), CROSS);
+      const so = bend(s0, B.s[c], v);
+      const sn = bend(A.s[n], s0, v);
       const camX = lerp(A.camX, B.camX, u);
       const g = (T[n] - camX) * sn + (camX - T[c]) * so;
       const xo = lerp((xa[c] + xa[n]) / 2, (xb[c] + xb[n]) / 2, u) - g / 2;
@@ -137,6 +143,11 @@ export function tatePlan(inp: PlanInput): Plan | null {
   if (beamTop - (P.beam as number) < 9) P.beam = beamTop - 5;
 
   const mid = (r: Rect) => (r.l + r.r) / 2;
+  /** 主役から離れた割合 v の時の、案内の広がり（1 = 3行、0 = 見出しだけ） */
+  const wide = (j: number, v: number) => {
+    const one = clamp(ONE_ROW / (centerW - labelW[j]), 0, 1);
+    return v < HOLD[1] ? lerp(1, one, sm(v, 0, HOLD[0])) : lerp(one, 0, sm(v, HOLD[1], HOLD[2]));
+  };
   const moveOf = (c: number): Rect[][] => {
     const n = c + 1;
     const A = restB[c];
@@ -148,9 +159,8 @@ export function tatePlan(inp: PlanInput): Plan | null {
       const h = (u * FR) % 1;
       const i = Math.floor(u * FR);
       const s = glide[c][i].s.map((v, j) => lerp(v, glide[c][Math.min(FR, i + 1)].s[j], h));
-      // 大きさは、真ん中までに縮み切り・真ん中から広がり始める形（前後どちら向きに払っても同じ見え方）
-      const zo = sizeAt(P, c, 1 - sm(u, 0, SHRINK));
-      const zn = sizeAt(P, n, 1 - sm(1 - u, 0, SHRINK));
+      const zo = sizeAt(P, c, wide(c, u));
+      const zn = sizeAt(P, n, wide(n, 1 - u));
       const down = sm(u, 1 - RISE[1], 1 - RISE[0]);
       const rise = sm(u, RISE[0], RISE[1]);
       const bo = lerp(mainB, low(s[c]), down);
