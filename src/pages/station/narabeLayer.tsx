@@ -14,8 +14,8 @@ const SETTLE_MS = 280;
 /** 離した時に1本進める、払いの速さ（px/ms）と、進んだ量 */
 const FLICK = 0.2;
 const NEAR_HALF = 0.4;
-/** 開いて少しした後に、次の電車が1回だけ寄って戻る動き（待つ時間・長さ・寄る量）。タブで1回 */
-const HINT = { wait: 2600, ms: 1200, by: 0.2, key: "hut-station-narahint" };
+/** 景色が落ち着いて少しした後に、次の電車が1回だけ寄って戻る動き（待つ時間・景色が落ち着かない時に待つ上限・長さ・寄る量）。並べ方ごとに、タブで1回 */
+const HINT = { wait: 2600, late: 15000, ms: 1200, by: 0.2, key: "hut-station-narahint" };
 
 export interface NaraHandle {
   /** 横の払いと認めた所。今見えている位置から数え始める */
@@ -56,6 +56,7 @@ export function NarabeLayer({
   onCenter,
   reduced,
   quiet,
+  settled,
   states,
   cur,
   now,
@@ -71,6 +72,8 @@ export function NarabeLayer({
   reduced: boolean;
   /** 窓が開いている・振り向いている間（寄って戻る動きを出さない） */
   quiet: boolean;
+  /** 平面の絵から立体へ替わり終わった（立体の出ない端末では、出ないと分かった時から） */
+  settled: boolean;
   states: Record<Line4, LineState>;
   cur: Items4;
   now: number;
@@ -325,6 +328,13 @@ export function NarabeLayer({
     animateTo(t);
     if (mod(t, N) !== center) onCenter(mod(t, N));
   };
+  /** 払っている向きの隣の電車が、止まっていた電車より大きくなったか */
+  const grown = (P: Plan, from: number, d: number) => {
+    const to = from + d;
+    if (!d || to < 0 || to >= N) return false;
+    const { trains } = layoutAt(P, f.current);
+    return trains[to].s > trains[from].s;
+  };
   const dragging = useRef(false);
   /** 払いを数え始めた時の位置（前の払いが止まる前なら、その途中の位置） */
   const base = useRef(center);
@@ -356,8 +366,11 @@ export function NarabeLayer({
       dragging.current = false;
       const flick = Math.abs(v) >= FLICK && Math.abs(dx) > 24 ? -Math.sign(v) : 0;
       const d = f.current - pos.current;
-      // 払った向きへ十分に速いか、半分近くまで来ていたら1本進める。途中で戻す向きに払ったら戻す
-      let go = Math.abs(d) >= NEAR_HALF ? Math.sign(d) : 0;
+      // 払った向きへ十分に速いか、半分近くまで来ていたら1本進める。途中で戻す向きに払ったら戻す。
+      // narabe=1 は大小の入れ替わりが真ん中とは限らないので、離した時に大きい方の電車へ止まる
+      const P = plan.current?.P;
+      const near = ring || !P ? Math.abs(d) >= NEAR_HALF : grown(P, pos.current, Math.sign(d));
+      let go = near ? Math.sign(d) : 0;
       if (flick) go = d * flick < 0 && base.current === pos.current ? 0 : flick;
       if (reduced) go = Math.abs(dx) > 60 ? -Math.sign(dx) : 0;
       goTo(pos.current + go);
@@ -397,7 +410,8 @@ export function NarabeLayer({
       idle = window.setTimeout(() => {
         const P = plan.current?.P;
         try {
-          if (P && !dragging.current && warmPlan(P)) warm();
+          // 払っている間は計算せず、番だけ取り直す（予約を切ると、残りの下ごしらえが二度と始まらない）
+          if (P && (dragging.current || warmPlan(P))) warm();
         } catch {
           /* 作れなければ、描く時に下の段へ替わる */
         }
@@ -426,13 +440,14 @@ export function NarabeLayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 開いて少しした後に1回だけ、次の電車が寄って戻る（払えると分かるように）。先に触った人・動きを減らす設定の人には出さない
+  // 景色が落ち着いて少しした後に1回だけ、次の電車が寄って戻る（払えると分かるように）。先に触った人・動きを減らす設定の人には出さない
   const quietRef = useRef(quiet);
   quietRef.current = quiet;
   useEffect(() => {
     if (reduced) return;
+    const key = `${HINT.key}-${narabe}`;
     try {
-      if (window.sessionStorage.getItem(HINT.key)) return;
+      if (window.sessionStorage.getItem(key)) return;
     } catch {
       return;
     }
@@ -447,7 +462,7 @@ export function NarabeLayer({
       window.removeEventListener("keydown", finish, true);
       window.removeEventListener("wheel", finish, true);
       try {
-        window.sessionStorage.setItem(HINT.key, "1");
+        window.sessionStorage.setItem(key, "1");
       } catch {
         /* 覚えられない端末では、開くたびに1回出る */
       }
@@ -472,7 +487,7 @@ export function NarabeLayer({
       cancelAnimationFrame(anim.current);
       anim.current = requestAnimationFrame(step);
     };
-    timer = window.setTimeout(start, HINT.wait);
+    timer = window.setTimeout(start, settled ? HINT.wait : HINT.late);
     window.addEventListener("pointerdown", finish, true);
     window.addEventListener("keydown", finish, true);
     window.addEventListener("wheel", finish, { capture: true, passive: true });
@@ -489,7 +504,7 @@ export function NarabeLayer({
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reduced]);
+  }, [reduced, settled]);
 
   const canGo = (d: 1 | -1) => ring || (center + d >= 0 && center + d < N);
   const onKey = (e: KeyboardEvent) => {

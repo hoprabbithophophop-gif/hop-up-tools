@@ -533,6 +533,8 @@ export default function StationPage() {
   }, []);
   const swiped = useRef(false);
   const overlayOpen = useRef(false);
+  /** 払いを数えない所か。?an=5 の前側では、うさぎの上から始めた払いも数える（軽く押した時の振り向きはそのまま） */
+  const noSwipe = (el: Element | null | undefined) => !!el?.closest?.("[data-noswipe]") && !(naraFrontRef.current && el.closest(".st-rabbitbtn"));
   const onPointerDown = (e: React.PointerEvent) => {
     // 前の払いの印は、次に触れた時に必ず消す（指で払うと click が出ず、印が残って次のタップを食うため）
     swiped.current = false;
@@ -540,7 +542,7 @@ export default function StationPage() {
     // 二本指で広げて見ている間の1本指は、画面を動かす方に使う
     if (nara && (window.visualViewport?.scale ?? 1) > 1.01) return;
     const el = e.target as HTMLElement;
-    if (overlayOpen.current || e.button !== 0 || el.closest("[data-noswipe]")) return;
+    if (overlayOpen.current || e.button !== 0 || noSwipe(el)) return;
     if (e.clientX < 24 || e.clientX > window.innerWidth - 24) return;
     swipe.current = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
     naraDrag.current = { on: false, x0: e.clientX, x: e.clientX, t: performance.now(), v: 0 };
@@ -624,7 +626,7 @@ export default function StationPage() {
       const el = e.target as HTMLElement | null;
       horizontal = false;
       if (nara && e.touches.length > 1) naraStop();
-      start = e.touches.length === 1 && !(nara && (window.visualViewport?.scale ?? 1) > 1.01) && t && !overlayOpen.current && !el?.closest?.("[data-noswipe]") && t.clientX >= 24 && t.clientX <= window.innerWidth - 24 ? { x: t.clientX, y: t.clientY, id: t.identifier } : null;
+      start = e.touches.length === 1 && !(nara && (window.visualViewport?.scale ?? 1) > 1.01) && t && !overlayOpen.current && !noSwipe(el) && t.clientX >= 24 && t.clientX <= window.innerWidth - 24 ? { x: t.clientX, y: t.clientY, id: t.identifier } : null;
     };
     const onMove = (e: TouchEvent) => {
       if (!start || (nara && e.touches.length > 1)) return;
@@ -682,7 +684,7 @@ export default function StationPage() {
   }, [turning]);
   useEffect(() => {
     const onWheel = (e: WheelEvent) => {
-      if (overlayOpen.current || (e.target as HTMLElement | null)?.closest?.("[data-noswipe]")) return;
+      if (overlayOpen.current || noSwipe(e.target as HTMLElement | null)) return;
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5) return;
       const a = wheelAcc.current;
       // 間隔は、届いた時刻でなく出た時刻（e.timeStamp）で測る。立体を描いていて手が離せない間に溜まった惰性の続きを、新しい払いと取り違えないように
@@ -1344,6 +1346,7 @@ export default function StationPage() {
               cur={cur}
               now={now}
               quiet={overlayOpenNow || !!turning || side !== "front"}
+              settled={no3d || (shown3d && !flatFade)}
               newSinceOf={newSinceOf}
               filter={filter}
               zentai={zentai}
