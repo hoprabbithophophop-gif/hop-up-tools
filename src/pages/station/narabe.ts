@@ -28,6 +28,8 @@ const G = 4;
 const RATIO = 2;
 /** 途中でも、一番大きい1本は止まった時のこの割合より大きい */
 const HERO = 0.57;
+/** 払う指の向きに動く並びでの下限。下げるほど、入れ替わる2本を均等に動かせる */
+const HERO_FLOW = 0.505;
 /** 脇の先頭の幅の半分は、これより小さくしない（置けない時は少しずつ下げる） */
 const SIDE_MIN = 13;
 /** 払う指の向きに電車が動く並び（narabe=1）での、脇の先頭の幅の半分の下限と、奥の景色が指と逆へ動いてよい量（px） */
@@ -277,18 +279,18 @@ function glideFlow(P: Plan, c: number): Rail[] | null {
   const fall = (xa[o] + xa[n] - xb[o] - xb[n]) / 2;
   const Da = xa[n] - xa[o];
   const Db = xb[n] - xb[o];
-  // 入れ替わる瞬間の2本の大きさ。大きいほど2本が離れるので、左へ送れる量で上限が決まる
-  const cap = Math.min(P.s0 * 0.66, (2 * fall + Da + Db) / 2 / gap);
+  // 入れ替わる瞬間の2本の大きさ。大きいほど2本が離れるので、左へ送れる量で上限が決まる。
+  // 左へ送れる量のうち free の分は、離れるのに使わず2本で均等に動く（次に来る1本が、払いの前半から動く）
+  const sizeAt = (free: number) => (fall * (1 - free) + (Da + Db) / 2) / gap;
+  const cap = Math.min(P.s0 * 0.66, sizeAt(0));
   let best = { v: Infinity, g: [] as Rail[] };
-  for (const k of [0.995, 0.96, 0.92, 0.86, 0.78]) {
-    // 大きいまま動かせる道が見つかったら、小さくなる道は探さない
-    if (k < 0.95 && best.v < 80) break;
-    for (const uh of c === 1 ? [0.5] : [0.3, 0.38, 0.46, 0.54])
+  for (const free of [0.65, 0.53, 0.4, 0.2, 0.05]) {
+    const at = Math.max(Math.min(cap, P.s0 * HERO_FLOW), Math.min(cap * 0.995, sizeAt(free)));
+    for (const uh of c === 1 ? [0.5] : [0.3, 0.38, 0.42, 0.46, 0.54])
       for (const m0 of [0.6, 1, 1.4])
         for (const cv of c === 1 ? [0.5] : [0.25, 0.4, 0.55, 0.7])
           for (const cm of [0.7, 1, 1.5])
             for (const lean of c === 1 ? [0] : [-0.7, 0, 0.7]) {
-              const at = cap * k;
               if (at <= Math.max(A.s[n], B.s[o]) + 1) continue;
               const S: number[][] = [];
               const D: number[] = [];
@@ -306,8 +308,8 @@ function glideFlow(P: Plan, c: number): Rail[] | null {
               }
               const rest = fall - need;
               if (rest < 0) continue;
-              // 一番大きい1本は止まった時の HERO 倍を割らない。割ってよいのは、2本を指の向きへだけ動かすと届かない時だけ
-              let v = (1 - at / P.s0) * 60 + Math.max(0, Math.min(HERO, cap / P.s0) - at / P.s0) * 4000;
+              // 一番大きい1本は止まった時の HERO_FLOW 倍を割らない。割ってよいのは、2本を指の向きへだけ動かすと届かない時だけ
+              let v = Math.abs(uh - 0.5) * 60 + (1 - at / P.s0) * 60 + Math.max(0, Math.min(HERO_FLOW, cap / P.s0) - at / P.s0) * 4000;
               let mid = (xa[o] + xa[n]) / 2;
               const g: Rail[] = [A];
               let last = xa;
@@ -332,6 +334,8 @@ function glideFlow(P: Plan, c: number): Rail[] | null {
                 // 指を動かし始めた所から、中央の電車が付いてくる（左右どちらへ払っても）
                 if (t === 3) v += Math.max(0, unit * 2 - (xa[o] - xo)) * 4;
                 if (t === FR - 3) v += Math.max(0, unit * 2 - (x[n] - xb[n])) * 4;
+                // 半分まで払ったら、手前へ来る1本も自分の動きの4分の1より多く動いている（左右どちらへ払っても）
+                if (t === FR / 2) v += (Math.max(0, 0.255 - (xa[n] - x[n]) / (xa[n] - xb[n])) + Math.max(0, 0.255 - (xo - xb[o]) / (xa[o] - xb[o]))) * 900;
                 g.push({ p, camX: cam[t], s });
                 last = x;
               }
