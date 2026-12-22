@@ -159,7 +159,7 @@ export function NarabeLayer({
     const ih = h - 4;
     const headY = Math.min(wide ? 5 : 3, (ih - nameH) / 2);
     const e = clamp01((w - side) / 36);
-    const m = q.mark ? clamp01((iw - (pad * 2 + q.nameW + 8 + q.markW)) / 9) : 1;
+    const m = q.mark ? clamp01((iw - (pad * 2 + q.nameW + 8 + q.markW)) / 12) : 1;
     const oneRow = P.mark === "right";
     const showSide = P.mark !== "none";
     const markH = wide ? 20 : 16;
@@ -186,9 +186,10 @@ export function NarabeLayer({
     }
     const y = headY + nameH + 1;
     q.rows.style.transform = `translate(${pad}px, ${y.toFixed(1)}px)`;
-    q.rows.style.width = `${Math.max(0, iw - pad * 2).toFixed(1)}px`;
-    // 印が名前の右に上がりきったら、すぐ1行目を出す（途中の箱を空にしない）。狭い間は行の印を外し、題名に幅を回す
-    const wOk = clamp01((iw - (pad * 2 + q.nameW + (q.mark ? 17 + q.markW : 44))) / 3);
+    // 印が右へ寄ったら、その左に1行目を出し、印が上がったら行を右端まで広げる（途中の箱を空にしない）。狭い間は行の印を外し、題名に幅を回す
+    const beside = q.mark ? (q.markW + 4) * (1 - clamp01((m - 0.92) / 0.08)) : 0;
+    q.rows.style.width = `${Math.max(0, iw - pad * 2 - beside).toFixed(1)}px`;
+    const wOk = q.mark ? clamp01((m - 0.5) / 0.15) : clamp01((iw - (pad * 2 + q.nameW + 44)) / 3);
     q.rows.classList.toggle("is-tight", iw < Math.min(170, P.centerW - 20));
     // 1行ずつ、箱に全部入ってから出す。読めない時などの文も、入った行だけ見せる
     q.row.forEach((r, i) => {

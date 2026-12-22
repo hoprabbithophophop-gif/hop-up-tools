@@ -932,7 +932,7 @@ export function makePlan(inp: PlanInput): Plan {
           const yh = inp.bottom - 6 - lift - (eye - BODY.BOTTOM) * s0;
           // 3行の箱・脇の箱・脇の先頭を上に積む高さが無い大きさは、並べるまでもない
           if (yh - (BODY.TOP - eye) * min - G - (beside ? 0 : z.labelH) - z.centerH * (narabe === 3 && !beside ? 0.5 : 0.2) < inp.top) continue;
-          for (const up of narabe === 3 ? [30, 14, G] : [G]) {
+          for (const up of narabe === 3 ? (W < 360 ? [30, 14, G] : [30]) : [G]) {
             const g = (narabe === 1 ? railGeo : ringGeo)(inp, s0, yh, eye, z, min, beside, up);
             if (!g) continue;
             got = { g, eye, yh };
