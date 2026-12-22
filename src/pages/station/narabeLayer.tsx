@@ -22,7 +22,7 @@ export interface NaraHandle {
   grab(): void;
   /** 認めた所からの横の動き（px）。指についてくる */
   drag(dx: number): void;
-  /** 指を離した。v は離す直前の速さ（px/ms） */
+  /** 指を離した。dx は触った所からの動き（px）、v は離す直前の速さ（px/ms） */
   release(dx: number, v: number): void;
   /** 払いをやめて、止まる先へ戻す */
   cancel(): void;

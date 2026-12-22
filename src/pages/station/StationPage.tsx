@@ -523,7 +523,7 @@ export default function StationPage() {
   // ?an=5 も同じ。払っている間は中央の値が指についてくる（立体が出る前から効く）
   const naraFrontRef = useRef(false);
   naraFrontRef.current = nara && side === "front" && !turning;
-  // x0 は払いと認めた所（そこまでの 10px は動かす量に入れない）
+  // x0 は、触った所から払った向きへ 10px の所（払いと認めるまでの量だけ引く。1回に大きく動いても捨てない）
   const naraDrag = useRef<{ on: boolean; x0: number; x: number; t: number; v: number }>({ on: false, x0: 0, x: 0, t: 0, v: 0 });
   /** ?an=5: 払いをやめて、払う前に止まっていた所へ戻す（2本目の指が触れた時・ブラウザが指の動きを取り上げた時） */
   const naraStop = useCallback(() => {
@@ -554,7 +554,7 @@ export default function StationPage() {
     if (!d.on) {
       if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.6) {
         d.on = true;
-        d.x0 = e.clientX;
+        d.x0 = s.x + Math.sign(dx) * 10;
         swiped.current = true;
         naraRef.current?.grab();
         rootRef.current?.setPointerCapture?.(e.pointerId);
@@ -586,7 +586,7 @@ export default function StationPage() {
     if (naraFrontRef.current) {
       const d = naraDrag.current;
       // 止めてから離した時は、速さを数えない
-      if (d.on) naraRef.current?.release(e.clientX - d.x0, performance.now() - d.t > 80 ? 0 : d.v);
+      if (d.on) naraRef.current?.release(e.clientX - s.x, performance.now() - d.t > 80 ? 0 : d.v);
       d.on = false;
       return;
     }
