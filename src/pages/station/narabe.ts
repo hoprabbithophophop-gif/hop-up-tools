@@ -1614,17 +1614,33 @@ export function layoutAt(P: Plan, f: number): Layout {
     const hop = ring ? hopIn(P, n + 1) : undefined;
     if (hop !== undefined) rects[orb] = u < hop ? mv[n][orb] : mv[n + 1][orb];
   }
-  // 端の先へ引っ張った分は、景色と発車案内をまとめて横へずらす
+  // 端の先へ引っ張った分は、見る人が横へ少しずれる動きにする。手前の電車は指につき、奥ほど動きが小さいので、反対の端の電車も画面から出ない
   const dx = ring ? 0 : (g - f) * P.in.W * SWIPE;
+  const near = Math.max(...trains.map((t) => t.s));
   if (dx) {
-    rects = rects.map((r) => ({ ...r, l: r.l + dx, r: r.r + dx }));
+    const out = [...rects];
+    // 引いた向きの端の案内から順に、画面の端と、隣の案内との間（4px）を保てる所まで
+    let lim = dx > 0 ? P.in.W - M : M;
+    for (const i of dx > 0 ? [3, 2, 1, 0] : [0, 1, 2, 3]) {
+      const r = rects[i];
+      const w = r.r - r.l;
+      const to = r.l + (dx * trains[i].s) / near;
+      // 主役の案内が隣と上下に分かれている並びでは、隣との間は要らない
+      const o = rects[dx > 0 ? i + 1 : i - 1];
+      const own = o && trains[i].s === near && (o.t >= r.b || o.b <= r.t) ? (dx > 0 ? P.in.W - M : M) : lim;
+      const l = dx > 0 ? Math.max(r.l, Math.min(to, own - w)) : Math.min(r.l, Math.max(to, own));
+      out[i] = { ...r, l, r: l + w };
+      lim = dx > 0 ? l - 4 : l + w + 4;
+    }
+    rects = out;
     for (const t of trains) {
-      t.x += dx;
-      t.nose = { ...t.nose, l: t.nose.l + dx, r: t.nose.r + dx };
+      const d = (dx * t.s) / near;
+      t.x += d;
+      t.nose = { ...t.nose, l: t.nose.l + d, r: t.nose.r + d };
     }
   }
   const boards = rects.map((r, i) => ({ ...r, k: boardK(P, g, i), a: i === orb && u > 1e-6 && u < 1 - 1e-6 ? orbitA(P, u) : 1 }));
-  return { f, cam: { x: camX, y: P.eye }, p: p + dx, yh: P.yh, F: P.F, W: P.in.W, H: P.in.H, trains, boards, gap: P.gap ?? GAP };
+  return { f, cam: { x: camX - dx / near, y: P.eye }, p, yh: P.yh, F: P.F, W: P.in.W, H: P.in.H, trains, boards, gap: P.gap ?? GAP };
 }
 /** 途中の道筋を先に作っておく（手の空いた時に少しずつ）。全部できていたら false */
 export function warmPlan(P: Plan): boolean {

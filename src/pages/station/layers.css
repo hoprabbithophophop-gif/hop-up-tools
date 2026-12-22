@@ -152,6 +152,8 @@
 .ly-nametabs .st-tabs { padding: 4px 12px; }
 .ly-unofficial { margin: 12px 2px 0; font-size: 12px; line-height: 1.6; color: var(--st-muted); }
 /* 閉じる時も0.2秒で下がる（動きを減らす設定では、すぐ閉じる。parts.tsx の Sheet） */
+/* 下がっていく窓の中の物は押せない（閉じてすぐ離れた所を押した時に、中のリンクに当たって駅の外へ出ないように） */
+.st-sheet-back.is-leaving, .st-sheet.is-leaving { pointer-events: none; }
 .st-sheet.is-leaving { transform: translateY(100%) !important; opacity: 0; transition: transform 0.2s ease-in, opacity 0.2s ease-in; }
 .st-sheet-back.is-leaving { background: transparent; transition: background-color 0.2s ease-in; }
 @media (prefers-reduced-motion: reduce) {

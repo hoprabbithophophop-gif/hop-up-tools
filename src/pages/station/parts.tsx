@@ -399,9 +399,12 @@ const SAME_SPOT = 48;
 const AFTER_BACK_MS = 350;
 let blockUntil = -Infinity;
 let blockAt: { x: number; y: number } | null = null;
-/** 窓が出ている間に、最後に押した所 */
-let lastPress: { x: number; y: number } | null = null;
-const notePress = (e: PointerEvent) => void (lastPress = { x: e.clientX, y: e.clientY });
+/** 開いた直後は、開くのに押した所をもう1度押しても、上がってきた窓の中のリンクに当たらないようにする（窓が上がり切るまでと、続けて押す間） */
+const AFTER_OPEN_MS = 500;
+/** 最後に押した所 */
+let lastPress: { x: number; y: number; at: number } | null = null;
+const notePress = (e: PointerEvent) => void (lastPress = { x: e.clientX, y: e.clientY, at: performance.now() });
+if (typeof window !== "undefined") window.addEventListener("pointerdown", notePress, true);
 let guarding = false;
 function swallowClick(e: MouseEvent) {
   if (performance.now() >= blockUntil) return;
@@ -440,12 +443,13 @@ export function useStationBackClose(onClose: () => void, layered: boolean): () =
       closing.current = true;
       cb.current();
     };
+    // 次の窓が開いたら、前の窓の押し止めは終わり（同じ所にある、次の窓の「閉じる」を1回で効かせる）
+    blockUntil = -Infinity;
+    if (layered && lastPress && performance.now() - lastPress.at < 1000) guardAfterClose(AFTER_OPEN_MS, lastPress);
     lastPress = null;
     window.addEventListener("popstate", onPop);
-    window.addEventListener("pointerdown", notePress, true);
     return () => {
       window.removeEventListener("popstate", onPop);
-      window.removeEventListener("pointerdown", notePress, true);
     };
     // 開いた時に1回だけ
     // eslint-disable-next-line react-hooks/exhaustive-deps
