@@ -911,9 +911,10 @@ export function makePlan(inp: PlanInput): Plan {
   const V = Math.max(1, inp.bottom - inp.top);
   const btn = btnSize(W, V);
   const flatScreen = W / V > 1.9;
+  // 1 は、入れ替わる瞬間に2本とも止まった時の約6割で並ぶ幅（W の 0.1255 倍）まで
   // 1・2 は、左の脇の1本・中央の先頭・3行の箱を横に並べて入る大きさまで
   const wide0 = (W - 2 * M - 2 * G - inp.centerMinW - 2 * SIDE_MIN) / 2 - 0.6;
-  const sT = Math.max(12, Math.min(narabe === 2 && W < 360 ? 33.5 : W, narabe === 3 ? W * 0.155 : Math.max(wide0, W * 0.09), W * 0.155, V * (flatScreen ? 0.27 : 0.2)));
+  const sT = Math.max(12, Math.min(narabe === 2 && W < 360 ? 33.5 : narabe === 1 ? W * 0.1255 : W, narabe === 3 ? W * 0.155 : Math.max(wide0, W * 0.09), W * 0.155, V * (flatScreen ? 0.27 : 0.2)));
   let best: { P: Plan; v: number } | null = null;
   const pen = [0, 0.06, 0.12, 0.62];
   // 「‹ ›」は電車の足もとの下に帯を空けて置く（払う途中も電車がかからない）。広い画面と低い画面は、帯の分だけ電車が小さくなるので空けない
