@@ -1113,8 +1113,8 @@ function bestOf(e,g){if(e.q&&!e.hasMC)return e.q==='ask'?{best:['any'],why:'質�
   const W={軽:'軽いあいさつ',ネタ:'ふざけた一言',深:'重い話',静:'何も言えなかった人',推し:'気持ちを伝えてくれた',CD:'近況を教えてくれた',感謝:'気持ちを伝えてくれた',遠征:'近況を教えてくれた',記念:'近況を教えてくれた',自分:'あなたのひとこと'};
   const t=e.kind?K[e.kind][0]:TBL[e.tone],why=e.kind?K[e.kind][1]:W[e.tone];const mx=Math.max(...Object.values(t));const best=Object.keys(t).filter(c=>t[c]===mx);return{best,why}}
 // 配点【仮 2026-12-22。Hop が決める】：手を振る20／話しかけてきた人への返し55／また来た人に気づく10／推し色の服や小物に気づく5／とっさの返し（聞いてくる人・口がすべった人）10。隠し通せなかった時は25引く。
-// 前にあった「合わない返し 1人につき2点引く」「いつもの人を覚えていた 1回につき2点足す」は外した（話しかけてくる人が約3.5倍になり、人数で引く・足すと 割合の配点より大きくなるため）
-function score(){const s=G.st,R=(a,b)=>b?a/b:1;return Math.max(0,Math.min(100,Math.round(R(s.flowTap,s.flowTotal)*20+R(s.tS,s.tN)*55+R(s.repeatHit,s.repeatTotal)*10+R(s.mcHit,s.mcTotal)*5+R(s.qS,s.qN)*10-(G.busted?25:0))))}
+// いつもの人を覚えていたら 1回につき2点足す（Hop 決定 2026-12-22）。前にあった「合わない返し 1人につき2点引く」は外した（話しかけてくる人が約3.5倍になり、人数で引くと 割合の配点より大きくなるため）
+function score(){const s=G.st,R=(a,b)=>b?a/b:1;return Math.max(0,Math.min(100,Math.round(R(s.flowTap,s.flowTotal)*20+R(s.tS,s.tN)*55+R(s.repeatHit,s.repeatTotal)*10+R(s.mcHit,s.mcTotal)*5+R(s.qS,s.qN)*10+s.omai*2-(G.busted?25:0))))}
 // ---- 聞けたひと言：この端末の中にだけ残す（文ではなく 行の印だけ。サーバーには送らない）
 function heardBox(){const box=$('#rheard'),old=new Set((()=>{try{const a=JSON.parse(store.get('oshiten_heard')||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch(e){return []}})()),L=LNS0,all=[...Object.values(L.SAY).flat(),...L.NEW,...L.GRP,...L.REP,...L.ASK.map(x=>x.q),...L.DRIFT.flatMap(x=>[x.b,x.t]),...L.SLIP.flatMap(x=>[x.q,x.f]),...Object.values(L.MORE),...L.STALL.flatMap(x=>[x.a,x.b]),'今日ちょっと特別な日で','ギリ間に合った…','今日 来てよかったです'].filter(x=>!x.startsWith('（')),known=new Set(all.map(trId));
   const now=G.heard.filter(t=>known.has(trId(t))),nw=now.filter(t=>!old.has(trId(t)));nw.forEach(t=>old.add(trId(t)));const have=[...old].filter(x=>known.has(x));store.set('oshiten_heard',JSON.stringify(have));
