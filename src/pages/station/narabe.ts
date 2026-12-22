@@ -115,6 +115,10 @@ interface Rail {
   camX: number;
   s: number[];
 }
+interface Move {
+  path: Rect[][];
+  over: number;
+}
 /** 画面の大きさごとに1回だけ作る決まり（電車の置き場所・消失点・発車案内の置き場所） */
 export interface Plan {
   in: PlanInput;
@@ -146,7 +150,7 @@ export interface Plan {
   /** 中央 c → c+1 の途中の発車案内と、narabe=1 の電車（初めて要る時に作る） */
   moves: (Rect[][] | undefined)[];
   /** 途中の道筋を作る途中（何通り試したかと、今の一番） */
-  tries: ({ n: number; best: { path: Rect[][]; over: number } | null } | undefined)[];
+  tries: ({ n: number; best: Move | null; run: Generator<void, Move> | null } | undefined)[];
   glide: (Rail[] | undefined)[];
   /** 2・3 の途中の、奥を回る電車の道筋（FO+1 点の x）と、その案内を消す所（真ん中と、そこから半分の長さ） */
   orbit: { lb: number[]; br: number[]; gone: { at: number; half: number }[] } | null;
@@ -613,15 +617,18 @@ function planMove(P: Plan, c: number): Rect[][] {
 }
 /** 重なりが残る時は、脇の案内から先に決める順番と、「出ていく箱を先に左へ・入ってくる箱を後から右で上げる」所から始める順番も試す */
 const TRIES = [[false, false], [true, false], [false, true], [true, true]];
-/** 上の1通りだけ進める（全部を続けてやると、遅い端末で長く固まる） */
+/** 上の1通りの、さらに一部だけ進める（全部を続けてやると、遅い端末で長く固まる） */
 function stepMove(P: Plan, c: number): void {
-  const q = (P.tries[c] ??= { n: 0, best: null });
-  const r = tryMove(P, c, TRIES[q.n][0], TRIES[q.n][1]);
+  const q = (P.tries[c] ??= { n: 0, best: null, run: null });
+  const s = (q.run ??= tryMove(P, c, TRIES[q.n][0], TRIES[q.n][1])).next();
+  if (!s.done) return;
+  const r = s.value;
+  q.run = null;
   if (!q.best || r.over < q.best.over) q.best = r;
   q.n += 1;
   if (q.best.over < 40 || q.n >= TRIES.length) P.moves[c] = q.best.path;
 }
-function tryMove(P: Plan, c: number, sidesFirst: boolean, turn: boolean): { path: Rect[][]; over: number } {
+function* tryMove(P: Plan, c: number, sidesFirst: boolean, turn: boolean): Generator<void, Move> {
   const { W, narabe } = P.in;
   const ring = narabe !== 1;
   const from = P.rest[mod(c, N)];
@@ -680,12 +687,18 @@ function tryMove(P: Plan, c: number, sidesFirst: boolean, turn: boolean): { path
   const sides = [0, 1, 2, 3].filter((i) => i !== inn && i !== out && i !== orb);
   const ghost = ring ? [orb] : [];
   const order = sidesFirst ? [...sides, ...ghost, out, inn] : [inn, out, ...sides, ...ghost];
+  const hops = Array.from({ length: FB }, (_, t) => t + 1).filter((t) => ring && hopIn(P, t) !== undefined);
+  const hop0 = hops[0] ?? 0;
+  const hop1 = hops[hops.length - 1] ?? 0;
   const E = Array.from({ length: FB + 1 }, () => new Float64Array(nn));
   const back = Array.from({ length: FB + 1 }, () => new Int32Array(nn));
   const mid = new Float64Array(nn);
   const midAt = new Int32Array(nn);
-  for (let it = 0; it < 3; it++)
+  for (let it = 0; it < 3; it++) {
+    if (it) yield;
     for (const i of order) {
+      // 奥を回る1枚は動ける範囲が広くて重いので、最初と最後だけ決め直す
+      if (i === orb && it === 1) continue;
       const cell = (r: Rect) => [clamp(Math.round((r.l - M) / gx), 0, nx - 1), clamp(Math.round((r.b - bOf(0)) / gy), 0, ny - 1)];
       const [ax, ay] = cell(from[i]);
       const [bx, by] = cell(to[i]);
@@ -706,10 +719,13 @@ function tryMove(P: Plan, c: number, sidesFirst: boolean, turn: boolean): { path
         for (const q of T[t]) blocks.push(q.nose);
         const me = T[t][i];
         // 出発点と終点から届く所だけ見る
-        const y0 = mine ? 0 : Math.max(0, ay - cy * t, by - cy * (FB - t));
-        const y1 = mine ? ny - 1 : Math.min(ny - 1, ay + cy * t, by + cy * (FB - t));
-        const x0 = mine ? 0 : Math.max(0, ax - cx * t, bx - cx * (FB - t));
-        const x1 = mine ? nx - 1 : Math.min(nx - 1, ax + cx * t, bx + cx * (FB - t));
+        // （奥の1枚は、消えている間の替わり目より前は出発点から、後は終点から届く所）
+        const near = !mine || t < hop0;
+        const far = !mine || t >= hop1;
+        const y0 = Math.max(0, near ? ay - cy * t : 0, far ? by - cy * (FB - t) : 0);
+        const y1 = Math.min(ny - 1, near ? ay + cy * t : ny, far ? by + cy * (FB - t) : ny);
+        const x0 = Math.max(0, near ? ax - cx * t : 0, far ? bx - cx * (FB - t) : 0);
+        const x1 = Math.min(nx - 1, near ? ax + cx * t : nx, far ? bx + cx * (FB - t) : nx);
         // 消えている間の替わり目は、どこへでも移れる
         let hop = -1;
         if (mine && hopIn(P, t) !== undefined) {
@@ -766,6 +782,7 @@ function tryMove(P: Plan, c: number, sidesFirst: boolean, turn: boolean): { path
         cur = back[t][cur];
       }
     }
+  }
   path[0] = from.map((r) => ({ ...r }));
   path[FB] = to.map((r) => ({ ...r }));
   // 目の粗さで付いた角を、重なりが増えない範囲でならす
