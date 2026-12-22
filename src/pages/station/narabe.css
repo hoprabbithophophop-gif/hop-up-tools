@@ -14,7 +14,6 @@
   text-align: left;
   cursor: pointer;
   pointer-events: auto;
-  will-change: transform;
 }
 /* 押せる所は見える箱より 2px ずつ広い（脇の高さ 40px を 44px に） */
 .nb-board::after { content: ""; position: absolute; inset: -2px; }
@@ -34,7 +33,7 @@
 .nb-board:focus-visible { outline: 0; }
 .nb-board:focus-visible .nb-face { outline: 3px solid var(--st-focus); outline-offset: 1px; }
 /* 脇の形: 名前と印の2段。中央に近づくにつれて消える */
-.nb-side { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 1px; width: max-content; opacity: calc(1 - var(--k) * 3); }
+.nb-side { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 1px; width: max-content; opacity: calc(1.2 - var(--k) * 5); }
 .nb-name { font-size: 12px; font-weight: 800; line-height: 16px; color: var(--st-brass-l); white-space: nowrap; border-bottom: 2px solid var(--line); }
 .nb-board .nb-sidemark { position: static; display: flex; width: auto; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none; }
 .nb-sidemark:empty { display: none; }
@@ -42,7 +41,7 @@
 .nb-stat { font-size: 12px; font-weight: 700; line-height: 16px; color: #efe6d2; white-space: nowrap; }
 .nb-stat.is-error { color: #ff9f84; }
 /* 中央の形: 見出しと3行。中央に来た時の幅で組んでおき、箱で切る（途中で字が組み直らない） */
-.nb-board .nb-main { position: absolute; left: 0; top: 0; width: var(--nb-in, 240px); padding: 3px 6px 4px; border: 0; background: none; box-shadow: none; pointer-events: none; opacity: calc((var(--k) - 0.12) * 2.6); }
+.nb-board .nb-main { position: absolute; left: 0; top: 0; width: var(--nb-in, 240px); padding: 3px 6px 4px; border: 0; background: none; box-shadow: none; pointer-events: none; opacity: calc((var(--k) - 0.1) * 5); }
 .nb-arrow {
   position: absolute;
   left: 0;

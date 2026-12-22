@@ -11,6 +11,8 @@ export interface Backdrop {
   camera: THREE.PerspectiveCamera;
   /** 1階のホーム・線路・灯柱と光だまり（床と壁は除く）。?an=5 の、電車が横へ移る並べ方の時だけ隠す */
   platforms: THREE.Object3D[];
+  /** 視点のすぐ前に立つ灯柱と灯を隠す・戻す（?an=5。1階に立つと画面をふさぐ） */
+  hideNearPosts(on: boolean): void;
   update(o: { dt: number; t: number; scrollY: number; yaw: number; aspect: number; reduced: boolean; lite: boolean }): void;
   // カメラは動かさず、塵・湯気・灯のちらつきだけ進める（玄関の場面が自分のカメラで使う）
   animate(o: { dt: number; reduced: boolean; lite: boolean; fov: number }): void;
@@ -255,13 +257,16 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
   // ---- ホームの灯（灯柱・柱ごとの灯・ホームに落ちる光だまり） ----
   // ホームの上のガラスの上屋は、発車案内が見えにくくなるので外して試す（Hop の言葉 2026-12-19「無くていいかも」。確定ではない）。
   // 戻す時は PLATFORM_CANOPY を true にする。上屋が無い時は、平面の絵と同じく細い灯柱がホームに立つ
+  const nearCols: THREE.Matrix4[] = [];
+  const nearHalos: THREE.Object3D[] = [];
+  let colMesh: THREE.InstancedMesh | null = null;
   const CAN_Y = hero ? 4.6 : 4.4;
   const CAN_Z0 = -3;
   const CAN_Z1 = -150;
   const canLen = CAN_Z0 - CAN_Z1;
   const canZ = (CAN_Z0 + CAN_Z1) / 2;
   {
-    const cols: THREE.Matrix4[] = [];
+    const cols: THREE.Matrix4[] = nearCols;
     const arms: THREE.Matrix4[] = [];
     const edges: THREE.Matrix4[] = [];
     const tilt = 0.09; // 外へ向かって少し上がる（バタフライ形）
@@ -303,9 +308,10 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
         h.position.set(px, CAN_Y - 0.3, z);
         h.scale.setScalar(2.2);
         scene.add(h);
+        if (z > -10) nearHalos.push(h);
       }
     });
-    if (cols.length) inst(box, iron, cols);
+    if (cols.length) colMesh = inst(box, iron, cols);
     if (arms.length) inst(box, iron, arms);
     if (edges.length) inst(box, iron, edges);
     // 光だまりの繰り返し（10m ごと）
@@ -642,6 +648,14 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
     scene,
     camera,
     platforms,
+    hideNearPosts(on) {
+      for (const h of nearHalos) h.visible = !on;
+      if (!colMesh) return;
+      nearCols.forEach((m, i) => {
+        if (m.elements[14] > -10) colMesh!.setMatrixAt(i, on ? m4.makeScale(0, 0, 0) : m);
+      });
+      colMesh.instanceMatrix.needsUpdate = true;
+    },
     update,
     animate,
     dispose() {

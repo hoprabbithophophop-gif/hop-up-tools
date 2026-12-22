@@ -90,14 +90,17 @@ export function NarabeLayer({
     const P = plan.current?.P;
     if (!hero || !root || !P) return;
     const L = layoutAt(P, f.current);
+    // 止まった所では画素の境目にそろえる（字がにじまない）
+    const rest = Math.abs(f.current - Math.round(f.current)) < 1e-4;
+    const px = (v: number) => (rest ? Math.round(v) : v).toFixed(2);
     LINES4.forEach((l, i) => {
       const b = L.boards[i];
       const n = L.trains[i].nose;
       const el = root.querySelector<HTMLElement>(`[data-board="${l}"]`);
       if (el) {
-        el.style.transform = `translate(${b.l.toFixed(2)}px, ${b.t.toFixed(2)}px)`;
-        el.style.width = `${(b.r - b.l).toFixed(2)}px`;
-        el.style.height = `${(b.b - b.t).toFixed(2)}px`;
+        el.style.transform = `translate(${px(b.l)}px, ${px(b.t)}px)`;
+        el.style.width = `${px(b.r - b.l)}px`;
+        el.style.height = `${px(b.b - b.t)}px`;
         el.style.setProperty("--k", b.k.toFixed(3));
         // 見えないほど薄い間も、選んでいる所を失わないように visibility では消さない
         el.style.opacity = b.a.toFixed(2);

@@ -564,13 +564,14 @@ function ensureNaraRig(w: HeroWorld, n: Narabe): NaraRig {
   const bag = new Bag();
   const root = new THREE.Group();
   const lights = [0, 1, 2].map((i) => {
-    const l = new THREE.PointLight(KEY_COLOR, [34, 60, 60][i], [16, 40, 40][i], 1.2);
+    const l = new THREE.PointLight(KEY_COLOR, [12, 60, 60][i], [16, 40, 40][i], 1.2);
     root.add(l);
     return l;
   });
   const tables: THREE.Group[] = [];
   // 1 は電車が線路の上だけを動くので、床はそのまま。2・3 はホームを外し、台と横向きのレールにする
   for (const o of w.backdrop.platforms) o.visible = n === 1;
+  if (n === 1) w.backdrop.hideNearPosts(true);
   for (const t of w.trains)
     for (const c of t.model.children) if (c.position.x > 8.4) c.visible = n === 1; // 2・3 の客車は1両だけ
   if (n !== 1) {
@@ -620,7 +621,7 @@ function placeNara(el: HTMLElement, w: HeroWorld, L: Layout, n: Narabe, lw: numb
   rig.lights[1].position.set(L.cam.x - 7, 6.5, -8);
   rig.lights[2].position.set(L.cam.x + 7, 6.5, -8);
   // 振り向きの途中は、上の階へ上がる間が真っ暗にならないように明るくする
-  rig.lights[0].intensity = turning ? 80 : 34;
+  rig.lights[0].intensity = turning ? 70 : 12;
   const cam = w.camF;
   const k = 0.1;
   cam.position.set(L.cam.x, L.cam.y, CAM_Z);

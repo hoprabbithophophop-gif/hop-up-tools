@@ -251,6 +251,10 @@ function boardCost(r: Rect, i: number, T: TrainPose[], center: boolean, yh: numb
     if (j === i) continue;
     const g = rectGap(r, T[j].nose);
     if (g < gap) c += 14 + (gap - g) * 1.5;
+    // ほかの電車の真上や、横の位置がほかの電車に近い所は、その電車の物に見える
+    const oj = Math.abs(cx - T[j].x);
+    if (oj < T[j].s && r.b <= T[j].nose.t + 4 && g < 70) c += 40;
+    if (oj < off) c += 12 + (off - oj) * 0.8;
   }
   return c;
 }
@@ -585,17 +589,17 @@ export function makePlan(inp: PlanInput, tune: Tuning = {}): Plan {
   const btn = btnSize(W);
   const prev: Rect = { l: M, t: inp.bottom - 5 - btn, r: M + btn, b: inp.bottom - 5 };
   const next: Rect = { l: W - M - btn, t: prev.t, r: W - M, b: prev.b };
-  let best: { P: Plan; v: number; ok: boolean } | null = null;
+  let best = null as { P: Plan; v: number; ok: boolean } | null;
   const eyes = tune.eyes ?? (V < 260 ? [1.7, 2.1] : [2.1]);
   // 大きい物から順に試し、重なりの無い並べ方が見つかった大きさで止める（重なりは1つにつき 500 以上の減点）
-  search: for (const sh of tune.shrink ?? [1, 0.93, 0.86, 0.8])
+  for (const sh of tune.shrink ?? [1, 0.93, 0.86, 0.8]) {
     for (const centerW of inp.centerMinW < inp.centerW ? [inp.centerW, inp.centerMinW] : [inp.centerW]) {
       for (const [eye, ratio] of eyes.flatMap((e) => (V < 200 ? [RATIO, 2.4, 2.8] : [RATIO]).map((r) => [e, r]))) {
         const s0 = s0max * sh;
         const yh = inp.bottom - 6 - (eye - BODY.BOTTOM) * s0;
         const F = D0 * s0;
         const base: Plan = { in: inp, eye, yh, F, s0, ratio, centerW, prev, next, dots: null, rail: [], slots: [], p: 0, rest: [], bad: 0, moves: [], orbit: null };
-        const pen = (1 - sh) * 500 + (ratio - RATIO) * 60 + ((inp.centerW - centerW) / inp.centerW) * 260;
+        const pen = (1 - sh) * 500 + (ratio - RATIO) * 60 + ((inp.centerW - centerW) / inp.centerW) * 200;
         if (narabe === 1) {
           const P = { ...base };
           let v = pen;
@@ -641,8 +645,9 @@ export function makePlan(inp: PlanInput, tune: Tuning = {}): Plan {
           }
         }
       }
-      if (best && best.ok) break search;
     }
+    if (best && best.ok) break;
+  }
   if (!best) throw new Error("narabe: 置き場所が見つからない");
   const P = best.P;
   // 選んだ並びだけ、発車案内を細かい目で置き直す
@@ -711,6 +716,11 @@ function placeDots(P: Plan): Rect | null {
       const r = { l: x, t: yy, r: x + DOTS_W, b: yy + DOTS_H };
       if (Ls.every((L) => L.trains.every((t) => !hit(r, t.nose, 2)) && L.boards.every((b) => b.a < 0.02 || !hit(r, b, 3)))) return r;
     }
+  // 札のそばに空きが無い時は、一言のすぐ下の右の端 → サイトの名前の右
+  for (const yy of [P.in.top + 6, 16]) {
+    const r = { l: P.in.W - 12 - DOTS_W, t: yy, r: P.in.W - 12, b: yy + DOTS_H };
+    if (Ls.every((L) => L.boards.every((b) => b.a < 0.02 || !hit(r, b, 3)))) return r;
+  }
   return null;
 }
 
@@ -775,4 +785,4 @@ export function warmPlan(P: Plan): boolean {
   return false;
 }
 /** 札の見た目の寸法（発車案内の額・余白・行の高さ。narabe.css と同じ値） */
-export const boardDims = (W: number) => (W >= 900 ? { label: 52, center: 100, centerW: 340, minW: 340 } : { label: 40, center: 76, centerW: W < 360 ? 214 : 244, minW: W < 360 ? 204 : 232 });
+export const boardDims = (W: number) => (W >= 900 ? { label: 52, center: 100, centerW: 340, minW: 340 } : { label: 40, center: 78, centerW: W < 360 ? 214 : 244, minW: W < 360 ? 204 : 232 });
