@@ -611,7 +611,6 @@ export default function StationPage() {
       e.stopPropagation();
     }
   };
-  // トラックパッドの横の払い
   // 指で横に払っていると分かったら、その指の動きではブラウザに画面を流させない。
   // 流させると、指を離した後も勢いで流れている扱いになり、続けて押した1回目が「流れを止める指」として捨てられる
   const rootRef = useRef<HTMLDivElement>(null);
@@ -777,6 +776,14 @@ export default function StationPage() {
   const [contactOpen, setContactOpen] = useState(false);
   const overlayOpenNow = !!sheet || contactOpen;
   overlayOpen.current = overlayOpenNow;
+  // ?an=5: 払っている途中に、振り向いた・窓が開いた・裏へ回った時は、払いをやめて止まる所へ戻す（途中の形で残さない）
+  useEffect(() => {
+    if (!nara) return;
+    if (turning || overlayOpenNow) naraStop();
+    const hide = () => document.visibilityState !== "visible" && naraStop();
+    document.addEventListener("visibilitychange", hide);
+    return () => document.removeEventListener("visibilitychange", hide);
+  }, [nara, turning, overlayOpenNow, naraStop]);
   const { hash } = useLocation();
   useEffect(() => {
     if (hash === CONTACT_HASH) setContactOpen(true);

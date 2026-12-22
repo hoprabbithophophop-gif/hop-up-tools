@@ -307,6 +307,10 @@ export function NarabeLayer({
     };
     anim.current = requestAnimationFrame(step);
   };
+  /** 指で動かしていないのに止まる先からずれていたら、止まる先へ戻す */
+  const settle = () => {
+    if (!dragging.current && f.current !== pos.current) animateTo(pos.current);
+  };
   /** 止まる先を決めて動かす */
   const goTo = (to: number) => {
     const t = ring ? to : Math.max(0, Math.min(N - 1, to));
@@ -340,6 +344,8 @@ export function NarabeLayer({
       anim.current = requestAnimationFrame(paint);
     },
     release(dx, v) {
+      // 払いの途中にキーや札で替えた・やめた後の指離しは、もう数えない
+      if (!reduced && !dragging.current) return settle();
       dragging.current = false;
       const flick = Math.abs(v) >= FLICK && Math.abs(dx) > 24 ? -Math.sign(v) : 0;
       const d = f.current - pos.current;
@@ -426,6 +432,8 @@ export function NarabeLayer({
     let timer = 0;
     let done = false;
     const finish = () => {
+      // 途中で触られた時も、必ず止まる所へなめらかに戻す（払いが始まったら、払いが今の位置から引き継ぐ）
+      if (!done) settle();
       done = true;
       window.clearTimeout(timer);
       window.removeEventListener("pointerdown", finish, true);
@@ -470,6 +478,7 @@ export function NarabeLayer({
       if (f.current !== pos.current && !dragging.current) {
         cancelAnimationFrame(anim.current);
         f.current = pos.current;
+        paint();
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
