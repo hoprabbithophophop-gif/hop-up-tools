@@ -970,7 +970,7 @@ export default function StationPage() {
     const onMemberTab = tab.kind === "member";
     return [...(fcArrived || ytArrived ? [newTrain] : []), L.fc, ...(onMemberTab ? [L.groupTab] : []), ...(ytArrived ? [L.youtube] : []), L.kioskChange, L.turn, L.bulletin];
   }, [oshi, fcArrived, ytArrived, tab.kind, layered, nara, fcCount]);
-  const backLines: GuideLine[] = useMemo(() => (omise ? [GUIDE_OMISE.swipe, GUIDE_BACK.shops, GUIDE_BACK.bulletin, GUIDE_OMISE.back] : [GUIDE_BACK.shops, GUIDE_BACK.bulletin, GUIDE_BACK.back]), [omise]);
+  const backLines: GuideLine[] = useMemo(() => (omise ? [GUIDE_OMISE.swipe, GUIDE_OMISE.shops, GUIDE_BACK.bulletin, GUIDE_OMISE.back] : [GUIDE_BACK.shops, GUIDE_BACK.bulletin, GUIDE_BACK.back]), [omise]);
 
   const emptyText = tab.kind === "member" && tab.name ? UI.boardEmptyMember(tab.name) : UI.boardEmpty;
   // 振り向きの途中は、出ていく面を押せなくする（入ってくる面だけが生きている）

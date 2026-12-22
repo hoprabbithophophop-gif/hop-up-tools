@@ -3,8 +3,7 @@
 // 払いの手触り（替わる距離・速い払い・戻る動き）は narabeLayer.tsx と同じ値にそろえる
 import { Fragment, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { useNavigate } from "react-router-dom";
-import { CopyText } from "./parts";
-import { LAYER, OMISE, SHOPS, UI } from "./copy";
+import { LAYER, OMISE, SHOPS, UI, type Copy } from "./copy";
 import type { Omise } from "./anPrototype";
 import type { NaraHandle } from "./narabeLayer";
 import { bubbleCeil } from "./plateLayout";
@@ -20,6 +19,23 @@ const PULL = 0.16;
 const NEAR = 0.475;
 const HINT = { wait: 2600, ms: 1200, by: 0.2, key: "hut-station-omisehint" };
 const PAPERS = 6;
+const ph = (text: string) =>
+  (OMISE.breaks[text] ?? text).split("|").map((p, i) => (
+    <Fragment key={i}>
+      {i > 0 && <wbr />}
+      {p}
+    </Fragment>
+  ));
+const Line = ({ c }: { c: Copy }) => (
+  <>
+    {c.kari && (
+      <span className="st-kari" aria-hidden="true">
+        {UI.kariMark}
+      </span>
+    )}
+    {ph(c.text)}
+  </>
+);
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBoard }: { ref: Ref<NaraHandle>; omise: Omise; reduced: boolean; quiet: boolean; newsMark: ReactNode; newsAria: string; onBoard: () => void }) {
@@ -251,6 +267,11 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
       goTo(i);
       return;
     }
+    // 店がまだ動いている間に触った時は、入らない（止めるつもりの指で店へ移らないように）
+    if (Math.abs(f.current - pos.current) > 0.08) {
+      e.preventDefault();
+      return;
+    }
     const s = SHOPS[i];
     if (!s) {
       e.preventDefault();
@@ -271,7 +292,9 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
   const paper = (
     <span className="ms-papers" aria-hidden="true">
       {[UI.bulletinNews, UI.bulletinTerms, UI.bulletinPrivacy, UI.bulletinContact].map((t) => (
-        <span key={t}>{t}</span>
+        <span key={t}>
+          <b>{ph(t)}</b>
+        </span>
       ))}
     </span>
   );
@@ -327,7 +350,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
               {!SHOPS[i] && newsMark}
             </span>
             <span className="ms-cap-line" id={`ms-line-${i}`}>
-              <CopyText c={SHOPS[i]?.line ?? OMISE.boardLine} />
+              <Line c={SHOPS[i]?.line ?? OMISE.boardLine} />
             </span>
           </a>
         ))}

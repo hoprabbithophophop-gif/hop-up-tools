@@ -24,8 +24,9 @@ export function createMiseBackType(shared: Shared): ElementType {
       const c = o.children[0];
       if (c?.name === "shop") shops.push(o);
       else if (o instanceof THREE.Group && o.children.some((x) => x instanceof THREE.PointLight)) gates = o;
-      else if (o instanceof THREE.PointLight && o.distance === 14) light = o;
+      else if (o instanceof THREE.PointLight && (o.distance === 14 || o.userData.mise)) light = o;
     }
+    if (light) light.userData.mise = true;
     const pos = new THREE.Vector3();
     const pro = new THREE.Matrix4();
     /** 箱のとおりに、足元の高さから奥行きを、奥行きから大きさを決める。画面の左は +x */
@@ -43,6 +44,11 @@ export function createMiseBackType(shared: Shared): ElementType {
         o.scale.set(sx, ((q.h / F) * D) / SHOP_H, sx);
         if (light && q.k > 0.5) light.position.set(o.position.x * 0.9 + camX * 0.1, HERO.DECK_Y + eye * 0.9, zc + D * 0.45);
       });
+      if (light) {
+        // 奥から3段に並ぶ形（omise=1）は床が広く見えるので、明かりを広げる
+        light.intensity = L.omise === 1 ? 40 : 14;
+        light.distance = L.omise === 1 ? 30 : 14;
+      }
       if (gates) gates.visible = false;
       pos.set(camX, HERO.DECK_Y + eye, zc);
       const n = 0.1;
@@ -72,6 +78,10 @@ export function createMiseBackType(shared: Shared): ElementType {
       },
       dispose() {
         if (gates) gates.visible = true;
+        if (light) {
+          light.intensity = 14;
+          light.distance = 14;
+        }
         inner.dispose();
       },
     };
