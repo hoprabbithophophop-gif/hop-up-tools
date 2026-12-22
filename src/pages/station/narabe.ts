@@ -1000,7 +1000,19 @@ function flowGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
   const step = Math.max(2, W / (W < 600 ? 150 : 70));
   // 中央が2本目: 1本目は画面の左の端、4本目は右の端に付け、3本目はできるだけ右（右へ寄せるほど、次に払った時に大きく動く）
   const two: { g: Rail; x: number[]; w: number }[] = [];
-  for (const x1 of [0, 0.06, 0.12, 0.2, 0.3, 0.45, 0.7, 1].map((k) => xR - (z.centerW - z.centerMinW) * k))
+  // 広い画面は、左の1本との間が空きすぎない所まで左へも探す
+  const roomy = W >= 600;
+  const btn = btnSize(W, inp.bottom - inp.top);
+  const pager = btn * 2 + DOTS_W + 28;
+  /** 「‹ ›」の札を置ける所（どの電車を中央にしても先頭が来ない幅）が、画面の真ん中・どこか・無し */
+  const seat = (x0: number, x1: number) => {
+    const q = [-s0, ...[x0, x1, W - x1, W - x0].sort((a, b) => a - b), W + s0];
+    if (q.every((x) => Math.abs(x - W / 2) >= s0 + pager / 2)) return 2;
+    return q.some((x, i) => i > 0 && x - q[i - 1] - 2 * s0 >= pager) ? 1 : 0;
+  };
+  const xL1 = M + L[0] + G + s0;
+  const x1s = [0, 0.06, 0.12, 0.2, 0.3, 0.45, 0.7, 1].map((k) => xR - (z.centerW - z.centerMinW) * k);
+  for (const x1 of roomy ? [...x1s, ...Array.from({ length: 20 }, (_, i) => lerp(x1s[7], xL1, (i + 1) / 20))] : x1s)
     for (let p = W / 2 - FAR_BACK / 2; p <= W * 0.6; p += step) {
       const a = (x1 - p) / s0;
       const sL = Math.min(hi, (p - M) / (gap + 1 - a));
@@ -1066,7 +1078,13 @@ function flowGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
       if (low <= 0) continue;
       // 一番動かない替わり目を大きくする。画面の幅の 12% も動けば足りるので、その先は案内の幅と脇の電車の大きさを取る。
       // 端の電車の外側（電車のいない線路）は、広く空けない
-      const v = Math.min(low, W * 0.12) + Math.min(low, W * 0.3) * 0.12 + (mv[0] + mv[1] + mv[2]) * 0.02 + Math.min(a.w, b.w) * 0.25 + ((a.side + 2 * Math.min(...b.g.s) + b.g.s[0] + b.g.s[2] + b.g.s[3]) / s0) * 7 - (Math.max(0, a.x[0] - s0 - W * 0.12) / W) * 80;
+      const at = roomy && W >= 900 ? seat(a.x[0], b.x[1]) : 2;
+      if (!at) continue;
+      const size = ((a.side + 2 * Math.min(...b.g.s) + b.g.s[0] + b.g.s[2] + b.g.s[3]) / s0) * 7;
+      // 広い画面は、動く量より、左右に何も無い所を作らない事を先にする
+      const v = roomy
+        ? (Math.min(low, W * 0.05) / W) * 3500 + (Math.min(low, W * 0.1) / W) * 300 + size - (at === 1 ? 20 : 0) - ([a, b].reduce((q, o) => q + Math.max(0, o.x[0] - o.g.s[0] - W * 0.03) + Math.max(0, R - o.x[3] - o.g.s[3] - W * 0.03), 0) / W) * 900
+        : Math.min(low, W * 0.12) + Math.min(low, W * 0.3) * 0.12 + (mv[0] + mv[1] + mv[2]) * 0.02 + Math.min(a.w, b.w) * 0.25 + size - (Math.max(0, a.x[0] - s0 - W * 0.12) / W) * 80;
       all.push({ v, a, b });
     }
   all.sort((q, r) => r.v - q.v);
