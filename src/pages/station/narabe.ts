@@ -792,6 +792,8 @@ function* tryMove(P: Plan, c: number, sidesFirst: boolean, turn: boolean): Gener
       const [ax, ay] = cell(from[i]);
       const [bx, by] = cell(to[i]);
       const mine = i === orb;
+      // 指の向きへ動く並びでは、入れ替わらない2本の案内を、自分の電車の上から横へ離さない
+      const tied = P.flow && sides.includes(i);
       const cx = Math.max(2, Math.ceil((Math.abs(bx - ax) / FB) * 2.2), W < 600 || mine ? Math.round((W * SWIPE * (mine ? 3 : 2)) / FB / gx) : 0);
       const cy = Math.max(3, Math.ceil((Math.abs(by - ay) / FB) * 2.2));
       E[0].fill(Infinity);
@@ -855,7 +857,7 @@ function* tryMove(P: Plan, c: number, sidesFirst: boolean, turn: boolean): Gener
             const r = { l, t: y2 - h, r: l + w, b: y2 };
             let o = 0;
             for (const q of blocks) o += hit(r, q, 3);
-            e[y * nx + x] = best + (o > 0 ? 150 + o * 8 : 0) + rectGap(r, me.nose) * (mine ? 0.3 : 0.05);
+            e[y * nx + x] = best + (o > 0 ? 150 + o * 8 : 0) + rectGap(r, me.nose) * (mine ? 0.3 : 0.05) + (tied ? Math.max(0, Math.abs(l + w / 2 - me.x) - w * 0.45) * 5 : 0);
             back[t][y * nx + x] = bi;
           }
       }
@@ -898,6 +900,7 @@ function* tryMove(P: Plan, c: number, sidesFirst: boolean, turn: boolean): Gener
         for (const q of T[t]) over += overlap(b, q.nose) * (half ? 0.3 : 1);
       });
     }
+  if (P.flow) for (let t = 1; t < FB; t++) for (const i of sides) over += Math.max(0, Math.abs((path[t][i].l + path[t][i].r) / 2 - T[t][i].x) - size[t][i].w * 0.45);
   return { path, over };
 }
 
