@@ -1,4 +1,6 @@
-// 2D canvas で作る手続きテクスチャ（外部素材なし）
+// 計算と 2D canvas で作る手続きテクスチャ（外部素材なし）。
+// 光の輪・湯気のように淡く重ねる物と、画素を1つずつ計算する物は、2D canvas を通さず数字の列のまま立体へ渡す。
+// iPhone では 2D canvas のぼかしに端末側で細かい粒が混ざることがあり、重ねた先（電車の先頭の丸い面）に砂のように見えうるため
 import * as THREE from "three";
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -55,42 +57,55 @@ function tex(c: HTMLCanvasElement, srgb: boolean, repeat = false): THREE.CanvasT
   return t;
 }
 
-function glowTex(): THREE.CanvasTexture {
-  const [c, g] = makeCanvas(128, 128);
-  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grd.addColorStop(0, "rgba(255,255,255,1)");
-  grd.addColorStop(0.12, "rgba(255,255,255,0.75)");
-  grd.addColorStop(0.35, "rgba(255,255,255,0.22)");
-  grd.addColorStop(0.7, "rgba(255,255,255,0.05)");
-  grd.addColorStop(1, "rgba(255,255,255,0)");
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 128, 128);
-  return tex(c, true);
+/** 数字の列をそのまま模様にする（向き・拡大縮小のならし方は CanvasTexture と同じにそろえる） */
+function dataTex(data: Uint8ClampedArray, w: number, h: number, srgb: boolean, repeat = false): THREE.DataTexture {
+  const t = new THREE.DataTexture(new Uint8Array(data.buffer as ArrayBuffer), w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
+  return finish(t, srgb, repeat);
+}
+function finish(t: THREE.DataTexture, srgb: boolean, repeat: boolean): THREE.DataTexture {
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) {
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+  }
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.flipY = true;
+  t.unpackAlignment = 4;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+/** 白のまま、濃さだけが変わる模様。濃さは小数のまま持つ（256段に丸めると、重ねた先に輪の段が見えるため） */
+function alphaTex(size: number, at: (x: number, y: number) => number): THREE.DataTexture {
+  const one = THREE.DataUtils.toHalfFloat(1);
+  const d = new Uint16Array(size * size * 4).fill(one);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) d[(y * size + x) * 4 + 3] = THREE.DataUtils.toHalfFloat(at(x + 0.5, y + 0.5));
+  return finish(new THREE.DataTexture(d, size, size, THREE.RGBAFormat, THREE.HalfFloatType), false, false);
+}
+/** 折れ線（位置, 値）の途中の値 */
+function ramp(stops: [number, number][], t: number): number {
+  for (let i = 1; i < stops.length; i++) if (t <= stops[i][0]) return stops[i - 1][1] + ((stops[i][1] - stops[i - 1][1]) * (t - stops[i - 1][0])) / (stops[i][0] - stops[i - 1][0]);
+  return stops[stops.length - 1][1];
 }
 
-function smokeTex(): THREE.CanvasTexture {
-  const [c, g] = makeCanvas(128, 128);
+function glowTex(): THREE.Texture {
+  const stops: [number, number][] = [[0, 1], [0.12, 0.75], [0.35, 0.22], [0.7, 0.05], [1, 0]];
+  return alphaTex(128, (x, y) => ramp(stops, Math.hypot(x - 64, y - 64) / 64));
+}
+
+function smokeTex(): THREE.Texture {
   const r = rng(7);
-  for (let i = 0; i < 40; i++) {
-    const x = 64 + (r() - 0.5) * 50;
-    const y = 64 + (r() - 0.5) * 50;
-    const rad = 14 + r() * 30;
-    const grd = g.createRadialGradient(x, y, 0, x, y, rad);
-    grd.addColorStop(0, "rgba(255,255,255,0.10)");
-    grd.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = grd;
-    g.fillRect(0, 0, 128, 128);
-  }
-  // 縁を必ず透明に
-  const img = g.getImageData(0, 0, 128, 128);
-  for (let y = 0; y < 128; y++)
-    for (let x = 0; x < 128; x++) {
-      const d = Math.hypot(x - 64, y - 64) / 64;
-      const k = Math.max(0, 1 - d * d);
-      img.data[(y * 128 + x) * 4 + 3] *= k;
-    }
-  g.putImageData(img, 0, 0);
-  return tex(c, true);
+  // 淡い丸を40個重ねる
+  const puffs = Array.from({ length: 40 }, () => ({ x: 64 + (r() - 0.5) * 50, y: 64 + (r() - 0.5) * 50, rad: 14 + r() * 30 }));
+  return alphaTex(128, (x, y) => {
+    let clear = 1;
+    for (const p of puffs) clear *= 1 - 0.1 * Math.max(0, 1 - Math.hypot(x - p.x, y - p.y) / p.rad);
+    // 縁を必ず透明に
+    const d = Math.hypot(x - 0.5 - 64, y - 0.5 - 64) / 64;
+    return (1 - clear) * Math.max(0, 1 - d * d);
+  });
 }
 
 // 値ノイズ（なめらかな汚れ用）
@@ -128,13 +143,11 @@ function fbm(w: number, h: number, seed: number): Float32Array {
   return out;
 }
 
-function stoneTex(): [THREE.CanvasTexture, THREE.CanvasTexture] {
+function stoneTex(): [THREE.Texture, THREE.Texture] {
   const S = 256;
-  const [c, g] = makeCanvas(S, S);
-  const [c2, g2] = makeCanvas(S, S);
   const n = fbm(S, S, 11);
-  const img = g.createImageData(S, S);
-  const img2 = g2.createImageData(S, S);
+  const img = { data: new Uint8ClampedArray(S * S * 4) };
+  const img2 = { data: new Uint8ClampedArray(S * S * 4) };
   const r = rng(3);
   // 石の板（4x4 の不揃いな敷石）
   const tone: number[] = [];
@@ -159,17 +172,14 @@ function stoneTex(): [THREE.CanvasTexture, THREE.CanvasTexture] {
       img2.data[i] = img2.data[i + 1] = img2.data[i + 2] = ro * 255;
       img2.data[i + 3] = 255;
     }
-  g.putImageData(img, 0, 0);
-  g2.putImageData(img2, 0, 0);
-  return [tex(c, true, true), tex(c2, false, true)];
+  return [dataTex(img.data, S, S, true, true), dataTex(img2.data, S, S, false, true)];
 }
 
-function woodTex(): THREE.CanvasTexture {
+function woodTex(): THREE.Texture {
   const W = 256;
   const H = 64;
-  const [c, g] = makeCanvas(W, H);
   const n = valueNoise(W, H, 8, 21);
-  const img = g.createImageData(W, H);
+  const img = { data: new Uint8ClampedArray(W * H * 4) };
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const grain = 0.5 + 0.5 * Math.sin(y * 0.9 + n[y * W + x] * 6 + Math.sin(x * 0.02) * 2);
@@ -178,8 +188,7 @@ function woodTex(): THREE.CanvasTexture {
       img.data[i] = img.data[i + 1] = img.data[i + 2] = v * 255;
       img.data[i + 3] = 255;
     }
-  g.putImageData(img, 0, 0);
-  return tex(c, true, true);
+  return dataTex(img.data, W, H, true, true);
 }
 
 function gravelTex(): THREE.CanvasTexture {
@@ -207,12 +216,11 @@ function gravelTex(): THREE.CanvasTexture {
   return tex(c, true, true);
 }
 
-function stripesTex(): THREE.CanvasTexture {
+function stripesTex(): THREE.Texture {
   const W = 512;
   const H = 64;
-  const [c, g] = makeCanvas(W, H);
   const n = fbm(W, H, 31);
-  const img = g.createImageData(W, H);
+  const img = { data: new Uint8ClampedArray(W * H * 4) };
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const s = Math.floor((x + y) / 48) % 2;
@@ -234,16 +242,14 @@ function stripesTex(): THREE.CanvasTexture {
       img.data[i + 2] = bb * dirt * 255;
       img.data[i + 3] = 255;
     }
-  g.putImageData(img, 0, 0);
-  return tex(c, true, false);
+  return dataTex(img.data, W, H, true, false);
 }
 
-function glassTex(): THREE.CanvasTexture {
+function glassTex(): THREE.Texture {
   // ガラス面は明るく、鉄の桟は黒（発光マップとして使う）
   const S = 128;
-  const [c, g] = makeCanvas(S, S);
   const n = valueNoise(S, S, 16, 51);
-  const img = g.createImageData(S, S);
+  const img = { data: new Uint8ClampedArray(S * S * 4) };
   for (let y = 0; y < S; y++)
     for (let x = 0; x < S; x++) {
       const fx = x % 32;
@@ -254,8 +260,7 @@ function glassTex(): THREE.CanvasTexture {
       img.data[i] = img.data[i + 1] = img.data[i + 2] = v * 255;
       img.data[i + 3] = 255;
     }
-  g.putImageData(img, 0, 0);
-  return tex(c, true, true);
+  return dataTex(img.data, S, S, true, true);
 }
 
 function screenTex(): THREE.CanvasTexture {
@@ -399,11 +404,10 @@ function carWindowsTex(): THREE.CanvasTexture {
   return tex(c, true, false);
 }
 
-function poolTex(): THREE.CanvasTexture {
+function poolTex(): THREE.Texture {
   // 横は中央が明るい帯、縦は灯ごとの丸い光だまり
   const S = 64;
-  const [c, g] = makeCanvas(S, S);
-  const img = g.createImageData(S, S);
+  const img = { data: new Uint8ClampedArray(S * S * 4) };
   for (let y = 0; y < S; y++)
     for (let x = 0; x < S; x++) {
       const dx = (x - S / 2) / (S / 2);
@@ -413,29 +417,26 @@ function poolTex(): THREE.CanvasTexture {
       img.data[i] = img.data[i + 1] = img.data[i + 2] = v * 255;
       img.data[i + 3] = 255;
     }
-  g.putImageData(img, 0, 0);
-  const t = tex(c, true, true);
+  const t = dataTex(img.data, S, S, true, true);
   return t;
 }
 
-function fadeTex(): THREE.CanvasTexture {
-  const [c, g] = makeCanvas(128, 128);
-  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grd.addColorStop(0, "#ffffff");
-  grd.addColorStop(0.45, "#d0d0d0");
-  grd.addColorStop(0.8, "#303030");
-  grd.addColorStop(1, "#000000");
-  g.fillStyle = "#000";
-  g.fillRect(0, 0, 128, 128);
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 128, 128);
-  return tex(c, false, false);
+function fadeTex(): THREE.Texture {
+  const S = 128;
+  const data = new Uint8ClampedArray(S * S * 4);
+  const stops: [number, number][] = [[0, 255], [0.45, 208], [0.8, 48], [1, 0]];
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const i = (y * S + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = ramp(stops, Math.hypot(x + 0.5 - 64, y + 0.5 - 64) / 64);
+      data[i + 3] = 255;
+    }
+  return dataTex(data, S, S, false);
 }
 
-function deckFadeTex(): THREE.CanvasTexture {
+function deckFadeTex(): THREE.Texture {
   const S = 128;
-  const [c, g] = makeCanvas(S, S);
-  const img = g.createImageData(S, S);
+  const img = { data: new Uint8ClampedArray(S * S * 4) };
   const sm = (a: number, b: number, x: number) => {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
     return t * t * (3 - 2 * t);
@@ -450,22 +451,19 @@ function deckFadeTex(): THREE.CanvasTexture {
       img.data[i] = img.data[i + 1] = img.data[i + 2] = a * 255;
       img.data[i + 3] = 255;
     }
-  g.putImageData(img, 0, 0);
-  return tex(c, false, false);
+  return dataTex(img.data, S, S, false, false);
 }
 
-function grimeTex(): THREE.CanvasTexture {
+function grimeTex(): THREE.Texture {
   const S = 128;
-  const [c, g] = makeCanvas(S, S);
   const n = fbm(S, S, 41);
-  const img = g.createImageData(S, S);
+  const img = { data: new Uint8ClampedArray(S * S * 4) };
   for (let i = 0; i < S * S; i++) {
     const v = 0.7 + n[i] * 0.3;
     img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v * 255;
     img.data[i * 4 + 3] = 255;
   }
-  g.putImageData(img, 0, 0);
-  return tex(c, true, true);
+  return dataTex(img.data, S, S, true, true);
 }
 
 /** 模様を1枚作るごとに breathe を待つ（画面を止めない）。breathe が false を返したら作るのをやめて、作った物を捨てる */

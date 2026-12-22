@@ -1,5 +1,5 @@
 // 駅のトップページの部品（発車案内・ホーム・うさぎ・窓）。絵そのものは ./art にある。
-import { Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import { useDialog } from "../crossword/components/useDialog";
 import { cleanFcTitle } from "@/lib/icsCore";
@@ -383,7 +383,6 @@ export function RabbitLane({
 }
 
 // ─── 窓（下から出る） ───────────────────────────────
-const goBack = () => window.history.back();
 /** 試作（?an=1・2）で、窓から窓へ移る時に立てる印。次に開く窓は、今の窓の履歴の1段をそのまま引き継ぐ（積み直さない） */
 export const overlayHandoff = { pending: false };
 /** 窓を戻るボタンでも閉じられるようにする（@/hooks/useBackClose と同じ働き）。
@@ -392,6 +391,8 @@ export function useStationBackClose(onClose: () => void, layered: boolean): () =
   const cb = useRef(onClose);
   cb.current = onClose;
   const entered = useRef(false);
+  // 窓が下がっている間にもう1度「閉じる」を押しても、2段戻って駅の外へ出ないようにする
+  const closing = useRef(false);
   useEffect(() => {
     if (!layered) window.history.pushState({ overlay: true }, "");
     else if (!entered.current) {
@@ -406,7 +407,11 @@ export function useStationBackClose(onClose: () => void, layered: boolean): () =
     // 開いた時に1回だけ
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return goBack;
+  return useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
+    window.history.back();
+  }, []);
 }
 
 const SHEET_LEAVE_MS = 200;
