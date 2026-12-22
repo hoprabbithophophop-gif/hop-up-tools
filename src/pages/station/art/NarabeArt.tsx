@@ -1,7 +1,7 @@
 // ?an=5 の平面の絵: 立体が出るまでの間と、立体が使えない端末で出す、1階のホームから見上げた簡単な絵。
 // 位置と大きさは文字の層が決めた値（../narabeBus.ts）をそのまま使うので、立体に替わっても電車の先頭は動かない
 import { useLayoutEffect, useRef } from "react";
-import { BODY, BODY_LEN, postThin, type Layout, type Narabe } from "../narabe";
+import { BODY, BODY_LEN, groundFor, postThin, type Layout, type Narabe } from "../narabe";
 import { onLayout, readLayout } from "../narabeBus";
 
 interface Paint {
@@ -9,15 +9,6 @@ interface Paint {
   colors: string[];
   lit: boolean[];
 }
-const PLATS: [number, number][] = [
-  [-17, 3],
-  [-6.8, 3],
-  [0, 3.6],
-  [6.8, 3],
-  [17, 3],
-];
-const RAILS = [-13.4, -10.2, -3.4, 3.4, 10.2, 13.4];
-
 const shade = (hex: string, k: number) => {
   const n = parseInt(hex.replace("#", ""), 16);
   const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(k < 1 ? v * k : v + (255 - v) * (k - 1)));
@@ -26,6 +17,8 @@ const shade = (hex: string, k: number) => {
 
 function draw(g: CanvasRenderingContext2D, W: number, H: number, L: Layout, narabe: Narabe, paint: Paint) {
   const { p, yh, F, cam } = L;
+  const ground = groundFor(L.gap);
+  const PLATS = ground.plats.map((x, i): [number, number] => [x, ground.widths[i]]);
   const X = (x: number, d: number) => p + ((x - cam.x) * F) / d;
   const Y = (y: number, d: number) => yh + ((cam.y - y) * F) / d;
   const quad = (pts: [number, number, number][], fill: string) => {
@@ -70,7 +63,7 @@ function draw(g: CanvasRenderingContext2D, W: number, H: number, L: Layout, nara
   const NEAR = Math.min(1.6, Math.max(0.1, ((cam.y - 1) * F * 0.95) / Math.max(1, H - yh)));
   const FAR = 160;
   if (narabe === 1) {
-    for (const x of RAILS) for (const r of [-0.82, 0.82]) quad([[x + r - 0.05, 0.15, NEAR], [x + r + 0.05, 0.15, NEAR], [x + r + 0.05, 0.15, FAR], [x + r - 0.05, 0.15, FAR]], "#7d8494");
+    for (const x of ground.tracks) for (const r of [-0.82, 0.82]) quad([[x + r - 0.05, 0.15, NEAR], [x + r + 0.05, 0.15, NEAR], [x + r + 0.05, 0.15, FAR], [x + r - 0.05, 0.15, FAR]], "#7d8494");
     for (const [x, w] of PLATS) {
       const a = x - w / 2;
       const b = x + w / 2;

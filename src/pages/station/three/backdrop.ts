@@ -15,6 +15,8 @@ export interface Backdrop {
   hideNearPosts(on: boolean): void;
   /** ホームの灯柱を1本ずつ細くする（?an=5）。of(横, 奥行きの位置) は 0 = 消す 〜 1 = 元の太さ */
   thinPosts(of: (x: number, z: number) => number): void;
+  /** 線路とホームと灯柱を、横の間隔だけ替えて並べ直す（?an=5 の縦に持ったスマホ。呼ばなければ元の並びのまま） */
+  layGround(g: { tracks: number[]; plats: number[]; widths: number[] }): void;
   update(o: { dt: number; t: number; scrollY: number; yaw: number; aspect: number; reduced: boolean; lite: boolean }): void;
   // カメラは動かさず、塵・湯気・灯のちらつきだけ進める（玄関の場面が自分のカメラで使う）
   animate(o: { dt: number; reduced: boolean; lite: boolean; fov: number }): void;
@@ -212,6 +214,17 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
 
   // ================= 下の階：ホームと線路 =================
   const platforms: THREE.Object3D[] = [];
+  /** 横の間隔を替える時に、1つずつ置き直す物 */
+  const layers: ((g: { tracks: number[]; plats: number[]; widths: number[] }) => void)[] = [];
+  /** 同じ形をまとめて描いている物を、横の位置だけ替えて置き直す */
+  const shiftX = (im: THREE.InstancedMesh, mats: THREE.Matrix4[], x: (i: number) => number) => {
+    mats.forEach((mm, i) => {
+      mm.elements[12] = x(i);
+      im.setMatrixAt(i, mm);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    im.computeBoundingSphere();
+  };
   let from = scene.children.length;
   const keep = () => {
     platforms.push(...scene.children.slice(from));
@@ -224,8 +237,15 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
   const platZ = Z_FAR / 2 + 6;
   PLAT_X.forEach((px, i) => {
     const pw = platW(i);
-    slab(stone, px, PLAT_H / 2, platZ, pw, PLAT_H, platLen);
-    for (const sx of [-1, 1]) addBox(edgePaint, px + sx * (pw / 2 - 0.25), PLAT_H + 0.01, platZ, 0.15, 0.02, platLen);
+    const top = slab(stone, px, PLAT_H / 2, platZ, pw, PLAT_H, platLen);
+    layers.push((g) => {
+      top.position.x = g.plats[i];
+      top.scale.x = g.widths[i] / pw;
+    });
+    for (const sx of [-1, 1]) {
+      const line = addBox(edgePaint, px + sx * (pw / 2 - 0.25), PLAT_H + 0.01, platZ, 0.15, 0.02, platLen);
+      layers.push((g) => void (line.position.x = g.plats[i] + sx * (g.widths[i] / 2 - 0.25)));
+    }
   });
   // 線路（ホームの間に2本ずつ、外側にも1本ずつ）。玄関は6本
   const TRACK_X: number[] = [];
@@ -248,8 +268,14 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
       for (const rx of [-half, half]) rails.push(at(tx + rx, 0.08, platZ, 0.08, 0.14, platLen));
       for (let z = 6; z > Z_FAR; z -= 1.2) sleepers.push(at(tx, 0.02, z, hero ? 2.6 : 2.3, 0.08, 0.26));
     }
-    inst(box, railM, rails);
-    inst(box, sleeperM, sleepers);
+    const railMesh = inst(box, railM, rails);
+    const sleeperMesh = inst(box, sleeperM, sleepers);
+    const per = sleepers.length / TRACK_X.length;
+    const x0 = rails.map((mm, i) => mm.elements[12] - TRACK_X[i >> 1]);
+    layers.push((g) => {
+      shiftX(railMesh, rails, (i) => g.tracks[i >> 1] + x0[i]);
+      shiftX(sleeperMesh, sleepers, (i) => g.tracks[Math.floor(i / per)]);
+    });
   }
   keep();
   // 両側の壁
@@ -264,6 +290,7 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
   /** 灯柱ごとの灯（nearCols と同じ並び）と、今の太さ */
   const postHalos: THREE.Object3D[] = [];
   const postK: number[] = [];
+  let postMoved = false;
   let colMesh: THREE.InstancedMesh | null = null;
   const CAN_Y = hero ? 4.6 : 4.4;
   const CAN_Z0 = -3;
@@ -307,12 +334,17 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
       pool.rotation.x = -Math.PI / 2;
       pool.position.set(px, PLAT_H + 0.02, canZ);
       scene.add(pool);
+      layers.push((g) => {
+        pool.position.x = g.plats[pi];
+        pool.scale.x = g.widths[pi] / PLAT_W;
+      });
       // 柱ごとの小さな灯
       for (let z = CAN_Z0 - 2; z > CAN_Z1; z -= 10) {
         const h = new THREE.Sprite(haloSoft);
         h.position.set(px, CAN_Y - 0.3, z);
         h.scale.setScalar(2.2);
         scene.add(h);
+        layers.push((g) => void (h.position.x = g.plats[pi]));
         postHalos.push(h);
         if (z > -10) nearHalos.push(h);
       }
@@ -662,6 +694,14 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
       });
       colMesh.instanceMatrix.needsUpdate = true;
     },
+    layGround(g) {
+      for (const f of layers) f(g);
+      const per = nearCols.length / PLAT_X.length;
+      nearCols.forEach((mm, i) => (mm.elements[12] = g.plats[Math.floor(i / per)]));
+      // 灯柱そのものは、次の thinPosts が太さと一緒に置き直す
+      postK.length = 0;
+      postMoved = true;
+    },
     thinPosts(of) {
       if (!colMesh) return;
       let any = false;
@@ -669,13 +709,14 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
         const z = m.elements[14];
         if (z > -10) return;
         const k = of(m.elements[12], z);
-        if (Math.abs(k - (postK[i] ?? 1)) < 0.004) return;
+        if (!postMoved && Math.abs(k - (postK[i] ?? 1)) < 0.004) return;
         postK[i] = k;
         any = true;
         colMesh!.setMatrixAt(i, m4.copy(m).scale(v3.set(k, k > 0 ? 1 : 0, k)));
         postHalos[i].visible = k > 0;
         postHalos[i].scale.setScalar(2.2 * k);
       });
+      postMoved = false;
       if (any) colMesh.instanceMatrix.needsUpdate = true;
     },
     update,
