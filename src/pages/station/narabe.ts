@@ -117,6 +117,8 @@ export interface Plan {
   moves: (Rect[][] | undefined)[];
   /** 2・3 の途中の、奥を回る電車の道筋（FR+1 点の x） */
   orbit: { lb: number[]; br: number[] } | null;
+  /** 1 の途中の進み具合（FR+1 点。初めて要る時に作る） */
+  warp?: (number[] | undefined)[];
 }
 
 /** 途中を割る数（この間は直線でつなぐ） */
@@ -150,17 +152,43 @@ const orbitS = (a: number, b: number, s0: number, k: number) => {
   return k < 0.4 ? lerp(a, far, e(k / 0.4)) : k > 0.6 ? lerp(far, b, e((k - 0.6) / 0.4)) : far;
 };
 
+/** narabe=1 の途中 i + u（u は 0〜1）の消失点・視点・大きさ */
+function railAt(P: Plan, i: number, u: number) {
+  const p = lerp(P.rail[i].p, P.rail[i + 1].p, u);
+  const camX = lerp(P.rail[i].camX, P.rail[i + 1].camX, u);
+  return { p, camX, s: railSizes(p, camX, railWant(i + u, P.s0, P.ratio), P.in.W) };
+}
+/** 出ていく中央と入ってくる中央の大きさの比が、指の動きに合わせてまっすぐ変わるように進み具合を割り振る（真ん中で同じ大きさ） */
+function railWarp(P: Plan, i: number): number[] {
+  const n = 96;
+  const g: number[] = [];
+  for (let t = 0; t <= n; t++) {
+    const { s } = railAt(P, i, t / n);
+    const v = Math.log(s[i] / s[i + 1]);
+    g.push(t === 0 ? v : Math.min(g[t - 1], v));
+  }
+  const out = [0];
+  let t = 0;
+  for (let q = 1; q < FR; q++) {
+    const want = lerp(g[0], g[n], q / FR);
+    while (t < n - 1 && g[t + 1] > want) t++;
+    const d = g[t] - g[t + 1];
+    out.push((t + (d > 1e-9 ? clamp((g[t] - want) / d, 0, 1) : 0)) / n);
+  }
+  out.push(1);
+  return out;
+}
+
 /** 中央の値 f（narabe=1 は 0〜3、2・3 は輪なのでどんな値でも）での4本の電車 */
 export function trainsAt(P: Plan, f: number): { trains: TrainPose[]; camX: number; p: number } {
-  const { W } = P.in;
   if (P.in.narabe === 1) {
     // 端の先は、少しだけ引っ張れる（指についてきて戻る）
     const c = clamp(f, 0, N - 1);
     const i = Math.min(N - 2, Math.floor(c));
-    const k = c - i;
-    const p = lerp(P.rail[i].p, P.rail[i + 1].p, k);
-    const camX = lerp(P.rail[i].camX, P.rail[i + 1].camX, k);
-    const s = railSizes(p, camX, railWant(c, P.s0, P.ratio), W);
+    const w = ((P.warp ??= [])[i] ??= railWarp(P, i));
+    const q = (c - i) * FR;
+    const m = Math.min(FR - 1, Math.floor(q));
+    const { p, camX, s } = railAt(P, i, lerp(w[m], w[m + 1], q - m));
     return { trains: s.map((v, j) => pose(p + (TRACKS[j] - camX) * v, v, TRACKS[j], P.F, P.yh, P.eye)), camX, p };
   }
   const base = Math.floor(f);

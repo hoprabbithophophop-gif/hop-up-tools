@@ -129,6 +129,9 @@ export function NarabeLayer({
       a.style.transform = `translate(${r.l}px, ${r.t}px)`;
       a.style.width = `${r.r - r.l}px`;
       a.style.height = `${r.b - r.t}px`;
+      // 端に着く途中で消す（先頭が下に来る）
+      a.style.opacity = L[k] ? "" : "0";
+      a.style.pointerEvents = L[k] ? "" : "none";
     }
     const dots = root.querySelector<HTMLElement>(".nb-dots");
     if (dots) {
