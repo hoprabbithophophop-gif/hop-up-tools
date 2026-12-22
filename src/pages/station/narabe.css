@@ -121,7 +121,7 @@
 @media (max-width: 359px) {
   .nb-name { font-size: 12px; }
   /* 読めない時の文の1行目（14字）を、狭い発車案内の1行に収める */
-  .st-hero[data-nara="1"] .nb-msg { letter-spacing: -0.06em; }
+  .st-hero[data-nara="1"] .nb-msg.is-error { letter-spacing: -0.06em; }
   .nb-rows .ly-hang-row { gap: 3px; }
   .nb-rows .ly-hang-time { letter-spacing: -0.3px; }
   .nb-rows .st-new, .nb-rows .st-soon-mark { padding: 0 1px; }

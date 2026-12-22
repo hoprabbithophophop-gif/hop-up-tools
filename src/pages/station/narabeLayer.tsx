@@ -674,7 +674,7 @@ function NaraBoard({ line, s, cur, now, newSince, filter, zentai, narrow, onOpen
               <CopyText c={LAYER.boardEmptyShort} />
             </span>
           ) : (
-            <span className="nb-msg">{s.status === "loading" ? LAYER.sideLoading : (narrow ? LAYER.boardErrorWords : LAYER.boardErrorParts).map((w) => <span key={w} className="nb-word">{w}</span>)}</span>
+            <span className={`nb-msg${s.status === "error" ? " is-error" : ""}`}>{s.status === "loading" ? LAYER.sideLoading : (narrow ? LAYER.boardErrorWords : LAYER.boardErrorParts).map((w) => <span key={w} className="nb-word">{w}</span>)}</span>
           )}
         </span>
       </span>

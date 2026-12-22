@@ -1176,43 +1176,57 @@ export function makePlan(inp: PlanInput): Plan {
   // 「‹ ›」は電車の足もとの下に帯を空けて置く（払う途中も電車がかからない）。広い画面と低い画面は、帯の分だけ電車が小さくなるので空けない
   // まず、脇の案内が全部自分の電車に一番近い並びを探す（中央の案内は ownMinW まで狭めてよい）。無ければ前からの並び
   const near = [0, 1, 2, 3].flatMap((l) => (l < 2 && inp.ownMinW > 0 && !flatScreen ? [[l, true], [l, false]] : [[l, false]]) as [Level, boolean][]);
-  // narabe=1 は、その前に、払う指の向きへ電車が動く並びを探す
-  const tries: [Level, boolean, boolean?][] = [...(narabe === 1 && inp.ownMinW > 0 && !(flatScreen && V < 240) ? ([[0, true, true], [1, true, true]] as [Level, boolean, boolean][]) : []), ...near];
-  for (const [level, own, flow] of tries) {
-    // 指と逆へ動く並びよりは、中央の電車が少し小さくても、指の向きへ動く並びを取る
-    const cost = pen[level] - (flow ? 0.15 : 0) + (own || inp.ownMinW <= 0 || flatScreen ? 0 : 0.3);
-    if (best && best.v >= 1 - cost) continue;
-    // 脇の案内を近づける並びは電車どうしの間が詰まるので、少し低い画面でも帯を空ける
-    const lift = W < (flow ? 900 : 600) && V >= (own ? 200 : 240) ? btn - 3 : 0;
-    const z = own ? { ...sizesOf(inp, level), centerMinW: flow ? flowMinW(W, inp.ownMinW) : inp.ownMinW } : sizesOf(inp, level);
-    // 狭い画面で中央の電車をいっぱいまで大きくすると、低い時に2本がほとんど動かなくなる
-    for (let sh = flow && W < 360 ? 0.95 : 1; sh >= 0.4; sh -= 0.05) {
-      const s0 = sT * sh;
-      if (s0 < 13 || (best && sh - cost <= best.v)) break;
-      const min = Math.min(SIDE_MIN, s0 * 0.36);
-      let got: { g: Geo; eye: number; yh: number } | null = null;
-      for (const beside of flatScreen && V < 240 ? [false, true] : [false])
-        for (const eye of [2.1, 1.8, 1.5]) {
-          if (got) break;
-          const yh = inp.bottom - 6 - lift - (eye - BODY.BOTTOM) * s0;
-          // 3行の箱・脇の箱・脇の先頭を上に積む高さが無い大きさは、並べるまでもない
-          if (yh - (BODY.TOP - eye) * min - G - (beside ? 0 : z.labelH) - z.centerH * (narabe === 3 && !beside ? 0.5 : 0.2) < inp.top) continue;
-          for (const up of narabe === 3 ? (W < 360 ? [30, 14, G] : [30]) : [G]) {
-            // 並べ方3は、中央の先頭の真上に3行の箱が入らない高さなら並べるまでもない
-            if (narabe === 3 && !beside && yh - (BODY.TOP - eye) * s0 - up - z.centerH < inp.top + 5) continue;
-            const g = flow ? flowGeo(inp, s0, yh, eye, z, own) : (narabe === 1 ? railGeo : ringGeo)(inp, s0, yh, eye, z, min, beside, up, own);
-            if (!g) continue;
-            got = { g, eye, yh };
-            break;
+  /** 大きい方（hi）から floor まで中央の電車を小さくしながら、一番良い並びを探す */
+  const scan = (tries: [Level, boolean][], flow: boolean, hi: number, floor: number) => {
+    for (const [level, own] of tries) {
+      const cost = pen[level] + (own || inp.ownMinW <= 0 || flatScreen ? 0 : 0.3);
+      if (best && best.v >= 1 - cost) continue;
+      // 脇の案内を近づける並びは電車どうしの間が詰まるので、少し低い画面でも帯を空ける
+      const lift = W < (flow ? 900 : 600) && V >= (own ? 200 : 240) ? btn - 3 : 0;
+      const z = own ? { ...sizesOf(inp, level), centerMinW: flow ? flowMinW(W, inp.ownMinW) : inp.ownMinW } : sizesOf(inp, level);
+      for (let sh = hi; sh >= 0.4; sh -= 0.05) {
+        const s0 = sT * sh;
+        if (s0 < Math.max(13, floor) || (best && sh - cost <= best.v)) break;
+        const min = Math.min(SIDE_MIN, s0 * 0.36);
+        let got: { g: Geo; eye: number; yh: number } | null = null;
+        for (const beside of flatScreen && V < 240 ? [false, true] : [false])
+          for (const eye of [2.1, 1.8, 1.5]) {
+            if (got) break;
+            const yh = inp.bottom - 6 - lift - (eye - BODY.BOTTOM) * s0;
+            // 3行の箱・脇の箱・脇の先頭を上に積む高さが無い大きさは、並べるまでもない
+            if (yh - (BODY.TOP - eye) * min - G - (beside ? 0 : z.labelH) - z.centerH * (narabe === 3 && !beside ? 0.5 : 0.2) < inp.top) continue;
+            for (const up of narabe === 3 ? (W < 360 ? [30, 14, G] : [30]) : [G]) {
+              // 並べ方3は、中央の先頭の真上に3行の箱が入らない高さなら並べるまでもない
+              if (narabe === 3 && !beside && yh - (BODY.TOP - eye) * s0 - up - z.centerH < inp.top + 5) continue;
+              const g = flow ? flowGeo(inp, s0, yh, eye, z, own) : (narabe === 1 ? railGeo : ringGeo)(inp, s0, yh, eye, z, min, beside, up, own);
+              if (!g) continue;
+              got = { g, eye, yh };
+              break;
+            }
           }
-        }
-      if (!got) continue;
-      const { g, eye, yh } = got;
-      const P: Plan = { in: inp, level, mark: level === 0 ? "under" : level === 1 ? "right" : "none", eye, yh, F: D0 * s0, s0, centerW: g.centerW, labelW: z.labelW, labelH: z.labelH, centerH: z.centerH, prev: { l: 0, t: 0, r: 0, b: 0 }, next: { l: 0, t: 0, r: 0, b: 0 }, dots: { l: 0, t: 0, r: 0, b: 0 }, beam: null, rail: g.rail, flow: !!flow, slots: g.slots, p: g.p, rest: g.rest, bad: 0, moves: [], tries: [], glide: [], orbit: null };
-      // 札と点が案内や先頭に重なる大きさは選ばない
-      if (placePager(P, btn) > 2) continue;
-      best = { P, v: sh - cost };
-      break;
+        if (!got) continue;
+        const { g, eye, yh } = got;
+        const P: Plan = { in: inp, level, mark: level === 0 ? "under" : level === 1 ? "right" : "none", eye, yh, F: D0 * s0, s0, centerW: g.centerW, labelW: z.labelW, labelH: z.labelH, centerH: z.centerH, prev: { l: 0, t: 0, r: 0, b: 0 }, next: { l: 0, t: 0, r: 0, b: 0 }, dots: { l: 0, t: 0, r: 0, b: 0 }, beam: null, rail: g.rail, flow: !!flow, slots: g.slots, p: g.p, rest: g.rest, bad: 0, moves: [], tries: [], glide: [], orbit: null };
+        // 札と点が案内や先頭に重なる大きさは選ばない
+        if (placePager(P, btn) > 2) continue;
+        best = { P, v: sh - cost };
+        break;
+      }
+    }
+  };
+  // narabe=1 は、先に、払う指の向きへ電車が動く並びを探す（狭い画面でいっぱいまで大きくすると、低い時に2本がほとんど動かなくなる）。
+  // 大きいままで無ければ、前からの並びより2割までは小さくなってよい。それでも無い画面は、前からの並び
+  const flows: [Level, boolean][] = [[0, true], [1, true]];
+  const hi = W < 360 ? 0.95 : 1;
+  const canFlow = narabe === 1 && inp.ownMinW > 0 && !(flatScreen && V < 240);
+  if (canFlow) scan(flows, true, hi, sT * (hi - 0.06));
+  if (!best) {
+    scan(near, false, 1, 0);
+    const old = best as { P: Plan; v: number } | null;
+    if (canFlow) {
+      best = null;
+      scan(flows, true, hi - 0.1, old ? old.P.s0 * 0.8 : 0);
+      best ??= old;
     }
   }
   const P = best ? best.P : stripPlan(inp);
