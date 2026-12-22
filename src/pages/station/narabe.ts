@@ -1310,9 +1310,9 @@ export function makePlan(inp: PlanInput): Plan {
     }
     // 高さの無い画面は、脇の案内を横に吊って、指の向きへ動く並びを探す
     const now = best as { P: Plan; v: number } | null;
-    if (narabe === 1 && now && !now.P.flow && now.P.level < 3) {
+    if (narabe === 1 && now && !now.P.flow) {
       best = null;
-      scan([[0, false], [1, false]], true, 1, now.P.s0 * 0.8, true);
+      scan(([0, 1, 2, 3] as Level[]).map((l) => [l, false]), true, 1, now.P.s0 * 0.7, true);
       best ??= now;
     }
   }
