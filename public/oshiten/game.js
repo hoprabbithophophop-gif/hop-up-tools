@@ -935,14 +935,14 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,ex=!!R.ex,har
   else if(choice===null){S.pass++;txt=e.q==='drift'?'（首だけこっちを向いたまま 流れていった）':'（目が合わないまま行っちゃった）';out='pass'}
   else{const v=valOf(e)[choice];
     if(choice==='l')stage().animate([{transform:'translateY(0)'},{transform:'translateY(6px)'},{transform:'translateY(0)'},{transform:'translateY(4px)'},{transform:'translateY(0)'}],{duration:560,easing:'ease-in-out'});else if(choice==='n'){if(talkOpen().length)stars();else hands('one')}/* 次の人が待っている時は 手で札を隠さない */else if(choice==='s'&&e.q!=='slip')stars();
-    if(!e.q&&e.tone==='深'&&choice==='n')addSus(6*R.sk,'deep-accident');
-    if(cast&&e.ann&&choice!=='k'&&!g.per.caught){g.per.caught=1;addSus(12*R.sk,'cast-contradiction')}
+    if(!e.q&&e.tone==='深'&&choice==='n'&&kp)addSus(6*R.sk,'deep-accident');/* 最後の区間は 返して外しても怪しまれ度を上げない（黙っている方が得、にならないように） */
+    if(cast&&e.ann&&choice!=='k'&&!g.per.caught){g.per.caught=1;if(kp)addSus(12*R.sk,'cast-contradiction')}
     if(e.ann&&choice==='k'){out='good';S.good++;S.repeatHit++;txt=G.toldRep?'（ぱっと明るい顔で出ていった）':'（「覚えて…？」って顔で出ていった）';G.toldRep=1}
     else if(v===2){out='good';S.good++;txt=e.q==='ask'?['（答えを聞いて ぱっと笑った）','（うれしそうに 何度もうなずいた）','（「答えてくれた…！」って顔で出ていった）'][S.good%3]:e.q==='slip'?'（大笑いしながら出ていった）':e.q==='drift'?'（うなずきながら 足だけ先に進んでいった）':e.last?'（今日いちばんの顔だった）':e.silent?'（小さく振り返してくれた）':'（ぱっと明るい顔で出ていった）';
       if(!R.tut&&!ex){if(e.q==='slip')fol=e.w.f;else if(!e.q&&choice==='n'&&LNS0.MORE[e.say]&&Math.random()<.4)fol=LNS0.MORE[e.say]}}
     else if(v===1){out='neutral';S.neutral++;txt=e.q==='slip'?'（「すみません…」って笑いながら出ていった）':e.q==='drift'?'（首だけこっちを向いたまま 流れていった）':'（にこにこ会釈して行った）'}
     else{out='bad';S.mismatch++;txt=e.q==='slip'?'（しょんぼりして帰っていった）':'（一瞬 間があった）';if(e.q==='slip')el.classList.add('sad');
-      if(e.kind==='new'&&choice==='k'){txt='（「誰かと間違えてる…？」って顔をした）';addSus(5*R.sk,'new-individual');if(!G.toldNew){G.toldNew=1;setTimeout(()=>gone()||inner('（初めての人に 知ってる風は変か…）'),600)}}
+      if(e.kind==='new'&&choice==='k'){txt='（「誰かと間違えてる…？」って顔をした）';if(kp)addSus(5*R.sk,'new-individual');if(!G.toldNew){G.toldNew=1;setTimeout(()=>gone()||inner('（初めての人に 知ってる風は変か…）'),600)}}
       if(e.kind==='grp'&&choice==='k'){txt='（連れの子たちが 後ろで待たされていた）';if(!G.toldGrp){G.toldGrp=1;setTimeout(()=>gone()||inner('（連れの子には 軽く返すのがいいのか）'),600)}}}
     if(out==='good'&&e.kind==='grp')txt='（みんなで笑いながら出ていった）';
     if(g.per.feat&&!e.q&&choice==='k'){if(out==='bad')S.mismatch--;else if(out==='neutral')S.neutral--;if(out!=='good')S.good++;out='good';S.omai++;stars();txt='（「覚えてくれてる…！？」って振り返った）';if(!G.toldOmai){G.toldOmai=1;setTimeout(()=>gone()||inner('（顔を覚えててよかった）'),500)}}
@@ -1168,11 +1168,12 @@ function sayLines(c,t,F2){for(let fs=50;fs>=40;fs-=2){c.font=`900 ${fs}px ${F2}`
 // 結果の動画（2026-12-22 に作り直し）：遊んでいる画面そのままに近い形で、話しかけられる→札を押す→相手の反応 を3つ。そのあと 見送った人が来た順に全員流れて、最後に「○人 お見送りしました」と 検索の言葉。
 // 途中でやめて場面が少ない時は、そのぶん短くなる
 const CW='推しに転生 お見送り会';/* 検索で見つけてもらう言葉【仮：Hop が決める】 */
-function pickSC(list){const out=[],good=list.filter(x=>x.ok==='good'),ord=['slip','ask','omai','drift','rep','mc','stall','n'],many=x=>x.oth&&x.oth.length;for(const src of [good,list])for(const k of ord){if(out.length>=3)break;if(out.some(y=>y.k===k))continue;const x=src.find(y=>y.k===k);if(x)out.push(x)}
-  for(const x of [...good,...list]){if(out.length>=3)break;if(!out.includes(x))out.push(x)}
+function pickSC(list){const out=[],good=list.filter(x=>x.ok==='good'),nw=y=>!out.some(z=>z.p===y.p),/* 並び直した同じ人を 2つの場面の主役にしない */ord=['slip','ask','omai','drift','rep','mc','stall','n'],many=x=>x.oth&&x.oth.length&&!x.oth.some(o=>out.some(y=>y!==x&&y.p===o.p));for(const src of [good,list])for(const k of ord){if(out.length>=3)break;if(out.some(y=>y.k===k))continue;const x=src.find(y=>y.k===k&&nw(y));if(x)out.push(x)}
+  for(const x of [...good.filter(nw),...list.filter(nw),...list]){if(out.length>=3)break;if(!out.includes(x)&&(nw(x)||!list.some(y=>nw(y))))out.push(x)}
   // 何人も同時に話しかけてきた場面を 1つは入れる（大変さが伝わるように）
-  if(!out.some(many)){const x=good.find(y=>many(y)&&y.oth.length>1)||good.find(many)||list.find(many);if(x){if(out.length>=3)out.pop();out.push(x)}}
-  return out.sort((a,b)=>list.indexOf(a)-list.indexOf(b))}
+  if(!out.some(many)){if(out.length>=3)out.pop();const mn=many,many2=y=>mn(y)&&nw(y);const x=good.find(y=>many2(y)&&y.oth.length>1)||good.find(many2)||list.find(many2)||[...good,...list].find(y=>!out.includes(y)&&nw(y));if(x)out.push(x)}
+  // ほかの場面で もう出ている人は、連れの方から外す（同じ人が2回出ないように）
+  const seen=new Set(out.map(x=>x.p));return out.sort((a,b)=>list.indexOf(a)-list.indexOf(b)).map(x=>({...x,oth:(x.oth||[]).filter(o=>!seen.has(o.p)&&seen.add(o.p))}))}
 function clipPlan(){const sc=pickSC(G.sc),n=G.went.length,SC=3.1,TF=Math.min(3.3,1.7+n*.02),TE=2.7,im=p=>{const o=Q.spr.get(p);return o&&o.img};
   const uniq=[...new Set(G.went)],back=uniq.filter((x,i)=>i%Math.max(1,Math.floor(uniq.length/14))===0).slice(0,14).map(im).filter(Boolean);
   return{sc,SC,TF,TE,T:SC*sc.length+TF+TE,N:n,ex:G.ex,back,went:G.went.slice(),flow:G.went.map(im)}}
@@ -1199,10 +1200,10 @@ function drawClip(c,P,faces,t){t=Math.max(0,t);/* 描く合図の時刻は 測�
     table(676,92);
     // 吹き出し
     {const say2=hit&&x.fol&&lt>pr+.35,s=String(tr(say2?x.fol:x.say)),a=say2?lt-pr-.35:lt+(k?-.22:.5);if(a>0&&lt<2.62){c.font=`900 42px ${FT}`;const L=wrapT(c,s,560).slice(0,3),w=Math.max(...L.map(l=>c.measureText(l).width))+60,bh=L.length*56+34,p=.86+.14*eo(a/.18),bx=Math.max(24+w/2,Math.min(W-24-w/2,px)),by=Math.max(22,212-bh);c.save();c.globalAlpha=cl01(a/.08);c.translate(bx,by+bh);c.scale(p,p);c.fillStyle='rgba(43,37,64,.16)';rrect(c,-w/2+4,-bh+8,w,bh,30);c.fill();c.fillStyle='#fff';rrect(c,-w/2,-bh,w,bh,30);c.fill();c.fillStyle=ink;L.forEach((l,i)=>c.fillText(l,0,-bh+45+i*56));c.restore()}}
-    // いっしょに話しかけてきている人の吹き出し（胸の高さに積む）
-    if(x.oth&&lt<2.9)x.oth.forEach((o,j)=>{const a=lt-(k?.5:.1)-j*.28;if(a<=0)return;const s=String(tr(o.say));c.font=`900 34px ${FT}`;const l=wrapT(c,s,430)[0]===s?[s]:wrapT(c,s,430).slice(0,2),w=Math.max(...l.map(z=>c.measureText(z).width))+44,h=l.length*44+26,p=.86+.14*eo(a/.18),bx=Math.max(24+w/2,Math.min(W-20-w/2,ox(j))),by=466+j*92;c.save();c.globalAlpha=cl01(a/.08);c.translate(bx,by+h/2);c.scale(p,p);c.fillStyle='rgba(43,37,64,.16)';rrect(c,-w/2+3,-h/2+6,w,h,24);c.fill();c.fillStyle='#fff';rrect(c,-w/2,-h/2,w,h,24);c.fill();c.fillStyle=ink;l.forEach((z,i)=>c.fillText(z,0,(i-(l.length-1)/2)*44+1));c.restore()});
     // 推しの両手（返した瞬間に上がる。握手会では 手は握手に使っているので出さない）
     if(hit&&!P.ex){const u=eo((lt-pr)/.16)*(1-eio((lt-pr-.75)/.25)),wv=Math.sin((lt-pr)*22)*.16;if(u>0){drawHand(c,120,SH+230-u*190,2.6,.05+wv,mc,0);drawHand(c,W-120,SH+230-u*190,2.6,-.05-wv,mc,1)}}
+    // いっしょに話しかけてきている人の吹き出し（胸の高さに積む）
+    if(x.oth&&lt<2.9)x.oth.forEach((o,j)=>{const a=lt-(k?.5:.1)-j*.28;if(a<=0)return;const s=String(tr(o.say));c.font=`900 34px ${FT}`;const l=wrapT(c,s,430)[0]===s?[s]:wrapT(c,s,430).slice(0,2),w=Math.max(...l.map(z=>c.measureText(z).width))+44,h=l.length*44+26,p=.86+.14*eo(a/.18),bx=Math.max(24+w/2,Math.min(W-20-w/2,ox(j))),by=466+j*92;c.save();c.globalAlpha=cl01(a/.08);c.translate(bx,by+h/2);c.scale(p,p);c.fillStyle='rgba(43,37,64,.16)';rrect(c,-w/2+3,-h/2+6,w,h,24);c.fill();c.fillStyle='#fff';rrect(c,-w/2,-h/2,w,h,24);c.fill();c.fillStyle=ink;l.forEach((z,i)=>c.fillText(z,0,(i-(l.length-1)/2)*44+1));c.restore()});
     // 下の枠
     c.fillStyle='#F6EEF4';c.fillRect(0,SH,W,H-SH);
     const lb=x.lab?x.lab.map(s=>[String(tr(s)),'']):[[x.q==='slip'?'苦笑':'笑顔',x.q==='slip'?'困ったように笑う':'にっこり返す'],['個別','その人だけへの言葉'],['ノリ','明るくノリよく返す'],['聞く','最後までうなずく']].map(a=>a.map(s=>String(tr(s)))),VI=['s','k','n','l'],sel=x.v?VI.indexOf(x.v):-1;
@@ -1232,7 +1233,7 @@ function drawClip(c,P,faces,t){t=Math.max(0,t);/* 描く合図の時刻は 測�
 function shkImg(p){return new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100" width="560" height="400">${shkSvg(p,MC)}</svg>`)})}
 const CLIP={blob:null,type:'',busy:false,tok:0};
 // 動画をつくれない端末：動画のボタンを引っ込めて、そう書く
-function noClip(){CLIP.none=true;const st=$('#shst');st.textContent='この端末では動画をつくれません';st.hidden=false;$('#shshare').hidden=true}
+function noClip(){CLIP.none=true;const st=$('#shst');st.textContent='この端末では動画をつくれません';st.hidden=false;shBtns()}
 async function makeClip(){CLIP.none=false;const tok=++CLIP.tok,cv=$('#shcv'),st=$('#shst');CLIP.blob=null;shBtns();
   const types=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm'];
   const mt=window.MediaRecorder&&cv.captureStream?types.find(x=>MediaRecorder.isTypeSupported(x)):null;
@@ -1244,7 +1245,7 @@ async function makeClip(){CLIP.none=false;const tok=++CLIP.tok,cv=$('#shcv'),st=
   {const ms=[...new Set(P.went.filter((g,i)=>!P.flow[i]))],m=new Map();await Promise.all(ms.map(async g=>m.set(g,await faceImg(g.p))));P.flow=P.flow.map((im,i)=>im||m.get(P.went[i]));if(!P.back.length)P.back=[...m.values()].filter(Boolean)}if(tok!==CLIP.tok)return;CLIP.P=P;CLIP.faces=faces;
   const loop=t0=>new Promise(res=>{const f=now=>{if(tok!==CLIP.tok)return res(false);if(document.hidden)return res(false);const t=(now-t0)/1000;drawClip(c,P,faces,Math.min(t,P.T));if(t<P.T)requestAnimationFrame(f);else res(true)};requestAnimationFrame(f)});
   if(!mt){noClip();for(;;){if(!await loop(performance.now()))return}}
-  st.hidden=true;$('#shshare').hidden=false;const sbt=$('#shshare');sbt.style.setProperty('--pg','0%');const pgT=performance.now(),pgI=setInterval(()=>{if(tok!==CLIP.tok||CLIP.blob||document.hidden){clearInterval(pgI);return}sbt.style.setProperty('--pg',Math.min(100,(performance.now()-pgT)/10/P.T).toFixed(0)+'%')},200);
+  st.hidden=true;CLIP.type=mt.split(';')[0];shBtns();const sbt=$('#share .shb');$('#shshare').style.removeProperty('--pg');$('#shsave').style.removeProperty('--pg');sbt.style.setProperty('--pg','0%');const pgT=performance.now(),pgI=setInterval(()=>{if(tok!==CLIP.tok||CLIP.blob||document.hidden){clearInterval(pgI);return}sbt.style.setProperty('--pg',Math.min(100,(performance.now()-pgT)/10/P.T).toFixed(0)+'%')},200);
   let rec,chunks=[],stream;try{stream=cv.captureStream(30);rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:5e6})}catch(e){noClip();return}
   rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};let recErr=false;rec.onerror=()=>{recErr=true};const stopped=new Promise(r=>rec.onstop=r);
   rec.start(250);const ok=await loop(performance.now());rec.stop();await stopped;stream.getTracks().forEach(x=>x.stop());
@@ -1255,10 +1256,11 @@ async function makeClip(){CLIP.none=false;const tok=++CLIP.tok,cv=$('#shcv'),st=
 function clipFile(){return new File([CLIP.blob],'oshiten.'+(CLIP.type.includes('mp4')?'mp4':'webm'),{type:CLIP.type})}
 function shareText(){if(G.quit||G.ex){const l=String(tr(G.ex?`${G.seen}人と 握手しました`:`${G.seen}人 お見送りしました`));return `${DICT&&DICT.__title?DICT.__title:document.title}\n${l}`}const ld=G.busted?'今日は 最後まで隠し通せなかった':'バレずに 最後までやりきった';/* ほかの言葉では 題名・結びの文・点を訳だけで書く（日本語の時は今までどおり） */if(DICT&&DICT.__title)return `${DICT.__title}\n${tr(ld)} ${score()}${tr('点')}`;return `${document.title}\n${ld} ${score()}点`}
 /* 訳の言葉では 札だけに効く印（?c=th など）を付ける。開いた人の画面の言葉は変えない */const shareURL=()=>(location.origin==='https://hop-up-tools.pages.dev'||location.origin==='https://hop-up.dev'?'https://hop-up-tools.pages.dev':location.origin)+'/oshiten/'+(['th','ko','tw','en'].includes(window.__LANG)?'?c='+window.__LANG:'');
-function shBtns(){const has=!!CLIP.blob;$('#shshare').disabled=!has;$('#shsave').disabled=!has;
-  const sb=$('#shshare');sb.textContent=has||CLIP.none?'動画つきで投稿':'動画をつくっています';if(has){sb.style.setProperty('--pg','100%')}
-  if(has){let can=false;try{can=!!(navigator.canShare&&navigator.canShare({files:[clipFile()]}))}catch(e){}$('#shshare').hidden=!can}}
-function shareSetup(){$('#shshare').hidden=false;$('#shshare').onclick=async()=>{if(!CLIP.blob)return;cnt('share');try{await navigator.share({files:[clipFile()],text:shareText()+'\n'+shareURL()})}catch(e){if(e&&e.name==='AbortError')return;const st=$('#shst');st.textContent='うまく開けませんでした 動画を保存して 投稿してください';st.hidden=false}};
+// この端末で 動画を共有の画面に渡せるか。できない端末（PC など）では「動画を保存」を主役にして、つくっている間の進み具合もそこに出す
+function canSh(){try{const t=(CLIP.type||'video/mp4');return !!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'oshiten.'+(t.includes('mp4')?'mp4':'webm'),{type:t})]}))}catch(e){return false}}
+function shBtns(){const has=!!CLIP.blob,can=canSh(),sv=$('#shsave');sv.classList.toggle('mn',!can&&!CLIP.none);sv.textContent=can||has||CLIP.none?'動画を保存':'動画をつくっています';$('#shshare').hidden=!can||CLIP.none;$('#shshare').disabled=!has;$('#shsave').disabled=!has;
+  const sb=$('#shshare');sb.textContent=has||CLIP.none?'動画つきで投稿':'動画をつくっています';if(has){sb.style.setProperty('--pg','100%');sv.style.setProperty('--pg','100%')}}
+function shareSetup(){$('#shshare').onclick=async()=>{if(!CLIP.blob)return;cnt('share');try{await navigator.share({files:[clipFile()],text:shareText()+'\n'+shareURL()})}catch(e){if(e&&e.name==='AbortError')return;const st=$('#shst');st.textContent='うまく開けませんでした 動画を保存して 投稿してください';st.hidden=false}};
   $('#shsave').onclick=()=>{if(!CLIP.blob)return;cnt('save');const u=URL.createObjectURL(CLIP.blob),a=document.createElement('a');a.href=u;a.download=clipFile().name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
   $('#shx').onclick=()=>{cnt('x');window.open('https://x.com/intent/tweet?text='+encodeURIComponent(shareText())+'&url='+encodeURIComponent(shareURL()),'_blank','noopener')};
   CLIP.retry=false;makeClip()}
