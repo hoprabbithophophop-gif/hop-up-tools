@@ -989,7 +989,7 @@ function flowGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
   const R = W - M;
   const xR = R - z.centerMinW - OWN_G - s0;
   const L = zz.labelW;
-  const step = Math.max(2, W / 150);
+  const step = Math.max(2, W / (W < 600 ? 150 : 70));
   // 中央が2本目: 1本目は画面の左の端、4本目は右の端に付け、3本目はできるだけ右（右へ寄せるほど、次に払った時に大きく動く）
   const two: { g: Rail; x: number[]; w: number }[] = [];
   for (const x1 of [0, 0.06, 0.12, 0.2, 0.3, 0.45, 0.7, 1].map((k) => xR - (z.centerW - z.centerMinW) * k))
