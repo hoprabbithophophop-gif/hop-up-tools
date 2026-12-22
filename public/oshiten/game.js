@@ -1112,7 +1112,7 @@ function bestOf(e,g){if(e.q&&!e.hasMC)return e.q==='ask'?{best:['any'],why:'質�
   const K={cast:[{s:1,k:1,n:2,l:1},'いつも来てくれる人（おまいつ）'],new:[{s:2,k:0,n:1,l:1},'初めて来た人'],grp:[{s:1,k:0,n:2,l:0},'連れで来ていた子']};
   const W={軽:'軽いあいさつ',ネタ:'ふざけた一言',深:'重い話',静:'何も言えなかった人',推し:'気持ちを伝えてくれた',CD:'近況を教えてくれた',感謝:'気持ちを伝えてくれた',遠征:'近況を教えてくれた',記念:'近況を教えてくれた',自分:'あなたのひとこと'};
   const t=e.kind?K[e.kind][0]:TBL[e.tone],why=e.kind?K[e.kind][1]:W[e.tone];const mx=Math.max(...Object.values(t));const best=Object.keys(t).filter(c=>t[c]===mx);return{best,why}}
-// 配点【仮 2026-12-22。Hop が決める】：手を振る20／話しかけてきた人への返し55／また来た人に気づく10／推し色の服や小物に気づく5／とっさの返し（聞いてくる人・口がすべった人）10。隠し通せなかった時は25引く。
+// 配点（Hop 決定 2026-12-23）：手を振る20／話しかけてきた人への返し55／また来た人に気づく10／推し色の服や小物に気づく5／とっさの返し（聞いてくる人・口がすべった人）10。隠し通せなかった時は25引く。
 // いつもの人を覚えていたら 1回につき2点足す（Hop 決定 2026-12-22）。合わない返しは 1人につき0.5点引く（Hop 決定 2026-12-23）。最後の区間も含め、結果の画面の「返し方が合わなかった人」の数で引く
 function score(){const s=G.st,R=(a,b)=>b?a/b:1;return Math.max(0,Math.min(100,Math.round(R(s.flowTap,s.flowTotal)*20+R(s.tS,s.tN)*55+R(s.repeatHit,s.repeatTotal)*10+R(s.mcHit,s.mcTotal)*5+R(s.qS,s.qN)*10+s.omai*2-s.mismatch*.5-(G.busted?25:0))))}
 // ---- 聞けたひと言：この端末の中にだけ残す（文ではなく 行の印だけ。サーバーには送らない）
