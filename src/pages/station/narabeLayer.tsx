@@ -159,12 +159,12 @@ export function NarabeLayer({
     const ih = h - 4;
     const headY = Math.min(wide ? 5 : 3, (ih - nameH) / 2);
     const e = clamp01((w - side) / 36);
-    const m = q.mark ? clamp01((iw - (pad * 2 + q.nameW + 8 + q.markW)) / 20) : 1;
-    const oneRow = P.level === 1;
-    const showSide = P.level <= 1;
+    const m = q.mark ? clamp01((iw - (pad * 2 + q.nameW + 8 + q.markW)) / 14) : 1;
+    const oneRow = P.mark === "right";
+    const showSide = P.mark !== "none";
     const markH = wide ? 20 : 16;
     const sideW = oneRow && q.mark ? q.nameW + 4 + q.markW : q.nameW;
-    const sideY = P.level === 0 && q.mark ? (ih - nameH - 1 - markH) / 2 : (ih - nameH) / 2;
+    const sideY = P.mark === "under" && q.mark ? (ih - nameH - 1 - markH) / 2 : (ih - nameH) / 2;
     const fit = Math.min(1, (iw - 2) / q.nameW);
     const nx = lerp((iw - sideW * fit) / 2, pad, e);
     q.name.style.transform = `translate(${nx.toFixed(1)}px, ${lerp(sideY, headY, e).toFixed(1)}px)${fit < 1 ? ` scale(${fit.toFixed(3)})` : ""}`;
@@ -184,7 +184,7 @@ export function NarabeLayer({
     const y = headY + nameH + 1;
     q.rows.style.transform = `translate(${pad}px, ${y.toFixed(1)}px)`;
     q.rows.style.width = `${Math.max(0, iw - pad * 2).toFixed(1)}px`;
-    const wOk = m >= 1 ? clamp01((iw - 140) / 16) : 0;
+    const wOk = m >= 1 ? clamp01((iw - Math.min(140, P.centerW - 14)) / 8) : 0;
     // 1行ずつ、箱に全部入ってから出す（読めない時などの文は、3行ぶんの高さになってから）
     q.row.forEach((r, i) => (r.style.opacity = (wOk * clamp01((ih - y - (r.classList.contains("nb-msg") ? 3 : i + 1) * row) / 3)).toFixed(2)));
   };

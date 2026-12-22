@@ -106,3 +106,10 @@
   .nb-rows .ly-hang-time { letter-spacing: -0.3px; }
   .nb-rows .st-new, .nb-rows .st-soon-mark { padding: 0 1px; }
 }
+/* 低い画面: 案内端末と「後ろ」の札を横に並べ、うさぎの床を細くして、駅の景色の高さを空ける */
+@media (max-height: 340px) and (min-width: 300px) and (max-width: 699px) {
+  .st-hero.is-boards.is-nara .st-lane { grid-template-columns: minmax(0, 1fr) 56px; column-gap: 2px; row-gap: 2px; }
+  .st-hero.is-boards.is-nara .st-bubble-wrap { grid-column: 1; grid-row: 1; margin-right: 8px; }
+  .st-hero.is-boards.is-nara .ly-aside { grid-column: 1; grid-row: 2; flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 2px; }
+  .st-hero.is-boards.is-nara .st-floor { grid-column: 2; grid-row: 1 / span 2; width: auto; }
+}

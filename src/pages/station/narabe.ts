@@ -18,7 +18,7 @@ export const N = 4;
 export const CAM_Z = -1;
 export const D0 = 5.6;
 /** 中央を替える札の見える大きさ（狭い画面は小さくし、押せる所は文字の層で 44px に広げる） */
-export const btnSize = (W: number) => (W < 600 ? 30 : 44);
+export const btnSize = (W: number, V: number) => (V < 240 ? 28 : W < 600 ? 30 : 44);
 /** 今何本目かの点の幅（札と札の間に置く） */
 export const DOTS_W = 44;
 /** 画面の端・物どうしの隙間 */
@@ -115,6 +115,8 @@ interface Rail {
 export interface Plan {
   in: PlanInput;
   level: Level;
+  /** 脇の印の置き場所: 名前の下・名前の右・出さない */
+  mark: "under" | "right" | "none";
   eye: number;
   yh: number;
   F: number;
@@ -273,7 +275,7 @@ export function trainsAt(P: Plan, f: number): { trains: TrainPose[]; camX: numbe
 }
 
 /** 奥を回る電車の道筋を決める: 手前の電車（と車体）の陰に入る時間が一番短く、次に動きの長さが短い道 */
-function orbitPath(P: Plan, movers: (k: number) => TrainPose[], from: number, to: number, sAt: (k: number) => number): number[] {
+function orbitPath(P: Plan, movers: (k: number) => TrainPose[], from: number, to: number, sAt: (k: number) => number, cap: number): number[] {
   const { W } = P.in;
   const step = Math.max(3, W / 130);
   const n = Math.floor((W - 2 * M) / step) + 1;
@@ -281,8 +283,7 @@ function orbitPath(P: Plan, movers: (k: number) => TrainPose[], from: number, to
   const lam = 1 / 5000;
   let D = new Float64Array(n).fill(Infinity);
   const back: Int16Array[] = [];
-  // 陰を早く抜けるため速く動いてよいが、指の14倍まで
-  const far = Math.max(1, Math.round((W * SWIPE * 14) / FO / step));
+  const far = Math.max(1, Math.round((W * SWIPE * cap) / FO / step));
   const near = (x: number) => clamp(Math.round((x - M) / step), 0, n - 1);
   D[near(from)] = 0;
   for (let t = 1; t <= FO; t++) {
@@ -436,7 +437,7 @@ function hang(T: TrainPose[], c: number, side: 1 | -1, z: Sizes, env: Env): { re
 }
 /** 高さの無い画面: 脇の案内は自分の先頭のすぐ横（中央から遠い側が先）、3行の箱は先頭の上の空いた高さに吊る */
 function hangBeside(T: TrainPose[], c: number, side: 1 | -1, z: Sizes, env: Env): { rects: Rect[]; centerW: number } | null {
-  const { W, top, narabe } = env;
+  const { W, top } = env;
   const nc = T[c].nose;
   const rects: Rect[] = new Array(N);
   const far = [0, 1, 2, 3].filter((i) => i !== c).sort((a, b) => Math.abs(T[b].x - T[c].x) - Math.abs(T[a].x - T[c].x));
@@ -462,17 +463,11 @@ function hangBeside(T: TrainPose[], c: number, side: 1 | -1, z: Sizes, env: Env)
     }
     rects[i] = got;
   }
-  let cw = z.centerW;
-  let l: number;
-  if (narabe === 3) {
-    cw = Math.min(cw, W - 2 * M);
-    l = clamp(T[c].x + T[c].s - cw / 2 + 4, M, W - M - cw);
-  } else {
-    cw = Math.min(cw, side > 0 ? W - M - nc.r - G : nc.l - G - M);
-    if (cw < z.centerMinW) return null;
-    l = side > 0 ? nc.r + G : nc.l - G - cw;
-  }
-  let b = narabe === 3 ? nc.t - 30 : nc.t + z.centerH * 0.5;
+  // narabe=3 も、真上に吊る高さが無いので先頭の横に吊る
+  const cw = Math.min(z.centerW, side > 0 ? W - M - nc.r - G : nc.l - G - M);
+  if (cw < z.centerMinW) return null;
+  const l = side > 0 ? nc.r + G : nc.l - G - cw;
+  let b = nc.t + z.centerH * 0.5;
   for (const q of [...T.map((t) => t.nose), ...rects.filter(Boolean)]) if (q !== nc && q.l < l + cw + G && q.r > l - G) b = Math.min(b, q.t - G);
   rects[c] = { l, t: b - z.centerH, r: l + cw, b };
   if (rects.some((r) => r.t < top + 5 || r.l < M - 0.5 || r.r > W - M + 0.5)) return null;
@@ -518,6 +513,13 @@ const sizeAt = (P: Plan, i: number, k: number) => ({ w: lerp(P.labelW[i], P.cent
 
 /** 中央 c → c+1 の途中の発車案内の道筋。重ならない事を一番に、動きの長さを次に短くする（1枚ずつ、ほかの3枚を避けて決め直す）。1コマに動ける幅に上限を置き、飛び越えない */
 function planMove(P: Plan, c: number): Rect[][] {
+  const a = tryMove(P, c, false);
+  if (a.over < 40) return a.path;
+  // 重なりが残る時は、脇の案内から先に決める順番でもう1回試す
+  const b = tryMove(P, c, true);
+  return b.over < a.over ? b.path : a.path;
+}
+function tryMove(P: Plan, c: number, sidesFirst: boolean): { path: Rect[][]; over: number } {
   const { W, narabe } = P.in;
   const ring = narabe !== 1;
   const from = P.rest[mod(c, N)];
@@ -558,7 +560,8 @@ function planMove(P: Plan, c: number): Rect[][] {
   const lOf = (i: number) => M + i * gx;
   // 縦は箱の下の端で数える（大きさが変わっても吊る高さがそろうように）
   const bOf = (j: number) => top + P.labelH + j * gy;
-  const order = [inn, out, ...[0, 1, 2, 3].filter((i) => i !== inn && i !== out && i !== orb)];
+  const sides = [0, 1, 2, 3].filter((i) => i !== inn && i !== out && i !== orb);
+  const order = sidesFirst ? [...sides, out, inn] : [inn, out, ...sides];
   const E = Array.from({ length: FB + 1 }, () => new Float64Array(nn));
   const back = Array.from({ length: FB + 1 }, () => new Int32Array(nn));
   const mid = new Float64Array(nn);
@@ -650,7 +653,15 @@ function planMove(P: Plan, c: number): Rect[][] {
         const cost = (x: Rect) => path[t].reduce((v, o, j) => v + (j === i || (j === orb && orbitA(P, t / FB) <= 0.02) ? 0 : hit(x, o, 2)), 0) + T[t].reduce((v, o) => v + hit(x, o.nose, 1), 0);
         if (cost(q) <= cost(r) + 0.01) path[t][i] = q;
       }
-  return path;
+  let over = 0;
+  for (let t = 1; t < FB; t++) {
+    const bs = path[t].filter((_, i) => !(i === orb && orbitA(P, t / FB) <= 0.02));
+    bs.forEach((b, i) => {
+      for (let j = i + 1; j < bs.length; j++) over += overlap(b, bs[j]);
+      for (const q of T[t]) over += overlap(b, q.nose);
+    });
+  }
+  return { path, over };
 }
 
 // ---- 画面の大きさごとの決まり ----
@@ -795,13 +806,13 @@ function sizesOf(inp: PlanInput, level: Level): Sizes {
 export function makePlan(inp: PlanInput): Plan {
   const { W, narabe } = inp;
   const V = Math.max(1, inp.bottom - inp.top);
-  const btn = btnSize(W);
+  const btn = btnSize(W, V);
   const flatScreen = W / V > 1.9;
   // 1・2 は、左の脇の1本・中央の先頭・3行の箱を横に並べて入る大きさまで
   const wide0 = (W - 2 * M - 2 * G - inp.centerMinW - 2 * SIDE_MIN) / 2 - 0.6;
   const sT = Math.max(12, Math.min(narabe === 3 ? W * 0.155 : Math.max(wide0, W * 0.09), W * 0.155, V * (flatScreen ? 0.27 : 0.2)));
   let best: { P: Plan; v: number } | null = null;
-  const pen = [0, 0.06, 0.12, 0.42];
+  const pen = [0, 0.06, 0.12, 0.62];
   for (const level of [0, 1, 2, 3] as const) {
     if (best && best.v >= 1 - pen[level]) break;
     const z = sizesOf(inp, level);
@@ -810,24 +821,26 @@ export function makePlan(inp: PlanInput): Plan {
       if (s0 < 13 || (best && sh - pen[level] <= best.v)) break;
       const min = Math.min(SIDE_MIN, s0 / RATIO / 1.15);
       let got: { g: Geo; eye: number; yh: number } | null = null;
-      for (const beside of flatScreen ? [false, true] : [false])
+      for (const beside of flatScreen && V < 240 ? [false, true] : [false])
         for (const eye of [2.1, 1.8, 1.5]) {
           if (got) break;
           const yh = inp.bottom - 6 - (eye - BODY.BOTTOM) * s0;
           // 3行の箱・脇の箱・脇の先頭を上に積む高さが無い大きさは、並べるまでもない
-          if (yh - (BODY.TOP - eye) * min - G - (beside ? 0 : z.labelH) - z.centerH * (narabe === 3 ? 0.5 : 0.2) < inp.top) continue;
+          if (yh - (BODY.TOP - eye) * min - G - (beside ? 0 : z.labelH) - z.centerH * (narabe === 3 && !beside ? 0.5 : 0.2) < inp.top) continue;
           const g = (narabe === 1 ? railGeo : ringGeo)(inp, s0, yh, eye, z, min, beside);
           if (g) got = { g, eye, yh };
         }
       if (!got) continue;
       const { g, eye, yh } = got;
-      const P: Plan = { in: inp, level, eye, yh, F: D0 * s0, s0, centerW: g.centerW, labelW: z.labelW, labelH: z.labelH, centerH: z.centerH, prev: { l: 0, t: 0, r: 0, b: 0 }, next: { l: 0, t: 0, r: 0, b: 0 }, dots: { l: 0, t: 0, r: 0, b: 0 }, beam: null, rail: g.rail, slots: g.slots, p: g.p, rest: g.rest, bad: 0, moves: [], glide: [], orbit: null };
+      const P: Plan = { in: inp, level, mark: level === 0 ? "under" : level === 1 ? "right" : "none", eye, yh, F: D0 * s0, s0, centerW: g.centerW, labelW: z.labelW, labelH: z.labelH, centerH: z.centerH, prev: { l: 0, t: 0, r: 0, b: 0 }, next: { l: 0, t: 0, r: 0, b: 0 }, dots: { l: 0, t: 0, r: 0, b: 0 }, beam: null, rail: g.rail, slots: g.slots, p: g.p, rest: g.rest, bad: 0, moves: [], glide: [], orbit: null };
+      // 札と点が案内や先頭に重なる大きさは選ばない
+      if (placePager(P, btn) > 2) continue;
       best = { P, v: sh - pen[level] };
       break;
     }
   }
   const P = best ? best.P : stripPlan(inp);
-  placePager(P, btn);
+  if (!best) placePager(P, btn);
   const tops = Math.min(...P.rest.flat().map((r) => r.t));
   // 梁は、一番高い案内の少し上。線を引く余地が 9px 無い時は、梁も線も出さない
   const beam = Math.max(inp.top + 4, tops - Math.max(18, Math.min(64, V * 0.12)));
@@ -844,10 +857,13 @@ export function stripPlan(inp: PlanInput): Plan {
   const { W, narabe } = inp;
   const V = Math.max(1, inp.bottom - inp.top);
   const h = clamp(V - 6, 20, ROW_H);
-  const sum = inp.labelW.reduce((a, b) => a + b, 0);
   const free = W - 2 * M - 3 * G;
+  const marked = inp.labelW.map((w) => w + 40);
+  const right = marked.reduce((a, b) => a + b, 0) <= free;
+  const base0 = right ? marked : inp.labelW;
+  const sum = base0.reduce((a, b) => a + b, 0);
   const k = Math.min(1, free / sum);
-  const labelW = inp.labelW.map((w) => w * k);
+  const labelW = base0.map((w) => w * k);
   const s0 = Math.max(10, Math.min(W * 0.09, Math.max(0, V - h - 8) / 3.4));
   const eye = 2.1;
   const t = inp.top + 3;
@@ -861,7 +877,7 @@ export function stripPlan(inp: PlanInput): Plan {
   });
   const cx = row.map((r) => (r.l + r.r) / 2);
   const rest = Array.from({ length: N }, () => row.map((r) => ({ ...r })));
-  const base = { in: inp, level: 4 as Level, eye, yh, F: D0 * s0, s0, centerW: Math.min(...labelW), labelW, labelH: h, centerH: h, prev: row[0], next: row[0], dots: row[0], beam: null, bad: 0, moves: [], glide: [], orbit: null, rest };
+  const base = { in: inp, level: 4 as Level, mark: right ? ("right" as const) : ("none" as const), eye, yh, F: D0 * s0, s0, centerW: Math.min(...labelW), labelW, labelH: h, centerH: h, prev: row[0], next: row[0], dots: row[0], beam: null, bad: 0, moves: [], glide: [], orbit: null, rest };
   if (narabe !== 1) {
     // 置き場所は4つとも固定し、輪は使わない（案内の下に電車が並ぶ）
     const s = [s0 / 2, s0, s0 / 2, s0 / 2.4];
@@ -886,13 +902,13 @@ function orbitOf(P: Plan): NonNullable<Plan["orbit"]> {
     return pose(x, s, (x - P.p) / s, P.F, P.yh, P.eye);
   };
   const main = (k: number) => [fr(C, L, k), fr(R, C, k)];
-  const br = orbitPath(P, main, B.x, R.x, (k) => lerp(B.s, R.s, k));
+  const br = orbitPath(P, main, B.x, R.x, (k) => lerp(B.s, R.s, k), P.in.W < 600 ? 14 : 3);
   const brAt = (k: number) => {
     const q = Math.round(k * FO);
     const s = lerp(B.s, R.s, k);
     return pose(br[q], s, (br[q] - P.p) / s, P.F, P.yh, P.eye);
   };
-  const lb = orbitPath(P, (k) => [...main(k), brAt(k)], L.x, B.x, (k) => orbitS(L.s, B.s, P.s0, k));
+  const lb = orbitPath(P, (k) => [...main(k), brAt(k)], L.x, B.x, (k) => orbitS(L.s, B.s, P.s0, k), 14);
   let off = 1;
   let on = 0;
   for (let q = 1; q < FO; q++) {
@@ -905,11 +921,12 @@ function orbitOf(P: Plan): NonNullable<Plan["orbit"]> {
       on = Math.max(on, k);
     }
   }
-  return { lb, br, off, on };
+  // 前の置き場所の案内は、入れ替わる中央の案内が下りてくる前に消す
+  return { lb, br, off: Math.min(off, 0.34), on };
 }
 
 /** 「‹ 点4つ ›」をひとかたまりで置く所: どの止まった形でも先頭と案内にかからない所（真ん中 → 右 → 左）。無ければ重なりが一番少ない所 */
-function placePager(P: Plan, btn: number) {
+function placePager(P: Plan, btn: number): number {
   const { W, bottom } = P.in;
   const gap = btn > 40 ? 10 : 5;
   const w = btn * 2 + DOTS_W + gap * 2;
@@ -918,20 +935,29 @@ function placePager(P: Plan, btn: number) {
   const xs = [mid];
   for (let d = 6; d <= mid - M; d += 6) xs.push(mid + d, mid - d);
   xs.push(W - M - w, M);
-  let best = { l: mid, t: 0, v: Infinity };
-  for (const t of [bottom - 5 - btn, bottom - 14 - btn])
+  let best = { l: mid, t: 0, v: Infinity, over: 0 };
+  for (const t of [bottom - 5 - btn, bottom - 2 - btn, bottom - 14 - btn])
     for (const l of xs) {
       const r = { l, t, r: l + w, b: t + btn };
-      let v = Math.abs(l - mid) * 0.01 + (bottom - 5 - btn - t) * 0.1;
+      let over = 0;
+      let near = 0;
       for (const q of Ls) {
-        for (const x of q.T) v += hit(r, x.nose, 2);
-        for (const b of q.B) v += hit(r, b, 3) * 2;
+        for (const x of q.T) {
+          over += overlap(r, x.nose);
+          near += hit(r, x.nose, 2);
+        }
+        for (const b of q.B) {
+          over += overlap(r, b);
+          near += hit(r, b, 3) * 2;
+        }
       }
-      if (v < best.v) best = { l, t, v };
+      const v = over * 3 + near + Math.abs(l - mid) * 0.01 + Math.abs(bottom - 5 - btn - t) * 0.1;
+      if (v < best.v) best = { l, t, v, over };
     }
   P.prev = { l: best.l, t: best.t, r: best.l + btn, b: best.t + btn };
   P.next = { l: best.l + w - btn, t: best.t, r: best.l + w, b: best.t + btn };
   P.dots = { l: P.prev.r + gap, t: best.t + btn / 2 - 4, r: P.prev.r + gap + DOTS_W, b: best.t + btn / 2 + 4 };
+  return best.over;
 }
 
 /** 重なりの合計（px²）: 板どうし・板と先頭・先頭どうし */
