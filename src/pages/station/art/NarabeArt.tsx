@@ -1,7 +1,7 @@
 // ?an=5 の平面の絵: 立体が出るまでの間と、立体が使えない端末で出す、1階のホームから見上げた簡単な絵。
 // 位置と大きさは文字の層が決めた値（../narabeBus.ts）をそのまま使うので、立体に替わっても電車の先頭は動かない
 import { useLayoutEffect, useRef } from "react";
-import { BODY, BODY_LEN, type Layout, type Narabe } from "../narabe";
+import { BODY, BODY_LEN, postThin, type Layout, type Narabe } from "../narabe";
 import { onLayout, readLayout } from "../narabeBus";
 
 interface Paint {
@@ -66,7 +66,8 @@ function draw(g: CanvasRenderingContext2D, W: number, H: number, L: Layout, nara
   glow.addColorStop(1, "rgba(255, 205, 140, 0)");
   g.fillStyle = glow;
   g.fillRect(0, 0, W, H);
-  const NEAR = 1.6;
+  // ホームと線路の手前の端は、必ず画面の下より下に出す（途中で四角く途切れて見えないように）
+  const NEAR = Math.min(1.6, Math.max(0.1, ((cam.y - 1) * F * 0.95) / Math.max(1, H - yh)));
   const FAR = 160;
   if (narabe === 1) {
     for (const x of RAILS) for (const r of [-0.82, 0.82]) quad([[x + r - 0.05, 0.15, NEAR], [x + r + 0.05, 0.15, NEAR], [x + r + 0.05, 0.15, FAR], [x + r - 0.05, 0.15, FAR]], "#7d8494");
@@ -83,14 +84,19 @@ function draw(g: CanvasRenderingContext2D, W: number, H: number, L: Layout, nara
     // 横へ送る台が走る、床の横向きのレール
     for (const d of [5, 9, 14, 20, 28, 40, 60]) for (const o of [0, 0.5]) quad([[-60, 0.03, d + o], [60, 0.03, d + o], [60, 0.03, d + o + 0.1], [-60, 0.03, d + o + 0.1]], "#4d5468");
   }
-  // 灯柱と電車を、奥から順に描く
-  const things: { d: number; f: () => void }[] = [];
+  // 灯柱と電車を、奥から順に描く。線路に載ったままの並び（1）は、横に遠い物から描く
+  // （同じ側では、横に近い線路の車体が必ず手前に来る。先頭の奥行きで並べると、脇の先頭が隣の客車に塗りつぶされる）
+  const things: { x: number; d: number; f: () => void }[] = [];
   if (narabe === 1)
     for (const [x] of PLATS)
       for (let z = 14; z < 100; z += 10)
         things.push({
+          x,
           d: z,
           f: () => {
+            const thin = postThin(L, x, z);
+            if (thin <= 0) return;
+            g.globalAlpha = thin;
             g.strokeStyle = "#1c2232";
             g.lineWidth = Math.max(1, (0.14 * F) / z);
             g.beginPath();
@@ -104,10 +110,11 @@ function draw(g: CanvasRenderingContext2D, W: number, H: number, L: Layout, nara
             h.addColorStop(1, "rgba(255, 194, 122, 0)");
             g.fillStyle = h;
             g.fillRect(X(x, z) - r * 4, Y(4.4, z) - r * 4, r * 8, r * 8);
+            g.globalAlpha = 1;
           },
         });
-  L.trains.forEach((t, i) => things.push({ d: t.d, f: () => train(t.X, t.d, paint.colors[i], paint.lit[i]) }));
-  things.sort((a, b) => b.d - a.d).forEach((x) => x.f());
+  L.trains.forEach((t, i) => things.push({ x: t.X, d: t.d, f: () => train(t.X, t.d, paint.colors[i], paint.lit[i]) }));
+  things.sort((a, b) => (narabe === 1 && Math.abs(b.x - cam.x) - Math.abs(a.x - cam.x)) || b.d - a.d).forEach((x) => x.f());
 
   function train(x: number, d: number, color: string, lit: boolean) {
     const s = F / d;

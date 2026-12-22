@@ -13,6 +13,8 @@ export interface Backdrop {
   platforms: THREE.Object3D[];
   /** 視点のすぐ前に立つ灯柱と灯を隠す・戻す（?an=5。1階に立つと画面をふさぐ） */
   hideNearPosts(on: boolean): void;
+  /** ホームの灯柱を1本ずつ細くする（?an=5）。of(横, 奥行きの位置) は 0 = 消す 〜 1 = 元の太さ */
+  thinPosts(of: (x: number, z: number) => number): void;
   update(o: { dt: number; t: number; scrollY: number; yaw: number; aspect: number; reduced: boolean; lite: boolean }): void;
   // カメラは動かさず、塵・湯気・灯のちらつきだけ進める（玄関の場面が自分のカメラで使う）
   animate(o: { dt: number; reduced: boolean; lite: boolean; fov: number }): void;
@@ -259,6 +261,9 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
   // 戻す時は PLATFORM_CANOPY を true にする。上屋が無い時は、平面の絵と同じく細い灯柱がホームに立つ
   const nearCols: THREE.Matrix4[] = [];
   const nearHalos: THREE.Object3D[] = [];
+  /** 灯柱ごとの灯（nearCols と同じ並び）と、今の太さ */
+  const postHalos: THREE.Object3D[] = [];
+  const postK: number[] = [];
   let colMesh: THREE.InstancedMesh | null = null;
   const CAN_Y = hero ? 4.6 : 4.4;
   const CAN_Z0 = -3;
@@ -308,6 +313,7 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
         h.position.set(px, CAN_Y - 0.3, z);
         h.scale.setScalar(2.2);
         scene.add(h);
+        postHalos.push(h);
         if (z > -10) nearHalos.push(h);
       }
     });
@@ -655,6 +661,22 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
         if (m.elements[14] > -10) colMesh!.setMatrixAt(i, on ? m4.makeScale(0, 0, 0) : m);
       });
       colMesh.instanceMatrix.needsUpdate = true;
+    },
+    thinPosts(of) {
+      if (!colMesh) return;
+      let any = false;
+      nearCols.forEach((m, i) => {
+        const z = m.elements[14];
+        if (z > -10) return;
+        const k = of(m.elements[12], z);
+        if (Math.abs(k - (postK[i] ?? 1)) < 0.004) return;
+        postK[i] = k;
+        any = true;
+        colMesh!.setMatrixAt(i, m4.copy(m).scale(v3.set(k, k > 0 ? 1 : 0, k)));
+        postHalos[i].visible = k > 0;
+        postHalos[i].scale.setScalar(2.2 * k);
+      });
+      if (any) colMesh.instanceMatrix.needsUpdate = true;
     },
     update,
     animate,

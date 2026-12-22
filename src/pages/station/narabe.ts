@@ -1541,6 +1541,12 @@ export function tailA(tail: [number, number][], b: Rect, others: Rect[]): number
   return clamp(Math.min(...others.map((o) => rectGap(r, o))) / 2, 0, 1);
 }
 
+/** narabe=1 のホームの灯柱（世界の横 x・視点からの奥行き d）の太さ。後ろの電車の先頭にかかる物は、近づくほど細くして消す（0 = 消す 〜 1）。
+ *  先頭を縦に割らず、払う途中も急に点滅しない */
+export function postThin(L: Layout, x: number, d: number): number {
+  const sx = L.p + ((x - L.cam.x) * L.F) / d;
+  return L.trains.reduce((q, t) => (t.d > d ? Math.min(q, Math.max(0, (Math.abs(sx - t.x) / t.s - 1.1) / 0.5)) : q), 1);
+}
 /** 1本ぶん替わるまでに指を動かす量（画面の幅に対して）と、端の先へ引っ張れる量（1本ぶんに対して。narabe=1） */
 export const SWIPE = 0.45;
 export const PULL = 0.16;

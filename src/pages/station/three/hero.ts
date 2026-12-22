@@ -10,7 +10,7 @@ import { GATES_DEPTH, GATES_TOTAL_W, type GatesType } from "./gates";
 import type { TrainType } from "./train";
 import type { BarrierType } from "./barrier";
 import { SHOP_H, SHOP_W, type ShopType } from "./shop";
-import { BODY, BODY_LEN, CAM_Z, type Layout, type Narabe } from "../narabe";
+import { BODY, BODY_LEN, CAM_Z, postThin, type Layout, type Narabe } from "../narabe";
 import { readLayout } from "../narabeBus";
 import { MIAGE, MIAGE_TUNE, hangX, miageView, type MiageView } from "../miage";
 
@@ -656,6 +656,8 @@ function placeNara(el: HTMLElement, w: HeroWorld, L: Layout, n: Narabe, lw: numb
     // 奥の電車ほど強く（小さく見える分、色が分かるように）
     if (lamp) lamp.intensity = 12 + Math.min(34, Math.max(0, t.d - 5.6) * 3);
   });
+  if (n === 1)
+    w.backdrop.thinPosts((x, z) => postThin(L, x, CAM_Z - z));
   const cam = w.camF;
   const k = 0.1;
   cam.position.set(L.cam.x, L.cam.y, CAM_Z);
