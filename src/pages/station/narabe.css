@@ -21,7 +21,7 @@
   pointer-events: auto;
 }
 /* 1行だけの低い札でも、押せる高さは 44px */
-.nb-board::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 44px); transform: translateY(-50%); }
+.nb-board::after { content: ""; position: absolute; inset: calc(var(--pt, 0px) * -1) 0 calc(var(--pb, 0px) * -1); }
 /* 天井の梁と吊り線 */
 .nb-beam, .nb-wire { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 9; }
 .nb-beam { width: 100%; height: 5px; background: linear-gradient(#5d5038, #2b2a30 60%, #14161d); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
@@ -71,8 +71,8 @@
 }
 /* 端の札は消さず、押せない見た目にする */
 .nb-arrow[aria-disabled] { border-color: #6b6455; color: #8d8676; cursor: default; }
-/* 押せる所は44px。下はすぐ一言なので、上へ広げる */
-.nb-arrow::after { content: ""; position: absolute; inset: -18px -10px -2px; }
+/* 押せる所は44px（見えている隣の物にはかぶせない。--pt・--pb は narabeLayer が入れる）。枠の2px分を足す */
+.nb-arrow::after { content: ""; position: absolute; inset: calc(var(--pt, 0px) * -1 - 2px) calc(var(--pr, 0px) * -1 - 2px) calc(var(--pb, 0px) * -1 - 2px) calc(var(--pl, 0px) * -1 - 2px); }
 .nb-arrow:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; box-shadow: 0 0 0 7px #0b0d12; }
 /* 点は「‹」と「›」の間。明るい床の上でも見えるよう、暗い地の上に置く */
 .nb-dots { position: absolute; left: 0; top: 0; z-index: 29; display: flex; justify-content: space-between; width: 44px; height: 8px; pointer-events: none; }

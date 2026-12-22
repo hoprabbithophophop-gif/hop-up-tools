@@ -4,7 +4,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type KeyboardE
 import { CopyText } from "./parts";
 import { LAYER, UI } from "./copy";
 import { Count, LINES4, LINE_DOT, LINE_NAME, allNearFirst, hangRowList, stateLabel, stateWord, type FilterMark, type Items4, type Line4, type LineState, type Zentai } from "./layers";
-import { LOCO_LEN, PULL, SWIPE, boardDims, layoutAt, makePlan, mod, stripPlan, warmPlan, type Layout, type Narabe, type Plan, type PlanInput } from "./narabe";
+import { LOCO_LEN, PULL, SWIPE, boardDims, layoutAt, makePlan, mod, stripPlan, warmPlan, type Layout, type Narabe, type Plan, type PlanInput, type Rect } from "./narabe";
 import { writeLayout } from "./narabeBus";
 import { plateBand } from "./plateLayout";
 import "./narabe.css";
@@ -274,6 +274,7 @@ export function NarabeLayer({
       a.style.width = `${r.r - r.l}px`;
       a.style.height = `${r.b - r.t}px`;
     }
+    if (rest) spreadPress(root, L, P);
     const dots = root.querySelector<HTMLElement>(".nb-dots");
     if (dots) {
       dots.style.transform = `translate(${P.dots.l.toFixed(1)}px, ${P.dots.t.toFixed(1)}px)`;
@@ -520,6 +521,36 @@ export function NarabeLayer({
 }
 
 /** 印1つ。間近 → 新着 → グループ全体の新着（縁だけ）の順。数と「全体」は、全部入る幅の時だけ出す（.is-full） */
+const TAP = 44;
+/** 押せる所を44pxまで広げる。隣の見えている物の手前で止め、足りない分は反対側へ回す */
+function spreadPress(root: HTMLElement, L: Layout, P: Plan) {
+  const items = [
+    ...LINES4.map((l, i) => ({ el: root.querySelector<HTMLElement>(`[data-board="${l}"]`), r: L.boards[i] as Rect, arrow: false })),
+    ...(["prev", "next"] as const).map((k) => ({ el: root.querySelector<HTMLElement>(`[data-center="${k}"]`), r: P[k] as Rect, arrow: true })),
+  ];
+  for (const { el, r, arrow } of items) {
+    if (!el) continue;
+    const others = items.filter((o) => o.el !== el).map((o) => o.r);
+    const share = (need: number, first: number, a: number, b: number) => {
+      const x = Math.max(0, Math.min(first, a));
+      const y = Math.max(0, Math.min(need - x, b));
+      return [Math.max(0, Math.min(need - y, a)), y];
+    };
+    let pl = 0;
+    let pr = 0;
+    if (arrow) {
+      const side = others.filter((o) => o.t < r.b && o.b > r.t);
+      const need = Math.max(0, TAP - (r.r - r.l));
+      [pl, pr] = share(need, need / 2, Math.min(99, ...side.filter((o) => o.l + o.r < r.l + r.r).map((o) => r.l - o.r)), Math.min(99, ...side.filter((o) => o.l + o.r >= r.l + r.r).map((o) => o.l - r.r)));
+    }
+    const col = others.filter((o) => o.l < r.r + pr && o.r > r.l - pl);
+    const need = Math.max(0, TAP - (r.b - r.t));
+    // 「‹ ›」の下はすぐ一言なので、下へは2pxまで
+    const [pt, pb] = share(need, arrow ? need : need / 2, Math.min(99, ...col.filter((o) => o.t + o.b < r.t + r.b).map((o) => r.t - o.b)), Math.min(arrow ? 2 : 99, ...col.filter((o) => o.t + o.b >= r.t + r.b).map((o) => o.t - r.b)));
+    for (const [k, v] of [["--pt", pt], ["--pb", pb], ["--pl", pl], ["--pr", pr]] as const) el.style.setProperty(k, `${v.toFixed(1)}px`);
+  }
+}
+
 function NaraMark({ s, zentai }: { s: LineState; zentai: Zentai }) {
   if (s.status === "error") return <span className="nb-mark nb-stat is-error">{LAYER.sideError}</span>;
   if (s.status === "loading") return <span className="nb-mark nb-stat">{LAYER.sideLoading}</span>;
