@@ -30,6 +30,9 @@ const RATIO = 2;
 const HERO = 0.57;
 /** 脇の先頭の幅の半分は、これより小さくしない（置けない時は少しずつ下げる） */
 const SIDE_MIN = 13;
+/** 払う指の向きに電車が動く並び（narabe=1）での、脇の先頭の幅の半分の下限と、奥の景色が指と逆へ動いてよい量（px） */
+const flowSide = (W: number, s0: number) => (W >= 480 ? s0 * 0.17 : W >= 360 ? 12 : 9.5);
+const FAR_BACK = 40;
 
 export interface Rect {
   l: number;
@@ -141,6 +144,8 @@ export interface Plan {
   beam: number | null;
   /** narabe=1: 中央が c の時の形。2・3: 置き場所 [左, 中央, 右, 奥] */
   rail: Rail[];
+  /** narabe=1: どの替わり目でも、入れ替わる2本が払う指の向きへ動く並び */
+  flow: boolean;
   slots: { x: number; s: number }[];
   p: number;
   /** 止まった形の発車案内（中央 c ごと、電車 i ごと） */
@@ -183,6 +188,10 @@ function bend(v0: number, v1: number, um: number, vm: number, m: number, u: numb
 function glideOf(P: Plan, c: number): Rail[] {
   // 3本目 → 4本目は、1本目 → 2本目を左右に裏返して逆から見た物
   if (c === 2) return (P.glide[0] ??= glideOf(P, 0)).map((g) => mirror(g, P.in.W)).reverse();
+  if (P.flow) {
+    const g = glideFlow(P, c);
+    if (g) return g;
+  }
   if (c === 0) {
     const g = glideEdge(P);
     if (g) return g;
@@ -248,6 +257,83 @@ function glideOf(P: Plan, c: number): Rail[] {
         }
       }
   return best.g.length ? best.g : Array.from({ length: FR + 1 }, (_, t) => ({ p: lerp(A.p, B.p, t / FR), camX: lerp(A.camX, B.camX, t / FR), s: A.s.map((v, j) => lerp(v, B.s[j], t / FR)) }));
+}
+
+/** 払う指の向きへ動く並びの途中。入れ替わる2本の離れ D は大きさと視点で決まるので、2本の真ん中を「D の変わる量の半分」以上ずつ左へ送る。
+ *  こうすると、どの瞬間も2本とも右へは戻らない。小さくなる1本は小さくなる一方、大きくなる1本は大きくなる一方 */
+function glideFlow(P: Plan, c: number): Rail[] | null {
+  const A = P.rail[c];
+  const B = P.rail[c + 1];
+  const { W } = P.in;
+  const unit = (W * SWIPE) / FR;
+  const xsOf = (g: Rail) => g.s.map((s, j) => g.p + (TRACKS[j] - g.camX) * s);
+  const xa = xsOf(A);
+  const xb = xsOf(B);
+  const o = c;
+  const n = c + 1;
+  const gap = TRACKS[n] - TRACKS[o];
+  const fall = (xa[o] + xa[n] - xb[o] - xb[n]) / 2;
+  const Da = xa[n] - xa[o];
+  const Db = xb[n] - xb[o];
+  // 入れ替わる瞬間の2本の大きさ。大きいほど2本が離れるので、左へ送れる量で上限が決まる
+  const cap = Math.min(P.s0 * 0.66, (2 * fall + Da + Db) / 2 / gap);
+  let best = { v: Infinity, g: [] as Rail[] };
+  for (const k of [0.995, 0.96, 0.92, 0.86, 0.78])
+    for (const uh of c === 1 ? [0.5] : [0.3, 0.38, 0.46, 0.54])
+      for (const m0 of [0.6, 1, 1.4])
+        for (const cv of c === 1 ? [0.5] : [0.25, 0.4, 0.55, 0.7])
+          for (const cm of [0.7, 1, 1.5])
+            for (const lean of c === 1 ? [0] : [-0.7, 0, 0.7]) {
+              const at = cap * k;
+              if (at <= Math.max(A.s[n], B.s[o]) + 1) continue;
+              const S: number[][] = [];
+              const D: number[] = [];
+              const cam: number[] = [];
+              let need = 0;
+              for (let t = 0; t <= FR; t++) {
+                const u = t / FR;
+                const so = t === FR ? B.s[o] : bend(A.s[o], B.s[o], uh, at, (B.s[o] - A.s[o]) * m0, u, 1);
+                const sn = t === FR ? B.s[n] : bend(A.s[n], B.s[n], uh, at, (B.s[n] - A.s[n]) * m0, u, 1);
+                const x = bend(A.camX, B.camX, uh, lerp(A.camX, B.camX, cv), (B.camX - A.camX) * cm, u, 1);
+                S.push([so, sn]);
+                cam.push(x);
+                D.push((TRACKS[n] - x) * sn - (TRACKS[o] - x) * so);
+                if (t) need += Math.abs(D[t] - D[t - 1]) / 2;
+              }
+              const rest = fall - need;
+              if (rest < 0) continue;
+              // 一番大きい1本は止まった時の HERO 倍を割らない。割ってよいのは、2本を指の向きへだけ動かすと届かない時だけ
+              let v = (1 - at / P.s0) * 60 + Math.max(0, Math.min(HERO, cap / P.s0) - at / P.s0) * 4000;
+              let mid = (xa[o] + xa[n]) / 2;
+              const g: Rail[] = [A];
+              let last = xa;
+              for (let t = 1; t <= FR && v < best.v; t++) {
+                const u = (t - 0.5) / FR;
+                mid -= Math.abs(D[t] - D[t - 1]) / 2 + (rest / FR) * (1 + lean * (1 - 2 * u));
+                const xo = mid - D[t] / 2;
+                const p = xo - (TRACKS[o] - cam[t]) * S[t][0];
+                const x = TRACKS.map((_, j) => (j === o ? xo : j === n ? xo + D[t] : lerp(xa[j], xb[j], t / FR)));
+                const s = x.map((q, j) => (j === o ? S[t][0] : j === n ? S[t][1] : (q - p) / (TRACKS[j] - cam[t])));
+                const prev = g[t - 1].s;
+                for (let j = 0; j < N; j++) {
+                  if (!(s[j] > 2)) v += 500;
+                  v += Math.max(0, Math.abs(x[j] - last[j]) / unit - 1.4) * 40;
+                  v += Math.max(0, M - 2 - (x[j] - s[j]), x[j] + s[j] - (W - M + 2)) * 3;
+                  if (j > 0) v += Math.max(0, x[j - 1] + s[j - 1] + 2 - (x[j] - s[j])) * 3;
+                  if (j !== o && j !== n) v += Math.max(0, s[j] - at * 0.8) * 1.5;
+                  v += Math.max(0, (s[j] - prev[j]) * Math.sign(A.s[j] - B.s[j])) * (j === o || j === n ? 30 : 2) + Math.max(0, Math.abs(s[j] - prev[j]) / P.s0 - 0.07) * 260;
+                }
+                // 奥の景色も行ったり来たりさせない
+                v += Math.max(0, (p - g[t - 1].p) * Math.sign(A.p - B.p)) * 1.5;
+                // 指を動かし始めた所から、中央の電車が付いてくる（左右どちらへ払っても）
+                if (t === 3) v += Math.max(0, unit * 2 - (xa[o] - xo)) * 4;
+                if (t === FR - 3) v += Math.max(0, unit * 2 - (x[n] - xb[n])) * 4;
+                g.push({ p, camX: cam[t], s });
+                last = x;
+              }
+              if (v < best.v && g.length === FR + 1) best = { v, g: [...g.slice(0, FR), B] };
+            }
+  return best.g.length ? best.g : null;
 }
 
 /** 1本目 → 2本目。大きさが入れ替わる瞬間に、2本とも止まった時の HERO 倍あるようにする。
@@ -884,6 +970,92 @@ function railGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
   }
   return { rail, slots: [], p: 0, rest, centerW: cw, c: cost };
 }
+/** narabe=1。払うたびに入れ替わる2本が必ず指の向きへ動く止まり方を選ぶ。脇の案内が自分の電車に一番近い条件（own）は守る。
+ *  動く量は止まった形どうしの差で決まるので、中央が1本目の形と2本目の形を組で選ぶ（2 → 3本目は、2本目の形とその裏返しの差） */
+function flowGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, own: boolean): Geo | null {
+  const { W } = inp;
+  const F = D0 * s0;
+  const env: Env = { W, top: inp.top, narabe: 1, beside: false, up: G, own };
+  const zz: Sizes = { ...z, labelW: z.labelW.map((w, i) => Math.max(w, z.labelW[3 - i])) };
+  const gap = TRACKS[1] - TRACKS[0];
+  const lo = flowSide(W, s0);
+  const hi = s0 / RATIO;
+  const R = W - M;
+  const xR = R - z.centerMinW - OWN_G - s0;
+  const L = zz.labelW;
+  const step = Math.max(2, W / 150);
+  // 中央が2本目: 1本目は画面の左の端、4本目は右の端に付け、3本目はできるだけ右（右へ寄せるほど、次に払った時に大きく動く）
+  const two: { g: Rail; x: number[]; w: number }[] = [];
+  for (const x1 of [0, 0.06, 0.12, 0.2, 0.3, 0.45, 0.7, 1].map((k) => xR - (z.centerW - z.centerMinW) * k))
+    for (let p = W / 2 - FAR_BACK / 2; p <= W * 0.6; p += step) {
+      const a = (x1 - p) / s0;
+      const sL = Math.min(hi, (p - M) / (gap + 1 - a));
+      const xL = p + (a - gap) * sL;
+      if (sL < lo || xL - sL < M - 0.01 || xL + sL + G > x1 - s0 || M + L[0] + G > x1 - s0) continue;
+      const s3 = Math.min(hi, (R - p) / (2 * gap + a + 1));
+      if (s3 < lo) continue;
+      const x3 = p + (2 * gap + a) * s3;
+      for (let x2 = x3 - s3 - lo - 2.5; x2 > Math.max(x1 + s0 + lo + 2.5, W - x1 + 1); x2 -= step / 2) {
+        const s2 = (x2 - p) / (gap + a);
+        if (s2 < lo || s2 > hi || x2 + s2 + 2.5 > x3 - s3) continue;
+        const g: Rail = { p, camX: TRACKS[1] - a, s: [sL, s0, s2, s3] };
+        const h = hang(railPoses(g, F, yh, eye), 1, 1, zz, env);
+        if (!h) continue;
+        two.push({ g, x: [xL, x1, x2, x3], w: h.centerW });
+        break;
+      }
+    }
+  if (!two.length) return null;
+  // 中央が1本目: 4本目は右の端。できるだけ右に止める（右に止めるほど、次に払った時に大きく動く）
+  const one: { g: Rail; x: number[]; w: number; side: number }[] = [];
+  const pLo = Math.min(...two.map((q) => q.g.p)) - FAR_BACK;
+  for (let p = pLo; p <= W * 0.6; p += step) {
+    const from = Math.min(xR, R - L[1] - L[2] - L[3] - 3 * G - s0);
+    for (let x0 = from; x0 >= M + s0; x0 -= Math.max(step / 2, (from - M - s0) / 24)) {
+      const a = (x0 - p) / s0;
+      const s3 = Math.min(hi, (R - p) / (3 * gap + a + 1));
+      if (s3 < lo) continue;
+      const x3 = p + (3 * gap + a) * s3;
+      let top: (typeof one)[number] | null = null;
+      for (const k1 of [1, 0.75, 0.5, 0.25, 0])
+        for (const k2 of [1, 0.75, 0.5, 0.25, 0]) {
+          const s1 = lerp(lo, hi, k1);
+          const s2 = lerp(lo, hi, k2);
+          const side = Math.min(s1, s2, s3) * 2 + s1 + s2 + s3;
+          if (top && side <= top.side) continue;
+          const x1 = p + (gap + a) * s1;
+          const x2 = p + (2 * gap + a) * s2;
+          if (x1 - s1 < x0 + s0 + 2.5 || x2 - s2 < x1 + s1 + 2.5 || x3 - s3 < x2 + s2 + 2.5) continue;
+          const g: Rail = { p, camX: TRACKS[0] - a, s: [s0, s1, s2, s3] };
+          const h = hang(railPoses(g, F, yh, eye), 0, 1, zz, env);
+          if (h) top = { g, x: [x0, x1, x2, x3], w: h.centerW, side };
+        }
+      if (top) one.push(top);
+    }
+  }
+  let best: { v: number; a: (typeof one)[number]; b: (typeof two)[number] } | null = null;
+  for (const b of two)
+    for (const a of one) {
+      if (b.g.p - a.g.p > FAR_BACK + 0.5) continue;
+      const mv = [a.x[0] - b.x[0], a.x[1] - b.x[1], b.x[1] + b.x[2] - W];
+      const low = Math.min(...mv);
+      if (low <= 0) continue;
+      // 一番動かない替わり目を大きくする。画面の幅の 12% も動けば足りるので、その先は案内の幅と脇の電車の大きさを取る
+      const v = Math.min(low, W * 0.12) + Math.min(low, W * 0.3) * 0.12 + (mv[0] + mv[1] + mv[2]) * 0.02 + Math.min(a.w, b.w) * 0.25 + ((a.side + 2 * Math.min(...b.g.s) + b.g.s[0] + b.g.s[2] + b.g.s[3]) / s0) * 7;
+      if (!best || v > best.v) best = { v, a, b };
+    }
+  if (!best) return null;
+  const { a, b } = best;
+  const cw = Math.min(a.w, b.w);
+  const rail = [a.g, b.g, mirror(b.g, W), mirror(a.g, W)];
+  const rest: Rect[][] = [];
+  for (let c = 0; c < N; c++) {
+    const h = hang(railPoses(rail[c], F, yh, eye), c, c < 2 ? 1 : -1, { ...z, centerW: cw, centerMinW: Math.min(cw, z.centerMinW) }, env);
+    if (!h) return null;
+    rest.push(h.rects);
+  }
+  return { rail, slots: [], p: 0, rest, centerW: cw, c: -best.v };
+}
 /** narabe=2・3 の置き場所（どの先頭も、手前の電車の車体の陰に入らない物だけ） */
 function ringGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, min: number, beside: boolean, up: number, own: boolean): Geo | null {
   const { W, narabe } = inp;
@@ -949,6 +1121,8 @@ function ringGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
   return best;
 }
 
+/** 払う指の向きへ動く並びで、中央の発車案内を狭めてよい所まで */
+const flowMinW = (W: number, own: number) => (W < 360 ? own : W < 900 ? Math.max(190, Math.min(W * 0.47, 236)) : own);
 /** 段ごとの発車案内の大きさ */
 function sizesOf(inp: PlanInput, level: Level): Sizes {
   const row = inp.W >= 900 ? 30 : ROW_H;
@@ -973,13 +1147,16 @@ export function makePlan(inp: PlanInput): Plan {
   const pen = [0, 0.06, 0.12, 0.62];
   // 「‹ ›」は電車の足もとの下に帯を空けて置く（払う途中も電車がかからない）。広い画面と低い画面は、帯の分だけ電車が小さくなるので空けない
   // まず、脇の案内が全部自分の電車に一番近い並びを探す（中央の案内は ownMinW まで狭めてよい）。無ければ前からの並び
-  const tries: [Level, boolean][] = [0, 1, 2, 3].flatMap((l) => (l < 2 && inp.ownMinW > 0 && !flatScreen ? [[l, true], [l, false]] : [[l, false]]) as [Level, boolean][]);
-  for (const [level, own] of tries) {
-    const cost = pen[level] + (own || inp.ownMinW <= 0 || flatScreen ? 0 : 0.3);
+  const near = [0, 1, 2, 3].flatMap((l) => (l < 2 && inp.ownMinW > 0 && !flatScreen ? [[l, true], [l, false]] : [[l, false]]) as [Level, boolean][]);
+  // narabe=1 は、その前に、払う指の向きへ電車が動く並びを探す
+  const tries: [Level, boolean, boolean?][] = [...(narabe === 1 && inp.ownMinW > 0 && !(flatScreen && V < 240) ? ([[0, true, true], [1, true, true]] as [Level, boolean, boolean][]) : []), ...near];
+  for (const [level, own, flow] of tries) {
+    // 指と逆へ動く並びよりは、中央の電車が少し小さくても、指の向きへ動く並びを取る
+    const cost = pen[level] - (flow ? 0.15 : 0) + (own || inp.ownMinW <= 0 || flatScreen ? 0 : 0.3);
     if (best && best.v >= 1 - cost) continue;
     // 脇の案内を近づける並びは電車どうしの間が詰まるので、少し低い画面でも帯を空ける
     const lift = W < 600 && V >= (own ? 200 : 240) ? btn - 3 : 0;
-    const z = own ? { ...sizesOf(inp, level), centerMinW: inp.ownMinW } : sizesOf(inp, level);
+    const z = own ? { ...sizesOf(inp, level), centerMinW: flow ? flowMinW(W, inp.ownMinW) : inp.ownMinW } : sizesOf(inp, level);
     for (let sh = 1; sh >= 0.4; sh -= 0.05) {
       const s0 = sT * sh;
       if (s0 < 13 || (best && sh - cost <= best.v)) break;
@@ -994,7 +1171,7 @@ export function makePlan(inp: PlanInput): Plan {
           for (const up of narabe === 3 ? (W < 360 ? [30, 14, G] : [30]) : [G]) {
             // 並べ方3は、中央の先頭の真上に3行の箱が入らない高さなら並べるまでもない
             if (narabe === 3 && !beside && yh - (BODY.TOP - eye) * s0 - up - z.centerH < inp.top + 5) continue;
-            const g = (narabe === 1 ? railGeo : ringGeo)(inp, s0, yh, eye, z, min, beside, up, own);
+            const g = flow ? flowGeo(inp, s0, yh, eye, z, own) : (narabe === 1 ? railGeo : ringGeo)(inp, s0, yh, eye, z, min, beside, up, own);
             if (!g) continue;
             got = { g, eye, yh };
             break;
@@ -1002,7 +1179,7 @@ export function makePlan(inp: PlanInput): Plan {
         }
       if (!got) continue;
       const { g, eye, yh } = got;
-      const P: Plan = { in: inp, level, mark: level === 0 ? "under" : level === 1 ? "right" : "none", eye, yh, F: D0 * s0, s0, centerW: g.centerW, labelW: z.labelW, labelH: z.labelH, centerH: z.centerH, prev: { l: 0, t: 0, r: 0, b: 0 }, next: { l: 0, t: 0, r: 0, b: 0 }, dots: { l: 0, t: 0, r: 0, b: 0 }, beam: null, rail: g.rail, slots: g.slots, p: g.p, rest: g.rest, bad: 0, moves: [], tries: [], glide: [], orbit: null };
+      const P: Plan = { in: inp, level, mark: level === 0 ? "under" : level === 1 ? "right" : "none", eye, yh, F: D0 * s0, s0, centerW: g.centerW, labelW: z.labelW, labelH: z.labelH, centerH: z.centerH, prev: { l: 0, t: 0, r: 0, b: 0 }, next: { l: 0, t: 0, r: 0, b: 0 }, dots: { l: 0, t: 0, r: 0, b: 0 }, beam: null, rail: g.rail, flow: !!flow, slots: g.slots, p: g.p, rest: g.rest, bad: 0, moves: [], tries: [], glide: [], orbit: null };
       // 札と点が案内や先頭に重なる大きさは選ばない
       if (placePager(P, btn) > 2) continue;
       best = { P, v: sh - cost };
@@ -1047,7 +1224,7 @@ export function stripPlan(inp: PlanInput): Plan {
   });
   const cx = row.map((r) => (r.l + r.r) / 2);
   const rest = Array.from({ length: N }, () => row.map((r) => ({ ...r })));
-  const base = { in: inp, level: 4 as Level, mark: right ? ("right" as const) : ("none" as const), eye, yh, F: D0 * s0, s0, centerW: Math.min(...labelW), labelW, labelH: h, centerH: h, prev: row[0], next: row[0], dots: row[0], beam: null, bad: 0, moves: [], tries: [], glide: [], orbit: null, rest };
+  const base = { in: inp, level: 4 as Level, mark: right ? ("right" as const) : ("none" as const), eye, yh, F: D0 * s0, s0, centerW: Math.min(...labelW), labelW, labelH: h, centerH: h, prev: row[0], next: row[0], dots: row[0], beam: null, bad: 0, moves: [], tries: [], glide: [], orbit: null, flow: false, rest };
   if (narabe !== 1) {
     // 置き場所は4つとも固定し、輪は使わない（案内の下に電車が並ぶ）
     const s = [s0 / 2, s0, s0 / 2, s0 / 2.4];
