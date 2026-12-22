@@ -8,11 +8,13 @@ import ContactModal from "@/components/ContactModal";
 import IconCredit from "@/components/IconCredit";
 import { SHOP_SHOTS } from "./shopShots";
 import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
-import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_BREAKS, GUIDE_FRONT, GUIDE_LAYER, GUIDE_NARA, LAYER, SHOPS, SITE, UI, type GuideLine } from "./copy";
-import { anMode, autoBoards, wakiMode, ikiMode, mejirushiMode, miseGiven, miseMode, narabeMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, tsuriMode, zentaiMode, type MiniItem } from "./anPrototype";
+import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_BREAKS, GUIDE_FRONT, GUIDE_LAYER, GUIDE_NARA, GUIDE_OMISE, LAYER, SHOPS, SITE, UI, type GuideLine } from "./copy";
+import { anMode, autoBoards, wakiMode, ikiMode, mejirushiMode, miseGiven, miseMode, narabeMode, omiseGiven, omiseMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, tsuriMode, zentaiMode, type MiniItem } from "./anPrototype";
 import { MiageLayer } from "./miageLayer";
 import { NarabeLayer, type NaraHandle } from "./narabeLayer";
 import { NarabeArt } from "./art/NarabeArt";
+import { MiseLayer } from "./miseLayer";
+import { MiseArt } from "./art/MiseArt";
 import { KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, type FilterMark, type Line4, type LineState } from "./layers";
 import "./layers.css";
 import {
@@ -148,7 +150,12 @@ export default function StationPage() {
   const an34 = an === 3 || an === 4 || an === 5;
   const nara = an === 5;
   const [narabe] = useState(narabeMode);
-  const naraRef = useRef<NaraHandle>(null);
+  // ?an=5&omise=1〜3: お店側も払うと店が替わる（試作）。払い・矢印キー・トラックパッドは、見えている側の層へ渡す
+  const [omise] = useState(() => (an === 5 ? omiseMode() : 0));
+  const naraFrontLayer = useRef<NaraHandle>(null);
+  const omiseLayer = useRef<NaraHandle>(null);
+  const omiseNow = useRef(false);
+  const naraRef = useMemo(() => ({ get current() { return (omiseNow.current ? omiseLayer : naraFrontLayer).current; } }), []);
   // 立体が使えない端末（WebGL が無い等）の時は、平面の絵を代わりに出す
   const [no3d, setNo3d] = useState(false);
   // 立体を描ける端末でも、最初は平面の絵（立体と同じ構図）を出して押せるようにしておき、立体は裏で準備する。
@@ -298,7 +305,7 @@ export default function StationPage() {
   // ─── 前と後ろ ───
   // 開いた時は改札の真ん前（前側）。ブラウザの戻るで店から帰ってきた時だけ、出かけた時の側で開く。
   // そのため、どちら側にいたかは今の履歴の1件にだけ書いておく（新しく開いた時や、店の「←」で来た時は前側）
-  const [side, setSide] = useState<"front" | "back">(() => (window.history.state?.stationSide === "back" ? "back" : "front"));
+  const [side, setSide] = useState<"front" | "back">(() => (window.history.state?.stationSide === "back" || (!window.history.state?.stationSide && omise && omiseGiven()) ? "back" : "front"));
   const [turning, setTurning] = useState<null | { to: "front" | "back"; dir: "left" | "right" }>(null);
   const turningNow = useRef(false);
   // 平面の絵の店の写真は、初めて振り向き始めた時から読む（最初の1画面の読み込みに載せない）
@@ -524,7 +531,8 @@ export default function StationPage() {
   miageFrontRef.current = miage && side === "front" && !turning;
   // ?an=5 も同じ。払っている間は中央の値が指についてくる（立体が出る前から効く）
   const naraFrontRef = useRef(false);
-  naraFrontRef.current = nara && side === "front" && !turning;
+  naraFrontRef.current = nara && (side === "front" || !!omise) && !turning;
+  omiseNow.current = !!omise && side === "back";
   // x0 は、触った所から払った向きへ 10px の所（払いと認めるまでの量だけ引く。1回に大きく動いても捨てない）
   const naraDrag = useRef<{ on: boolean; x0: number; x: number; t: number; v: number }>({ on: false, x0: 0, x: 0, t: 0, v: 0 });
   /** ?an=5: 払いをやめて、払う前に止まっていた所へ戻す（2本目の指が触れた時・ブラウザが指の動きを取り上げた時） */
@@ -869,7 +877,7 @@ export default function StationPage() {
       if (a && a !== document.body && !onPlate) return;
       let to: HTMLElement | null = null;
       if (p.type === "list") to = document.querySelector<HTMLElement>(`.st-front [data-3d-anchor="train-${p.line}"], .st-front [data-board="${p.line}"]`);
-      else if (p.type === "back" || p.type === "about-data") to = document.querySelector<HTMLElement>(".st-back .ly-bulletinbtn, .st-back [data-back-board]");
+      else if (p.type === "back" || p.type === "about-data") to = document.querySelector<HTMLElement>(".st-back .ly-bulletinbtn, .st-back [data-back-board], .st-back .ms-board");
       else if (p.type === "kiosk") to = document.querySelector<HTMLElement>(".st-front .st-kioskbtn");
       if (to && to !== a) to.focus({ preventScroll: true });
     });
@@ -908,7 +916,8 @@ export default function StationPage() {
           setSheet({ type: "back", tab: "shops" });
           return;
         case "swipe":
-          naraRef.current?.step(narabe === 1 && center === LINES4.length - 1 ? -1 : 1);
+          if (omise && side === "back") naraRef.current?.step(1);
+          else naraRef.current?.step(narabe === 1 && center === LINES4.length - 1 ? -1 : 1);
           return;
       }
     }
@@ -961,7 +970,7 @@ export default function StationPage() {
     const onMemberTab = tab.kind === "member";
     return [...(fcArrived || ytArrived ? [newTrain] : []), L.fc, ...(onMemberTab ? [L.groupTab] : []), ...(ytArrived ? [L.youtube] : []), L.kioskChange, L.turn, L.bulletin];
   }, [oshi, fcArrived, ytArrived, tab.kind, layered, nara, fcCount]);
-  const backLines: GuideLine[] = useMemo(() => [GUIDE_BACK.shops, GUIDE_BACK.bulletin, GUIDE_BACK.back], []);
+  const backLines: GuideLine[] = useMemo(() => (omise ? [GUIDE_OMISE.swipe, GUIDE_BACK.shops, GUIDE_BACK.bulletin, GUIDE_OMISE.back] : [GUIDE_BACK.shops, GUIDE_BACK.bulletin, GUIDE_BACK.back]), [omise]);
 
   const emptyText = tab.kind === "member" && tab.name ? UI.boardEmptyMember(tab.name) : UI.boardEmpty;
   // 振り向きの途中は、出ていく面を押せなくする（入ってくる面だけが生きている）
@@ -1014,7 +1023,7 @@ export default function StationPage() {
   const miseKey = useRef("");
   useLayoutEffect(() => {
     const el = backHeroRef.current;
-    if (!an34 || miseFixed || !showBack || !el) return;
+    if (!an34 || omise || miseFixed || !showBack || !el) return;
     let safety = 0;
     // 置き方を変えたら、この回の見張りはもう選ばない（描き直した後の回が選ぶ。古い置き方のまま続けて選ぶと、戻したのを上書きする）
     let asked = false;
@@ -1354,7 +1363,7 @@ export default function StationPage() {
           {/* 押せる物の並び（Tab の順）を、画面の真ん中の行き先表示 → 下の案内端末とうさぎ、にそろえる */}
           {nara ? (
             <NarabeLayer
-              ref={naraRef}
+              ref={naraFrontLayer}
               narabe={narabe}
               center={center}
               onCenter={setCenter}
@@ -1478,8 +1487,12 @@ export default function StationPage() {
         {/* ───────── 後ろ側（改札の外） ───────── */}
         <section className={`st-face st-back${faceClass("back")}`} hidden={!showBack} inert={!backLive || overlayOpenNow ? true : undefined} aria-label="改札の外">
           {/* 振り向いた最初の1画面は、店が横一列に並ぶ駅の視界 */}
-          <div ref={backHeroRef} className={`st-hero is-back${an34 ? ` is-mise is-mise-${mise}` : ""}`} data-3d="hero-back" data-shop-colors={SHOPS.map((s) => s.paint).join(",")} data-mise={an34 ? mise : undefined}>
-            {flat && (showBack || backArtIdle) && <HeroBackArt colors={SHOPS.map((s) => s.paint)} mise={an34 ? mise : 0} shots={backSeen ? SHOPS.map((s) => SHOP_SHOTS[s.key] ?? "") : null} />}
+          <div ref={backHeroRef} className={`st-hero is-back${omise ? " is-mise is-omise" : an34 ? ` is-mise is-mise-${mise}` : ""}`} data-3d={omise ? "mise-back" : "hero-back"} data-shop-colors={SHOPS.map((s) => s.paint).join(",")} data-mise={an34 && !omise ? mise : undefined}>
+            {omise !== 0 && flat && (showBack || backArtIdle) && <MiseArt shots={backSeen} />}
+            {omise !== 0 && (
+              <MiseLayer ref={omiseLayer} omise={omise} reduced={reduced} quiet={overlayOpenNow || !!turning || side !== "back"} newsMark={newsMark} newsAria={newsAria} onBoard={() => setSheet({ type: "back", tab: "bulletin" })} />
+            )}
+            {!omise && flat && (showBack || backArtIdle) && <HeroBackArt colors={SHOPS.map((s) => s.paint)} mise={an34 ? mise : 0} shots={backSeen ? SHOPS.map((s) => SHOP_SHOTS[s.key] ?? "") : null} />}
             <div className="st-concourse is-back" data-3d-off={turning ? "" : undefined}>
               <RabbitLane
                 lines={backLines}
@@ -1515,6 +1528,7 @@ export default function StationPage() {
               />
             </div>
             {an34 &&
+              !omise &&
               (mise === 2 ? (
                 // 店の並びの端に、店1軒分の掲示板。貼り紙1枚1枚は押せる大きさが取れないので、掲示板全体を押すと貼り紙の窓が開く
                 <button type="button" className="ly-backboard is-m2" data-back-board="2" onClick={() => setSheet({ type: "back", tab: "bulletin" })} aria-label={`${LAYER.backBoardOpenAria(PAPERS)}${newsAria}`}>
@@ -1538,7 +1552,7 @@ export default function StationPage() {
                   <p className="ly-bfoot">{ph(UI.unofficial, false)}</p>
                 </section>
               ))}
-            <ul className="st-plates is-shops" aria-label={UI.shopsTitle}>
+            {!omise && <ul className="st-plates is-shops" aria-label={UI.shopsTitle}>
               {SHOPS.map((s, i) => {
                 const label = (s.nameParts ?? [s.name]).map((part, j) => (
                   <Fragment key={j}>
@@ -1562,7 +1576,7 @@ export default function StationPage() {
                   </li>
                 );
               })}
-            </ul>
+            </ul>}
           </div>
 
           {!layered && (

@@ -77,6 +77,24 @@ export function narabeMode(): Narabe {
   }
   return given ?? 1;
 }
+/** ?an=5 のお店側の見比べ（確認用の住所と手元だけ）。&omise=1 掲示板も払って出てくる物の1つ ／ 2 奥の横一列から主役だけ手前へ・掲示板は壁 ／ 3 通りを横へ歩く・掲示板は壁。
+ *  印が無い時は今のお店側（0）。印を付けて開いた形は、そのタブの中だけ覚える */
+export type Omise = 1 | 2 | 3;
+const KEY_OMISE = "hut-station-omise";
+export function omiseMode(): 0 | Omise {
+  if (typeof window === "undefined" || !PREVIEW_HOSTS.includes(window.location.hostname)) return 0;
+  const read = (v: string | null): 0 | Omise | null => (v === "0" ? 0 : v === "1" ? 1 : v === "2" ? 2 : v === "3" ? 3 : null);
+  const given = read(new URLSearchParams(window.location.search).get("omise"));
+  try {
+    if (given === null) return read(window.sessionStorage.getItem(KEY_OMISE)) ?? 0;
+    window.sessionStorage.setItem(KEY_OMISE, String(given));
+  } catch {
+    /* 覚えられない端末では覚えない */
+  }
+  return given ?? 0;
+}
+/** 住所に &omise=1〜3 がある時は、最初からお店側を向いて開く */
+export const omiseGiven = (): boolean => omiseMode() !== 0 && /[?&]omise=[123]/.test(window.location.search);
 export const miseMode = (): Mise => pick<Mise>("mise", [1, 2, 3, 4], 1);
 /** 住所に読める &mise= がある時は、その形に固定する。無い時は、画面の大きさで成り立つ置き方を自動で選ぶ（plateLayout.ts の backFits） */
 export const miseGiven = (): boolean => pick<0 | Mise>("mise", [1, 2, 3, 4], 0) !== 0;

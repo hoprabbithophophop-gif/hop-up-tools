@@ -10,6 +10,7 @@ import { createTrainType } from "./train";
 import { createBarrierType } from "./barrier";
 import { createShopType } from "./shop";
 import { createHeroBackType, createHeroFrontType } from "./hero";
+import { createMiseBackType } from "./mise";
 import { SOFTWARE_RENDERER } from "./probe";
 
 export type Side = "front" | "back";
@@ -51,6 +52,7 @@ const TYPE_FACTORIES: Record<string, (s: Shared) => ElementType> = {
   shop: createShopType,
   "hero-front": createHeroFrontType,
   "hero-back": createHeroBackType,
+  "mise-back": createMiseBackType,
 };
 
 interface Entry {

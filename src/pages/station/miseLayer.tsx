@@ -1,0 +1,341 @@
+// ?an=5&omise=1〜3（お店側の試作）の文字の層: 店の押せる所と名札・主役の名前と一言・掲示板・「‹ ›」。
+// 置き場所は ./miseLayout.ts の1つの式から取り、同じ値を立体（three/mise.ts）と平面の絵（art/MiseArt.tsx）へ渡す。
+// 払いの手触り（替わる距離・速い払い・戻る動き）は narabeLayer.tsx と同じ値にそろえる
+import { Fragment, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
+import { useNavigate } from "react-router-dom";
+import { CopyText } from "./parts";
+import { LAYER, OMISE, SHOPS, UI } from "./copy";
+import type { Omise } from "./anPrototype";
+import type { NaraHandle } from "./narabeLayer";
+import { bubbleCeil } from "./plateLayout";
+import { countOf, miseLayout, writeMise, type MiseLayout } from "./miseLayout";
+import "./mise.css";
+
+// narabeLayer.tsx・narabe.ts と同じ値
+const SETTLE_MS = 280;
+const FLICK = 0.2;
+const SWIPE = 0.45;
+const PULL = 0.16;
+/** 離した時に1軒進む量（指の動きで幅の約21%。375 で 80px、320 で 70px） */
+const NEAR = 0.475;
+const HINT = { wait: 2600, ms: 1200, by: 0.2, key: "hut-station-omisehint" };
+const PAPERS = 6;
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBoard }: { ref: Ref<NaraHandle>; omise: Omise; reduced: boolean; quiet: boolean; newsMark: ReactNode; newsAria: string; onBoard: () => void }) {
+  const N = countOf(omise);
+  const navigate = useNavigate();
+  const rootRef = useRef<HTMLDivElement>(null);
+  // 店へ行って戻った時は、出かけた時の主役のまま開く（今の履歴の1件にだけ覚える）
+  const [center, setCenter] = useState(() => {
+    const v = window.history.state?.stationSide === "back" ? Number(window.history.state?.omiseAt) : 0;
+    return Number.isInteger(v) && v >= 0 && v < N ? v : 0;
+  });
+  const pos = useRef(center);
+  const f = useRef(center);
+  const base = useRef(center);
+  const anim = useRef(0);
+  const dragging = useRef(false);
+  const widthRef = useRef(375);
+  const plateW = useRef<number[]>([]);
+
+  const paint = () => {
+    const root = rootRef.current;
+    const hero = root?.closest<HTMLElement>(".st-hero");
+    if (!root || !hero || hero.clientWidth < 1) return;
+    const W = hero.clientWidth;
+    const H = hero.clientHeight;
+    widthRef.current = W;
+    const wall = root.querySelector<HTMLElement>(".ms-wall");
+    const top = wall ? wall.offsetTop + wall.offsetHeight + 6 : 8;
+    const ceil = bubbleCeil(hero);
+    const L: MiseLayout = miseLayout({ omise, W, H, top, bottom: Math.floor(Number.isFinite(ceil) ? ceil : H - 100) - 5, plateW: plateW.current }, f.current);
+    const box = (el: HTMLElement | null, l: number, t: number, w: number, h: number, z?: number) => {
+      if (!el) return;
+      el.style.transform = `translate(${l.toFixed(1)}px, ${t.toFixed(1)}px)`;
+      el.style.width = `${w.toFixed(1)}px`;
+      el.style.height = `${h.toFixed(1)}px`;
+      if (z !== undefined) el.style.zIndex = String(z);
+    };
+    L.items.forEach((q, i) => {
+      const z = 2 + Math.round(q.k * 10);
+      box(root.querySelector(`[data-ms="${i}"]`), q.cx - q.w / 2, q.feet - q.h, q.w, q.h, z);
+      const p = root.querySelector<HTMLElement>(`[data-ms-plate="${i}"]`);
+      const small = 1 - clamp01((q.k - 0.55) / 0.3);
+      if (p) {
+        p.style.transform = `translate(${q.plate.l.toFixed(1)}px, ${q.plate.t.toFixed(1)}px)`;
+        p.style.opacity = small.toFixed(2);
+        p.style.pointerEvents = small < 0.5 ? "none" : "";
+        p.style.zIndex = String(14 + i);
+      }
+      const s = root.querySelector<HTMLElement>(`[data-ms-line="${i}"]`);
+      if (s) {
+        // 名札と店を結ぶ線（離れて置いた時だけ見える）
+        const len = q.plate.t - q.feet;
+        s.style.transform = `translate(${q.cx.toFixed(1)}px, ${q.feet.toFixed(1)}px)`;
+        s.style.height = `${Math.max(0, len).toFixed(1)}px`;
+        s.style.opacity = small.toFixed(2);
+      }
+      const c = root.querySelector<HTMLElement>(`[data-ms-cap="${i}"]`);
+      if (c) {
+        const a = clamp01((q.k - 0.55) / 0.3);
+        c.style.opacity = a.toFixed(2);
+        c.style.visibility = a > 0 ? "visible" : "hidden";
+      }
+    });
+    const cap = root.querySelector<HTMLElement>(".ms-cap");
+    box(cap, L.caption.l, L.caption.t, L.caption.r - L.caption.l, L.caption.b - L.caption.t);
+    for (const k of ["prev", "next"] as const) box(root.querySelector(`[data-ms-go="${k}"]`), L[k].l, L[k].t, L[k].r - L[k].l, L[k].b - L[k].t);
+    writeMise(hero, L);
+  };
+  const animateTo = (to: number) => {
+    cancelAnimationFrame(anim.current);
+    const from = f.current;
+    if (reduced || Math.abs(from - to) < 1e-4) {
+      f.current = to;
+      paint();
+      return;
+    }
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const k = clamp01((t - t0) / SETTLE_MS);
+      f.current = from + (to - from) * (1 - Math.pow(1 - k, 3));
+      paint();
+      if (k < 1) anim.current = requestAnimationFrame(step);
+    };
+    anim.current = requestAnimationFrame(step);
+  };
+  const goTo = (to: number) => {
+    const t = Math.max(0, Math.min(N - 1, to));
+    pos.current = t;
+    animateTo(t);
+    setCenter(t);
+  };
+  const api = useRef<NaraHandle>(null!);
+  api.current = {
+    grab() {
+      if (reduced) return;
+      dragging.current = true;
+      cancelAnimationFrame(anim.current);
+      base.current = f.current;
+    },
+    drag(dx) {
+      if (reduced || !dragging.current) return;
+      let v = Math.max(pos.current - 1, Math.min(pos.current + 1, base.current - dx / (widthRef.current * SWIPE)));
+      if (v < 0 || v > N - 1) {
+        const over = v < 0 ? -v : v - (N - 1);
+        const soft = PULL * (1 - Math.exp(-over / PULL));
+        v = v < 0 ? -soft : N - 1 + soft;
+      }
+      f.current = v;
+      cancelAnimationFrame(anim.current);
+      anim.current = requestAnimationFrame(paint);
+    },
+    release(dx, v) {
+      if (!reduced && !dragging.current) {
+        if (f.current !== pos.current) animateTo(pos.current);
+        return;
+      }
+      dragging.current = false;
+      const flick = Math.abs(v) >= FLICK && Math.abs(dx) > 24 ? -Math.sign(v) : 0;
+      const d = f.current - pos.current;
+      let go = Math.abs(d) >= NEAR ? Math.sign(d) : 0;
+      if (flick) go = d * flick < 0 && base.current === pos.current ? 0 : flick;
+      if (reduced) go = Math.abs(dx) > 60 ? -Math.sign(dx) : 0;
+      goTo(pos.current + go);
+    },
+    cancel() {
+      if (!dragging.current) return;
+      dragging.current = false;
+      animateTo(pos.current);
+    },
+    step(d) {
+      dragging.current = false;
+      goTo(pos.current + d);
+    },
+  };
+  useImperativeHandle(ref, () => ({ grab: () => api.current.grab(), drag: (dx) => api.current.drag(dx), release: (dx, v) => api.current.release(dx, v), cancel: () => api.current.cancel(), step: (d) => api.current.step(d) }), []);
+
+  const measure = () => {
+    plateW.current = [...(rootRef.current?.querySelectorAll<HTMLElement>("[data-ms-plate]") ?? [])].map((p) => p.offsetWidth);
+  };
+  useLayoutEffect(() => {
+    measure();
+    paint();
+  });
+  useEffect(() => {
+    const root = rootRef.current;
+    const hero = root?.closest<HTMLElement>(".st-hero");
+    if (!root || !hero) return;
+    let raf = 0;
+    const redo = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        measure();
+        paint();
+      });
+    };
+    const ro = new ResizeObserver(redo);
+    ro.observe(hero);
+    hero.querySelectorAll(".st-bubble-wrap, .ms-wall, .ms-plate").forEach((x) => ro.observe(x));
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(anim.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // 見えている間だけ、今の主役を履歴の1件に書く（窓が開いている間の履歴には書かない）
+  useEffect(() => {
+    if (quiet) return;
+    const st = window.history.state;
+    if (st && typeof st === "object" && st.overlay) return;
+    window.history.replaceState({ ...(st ?? {}), omiseAt: center }, "");
+  }, [center, quiet]);
+  // 開いて少しした後に1回だけ、次の店が寄って戻る（払えると分かるように）。先に触った人・動きを減らす設定の人には出さない
+  useEffect(() => {
+    if (reduced || quiet) return;
+    const key = `${HINT.key}-${omise}`;
+    try {
+      if (window.sessionStorage.getItem(key)) return;
+    } catch {
+      return;
+    }
+    let raf = 0;
+    const stop = () => {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(raf);
+      window.removeEventListener("pointerdown", stop, true);
+      window.removeEventListener("keydown", stop, true);
+      if (!dragging.current && f.current !== pos.current) animateTo(pos.current);
+      try {
+        window.sessionStorage.setItem(key, "1");
+      } catch {
+        /* 覚えられない端末では、開くたびに1回出る */
+      }
+    };
+    const timer = window.setTimeout(() => {
+      const from = pos.current;
+      const dir = from < N - 1 ? 1 : -1;
+      const t0 = performance.now();
+      const step = (t: number) => {
+        if (dragging.current || pos.current !== from) return;
+        const k = clamp01((t - t0) / HINT.ms);
+        f.current = k < 1 ? from + dir * HINT.by * Math.sin(Math.PI * k) ** 2 : from;
+        paint();
+        if (k < 1) raf = requestAnimationFrame(step);
+        else stop();
+      };
+      raf = requestAnimationFrame(step);
+    }, HINT.wait);
+    window.addEventListener("pointerdown", stop, true);
+    window.addEventListener("keydown", stop, true);
+    return () => {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(raf);
+      window.removeEventListener("pointerdown", stop, true);
+      window.removeEventListener("keydown", stop, true);
+      if (!dragging.current && f.current !== pos.current) {
+        f.current = pos.current;
+        paint();
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduced, quiet]);
+
+  /** 主役は店に入る。脇は、押すと主役になる */
+  const press = (i: number) => (e: MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    if (i !== pos.current) {
+      e.preventDefault();
+      goTo(i);
+      return;
+    }
+    const s = SHOPS[i];
+    if (!s) {
+      e.preventDefault();
+      onBoard();
+    } else if (!s.external) {
+      e.preventDefault();
+      navigate(s.to);
+    }
+  };
+  const nameOf = (i: number) => SHOPS[i]?.name ?? UI.bulletinTitle;
+  const parts = (i: number) =>
+    (SHOPS[i]?.nameParts ?? [nameOf(i)]).map((p, j) => (
+      <Fragment key={j}>
+        {j > 0 && <wbr />}
+        {p}
+      </Fragment>
+    ));
+  const paper = (
+    <span className="ms-papers" aria-hidden="true">
+      {[UI.bulletinNews, UI.bulletinTerms, UI.bulletinPrivacy, UI.bulletinContact].map((t) => (
+        <span key={t}>{t}</span>
+      ))}
+    </span>
+  );
+  const arrow = (k: "prev" | "next") => {
+    const to = center + (k === "prev" ? -1 : 1);
+    const ok = to >= 0 && to < N;
+    return (
+      <button type="button" className="nb-arrow ms-go" data-ms-go={k} aria-disabled={ok ? undefined : true} onClick={() => ok && api.current.step(k === "prev" ? -1 : 1)} aria-label={ok ? OMISE.toAria(nameOf(to)) : OMISE.endAria(k)}>
+        <span aria-hidden="true">{k === "prev" ? LAYER.centerPrev : LAYER.centerNext}</span>
+      </button>
+    );
+  };
+  const cur = SHOPS[center];
+  return (
+    <div ref={rootRef} className={`st-plates ms-layer is-o${omise}`}>
+      <h2 className="st-visually-hidden">{UI.shopsTitle}</h2>
+      {omise !== 1 && (
+        <button type="button" className="ms-wall ms-board" onClick={onBoard} aria-label={`${LAYER.backBoardOpenAria(PAPERS)}${newsAria}`}>
+          <span className="ms-wall-h" aria-hidden="true">
+            {UI.bulletinTitle}
+            {newsMark}
+          </span>
+          {paper}
+        </button>
+      )}
+      {Array.from({ length: N }, (_, i) => {
+        const s = SHOPS[i];
+        const main = i === center;
+        const aria = !main ? OMISE.toAria(nameOf(i)) : s ? `${s.fullName ? `${s.fullName}（${s.name}）` : s.name}` : `${LAYER.backBoardOpenAria(PAPERS)}${newsAria}`;
+        return (
+          <Fragment key={i}>
+            {s ? (
+              <a className={`ms-hit${main ? " is-main" : ""}`} data-ms={i} href={s.to} aria-label={aria} aria-describedby={main ? `ms-line-${i}` : undefined} onClick={press(i)} draggable={false} />
+            ) : (
+              <button type="button" className={`ms-hit ms-board is-stand${main ? " is-main" : ""}`} data-ms={i} aria-label={aria} onClick={press(i)}>
+                {paper}
+              </button>
+            )}
+            <span className="ms-line" data-ms-line={i} aria-hidden="true" />
+            <span className="st-plate ms-plate" data-ms-plate={i} aria-hidden="true" onClick={press(i)}>
+              <span>{parts(i)}</span>
+              {!s && newsMark && <i className="ms-dot" />}
+            </span>
+          </Fragment>
+        );
+      })}
+      {arrow("prev")}
+      <div className="ms-cap">
+        {Array.from({ length: N }, (_, i) => (
+          <a key={i} className="ms-cap-in" data-ms-cap={i} href={SHOPS[i]?.to ?? "#"} tabIndex={-1} aria-hidden="true" onClick={press(i)} draggable={false}>
+            <span className="ms-cap-name">
+              {nameOf(i)}
+              {!SHOPS[i] && newsMark}
+            </span>
+            <span className="ms-cap-line" id={`ms-line-${i}`}>
+              <CopyText c={SHOPS[i]?.line ?? OMISE.boardLine} />
+            </span>
+          </a>
+        ))}
+      </div>
+      {arrow("next")}
+      <p className="st-visually-hidden" aria-live="polite">
+        {OMISE.nowAria(cur?.name ?? UI.bulletinTitle, center + 1, N)}
+      </p>
+    </div>
+  );
+}

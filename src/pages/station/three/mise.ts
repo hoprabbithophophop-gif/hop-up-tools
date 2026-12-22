@@ -1,0 +1,80 @@
+// ?an=5&omise=1〜3（お店側の試作）の立体。駅の世界（hero.ts）はそのまま借り、お店側のカメラと店6軒の置き場所だけを、
+// 文字の層（../miseLayer.tsx）が ../miseLayout.ts の式で決めた箱に合わせて書き直す
+import * as THREE from "three";
+import { readMise, type MiseLayout } from "../miseLayout";
+import { HERO } from "./backdrop";
+import type { ElementInstance, ElementType, FrameInfo, Shared } from "./common";
+import { createHeroBackType } from "./hero";
+import { SHOP_H, SHOP_W } from "./shop";
+
+const sm = (v: number) => {
+  const t = Math.min(1, Math.max(0, v));
+  return t * t * (3 - 2 * t);
+};
+
+export function createMiseBackType(shared: Shared): ElementType {
+  const back = createHeroBackType(shared);
+  function create(el: HTMLElement): ElementInstance {
+    const inner = back.create(el);
+    const camera = inner.camera;
+    const shops: THREE.Object3D[] = [];
+    let gates: THREE.Object3D | null = null;
+    let light: THREE.PointLight | null = null;
+    for (const o of inner.scene.children) {
+      const c = o.children[0];
+      if (c?.name === "shop") shops.push(o);
+      else if (o instanceof THREE.Group && o.children.some((x) => x instanceof THREE.PointLight)) gates = o;
+      else if (o instanceof THREE.PointLight && o.distance === 14) light = o;
+    }
+    const pos = new THREE.Vector3();
+    const pro = new THREE.Matrix4();
+    /** 箱のとおりに、足元の高さから奥行きを、奥行きから大きさを決める。画面の左は +x */
+    const place = (L: MiseLayout, zc: number) => {
+      const F = L.W * 1.35;
+      // 一番奥の店が、2階建ての壁のすぐ手前に来る目の高さ
+      const eye = ((HERO.SHOP_Z - 1.2 - zc) * (L.farFeet - L.yh)) / F;
+      const camX = -L.walk * 1.5;
+      L.items.forEach((q, i) => {
+        const o = shops[i];
+        if (!o) return;
+        const D = (F * eye) / Math.max(4, q.feet - L.yh);
+        const sx = ((q.w / F) * D) / SHOP_W;
+        o.position.set(camX - ((q.cx - L.W / 2) / F) * D, HERO.DECK_Y, zc + D);
+        o.scale.set(sx, ((q.h / F) * D) / SHOP_H, sx);
+        if (light && q.k > 0.5) light.position.set(o.position.x * 0.9 + camX * 0.1, HERO.DECK_Y + eye * 0.9, zc + D * 0.45);
+      });
+      if (gates) gates.visible = false;
+      pos.set(camX, HERO.DECK_Y + eye, zc);
+      const n = 0.1;
+      pro.makePerspective((-L.W / 2 / F) * n, (L.W / 2 / F) * n, (L.yh / F) * n, (-(L.H - L.yh) / F) * n, n, 400);
+    };
+    return {
+      ...inner,
+      update(f: FrameInfo) {
+        const L = readMise(el);
+        if (!L) return inner.update(f);
+        // お店側の決まったカメラの奥行きだけ借りる（時計は進めない）
+        inner.update({ ...f, dt: 0, turn: null });
+        const zc = camera.position.z;
+        inner.update(f);
+        place(L, zc);
+        // 振り向きの後半で、駅の決まったカメラからこの形のカメラへ続けてつなぐ
+        const yaw = f.turn ? Math.atan2(Math.sin(f.turn.yaw), Math.cos(f.turn.yaw)) : Math.PI;
+        const q = f.turn ? sm((Math.abs(yaw) / Math.PI - 0.5) / 0.5) : 1;
+        if (gates && f.turn) gates.visible = q < 0.5;
+        camera.position.lerp(pos, q);
+        if (!f.turn) camera.rotation.set(0, Math.PI, 0, "YXZ");
+        camera.updateMatrixWorld();
+        const a = camera.projectionMatrix.elements;
+        const b = pro.elements;
+        for (let i = 0; i < 16; i++) a[i] += (b[i] - a[i]) * q;
+        camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      },
+      dispose() {
+        if (gates) gates.visible = true;
+        inner.dispose();
+      },
+    };
+  }
+  return { create, dispose: () => back.dispose() };
+}

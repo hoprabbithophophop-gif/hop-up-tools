@@ -88,6 +88,7 @@ export function createShopType(shared: Shared): ShopType {
     applyColor("");
 
     const g = new THREE.Group(); // 縦横比合わせ
+    g.name = "shop";
     const lift = new THREE.Group(); // 持ち上げ
     g.add(lift);
     const box = (mat: THREE.Material, cx: number, cy: number, z: number, sx: number, sy: number, sz: number, geo: THREE.BufferGeometry = G.box) => {

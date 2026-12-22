@@ -75,7 +75,7 @@ function gatesFront(W: number, k: number): JSX.Element {
 
 type Ids = Record<string, string>;
 
-function shopFront(x: number, w: number, paint: string, i: number, id: Ids, SHOP_TOP: number, SHOP_BASE: number, shot?: string): JSX.Element {
+export function shopFront(x: number, w: number, paint: string, i: number, id: Ids, SHOP_TOP: number, SHOP_BASE: number, shot?: string): JSX.Element {
   const y0 = SHOP_TOP;
   const h = SHOP_BASE - SHOP_TOP;
   const pil = Math.max(4, w * 0.085);
