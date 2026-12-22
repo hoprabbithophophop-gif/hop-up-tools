@@ -24,6 +24,9 @@ const PAGES = ['/', '/youtube', '/fc-ticket', '/the-ballad', '/hi-tension', '/ha
 const VIEWPORTS = [
   { name: 'スマホ', width: 390, height: 844 },
   { name: 'パソコン', width: 1280, height: 800 },
+  // 低い画面: 中身が届いた後に置き場所を決めて画面ごと消えた事がある形だけ、届くまで待って見る
+  { name: '低い縦', width: 360, height: 320, pages: ['/?an=5'], wait: 5000, need: '.nb-board' },
+  { name: '低い横', width: 568, height: 232, pages: ['/?an=5'], wait: 5000, need: '.nb-board' },
 ];
 const STUB_DB = 'https://placeholder.supabase.co';
 
@@ -111,7 +114,7 @@ async function checkPages() {
           if (u.hostname.endsWith('.supabase.co') && u.origin !== STUB_DB) escaped.push(req.url());
         } catch { /* 読めない住所は見ない */ }
       });
-      for (const p of PAGES) {
+      for (const p of vp.pages ?? PAGES) {
         const page = await context.newPage();
         const errors = [];
         page.on('pageerror', (e) => errors.push(String(e.message).split('\n')[0]));
@@ -119,20 +122,22 @@ async function checkPages() {
         try {
           const res = await page.goto(base + p, { waitUntil: 'load', timeout: 30000 });
           if (!res || res.status() >= 400) failures.push(`${where}: 開くと ${res ? res.status() : '返事なし'} が返った`);
-          await page.waitForTimeout(1500);
-          const m = await page.evaluate(() => {
+          await page.waitForTimeout(vp.wait ?? 1500);
+          const m = await page.evaluate((need) => {
             const root = document.getElementById('root');
             const doc = document.documentElement;
             return {
               text: (root?.innerText || '').trim().length,
               scrollW: doc.scrollWidth,
               innerW: window.innerWidth,
+              missing: !!need && !document.querySelector(need),
             };
-          });
+          }, vp.need);
           if (m.text === 0) failures.push(`${where}: 画面に文字が1つも出ていない（真っ白）`);
+          if (m.missing) failures.push(`${where}: 出ているはずの物（${vp.need}）が消えている`);
           if (m.scrollW > m.innerW + 1) failures.push(`${where}: 横にはみ出している（中身の幅 ${m.scrollW}px ＞ 画面の幅 ${m.innerW}px）`);
           for (const e of errors) failures.push(`${where}: 画面の中でエラー: ${e}`);
-          say(`  ${errors.length || m.text === 0 || m.scrollW > m.innerW + 1 ? '否' : '合'} ${where}`);
+          say(`  ${errors.length || m.text === 0 || m.missing || m.scrollW > m.innerW + 1 ? '否' : '合'} ${where}`);
         } catch (e) {
           failures.push(`${where}: 開けなかった: ${String(e.message).split('\n')[0]}`);
         }
@@ -163,4 +168,4 @@ if (failures.length) {
   failures.forEach((f, i) => console.log(`${i + 1}. ${f}`));
   process.exit(1);
 }
-console.log(`\n[check] 合（${secs}秒）: 型の検査・組み立て${NO_PAGES ? '' : `・主要な画面 ${PAGES.length} 枚 × ${VIEWPORTS.length} 幅を開いて、真っ白・エラー・横のはみ出しなし`}`);
+console.log(`\n[check] 合（${secs}秒）: 型の検査・組み立て${NO_PAGES ? '' : `・主要な画面 ${VIEWPORTS.reduce((n, v) => n + (v.pages ?? PAGES).length, 0)} 通りを開いて、真っ白・エラー・横のはみ出しなし`}`);

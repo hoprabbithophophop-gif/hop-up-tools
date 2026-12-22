@@ -40,6 +40,8 @@ export default defineConfig({
     __COMMIT_SHA__: JSON.stringify(getCommitSha()),
     __SHOW_VERSION__: JSON.stringify(shouldShowVersion()),
   },
+  // 使っている部品（three.js など）の許諾の文を、配る物に入れる
+  build: { license: { fileName: "licenses.txt" } },
   resolve: {
     alias: {
       "@": resolve(__dirname, "./src"),

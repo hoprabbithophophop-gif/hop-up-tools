@@ -684,9 +684,11 @@ function railGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
   let cost = 0;
   let cw = z.centerW;
   const hiS = s0 / RATIO;
-  const grid = [0, 0.25, 0.5, 0.75, 1].map((k) => lerp(min, hiS, k));
+  // 高さの無い横長は、入らない大きさを何度も試すので、粗く探す
+  const grid = (W > 600 && inp.bottom - inp.top < 240 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map((k) => lerp(min, hiS, k));
+  const big = [...grid].reverse();
   const gap = TRACKS[1] - TRACKS[0];
-  for (const c of [0, 1]) {
+  for (const c of [1, 0]) {
     let best: { g: Rail; v: number; w: number } | null = null;
     for (const sL of c === 0 ? [0] : grid) {
       const x0 = c === 0 ? M + s0 : M + 2 * sL + G + s0;
@@ -699,25 +701,29 @@ function railGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
         const p = x0 + a * s0;
         const X = (i: number, s: number) => p + (TRACKS[i] - camX) * s;
         if (c === 1 && (X(0, sL) - sL < M - 1 || X(0, sL) + sL > x0 - s0 - G + 1)) continue;
-        for (const s1 of c === 0 ? grid : [s0])
-          for (const s2 of grid)
-            for (const s3 of grid) {
+        // 大きい方から試すと、小さい並びを早く見送れる
+        for (const s1 of c === 0 ? big : [s0])
+          for (const s2 of big)
+            for (const s3 of big) {
               const s = [c === 0 ? s0 : sL, s1, s2, s3];
               const x = s.map((v, i) => X(i, v));
-              if (x[3] + s[3] > W - M + 0.5) break;
+              if (x[3] + s[3] > W - M + 0.5) continue;
               if (x.some((v, i) => i > 0 && v - s[i] - (x[i - 1] + s[i - 1]) < 2.5)) continue;
+              const side = s.filter((_, i) => i !== c);
+              const base = -(Math.min(...side) / s0) * 90 - (side.reduce((q, w) => q + w, 0) / s0) * 18 + Math.abs(a - 1) * (c === 0 ? 24 : 6);
+              // 案内の置き方で良くなるのは箱の幅の分だけ。それでも今の一番に届かない並びは、案内を置いてみない
+              if (best && base - (z.centerW - z.centerMinW) * 0.12 >= best.v) continue;
               const g: Rail = { p, camX, s };
               const T = railPoses(g, F, yh, eye);
               const h = hang(T, c, 1, zz, env);
               if (!h) continue;
-              const side = s.filter((_, i) => i !== c);
-              const v = -ownScore(h.rects, T, c) - (Math.min(...side) / s0) * 90 - (side.reduce((q, w) => q + w, 0) / s0) * 18 + Math.abs(a - 1) * (c === 0 ? 24 : 6) - (h.centerW - z.centerMinW) * 0.12;
+              const v = base - ownScore(h.rects, T, c) - (h.centerW - z.centerMinW) * 0.12;
               if (!best || v < best.v) best = { g, v, w: h.centerW };
             }
       }
     }
     if (!best) return null;
-    half.push(best.g);
+    half[c] = best.g;
     cost += best.v;
     cw = Math.min(cw, best.w);
   }
