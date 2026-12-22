@@ -254,7 +254,7 @@ function boardCost(r: Rect, i: number, T: TrainPose[], center: boolean, yh: numb
     // ほかの電車の真上や、横の位置がほかの電車に近い所は、その電車の物に見える
     const oj = Math.abs(cx - T[j].x);
     if (oj < T[j].s && r.b <= T[j].nose.t + 4 && g < 70) c += 40;
-    if (oj < off) c += 12 + (off - oj) * 0.8;
+    if (oj < off) c += 12 + (off - oj) * 0.8 + (off - oj > 12 ? 250 : 0);
   }
   return c;
 }
@@ -592,8 +592,12 @@ export function makePlan(inp: PlanInput, tune: Tuning = {}): Plan {
   let best = null as { P: Plan; v: number; ok: boolean } | null;
   const eyes = tune.eyes ?? (V < 260 ? [1.7, 2.1] : [2.1]);
   // 大きい物から順に試し、重なりの無い並べ方が見つかった大きさで止める（重なりは1つにつき 500 以上の減点）
-  for (const sh of tune.shrink ?? [1, 0.93, 0.86, 0.8]) {
-    for (const centerW of inp.centerMinW < inp.centerW ? [inp.centerW, inp.centerMinW] : [inp.centerW]) {
+  // どの大きさでも、ほかの電車の物に見える案内が残る時だけ、最後に1つの大きさで候補を多く試す
+  const widths = inp.centerMinW < inp.centerW ? [inp.centerW, inp.centerMinW] : [inp.centerW];
+  const rounds: { sh: number; ws: number[]; many?: boolean }[] = (tune.shrink ?? [1, 0.93, 0.86, 0.8]).map((sh) => ({ sh, ws: widths }));
+  if (narabe === 1) rounds.push({ sh: 0.8, ws: [inp.centerMinW], many: true });
+  for (const { sh, ws, many } of rounds) {
+    for (const centerW of ws) {
       for (const [eye, ratio] of eyes.flatMap((e) => (V < 200 ? [RATIO, 2.4, 2.8] : [RATIO]).map((r) => [e, r]))) {
         const s0 = s0max * sh;
         const yh = inp.bottom - 6 - (eye - BODY.BOTTOM) * s0;
@@ -606,7 +610,7 @@ export function makePlan(inp: PlanInput, tune: Tuning = {}): Plan {
           let ok = true;
           for (let c = 0; c < N; c++) {
             let bg: { g: RailGeo; rects: Rect[]; v: number; ok: boolean } | null = null;
-            for (const g of railGeos(inp, s0, c, ratio).slice(0, 10)) {
+            for (const g of railGeos(inp, s0, c, ratio).slice(0, many ? 60 : 10)) {
               if (bg && g.c >= bg.v) break;
               const T = g.s.map((s, i) => pose(g.p + (TRACKS[i] - g.camX) * s, s, TRACKS[i], F, yh, eye));
               const blocks = [...(c > 0 ? [prev] : []), ...(c < N - 1 ? [next] : [])];
@@ -614,7 +618,7 @@ export function makePlan(inp: PlanInput, tune: Tuning = {}): Plan {
               for (const q of T) for (const b of blocks) o += hit(q.nose, b, 1);
               const r = placeRest(c, T, blocks, inp, centerW, eye);
               const w = g.c + r.cost + (o > 0 ? 500 + o * 3 : 0);
-              if (!bg || w < bg.v) bg = { g, rects: r.rects, v: w, ok: o === 0 && r.cost < 500 };
+              if (!bg || w < bg.v) bg = { g, rects: r.rects, v: w, ok: o === 0 && r.cost < 250 };
             }
             if (!bg) {
               v = Infinity;

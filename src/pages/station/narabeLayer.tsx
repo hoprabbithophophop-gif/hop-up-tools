@@ -321,7 +321,7 @@ function NaraBoard({ line, center, s, cur, now, newSince, emptyText, filter, zen
       data-board={line}
       style={{ ["--line" as string]: LINE_DOT[line] }}
       onClick={onOpen}
-      aria-label={`${stateLabel(sample ? `${name} ${LAYER.sampleTag}` : name, s, filter, zentai, true)} ${LAYER.openList}`}
+      aria-label={`${stateLabel(sample ? `${name} ${LAYER.sampleTag}` : name, s, filter, zentai, true)}${s.status === "error" ? ` ${LAYER.sideError.text}` : s.status === "loading" ? ` ${LAYER.sideLoading.text}` : ""} ${LAYER.openList}`}
       aria-describedby={center ? `nb-rows-${line}` : undefined}
     >
       <span className="nb-face">
