@@ -390,20 +390,29 @@ export function RabbitLane({
 /** 試作（?an=1・2）で、窓から窓へ移る時に立てる印。次に開く窓は、今の窓の履歴の1段をそのまま引き継ぐ（積み直さない） */
 export const overlayHandoff = { pending: false };
 /** 「閉じる」を続けて2回押した時の2回目が、窓の消えた後ろの物（貼り紙・発車案内）に当たらないよう、少しの間だけ「押す」を受け付けない。
- *  指・マウス・Enter・読み上げの押し方は、どれも click で届く。時刻だけで決めるので、止まったまま残らない。払う動きは止めない */
+ *  止めるのは、閉じるのに押した所のすぐ近くと、場所の無い押し方（Enter・読み上げ）だけ。離れた所の物は、閉じてすぐ押せる。
+ *  時刻だけで決めるので、止まったまま残らない。払う動きは止めない */
 const AFTER_CLOSE_MS = 700;
+/** 「同じ所をもう1度押した」と見る近さ（px。指の太さで少しずれる分） */
+const SAME_SPOT = 48;
 /** 端末の「戻る」で閉じた時は、指が画面に無いので短く */
 const AFTER_BACK_MS = 350;
 let blockUntil = -Infinity;
+let blockAt: { x: number; y: number } | null = null;
+/** 窓が出ている間に、最後に押した所 */
+let lastPress: { x: number; y: number } | null = null;
+const notePress = (e: PointerEvent) => void (lastPress = { x: e.clientX, y: e.clientY });
 let guarding = false;
 function swallowClick(e: MouseEvent) {
-  if (performance.now() < blockUntil) {
-    e.preventDefault();
-    e.stopPropagation();
-  }
+  if (performance.now() >= blockUntil) return;
+  if (blockAt && e.detail > 0 && Math.hypot(e.clientX - blockAt.x, e.clientY - blockAt.y) > SAME_SPOT) return;
+  e.preventDefault();
+  e.stopPropagation();
 }
-function guardAfterClose(ms: number) {
+/** at が無い時（端末の「戻る」）は、どこを押しても受け付けない */
+function guardAfterClose(ms: number, at: { x: number; y: number } | null) {
   blockUntil = Math.max(blockUntil, performance.now() + ms);
+  blockAt = at;
   if (guarding) return;
   guarding = true;
   window.addEventListener("click", swallowClick, true);
@@ -427,19 +436,24 @@ export function useStationBackClose(onClose: () => void, layered: boolean): () =
     }
     const onPop = () => {
       // 端末の「戻る」で閉じ始めた時も、下がっている間の「閉じる」や Esc を数えない
-      if (!closing.current) guardAfterClose(AFTER_BACK_MS);
+      if (!closing.current) guardAfterClose(AFTER_BACK_MS, null);
       closing.current = true;
       cb.current();
     };
+    lastPress = null;
     window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    window.addEventListener("pointerdown", notePress, true);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("pointerdown", notePress, true);
+    };
     // 開いた時に1回だけ
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return useCallback(() => {
     if (closing.current) return;
     closing.current = true;
-    guardAfterClose(AFTER_CLOSE_MS);
+    guardAfterClose(AFTER_CLOSE_MS, lastPress);
     window.history.back();
   }, []);
 }
