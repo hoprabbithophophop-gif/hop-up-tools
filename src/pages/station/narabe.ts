@@ -785,4 +785,4 @@ export function warmPlan(P: Plan): boolean {
   return false;
 }
 /** 札の見た目の寸法（発車案内の額・余白・行の高さ。narabe.css と同じ値） */
-export const boardDims = (W: number) => (W >= 900 ? { label: 52, center: 100, centerW: 340, minW: 340 } : { label: 40, center: 78, centerW: W < 360 ? 214 : 244, minW: W < 360 ? 204 : 232 });
+export const boardDims = (W: number) => (W >= 900 ? { label: 52, center: 100, centerW: 340, minW: 340 } : { label: 40, center: 78, centerW: W < 360 ? 220 : 244, minW: W < 360 ? 204 : 236 });

@@ -1,6 +1,6 @@
 // ?an=5 の平面の絵: 立体が出るまでの間と、立体が使えない端末で出す、1階のホームから見上げた簡単な絵。
 // 位置と大きさは文字の層が決めた値（../narabeBus.ts）をそのまま使うので、立体に替わっても電車の先頭は動かない
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { BODY, BODY_LEN, type Layout, type Narabe } from "../narabe";
 import { onLayout, readLayout } from "../narabeBus";
 
@@ -87,7 +87,7 @@ function draw(g: CanvasRenderingContext2D, W: number, H: number, L: Layout, nara
   const things: { d: number; f: () => void }[] = [];
   if (narabe === 1)
     for (const [x] of PLATS)
-      for (let z = 4; z < 90; z += 10)
+      for (let z = 14; z < 100; z += 10)
         things.push({
           d: z,
           f: () => {
@@ -176,14 +176,15 @@ function draw(g: CanvasRenderingContext2D, W: number, H: number, L: Layout, nara
   }
 }
 
-export function NarabeArt({ heroRef, colors, lit }: { heroRef: RefObject<HTMLDivElement | null>; colors: string[]; lit: boolean[] }) {
+export function NarabeArt({ colors, lit }: { colors: string[]; lit: boolean[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const paint = useRef<Paint>({ colors, lit });
   paint.current = { colors, lit };
   const redraw = useRef(() => {});
   useLayoutEffect(() => {
-    const hero = heroRef.current;
     const cv = ref.current;
+    // 親の ref は子の処理より後に付くので、自分の位置から親を探す（最初の1コマから描く）
+    const hero = cv?.closest<HTMLElement>(".st-hero");
     if (!hero || !cv) return;
     redraw.current = () => {
       const v = readLayout(hero);
@@ -202,7 +203,7 @@ export function NarabeArt({ heroRef, colors, lit }: { heroRef: RefObject<HTMLDiv
     };
     redraw.current();
     return onLayout(hero, () => redraw.current());
-  }, [heroRef]);
+  }, []);
   // 灯と色が替わった時も描き直す
   useLayoutEffect(() => redraw.current());
   return <canvas ref={ref} className="nb-art" aria-hidden="true" />;

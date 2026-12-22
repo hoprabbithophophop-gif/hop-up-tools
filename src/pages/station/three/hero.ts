@@ -563,8 +563,9 @@ function ensureNaraRig(w: HeroWorld, n: Narabe): NaraRig {
   }
   const bag = new Bag();
   const root = new THREE.Group();
-  const lights = [0, 1, 2].map((i) => {
-    const l = new THREE.PointLight(KEY_COLOR, [12, 60, 60][i], [16, 40, 40][i], 1.2);
+  // 電車1本に灯1つ（顔の斜め前の上。横へ動いても奥へ下がっても付いていく）
+  const lights = w.trains.map(() => {
+    const l = new THREE.PointLight(KEY_COLOR, 12, 18, 1.2);
     root.add(l);
     return l;
   });
@@ -605,7 +606,6 @@ function ensureNaraRig(w: HeroWorld, n: Narabe): NaraRig {
 /** ?an=5: 文字の層が決めた値のとおりに、電車を置き、カメラの枠をずらす（目の向きは正面のまま。景色はゆがまない） */
 function placeNara(el: HTMLElement, w: HeroWorld, L: Layout, n: Narabe, lw: number, lh: number, turning: boolean) {
   const rig = ensureNaraRig(w, n);
-  let near = 0;
   L.trains.forEach((t, i) => {
     const line = ["train-media", "train-fc", "train-youtube", "train-sns"][i];
     const tr = w.trains.find((x) => x.key === line);
@@ -613,15 +613,13 @@ function placeNara(el: HTMLElement, w: HeroWorld, L: Layout, n: Narabe, lw: numb
     const z = CAM_Z - t.d;
     tr.shift(z - TRAIN_NOSE_Z, t.X - tr.x0);
     rig.tables[i]?.position.set(t.X, 0, z);
-    if (t.d < L.trains[near].d) near = i;
+    const lamp = rig.lights[i];
+    // 横に離れた電車は、こちらから見える側の横の面にも当てる
+    const side = Math.abs(L.cam.x - t.X) < 3 ? 1.6 : Math.max(-5, Math.min(5, (L.cam.x - t.X) * 0.5));
+    lamp?.position.set(t.X + side, 4.2, z + 3.4 - Math.abs(side) * 0.4);
+    // 奥の電車ほど強く（小さく見える分、色が分かるように）。振り向きの途中は、上の階へ上がる間が真っ暗にならないように明るくする
+    if (lamp) lamp.intensity = turning ? 60 : 12 + Math.min(34, Math.max(0, t.d - 5.6) * 3);
   });
-  const c = L.trains[near];
-  // 中央の電車の顔の斜め前と、奥の電車の並びの左右
-  rig.lights[0].position.set(c.X + 1.6, 4.2, CAM_Z - c.d + 3.4);
-  rig.lights[1].position.set(L.cam.x - 7, 6.5, -8);
-  rig.lights[2].position.set(L.cam.x + 7, 6.5, -8);
-  // 振り向きの途中は、上の階へ上がる間が真っ暗にならないように明るくする
-  rig.lights[0].intensity = turning ? 70 : 12;
   const cam = w.camF;
   const k = 0.1;
   cam.position.set(L.cam.x, L.cam.y, CAM_Z);

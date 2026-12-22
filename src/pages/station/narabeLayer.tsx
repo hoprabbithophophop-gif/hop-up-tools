@@ -1,6 +1,6 @@
 // ?an=5（見上げる形・ゆがめない版）の文字の層: 電車の脇か間に吊る発車案内・電車の見えない押せる所・中央を替える札・今何本目かの点。
 // 置き場所と大きさは ./narabe.ts の1つの計算から取り、同じ値を立体と平面の絵へ渡す（./narabeBus.ts）。立体が出る前も後も同じ部品のまま
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type KeyboardEvent, type Ref, type RefObject } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type KeyboardEvent, type Ref } from "react";
 import { CopyText } from "./parts";
 import { LAYER } from "./copy";
 import { Count, LINES4, LINE_DOT, LINE_NAME, Marks, hangBody, hangRowList, stateLabel, type FilterMark, type Items4, type Line4, type LineState, type Zentai } from "./layers";
@@ -12,7 +12,7 @@ import "./narabe.css";
 const N = LINES4.length;
 const SETTLE_MS = 280;
 /** 離した時に1本進める、払いの速さ（px/ms）と、進んだ量 */
-const FLICK = 0.35;
+const FLICK = 0.2;
 const NEAR_HALF = 0.4;
 
 export interface NaraHandle {
@@ -26,7 +26,6 @@ export interface NaraHandle {
 
 export function NarabeLayer({
   ref,
-  heroRef,
   narabe,
   center,
   onCenter,
@@ -41,7 +40,6 @@ export function NarabeLayer({
   onOpen,
 }: {
   ref: Ref<NaraHandle>;
-  heroRef: RefObject<HTMLDivElement | null>;
   narabe: Narabe;
   center: number;
   onCenter: (i: number) => void;
@@ -63,9 +61,12 @@ export function NarabeLayer({
   const anim = useRef(0);
   const plan = useRef<{ key: string; P: Plan } | null>(null);
 
+  /** 親の景色の箱（親の ref は子の処理より後に付くので、自分の位置から探す） */
+  const heroOf = () => rootRef.current?.closest<HTMLElement>(".st-hero") ?? null;
+
   /** 画面の大きさ・帯・見出しの幅が替わった時だけ、並べ方の決まりを作り直す */
   const ensurePlan = () => {
-    const hero = heroRef.current;
+    const hero = heroOf();
     const root = rootRef.current;
     if (!hero || !root) return null;
     const W = hero.clientWidth;
@@ -85,7 +86,7 @@ export function NarabeLayer({
   };
 
   const paint = () => {
-    const hero = heroRef.current;
+    const hero = heroOf();
     const root = rootRef.current;
     const P = plan.current?.P;
     if (!hero || !root || !P) return;
@@ -216,7 +217,7 @@ export function NarabeLayer({
     paint();
   });
   useEffect(() => {
-    const hero = heroRef.current;
+    const hero = heroOf();
     if (!hero) return;
     let raf = 0;
     let idle = 0;
@@ -247,7 +248,7 @@ export function NarabeLayer({
       window.clearTimeout(idle);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [heroRef]);
+  }, []);
 
   const canGo = (d: 1 | -1) => ring || (center + d >= 0 && center + d < N);
   const boardEl = (i: number) => rootRef.current?.querySelector<HTMLElement>(`[data-board="${LINES4[mod(i, N)]}"]`);

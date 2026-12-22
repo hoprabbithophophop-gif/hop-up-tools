@@ -1024,7 +1024,7 @@ export default function StationPage() {
   );
 
   const heroFrontArt = nara ? (
-    <NarabeArt heroRef={frontHeroRef} colors={[MEDIA_PAINT, FC_PAINT, YT_PAINT, SNS_PAINT]} lit={LINES4.map((l) => lit4(l))} />
+    <NarabeArt colors={[MEDIA_PAINT, FC_PAINT, YT_PAINT, SNS_PAINT]} lit={LINES4.map((l) => lit4(l))} />
   ) : (
     <HeroFrontArt
       fcNew={layered ? lit4("fc") : fcArrived}
@@ -1270,7 +1270,6 @@ export default function StationPage() {
           {nara ? (
             <NarabeLayer
               ref={naraRef}
-              heroRef={frontHeroRef}
               narabe={narabe}
               center={center}
               onCenter={setCenter}
