@@ -123,27 +123,34 @@ export function NarabeLayer({
     if (W < 1 || H < 1) return null;
     const band = plateBand(hero);
     const bottom = Math.floor(Number.isFinite(band.bottom) ? band.bottom : H - 8);
-    let top = Math.ceil(Number.isFinite(band.top) ? band.top : 8);
-    // 高さが無い画面では、サイトの一言の場所まで発車案内に使う（読み上げには残る）
-    const low = bottom - top < 130;
-    if (low) {
-      const site = hero.querySelector(".st-site")?.getBoundingClientRect();
-      if (site) top = Math.min(top, Math.ceil(site.bottom - hero.getBoundingClientRect().top) + 1);
-    }
-    hero.toggleAttribute("data-low", low);
+    const top = Math.ceil(Number.isFinite(band.top) ? band.top : 8);
+    const site = hero.querySelector(".st-site")?.getBoundingClientRect();
+    const siteTop = site ? Math.min(top, Math.ceil(site.bottom - hero.getBoundingClientRect().top) + 1) : top;
     // 幅は一番広い印（「読込中」）が入る広さで決めておき、中身が届いた時に箱が動かないようにする
     const wide = W >= 900;
     const labelW = parts.current.map((p) => Math.max(p.nameW, wide ? 60 : 40) + (wide ? 16 : 12));
-    const key = `${W}x${H}|${top}|${bottom}|${labelW}`;
+    const key = `${W}x${H}|${top}|${siteTop}|${bottom}|${labelW}`;
     if (plan.current?.key === key) return plan.current.P;
     const d = boardDims(W);
-    const inp: PlanInput = { narabe, W, H, top, bottom, labelW, labelH: d.label, centerW: d.centerW, centerMinW: d.minW, centerH: d.center };
-    let P: Plan;
-    try {
-      P = makePlan(inp);
-    } catch {
-      P = stripPlan(inp);
+    const planFrom = (from: number): Plan => {
+      const inp: PlanInput = { narabe, W, H, top: from, bottom, labelW, labelH: d.label, centerW: d.centerW, centerMinW: d.minW, centerH: d.center };
+      try {
+        return makePlan(inp);
+      } catch {
+        return stripPlan(inp);
+      }
+    };
+    // 中央の3行が入らない高さの画面では、サイトの一言の場所まで発車案内に使う（一言は読み上げには残る）
+    let low = bottom - top < 130;
+    let P = planFrom(low ? siteTop : top);
+    if (!low && P.level >= 3 && siteTop < top) {
+      const Q = planFrom(siteTop);
+      if (Q.level < P.level) {
+        P = Q;
+        low = true;
+      }
     }
+    hero.toggleAttribute("data-low", low);
     plan.current = { key, P };
     hero.dataset.naraLevel = String(P.level);
     return P;
