@@ -107,6 +107,9 @@ const YT_PAINT = "#6b1f2a";
 // 試作（電車4本）の外側の2本の色（店の色の並びから、ほかの電車と重ならない色）
 const MEDIA_PAINT = "#3d2a5c";
 const SNS_PAINT = "#2a3566";
+// ?an=5: 黄色い灯の下で、正面の帯が案内の線と同じ紫・青に見える塗り
+const NARA_MEDIA_PAINT = "#3a36c8";
+const NARA_SNS_PAINT = "#1b4fc4";
 
 /** 停まっている電車の上に出る行き先表示。新しい情報がある電車には「新着」の印が付く。押すと、その電車の一覧が出る */
 function TrainPlate({ anchor, name, isNew, color, onOpen }: { anchor: string; name: string; isNew: boolean; color: string; onOpen: () => void }) {
@@ -1087,7 +1090,7 @@ export default function StationPage() {
       ytNew={layered ? lit4("youtube") : ytArrived}
       fcColor={FC_PAINT}
       ytColor={YT_PAINT}
-      outer={layered ? { mediaNew: lit4("media"), snsNew: lit4("sns"), mediaColor: MEDIA_PAINT, snsColor: SNS_PAINT } : undefined}
+      outer={layered ? { mediaNew: lit4("media"), snsNew: lit4("sns"), mediaColor: nara ? NARA_MEDIA_PAINT : MEDIA_PAINT, snsColor: nara ? NARA_SNS_PAINT : SNS_PAINT } : undefined}
       boards={an3Look ? tonari : undefined}
     />
   );
@@ -1303,8 +1306,8 @@ export default function StationPage() {
             data-sns-new={layered ? (lit4("sns") ? "true" : "false") : undefined}
             data-fc-color={FC_PAINT}
             data-youtube-color={YT_PAINT}
-            data-media-color={layered ? MEDIA_PAINT : undefined}
-            data-sns-color={layered ? SNS_PAINT : undefined}
+            data-media-color={layered ? (nara ? NARA_MEDIA_PAINT : MEDIA_PAINT) : undefined}
+            data-sns-color={layered ? (nara ? NARA_SNS_PAINT : SNS_PAINT) : undefined}
           >
           {flat && heroFrontArt}
           {!flat && flatFade && (
@@ -1580,7 +1583,7 @@ export default function StationPage() {
               setSheet({ type: "list", line: l });
               // ?an=5: 窓の中で電車を替えたら、景色の中央もその電車にしておく
               if (nara) setCenter(LINES4.indexOf(l));
-            }} idPrefix="ly-sheet" filter={filter} autoFocus zentai={an34 ? zentai : 0} an3={an34} />
+            }} idPrefix="ly-sheet" filter={filter} autoFocus zentai={an34 ? zentai : 0} an3={an34} tellState={!!nara} />
           {/* 一覧の枠はキーボードでも止まれる（行に押せる物が無いメディアと SNS でも、矢印・PageDown で下まで読めるように） */}
           <div id="ly-sheet-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-sheet-tab-${sheet.line}`} className="ly-panel">
             <LineHint line={sheet.line} />
@@ -1588,7 +1591,7 @@ export default function StationPage() {
             {(() => {
               const l = sheet.line;
               const st = states4[l];
-              if (st.status === "loading") return <p className="st-sheet-msg">{UI.boardLoading}</p>;
+              if (st.status === "loading") return <p className="st-sheet-msg">{nara ? LAYER.sideLoading : UI.boardLoading}</p>;
               if (st.status === "error") return <p className="st-sheet-msg">{LAYER.boardError}</p>;
               if (st.count === 0) return <p className="st-sheet-msg">{emptyText}</p>;
               if (l === "fc" || l === "youtube") return <FullList line={l} fc={cur.fc} videos={cur.videos} now={now} newSince={newSinceOf(l)} kariFirstOnly soonMark={an34} />;

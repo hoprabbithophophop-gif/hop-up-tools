@@ -113,8 +113,8 @@ function draw(g: CanvasRenderingContext2D, W: number, H: number, L: Layout, nara
     const s = F / d;
     const len = BODY_LEN[narabe];
     if (narabe !== 1) {
-      quad([[x - 1.7, 0.08, d - 1.2], [x + 1.7, 0.08, d - 1.2], [x + 1.7, 0.08, d + len], [x - 1.7, 0.08, d + len]], "#2c3244");
-      quad([[x - 1.7, 0.08, d - 1.2], [x + 1.7, 0.08, d - 1.2], [x + 1.7, -0.02, d - 1.2], [x - 1.7, -0.02, d - 1.2]], "#c9a45c");
+      quad([[x - 1.15, 0.08, d - 1.2], [x + 1.15, 0.08, d - 1.2], [x + 1.15, 0.08, d + len], [x - 1.15, 0.08, d + len]], "#2c3244");
+      quad([[x - 1.15, 0.08, d - 1.2], [x + 1.15, 0.08, d - 1.2], [x + 1.15, -0.02, d - 1.2], [x - 1.15, -0.02, d - 1.2]], "#c9a45c");
       for (const r of [-0.82, 0.82]) quad([[x + r - 0.06, 0.14, d - 1.2], [x + r + 0.06, 0.14, d - 1.2], [x + r + 0.06, 0.14, d + len], [x + r - 0.06, 0.14, d + len]], "#9aa1b0");
     }
     // 客車（先頭の後ろの箱。横の面と屋根）
@@ -125,6 +125,18 @@ function draw(g: CanvasRenderingContext2D, W: number, H: number, L: Layout, nara
     quad([[x + side, 0.7, c0], [x + side, 3.1, c0], [x + side, 3.1, c1], [x + side, 0.7, c1]], shade(color, 0.62));
     quad([[x + side, 2.0, c0 + 0.6], [x + side, 2.6, c0 + 0.6], [x + side, 2.6, c1], [x + side, 2.0, c1]], "#ffd9a0");
     quad([[x - hw, 0.7, c0], [x + hw, 0.7, c0], [x + hw, 3.1, c0], [x - hw, 3.1, c0]], shade(color, 0.72));
+    // 客車の下の黒い帯（床下の機械と車輪）。前の面は、線路との間が空いて見えないように下まで黒く
+    quad([[x + side, 0.18, c0], [x + side, 0.7, c0], [x + side, 0.7, c1], [x + side, 0.18, c1]], "#0c0f16");
+    quad([[x - hw, 0.18, c0], [x + hw, 0.18, c0], [x + hw, 0.7, c0], [x - hw, 0.7, c0]], "#0c0f16");
+    // 機関車の胴: 先頭の丸から客車まで続く筒（横の面・上の面・下の黒い台車・運転台）
+    const bw = 0.78;
+    const bs = cam.x > x ? bw : -bw;
+    quad([[x + bs, 0.18, d], [x + bs, 1.15, d], [x + bs, 1.15, c0], [x + bs, 0.18, c0]], "#0c0f16");
+    quad([[x - bw, 0.18, d], [x + bw, 0.18, d], [x + bw, 1.15, d], [x - bw, 1.15, d]], "#0c0f16");
+    quad([[x + bs, 1.15, d], [x + bs, 2.45, d], [x + bs, 2.45, c0], [x + bs, 1.15, c0]], shade(color, 0.55));
+    quad([[x + bs * 0.55, 2.68, d], [x + bs, 2.35, d], [x + bs, 2.35, c0], [x + bs * 0.55, 2.68, c0]], shade(color, 0.8));
+    quad([[x + side, 1.1, c0 - 1.7], [x + side, 3.05, c0 - 1.7], [x + side, 3.05, c0 - 0.2], [x + side, 1.1, c0 - 0.2]], shade(color, 0.66));
+    quad([[x - hw, 1.1, c0 - 1.7], [x + hw, 1.1, c0 - 1.7], [x + hw, 3.05, c0 - 1.7], [x - hw, 3.05, c0 - 1.7]], shade(color, 0.76));
     // 先頭（正面から）
     const cx = X(x, d);
     const y = (m: number) => Y(m, d);

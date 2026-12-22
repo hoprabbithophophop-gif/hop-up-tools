@@ -557,6 +557,28 @@ interface NaraRig {
   fill: THREE.HemisphereLight;
   tables: THREE.Group[];
 }
+/** 電車を照らす灯がホームの床で白く飛び、中央の電車より明るくなるので、床の材料だけ反射を落とす */
+function dimFloor(w: HeroWorld, bag: Bag) {
+  const done = new Map<THREE.Material, THREE.Material>();
+  for (const o of w.backdrop.platforms)
+    o.traverse((c) => {
+      const m = (c as THREE.Mesh).material;
+      const pool = m instanceof THREE.MeshBasicMaterial && m.blending === THREE.AdditiveBlending;
+      if (!pool && (!(m instanceof THREE.MeshStandardMaterial) || m.emissiveIntensity > 1 || m.metalness > 0.5)) return;
+      let d = done.get(m);
+      if (!d) {
+        const k = bag.add(m.clone());
+        k.color.multiplyScalar(pool ? 0.5 : 0.24);
+        // 鏡のような照り返しが白く飛ぶので、つやも消す
+        if (k instanceof THREE.MeshStandardMaterial) {
+          k.roughnessMap = null;
+          k.roughness = 0.95;
+        }
+        done.set(m, (d = k));
+      }
+      (c as THREE.Mesh).material = d;
+    });
+}
 function ensureNaraRig(w: HeroWorld, n: Narabe): NaraRig {
   if (w.naraRig?.key === n) return w.naraRig;
   if (w.naraRig) {
@@ -574,6 +596,7 @@ function ensureNaraRig(w: HeroWorld, n: Narabe): NaraRig {
   const fill = new THREE.HemisphereLight(0xb9c6ee, 0x8a6a48, 0);
   root.add(fill);
   const tables: THREE.Group[] = [];
+  if (n === 1) dimFloor(w, bag);
   // 1 は電車が線路の上だけを動くので、床はそのまま。2・3 はホームを外し、台と横向きのレールにする
   for (const o of w.backdrop.platforms) o.visible = n === 1;
   if (n === 1) w.backdrop.hideNearPosts(true);

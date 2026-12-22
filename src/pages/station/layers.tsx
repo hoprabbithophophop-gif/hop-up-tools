@@ -84,6 +84,9 @@ export function stateLabel(name: string, s: LineState, filter: FilterMark | null
   return `${name}（${filter ? `${LAYER.filterOf(filter.label)} ` : ""}${parts.join("、")}）`;
 }
 
+/** 失敗と読込中の時に、名前の後ろに続けて読み上げる言葉 */
+export const stateWord = (s: LineState) => (s.status === "error" ? ` ${UI.boardError}` : s.status === "loading" ? ` ${LAYER.sideLoading}` : "");
+
 /** 件数（推しで絞っている時は、今見ているタブの色の丸を前に付ける）。zentai=2 の時は、メンバーのタブでグループ全体の件数を後ろに並べる */
 export function Count({ s, filter, zentai = 0 }: { s: LineState; filter: FilterMark | null; zentai?: Zentai }) {
   if (s.status !== "ok") return null;
@@ -217,16 +220,18 @@ export function KeyTabs<K extends string>({ items, current, onPick, idPrefix, la
 }
 
 /** 重ねて開く一覧・吊った発車案内の上の、電車の切り替え */
-export function LineTabs({ current, states, onPick, idPrefix, filter, autoFocus, zentai = 0, an3 = false }: { current: Line4; states: Record<Line4, LineState>; onPick: (l: Line4) => void; idPrefix: string; filter: FilterMark | null; autoFocus?: boolean; zentai?: Zentai; an3?: boolean }) {
+export function LineTabs({ current, states, onPick, idPrefix, filter, autoFocus, zentai = 0, an3 = false, tellState = false }: { current: Line4; states: Record<Line4, LineState>; onPick: (l: Line4) => void; idPrefix: string; filter: FilterMark | null; autoFocus?: boolean; zentai?: Zentai; an3?: boolean; /** 失敗と読込中を、発車案内と同じ印と言葉でタブにも出す */ tellState?: boolean }) {
   const items: TabItem<Line4>[] = LINES4.map((l) => ({
     key: l,
     name: LINE_NAME[l],
-    aria: stateLabel(LINE_NAME[l], states[l], filter, zentai, an3),
+    aria: `${stateLabel(LINE_NAME[l], states[l], filter, zentai, an3)}${tellState ? stateWord(states[l]) : ""}`,
     dot: LINE_DOT[l],
     sub: (
       <>
         <Count s={states[l]} filter={filter} zentai={zentai} />
         <Marks s={states[l]} zentai={zentai} />
+        {tellState && states[l].status === "error" && <span className="ly-mark is-stat is-error">{LAYER.sideError}</span>}
+        {tellState && states[l].status === "loading" && <span className="ly-mark is-stat">{LAYER.sideLoading}</span>}
       </>
     ),
   }));

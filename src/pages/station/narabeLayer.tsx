@@ -3,7 +3,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type KeyboardEvent, type Ref } from "react";
 import { CopyText } from "./parts";
 import { LAYER, UI } from "./copy";
-import { Count, LINES4, LINE_DOT, LINE_NAME, allNearFirst, hangRowList, stateLabel, type FilterMark, type Items4, type Line4, type LineState, type Zentai } from "./layers";
+import { Count, LINES4, LINE_DOT, LINE_NAME, allNearFirst, hangRowList, stateLabel, stateWord, type FilterMark, type Items4, type Line4, type LineState, type Zentai } from "./layers";
 import { LOCO_LEN, PULL, SWIPE, boardDims, layoutAt, makePlan, mod, stripPlan, warmPlan, type Layout, type Narabe, type Plan, type PlanInput } from "./narabe";
 import { writeLayout } from "./narabeBus";
 import { plateBand } from "./plateLayout";
@@ -558,7 +558,7 @@ function NaraBoard({ line, s, cur, now, newSince, filter, zentai, onOpen }: { li
       data-board={line}
       style={{ ["--line" as string]: LINE_DOT[line] }}
       onClick={onOpen}
-      aria-label={`${stateLabel(sample ? `${name} ${LAYER.sampleTag}` : name, s, filter, zentai, true)}${s.status === "error" ? ` ${UI.boardError}` : s.status === "loading" ? ` ${LAYER.sideLoading}` : ""} ${LAYER.openList}`}
+      aria-label={`${stateLabel(sample ? `${name} ${LAYER.sampleTag}` : name, s, filter, zentai, true)}${stateWord(s)} ${LAYER.openList}`}
       aria-describedby={s.status === "ok" ? `nb-rows-${line}` : undefined}
     >
       <span className="nb-face">

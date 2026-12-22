@@ -82,7 +82,10 @@
 /* 案内端末と「後ろ」の札は、床の明るさによらず字が読めるよう、地を透けない色にする */
 .st-hero.is-nara .ly-aside .ly-turnchip { background: #0b1222; }
 /* 案内端末の絵は立体が後ろに描くので、絵の所だけ透ける */
-.st-hero.is-nara .ly-aside .st-kioskbtn { background: linear-gradient(90deg, rgba(11, 18, 34, 0.35) 26px, #0b1222 28px); }
+.st-hero.is-nara .ly-aside .st-kioskbtn { background: linear-gradient(0deg, #0b1222 44px, rgba(11, 18, 34, 0.35) 46px); }
+@media (max-width: 699px) {
+  .st-hero.is-nara .ly-aside .st-kioskbtn { background: linear-gradient(90deg, rgba(11, 18, 34, 0.35) 26px, #0b1222 28px); }
+}
 .st-hero.is-nara .ly-aside .st-kioskbtn:focus-visible, .st-hero.is-nara .ly-aside .ly-turnchip:focus-visible { box-shadow: 0 0 0 7px #0b0d12; }
 @media (min-width: 900px) {
   .nb-name { height: 24px; font-size: 16px; line-height: 21px; }
@@ -106,6 +109,9 @@
   .nb-rows .ly-hang-time { letter-spacing: -0.3px; }
   .nb-rows .st-new, .nb-rows .st-soon-mark { padding: 0 1px; }
 }
+/* 1行だけの一言は高さが36pxなので、押せる所だけ上下に広げる（見た目の大きさは変えない） */
+.st-hero.is-nara .st-bubble::after { content: ""; position: absolute; inset: -4px 0; }
+
 /* 低い画面: 案内端末と「後ろ」の札を横に並べ、うさぎの床を細くして、駅の景色の高さを空ける */
 @media (max-height: 340px) and (min-width: 300px) and (max-width: 699px) {
   .st-hero.is-boards.is-nara .st-lane { grid-template-columns: minmax(0, 1fr) 56px; column-gap: 2px; row-gap: 2px; }

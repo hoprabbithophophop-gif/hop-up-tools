@@ -37,6 +37,8 @@
 /* 推しで絞っている時の、今見ているタブの色の丸（名前タブの丸と同じ生成りの縁） */
 .st-dot.ly-filter-dot { width: 9px; height: 9px; box-shadow: 0 0 0 1.5px var(--st-cream); }
 .ly-tab.is-on .st-dot.ly-filter-dot { box-shadow: 0 0 0 1.5px #0b1222; }
+/* 読めない時と読んでいる間の印（件数の印と見分けるため、塗らない） */
+.ly-mark.is-stat { padding: 0 3px; color: inherit; box-shadow: inset 0 0 0 1px currentColor; }
 .ly-mark-n { font-variant-numeric: tabular-nums; }
 
 /* ─── 行き先表示（4本の形） ─── */
