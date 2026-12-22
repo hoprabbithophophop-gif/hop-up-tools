@@ -143,6 +143,8 @@ export interface Plan {
   bad: number;
   /** 中央 c → c+1 の途中の発車案内と、narabe=1 の電車（初めて要る時に作る） */
   moves: (Rect[][] | undefined)[];
+  /** 途中の道筋を作る途中（何通り試したかと、今の一番） */
+  tries: ({ n: number; best: { path: Rect[][]; over: number } | null } | undefined)[];
   glide: (Rail[] | undefined)[];
   /** 2・3 の途中の、奥を回る電車の道筋（FO+1 点の x）と、陰に入る始めと終わり */
   orbit: { lb: number[]; br: number[]; off: number; on: number } | null;
@@ -589,14 +591,18 @@ function sizeAt(P: Plan, i: number, k: number): { w: number; h: number } {
 
 /** 中央 c → c+1 の途中の発車案内の道筋。重ならない事を一番に、動きの長さを次に短くする（1枚ずつ、ほかの3枚を避けて決め直す）。1コマに動ける幅に上限を置き、飛び越えない */
 function planMove(P: Plan, c: number): Rect[][] {
-  let best = tryMove(P, c, false, false);
-  // 重なりが残る時は、脇の案内から先に決める順番と、「出ていく箱を先に左へ・入ってくる箱を後から右で上げる」所から始める順番も試す
-  for (const [sidesFirst, turn] of [[true, false], [false, true], [true, true]]) {
-    if (best.over < 40) break;
-    const b = tryMove(P, c, sidesFirst, turn);
-    if (b.over < best.over) best = b;
-  }
-  return best.path;
+  while (!P.moves[c]) stepMove(P, c);
+  return P.moves[c];
+}
+/** 重なりが残る時は、脇の案内から先に決める順番と、「出ていく箱を先に左へ・入ってくる箱を後から右で上げる」所から始める順番も試す */
+const TRIES = [[false, false], [true, false], [false, true], [true, true]];
+/** 上の1通りだけ進める（全部を続けてやると、遅い端末で長く固まる） */
+function stepMove(P: Plan, c: number): void {
+  const q = (P.tries[c] ??= { n: 0, best: null });
+  const r = tryMove(P, c, TRIES[q.n][0], TRIES[q.n][1]);
+  if (!q.best || r.over < q.best.over) q.best = r;
+  q.n += 1;
+  if (q.best.over < 40 || q.n >= TRIES.length) P.moves[c] = q.best.path;
 }
 function tryMove(P: Plan, c: number, sidesFirst: boolean, turn: boolean): { path: Rect[][]; over: number } {
   const { W, narabe } = P.in;
@@ -934,6 +940,8 @@ export function makePlan(inp: PlanInput): Plan {
           // 3行の箱・脇の箱・脇の先頭を上に積む高さが無い大きさは、並べるまでもない
           if (yh - (BODY.TOP - eye) * min - G - (beside ? 0 : z.labelH) - z.centerH * (narabe === 3 && !beside ? 0.5 : 0.2) < inp.top) continue;
           for (const up of narabe === 3 ? (W < 360 ? [30, 14, G] : [30]) : [G]) {
+            // 並べ方3は、中央の先頭の真上に3行の箱が入らない高さなら並べるまでもない
+            if (narabe === 3 && !beside && yh - (BODY.TOP - eye) * s0 - up - z.centerH < inp.top + 5) continue;
             const g = (narabe === 1 ? railGeo : ringGeo)(inp, s0, yh, eye, z, min, beside, up);
             if (!g) continue;
             got = { g, eye, yh };
@@ -942,7 +950,7 @@ export function makePlan(inp: PlanInput): Plan {
         }
       if (!got) continue;
       const { g, eye, yh } = got;
-      const P: Plan = { in: inp, level, mark: level === 0 ? "under" : level === 1 ? "right" : "none", eye, yh, F: D0 * s0, s0, centerW: g.centerW, labelW: z.labelW, labelH: z.labelH, centerH: z.centerH, prev: { l: 0, t: 0, r: 0, b: 0 }, next: { l: 0, t: 0, r: 0, b: 0 }, dots: { l: 0, t: 0, r: 0, b: 0 }, beam: null, rail: g.rail, slots: g.slots, p: g.p, rest: g.rest, bad: 0, moves: [], glide: [], orbit: null };
+      const P: Plan = { in: inp, level, mark: level === 0 ? "under" : level === 1 ? "right" : "none", eye, yh, F: D0 * s0, s0, centerW: g.centerW, labelW: z.labelW, labelH: z.labelH, centerH: z.centerH, prev: { l: 0, t: 0, r: 0, b: 0 }, next: { l: 0, t: 0, r: 0, b: 0 }, dots: { l: 0, t: 0, r: 0, b: 0 }, beam: null, rail: g.rail, slots: g.slots, p: g.p, rest: g.rest, bad: 0, moves: [], tries: [], glide: [], orbit: null };
       // 札と点が案内や先頭に重なる大きさは選ばない
       if (placePager(P, btn) > 2) continue;
       best = { P, v: sh - pen[level] };
@@ -987,7 +995,7 @@ export function stripPlan(inp: PlanInput): Plan {
   });
   const cx = row.map((r) => (r.l + r.r) / 2);
   const rest = Array.from({ length: N }, () => row.map((r) => ({ ...r })));
-  const base = { in: inp, level: 4 as Level, mark: right ? ("right" as const) : ("none" as const), eye, yh, F: D0 * s0, s0, centerW: Math.min(...labelW), labelW, labelH: h, centerH: h, prev: row[0], next: row[0], dots: row[0], beam: null, bad: 0, moves: [], glide: [], orbit: null, rest };
+  const base = { in: inp, level: 4 as Level, mark: right ? ("right" as const) : ("none" as const), eye, yh, F: D0 * s0, s0, centerW: Math.min(...labelW), labelW, labelH: h, centerH: h, prev: row[0], next: row[0], dots: row[0], beam: null, bad: 0, moves: [], tries: [], glide: [], orbit: null, rest };
   if (narabe !== 1) {
     // 置き場所は4つとも固定し、輪は使わない（案内の下に電車が並ぶ）
     const s = [s0 / 2, s0, s0 / 2, s0 / 2.4];
@@ -1123,12 +1131,13 @@ export function layoutAt(P: Plan, f: number): Layout {
   const boards = rects.map((r, i) => ({ ...r, k: boardK(P, g, i), a: i === orb && u > 1e-6 && u < 1 - 1e-6 ? orbitA(P, u) : 1 }));
   return { f, cam: { x: camX, y: P.eye }, p: p + dx, yh: P.yh, F: P.F, W: P.in.W, H: P.in.H, trains, boards };
 }
-/** 途中の道筋を先に作っておく（手の空いた時に1つずつ）。全部できていたら false */
+/** 途中の道筋を先に作っておく（手の空いた時に少しずつ）。全部できていたら false */
 export function warmPlan(P: Plan): boolean {
   const max = P.in.narabe === 1 ? N - 1 : N;
   for (let c = 0; c < max; c++)
     if (!P.moves[c]) {
-      P.moves[c] = planMove(P, c);
+      if (P.in.narabe === 1 && !P.glide[c]) P.glide[c] = glideOf(P, c);
+      else stepMove(P, c);
       return true;
     }
   return false;
