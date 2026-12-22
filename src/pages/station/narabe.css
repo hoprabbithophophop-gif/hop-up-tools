@@ -49,7 +49,8 @@
 .nb-rows .ly-hang-time.is-soon { color: #ff9f84; }
 .nb-rows .ly-hang-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; color: #efe6d2; }
 .nb-rows .st-new, .nb-rows .st-soon-mark { flex: none; font-size: 12px; padding: 0 4px; line-height: 14px; }
-.nb-msg { display: block; font-size: 12px; line-height: 16px; color: #efe6d2; }
+.nb-rows.is-tight .st-new, .nb-rows.is-tight .st-soon-mark { display: none; }
+.nb-msg { display: block; overflow: hidden; font-size: 12px; line-height: 16px; color: #efe6d2; }
 .nb-word { display: inline-block; }
 .st-bubble-text.is-words { word-break: keep-all; overflow-wrap: anywhere; }
 .nb-arrow {
@@ -123,8 +124,8 @@
   .st-hero.is-boards.is-nara .st-tagline { margin-top: 0; }
 }
 
-/* 低い画面: 案内端末と「後ろ」の札を横に並べ、うさぎの床を細くして、駅の景色の高さを空ける */
-@media (max-height: 340px) and (min-width: 300px) and (max-width: 699px) {
+/* 低い画面と狭い画面: 案内端末と「後ろ」の札を横に並べ、うさぎの床を細くして、駅の景色の高さを空ける */
+@media (max-height: 340px) and (min-width: 300px) and (max-width: 699px), (min-width: 320px) and (max-width: 359px) {
   .st-hero.is-boards.is-nara .st-lane { grid-template-columns: minmax(0, 1fr) 56px; column-gap: 2px; row-gap: 2px; }
   .st-hero.is-boards.is-nara .st-bubble-wrap { grid-column: 1; grid-row: 1; margin-right: 8px; }
   .st-hero.is-boards.is-nara .ly-aside { grid-column: 1; grid-row: 2; flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 2px; }

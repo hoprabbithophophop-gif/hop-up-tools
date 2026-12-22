@@ -159,7 +159,7 @@ export function NarabeLayer({
     const ih = h - 4;
     const headY = Math.min(wide ? 5 : 3, (ih - nameH) / 2);
     const e = clamp01((w - side) / 36);
-    const m = q.mark ? clamp01((iw - (pad * 2 + q.nameW + 8 + q.markW)) / 14) : 1;
+    const m = q.mark ? clamp01((iw - (pad * 2 + q.nameW + 8 + q.markW)) / 9) : 1;
     const oneRow = P.mark === "right";
     const showSide = P.mark !== "none";
     const markH = wide ? 20 : 16;
@@ -187,9 +187,14 @@ export function NarabeLayer({
     const y = headY + nameH + 1;
     q.rows.style.transform = `translate(${pad}px, ${y.toFixed(1)}px)`;
     q.rows.style.width = `${Math.max(0, iw - pad * 2).toFixed(1)}px`;
-    const wOk = m >= 1 ? clamp01((iw - Math.min(140, P.centerW - 14)) / 8) : 0;
-    // 1行ずつ、箱に全部入ってから出す（読めない時などの文は、3行ぶんの高さになってから）
-    q.row.forEach((r, i) => (r.style.opacity = (wOk * clamp01((ih - y - (r.classList.contains("nb-msg") ? 3 : i + 1) * row) / 3)).toFixed(2)));
+    // 印が名前の右に上がりきったら、すぐ1行目を出す（途中の箱を空にしない）。狭い間は行の印を外し、題名に幅を回す
+    const wOk = clamp01((iw - (pad * 2 + q.nameW + (q.mark ? 17 + q.markW : 44))) / 3);
+    q.rows.classList.toggle("is-tight", iw < Math.min(170, P.centerW - 20));
+    // 1行ずつ、箱に全部入ってから出す。読めない時などの文も、入った行だけ見せる
+    q.row.forEach((r, i) => {
+      r.style.opacity = (wOk * clamp01((ih - y - (i + 1) * row) / 2)).toFixed(2);
+      if (r.classList.contains("nb-msg")) r.style.maxHeight = `${Math.max(0, Math.floor((ih - y + 0.5) / row)) * row}px`;
+    });
   };
 
   const paint = () => {
