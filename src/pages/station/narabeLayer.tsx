@@ -4,7 +4,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type KeyboardE
 import { CopyText } from "./parts";
 import { LAYER, UI } from "./copy";
 import { Count, LINES4, LINE_DOT, LINE_NAME, allNearFirst, hangRowList, stateLabel, stateWord, type FilterMark, type Items4, type Line4, type LineState, type Zentai } from "./layers";
-import { LOCO_LEN, PULL, SWIPE, boardDims, layoutAt, makePlan, mod, stripPlan, tailA, tailOf, warmPlan, type Layout, type Narabe, type Plan, type PlanInput, type Rect } from "./narabe";
+import { LOCO_LEN, PULL, SWIPE, boardDims, findPlan, layoutAt, mod, stripPlan, tailA, tailOf, warmPlan, type Layout, type Narabe, type Plan, type PlanInput, type Rect } from "./narabe";
 import { writeLayout } from "./narabeBus";
 import { plateBand } from "./plateLayout";
 import "./narabe.css";
@@ -48,6 +48,34 @@ interface Parts {
   /** 数や「全体」まで入れた印の幅 */
   markFull: number;
   countW: number;
+}
+
+/** 画面の大きさが変わり終わってから、並びを探し始めるまで（ms） */
+const RESIZE_WAIT = 150;
+interface Ask {
+  key: string;
+  W: number;
+  H: number;
+  top: number;
+  siteTop: number;
+  bottom: number;
+  labelW: number[];
+}
+interface Found {
+  P: Plan;
+  low: boolean;
+}
+interface Fit {
+  k: number;
+  ox: number;
+  oy: number;
+  W: number;
+  H: number;
+}
+/** 文字の層と同じだけ、立体と平面の絵へ渡す値も広げ縮めする */
+function fitLayout(L: Layout, { k, ox, oy, W, H }: Fit): Layout {
+  const r = (q: Rect): Rect => ({ l: ox + q.l * k, r: ox + q.r * k, t: oy + q.t * k, b: oy + q.b * k });
+  return { ...L, W, H, p: ox + L.p * k, yh: oy + L.yh * k, F: L.F * k, trains: L.trains.map((t) => ({ ...t, x: ox + t.x * k, s: t.s * k, nose: r(t.nose) })), boards: L.boards.map((b) => ({ ...b, ...r(b) })) };
 }
 
 export function NarabeLayer({
@@ -94,6 +122,7 @@ export function NarabeLayer({
   const anim = useRef(0);
   const plan = useRef<{ key: string; P: Plan } | null>(null);
   const parts = useRef<Parts[]>([]);
+  const warmRef = useRef(() => {});
 
   /** 親の景色の箱（親の ref は子の処理より後に付くので、自分の位置から探す） */
   const heroOf = () => rootRef.current?.closest<HTMLElement>(".st-hero") ?? null;
@@ -120,8 +149,14 @@ export function NarabeLayer({
     });
   };
 
-  /** 画面の大きさ・帯・見出しの幅が替わった時だけ、並べ方の決まりを作り直す */
-  const ensurePlan = () => {
+  /** 大きさが変わっている間、今の並びを広げ縮めして当てはめる倍率とずらす量（変わっていない時は null） */
+  const fit = useRef<Fit | null>(null);
+  const search = useRef({ key: "", timer: 0, keep: false });
+  /** 一度探した大きさの答え（持ち替えて戻した時に、探し直さない） */
+  const known = useRef(new Map<string, Found>());
+
+  /** 今の画面の大きさ・帯・見出しの幅 */
+  const askPlan = () => {
     const hero = heroOf();
     const root = rootRef.current;
     if (!hero || !root) return null;
@@ -136,31 +171,83 @@ export function NarabeLayer({
     // 幅は一番広い印（「読込中」）が入る広さで決めておき、中身が届いた時に箱が動かないようにする
     const wide = W >= 900;
     const labelW = parts.current.map((p) => Math.max(p.nameW, wide ? 60 : 40) + (wide ? 16 : 8));
-    const key = `${W}x${H}|${top}|${siteTop}|${bottom}|${labelW}`;
-    if (plan.current?.key === key) return plan.current.P;
+    return { key: `${W}x${H}|${top}|${siteTop}|${bottom}|${labelW}`, W, H, top, siteTop, bottom, labelW };
+  };
+  /** 並べ方の決まりを、少しずつ探す */
+  const seek = function* ({ W, H, top, siteTop, bottom, labelW }: Ask): Generator<void, Found> {
     const d = boardDims(W);
-    const planFrom = (from: number): Plan => {
+    const planFrom = function* (from: number): Generator<void, Plan> {
       const inp: PlanInput = { narabe, W, H, top: from, bottom, labelW, labelH: d.label, centerW: d.centerW, centerMinW: d.minW, ownMinW: d.ownMinW, centerH: d.center };
       try {
-        return makePlan(inp);
+        return yield* findPlan(inp);
       } catch {
         return stripPlan(inp);
       }
     };
     // 中央の3行が入らない高さの画面では、サイトの一言の場所まで発車案内に使う（一言は読み上げには残る）
     let low = bottom - top < 130;
-    let P = planFrom(low ? siteTop : top);
+    let P = yield* planFrom(low ? siteTop : top);
     if (!low && P.level >= 3 && siteTop < top) {
-      const Q = planFrom(siteTop);
+      const Q = yield* planFrom(siteTop);
       if (Q.level < P.level) {
         P = Q;
         low = true;
       }
     }
-    hero.toggleAttribute("data-low", low);
-    plan.current = { key, P };
-    hero.dataset.naraLevel = String(P.level);
-    return P;
+    return { P, low };
+  };
+  const setPlan = (key: string, got: Found) => {
+    const hero = heroOf();
+    window.clearTimeout(search.current.timer);
+    search.current.key = "";
+    fit.current = null;
+    known.current.delete(key);
+    known.current.set(key, got);
+    if (known.current.size > 6) known.current.delete(known.current.keys().next().value!);
+    plan.current = { key, P: got.P };
+    hero?.toggleAttribute("data-low", got.low);
+    if (hero) hero.dataset.naraLevel = String(got.P.level);
+  };
+
+  /** 画面の大きさ・帯・見出しの幅が替わった時だけ、並べ方の決まりを作り直す。
+   *  大きさが変わっている間は探さず、今の並びを広げ縮めして当てはめておき、止まってから1回だけ、画面を止めないように少しずつ探す */
+  const ensurePlan = () => {
+    const q = askPlan();
+    if (!q) return;
+    const now = plan.current?.P;
+    const old = plan.current?.key === q.key && now ? { P: now, low: !!heroOf()?.hasAttribute("data-low") } : known.current.get(q.key);
+    if (old) {
+      if (plan.current?.key !== q.key || fit.current) setPlan(q.key, old);
+      return;
+    }
+    if (!now || (now.in.W === q.W && now.in.H === q.H)) {
+      const run = seek(q);
+      for (;;) {
+        const r = run.next();
+        if (r.done) return setPlan(q.key, r.value);
+      }
+    }
+    const k = Math.min(1.5, Math.max(0.2, Math.min(q.W / now.in.W, (q.bottom - q.top) / Math.max(1, now.in.bottom - now.in.top))));
+    fit.current = { k, ox: (q.W - now.in.W * k) / 2, oy: q.bottom - now.in.bottom * k, W: q.W, H: q.H };
+    if (search.current.key === q.key || (search.current.key && search.current.keep)) return;
+    window.clearTimeout(search.current.timer);
+    // 幅900を越えると字の大きさが替わり、今の箱に入らなくなるので、止まるのを待たずに一度探し切る
+    const keep = now.in.W >= 900 !== q.W >= 900;
+    const run = seek(q);
+    const slice = () => {
+      const t0 = performance.now();
+      while (performance.now() - t0 < 12) {
+        const r = run.next();
+        if (!r.done) continue;
+        setPlan(q.key, r.value);
+        ensurePlan();
+        paint();
+        warmRef.current();
+        return;
+      }
+      search.current.timer = window.setTimeout(slice, 0);
+    };
+    search.current = { key: q.key, timer: window.setTimeout(slice, keep ? 0 : RESIZE_WAIT), keep };
   };
 
   /** 発車案内1枚の中: 名前と印の場所、件数と行の濃さを、箱の大きさから決める */
@@ -269,7 +356,9 @@ export function NarabeLayer({
     const beam = root.querySelector<HTMLElement>(".nb-beam");
     if (beam) {
       beam.style.display = P.beam === null ? "none" : "";
-      if (P.beam !== null) beam.style.transform = `translateY(${P.beam}px)`;
+      const v = fit.current;
+      if (P.beam !== null) beam.style.transform = `translate(${v ? -v.ox / v.k : 0}px, ${P.beam}px)`;
+      beam.style.width = v ? `${v.W / v.k}px` : "";
     }
     LINES4.forEach((l, i) => {
       const T = L.trains[i];
@@ -314,7 +403,10 @@ export function NarabeLayer({
       const c = mod(Math.round(f.current), N);
       dots.querySelectorAll<HTMLElement>("i").forEach((d, i) => d.classList.toggle("is-on", i === c));
     }
-    writeLayout(hero, L, narabe);
+    const v = fit.current;
+    root.style.transformOrigin = "0 0";
+    root.style.transform = v ? `translate(${v.ox}px, ${v.oy}px) scale(${v.k})` : "";
+    writeLayout(hero, v ? fitLayout(L, v) : L, narabe);
   };
 
   const animateTo = (to: number) => {
@@ -434,6 +526,7 @@ export function NarabeLayer({
         }
       }, 60);
     };
+    warmRef.current = warm;
     const redo = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
@@ -453,6 +546,8 @@ export function NarabeLayer({
       cancelAnimationFrame(raf);
       cancelAnimationFrame(anim.current);
       window.clearTimeout(idle);
+      window.clearTimeout(search.current.timer);
+      search.current.key = "";
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

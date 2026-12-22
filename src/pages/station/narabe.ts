@@ -922,7 +922,7 @@ interface Geo {
   c: number;
 }
 /** narabe=1。中央が1本目・2本目の時の形を決め、3本目・4本目は左右を裏返す */
-function railGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, min: number, beside: boolean, up: number, own: boolean): Geo | null {
+function* railGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, min: number, beside: boolean, up: number, own: boolean): Generator<void, Geo | null> {
   const { W } = inp;
   const F = D0 * s0;
   const env: Env = { W, top: inp.top, narabe: 1, beside, up, own };
@@ -945,6 +945,7 @@ function railGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
       const as = c === 0 ? [0.4, 0.8, 1.2, 1.7] : [0, 0.25].map((d) => Math.max(own ? 0.05 : 0.25, (gap * sL - (x0 - M - sL)) / (s0 - sL)) + d);
       for (const a of as) {
         if (a > 3) continue;
+        yield;
         const camX = TRACKS[c] + a;
         const p = x0 + a * s0;
         const X = (i: number, s: number) => p + (TRACKS[i] - camX) * s;
@@ -986,7 +987,7 @@ function railGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
 }
 /** narabe=1。払うたびに入れ替わる2本が必ず指の向きへ動く止まり方を選ぶ。脇の案内が自分の電車に一番近い条件（own）は守る。
  *  動く量は止まった形どうしの差で決まるので、中央が1本目の形と2本目の形を組で選ぶ（2 → 3本目は、2本目の形とその裏返しの差） */
-function flowGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, own: boolean): Geo | null {
+function* flowGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, own: boolean): Generator<void, Geo | null> {
   const { W } = inp;
   const F = D0 * s0;
   const env: Env = { W, top: inp.top, narabe: 1, beside: false, up: G, own };
@@ -1014,6 +1015,7 @@ function flowGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
   const x1s = [0, 0.06, 0.12, 0.2, 0.3, 0.45, 0.7, 1].map((k) => xR - (z.centerW - z.centerMinW) * k);
   for (const x1 of roomy ? [...x1s, ...Array.from({ length: 20 }, (_, i) => lerp(x1s[7], xL1, (i + 1) / 20))] : x1s)
     for (let p = W / 2 - FAR_BACK / 2; p <= W * 0.6; p += step) {
+      yield;
       const a = (x1 - p) / s0;
       const sL = Math.min(hi, (p - M) / (gap + 1 - a));
       const xL = p + (a - gap) * sL;
@@ -1043,6 +1045,7 @@ function flowGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
   const one: { g: Rail; x: number[]; w: number; side: number }[] = [];
   const pLo = Math.min(...two.map((q) => q.g.p)) - FAR_BACK;
   for (let p = pLo; p <= W * 0.6; p += step) {
+    yield;
     const from = Math.min(xR, R - L[1] - L[2] - L[3] - 3 * G - s0);
     let near = false;
     // 置ける所が見つかるまでは細かく、見つかった後は粗く
@@ -1070,7 +1073,8 @@ function flowGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
     }
   }
   const all: { v: number; a: (typeof one)[number]; b: (typeof two)[number] }[] = [];
-  for (const b of two)
+  for (const b of two) {
+    yield;
     for (const a of one) {
       if (b.g.p - a.g.p > FAR_BACK + 0.5) continue;
       const mv = [a.x[0] - b.x[0], a.x[1] - b.x[1], b.x[1] + b.x[2] - W];
@@ -1087,6 +1091,7 @@ function flowGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
         : Math.min(low, W * 0.12) + Math.min(low, W * 0.3) * 0.12 + (mv[0] + mv[1] + mv[2]) * 0.02 + Math.min(a.w, b.w) * 0.25 + size - (Math.max(0, a.x[0] - s0 - W * 0.12) / W) * 80;
       all.push({ v, a, b });
     }
+  }
   all.sort((q, r) => r.v - q.v);
   // 4つの形の案内を同じ幅にそろえ、左右を裏返しても全部吊れる組を、点の高い順に探す
   const ng = new Map<object, number>();
@@ -1096,6 +1101,7 @@ function flowGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
     // その幅で吊れないと分かった形は、もう試さない
     if (ng.get(a) === cw || ng.get(b) === cw) continue;
     if (left-- <= 0) break;
+    yield;
     const rail = [a.g, b.g, mirror(b.g, W), mirror(a.g, W)];
     const rest: Rect[][] = [];
     for (let c = 0; c < N; c++) {
@@ -1111,7 +1117,7 @@ function flowGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
   return null;
 }
 /** flowGeo の、高さの無い画面の形。脇の案内を先頭の横に吊るので、奥の3本は大きさも変えて探し、左右の空きが小さい物を取る */
-function flowBeside(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes): Geo | null {
+function* flowBeside(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes): Generator<void, Geo | null> {
   const { W } = inp;
   const F = D0 * s0;
   const env: Env = { W, top: inp.top, narabe: 1, beside: true, up: G, own: false };
@@ -1159,11 +1165,21 @@ function flowBeside(inp: PlanInput, s0: number, yh: number, eye: number, z: Size
   const step = W / 45;
   const two: Form[] = [];
   const one: Form[] = [];
-  for (let p = W / 2 - FAR_BACK / 2; p <= W * 0.62; p += step) for (let x = xR; x > W * 0.3; x -= step) two.push(...[form(1, x, p, W + 1)].filter((q) => q !== null));
+  for (let p = W / 2 - FAR_BACK / 2; p <= W * 0.62; p += step)
+    for (let x = xR; x > W * 0.3; x -= step) {
+      yield;
+      const q = form(1, x, p, W + 1);
+      if (q) two.push(q);
+    }
   if (!two.length) return null;
   const pLo = Math.min(...two.map((q) => q.g.p)) - FAR_BACK;
   const xLo = Math.min(...two.map((q) => q.x[0]));
-  for (let p = pLo; p <= W * 0.62; p += step) for (let x = xR; x > xLo; x -= step) one.push(...[form(0, x, p, 0)].filter((q) => q !== null));
+  for (let p = pLo; p <= W * 0.62; p += step)
+    for (let x = xR; x > xLo; x -= step) {
+      yield;
+      const q = form(0, x, p, 0);
+      if (q) one.push(q);
+    }
   const all: { v: number; a: Form; b: Form }[] = [];
   for (const b of two)
     for (const a of one) {
@@ -1175,6 +1191,7 @@ function flowBeside(inp: PlanInput, s0: number, yh: number, eye: number, z: Size
     }
   all.sort((q, r) => r.v - q.v);
   for (const { v, a, b } of all.slice(0, 60)) {
+    yield;
     const cw = Math.min(a.w, b.w);
     const rail = [a.g, b.g, mirror(b.g, W), mirror(a.g, W)];
     const rest: Rect[][] = [];
@@ -1266,6 +1283,14 @@ function sizesOf(inp: PlanInput, level: Level): Sizes {
 }
 
 export function makePlan(inp: PlanInput): Plan {
+  const run = findPlan(inp);
+  for (;;) {
+    const r = run.next();
+    if (r.done) return r.value;
+  }
+}
+/** makePlan を少しずつ進める形（画面の大きさが変わった時に、画面を止めずに探すため） */
+export function* findPlan(inp: PlanInput): Generator<void, Plan> {
   const { W, narabe } = inp;
   const V = Math.max(1, inp.bottom - inp.top);
   const btn = btnSize(W, V);
@@ -1280,7 +1305,7 @@ export function makePlan(inp: PlanInput): Plan {
   // まず、脇の案内が全部自分の電車に一番近い並びを探す（中央の案内は ownMinW まで狭めてよい）。無ければ前からの並び
   const near = [0, 1, 2, 3].flatMap((l) => (l < 2 && inp.ownMinW > 0 && !flatScreen ? [[l, true], [l, false]] : [[l, false]]) as [Level, boolean][]);
   /** 大きい方（hi）から floor まで中央の電車を小さくしながら、一番良い並びを探す */
-  const scan = (tries: [Level, boolean][], flow: boolean, hi: number, floor: number, flat = false) => {
+  const scan = function* (tries: [Level, boolean][], flow: boolean, hi: number, floor: number, flat = false): Generator<void, void> {
     for (const [level, own] of tries) {
       const cost = pen[level] + (own || inp.ownMinW <= 0 || flatScreen ? 0 : 0.3);
       if (best && best.v >= 1 - cost) continue;
@@ -1301,7 +1326,8 @@ export function makePlan(inp: PlanInput): Plan {
             for (const up of narabe === 3 ? (W < 360 ? [30, 14, G] : [30]) : [G]) {
               // 並べ方3は、中央の先頭の真上に3行の箱が入らない高さなら並べるまでもない
               if (narabe === 3 && !beside && yh - (BODY.TOP - eye) * s0 - up - z.centerH < inp.top + 5) continue;
-              const g = flat ? flowBeside(inp, s0, yh, eye, z) : flow ? flowGeo(inp, s0, yh, eye, z, own) : (narabe === 1 ? railGeo : ringGeo)(inp, s0, yh, eye, z, min, beside, up, own);
+              yield;
+              const g = flat ? yield* flowBeside(inp, s0, yh, eye, z) : flow ? yield* flowGeo(inp, s0, yh, eye, z, own) : narabe === 1 ? yield* railGeo(inp, s0, yh, eye, z, min, beside, up, own) : ringGeo(inp, s0, yh, eye, z, min, beside, up, own);
               if (!g) continue;
               got = { g, eye, yh };
               break;
@@ -1323,24 +1349,24 @@ export function makePlan(inp: PlanInput): Plan {
   const hi = W < 360 ? 0.95 : 1;
   const canFlow = narabe === 1 && inp.ownMinW > 0 && !(flatScreen && V < 240);
   /** 脇の案内を先頭の横に吊って、指の向きへ動く並びを探す（高さの無い画面）。中身の多い段で見つかったら、下の段は探さない */
-  const lay = (floor: number) => {
-    for (const l of [0, 1, 2, 3] as Level[]) if (!best) scan([[l, false]], true, 1, floor, true);
+  const lay = function* (floor: number): Generator<void, void> {
+    for (const l of [0, 1, 2, 3] as Level[]) if (!best) yield* scan([[l, false]], true, 1, floor, true);
   };
-  if (canFlow) scan(flows, true, hi, sT * (hi - 0.06));
-  if (narabe === 1 && flatScreen && V < 240) lay(sT * 0.62);
+  if (canFlow) yield* scan(flows, true, hi, sT * (hi - 0.06));
+  if (narabe === 1 && flatScreen && V < 240) yield* lay(sT * 0.62);
   if (!best) {
-    scan(near, false, 1, 0);
+    yield* scan(near, false, 1, 0);
     const old = best as { P: Plan; v: number } | null;
     if (canFlow) {
       best = null;
-      scan(flows, true, hi - 0.1, old ? old.P.s0 * 0.8 : 0);
+      yield* scan(flows, true, hi - 0.1, old ? old.P.s0 * 0.8 : 0);
       best ??= old;
     }
     // 見つからなければ、脇の案内を横に吊る並びも探す
     const now = best as { P: Plan; v: number } | null;
     if (narabe === 1 && now && !now.P.flow) {
       best = null;
-      lay(now.P.s0 * 0.7);
+      yield* lay(now.P.s0 * 0.7);
       best ??= now;
     }
   }
