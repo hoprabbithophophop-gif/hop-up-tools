@@ -8,7 +8,7 @@ import ContactModal from "@/components/ContactModal";
 import IconCredit from "@/components/IconCredit";
 import { SHOP_SHOTS } from "./shopShots";
 import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
-import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_FRONT, GUIDE_LAYER, GUIDE_NARA, LAYER, SHOPS, SITE, UI, type GuideLine } from "./copy";
+import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_BREAKS, GUIDE_FRONT, GUIDE_LAYER, GUIDE_NARA, LAYER, SHOPS, SITE, UI, type GuideLine } from "./copy";
 import { anMode, autoBoards, wakiMode, ikiMode, mejirushiMode, miseGiven, miseMode, narabeMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, tsuriMode, zentaiMode, type MiniItem } from "./anPrototype";
 import { MiageLayer } from "./miageLayer";
 import { NarabeLayer, type NaraHandle } from "./narabeLayer";
@@ -520,17 +520,27 @@ export default function StationPage() {
   // ?an=5 も同じ。払っている間は中央の値が指についてくる（立体が出る前から効く）
   const naraFrontRef = useRef(false);
   naraFrontRef.current = nara && side === "front" && !turning;
-  const naraDrag = useRef<{ on: boolean; x: number; t: number; v: number }>({ on: false, x: 0, t: 0, v: 0 });
+  // x0 は払いと認めた所（そこまでの 10px は動かす量に入れない）
+  const naraDrag = useRef<{ on: boolean; x0: number; x: number; t: number; v: number }>({ on: false, x0: 0, x: 0, t: 0, v: 0 });
+  /** ?an=5: 払いをやめて、払う前に止まっていた所へ戻す（2本目の指が触れた時・ブラウザが指の動きを取り上げた時） */
+  const naraStop = useCallback(() => {
+    if (naraDrag.current.on) naraRef.current?.cancel();
+    naraDrag.current.on = false;
+    swipe.current = null;
+  }, []);
   const swiped = useRef(false);
   const overlayOpen = useRef(false);
   const onPointerDown = (e: React.PointerEvent) => {
     // 前の払いの印は、次に触れた時に必ず消す（指で払うと click が出ず、印が残って次のタップを食うため）
     swiped.current = false;
+    if (nara && (!e.isPrimary || swipe.current)) return naraStop();
+    // 二本指で広げて見ている間の1本指は、画面を動かす方に使う
+    if (nara && (window.visualViewport?.scale ?? 1) > 1.01) return;
     const el = e.target as HTMLElement;
     if (overlayOpen.current || e.button !== 0 || el.closest("[data-noswipe]")) return;
     if (e.clientX < 24 || e.clientX > window.innerWidth - 24) return;
     swipe.current = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
-    naraDrag.current = { on: false, x: e.clientX, t: performance.now(), v: 0 };
+    naraDrag.current = { on: false, x0: e.clientX, x: e.clientX, t: performance.now(), v: 0 };
   };
   const onPointerMove = (e: React.PointerEvent) => {
     const s = swipe.current;
@@ -541,7 +551,9 @@ export default function StationPage() {
     if (!d.on) {
       if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.6) {
         d.on = true;
+        d.x0 = e.clientX;
         swiped.current = true;
+        naraRef.current?.grab();
         rootRef.current?.setPointerCapture?.(e.pointerId);
       } else {
         if (Math.abs(dy) > 10) swipe.current = null; // 縦に動き始めたら、払いとは数えない
@@ -552,21 +564,26 @@ export default function StationPage() {
     if (t > d.t) d.v = d.v * 0.4 + ((e.clientX - d.x) / (t - d.t)) * 0.6;
     d.x = e.clientX;
     d.t = t;
-    naraRef.current?.drag(dx);
+    naraRef.current?.drag(e.clientX - d.x0);
   };
   const onPointerCancel = (e: React.PointerEvent) => {
-    if (naraDrag.current.on && swipe.current?.id === e.pointerId) naraRef.current?.release(0, 0);
-    naraDrag.current.on = false;
+    if (nara) {
+      if (swipe.current?.id === e.pointerId) naraStop();
+      return;
+    }
     swipe.current = null;
   };
   const onPointerUp = (e: React.PointerEvent) => {
     const s = swipe.current;
+    // ?an=5 は、別の指が離れても払いの記録を消さない
+    if (nara && s && s.id !== e.pointerId) return;
     swipe.current = null;
     if (!s || s.id !== e.pointerId) return;
+    if (nara && swiped.current) window.setTimeout(() => (swiped.current = false), 60);
     if (naraFrontRef.current) {
       const d = naraDrag.current;
       // 止めてから離した時は、速さを数えない
-      if (d.on) naraRef.current?.release(e.clientX - s.x, performance.now() - d.t > 80 ? 0 : d.v);
+      if (d.on) naraRef.current?.release(e.clientX - d.x0, performance.now() - d.t > 80 ? 0 : d.v);
       d.on = false;
       return;
     }
@@ -585,6 +602,8 @@ export default function StationPage() {
   const onClickCapture = (e: React.MouseEvent) => {
     if (swiped.current) {
       swiped.current = false;
+      // ?an=5: キーボードで押した時（detail が 0）は、払いのおまけではない
+      if (nara && e.detail === 0) return;
       e.preventDefault();
       e.stopPropagation();
     }
@@ -602,10 +621,11 @@ export default function StationPage() {
       const t = e.touches[0];
       const el = e.target as HTMLElement | null;
       horizontal = false;
-      start = e.touches.length === 1 && t && !overlayOpen.current && !el?.closest?.("[data-noswipe]") && t.clientX >= 24 && t.clientX <= window.innerWidth - 24 ? { x: t.clientX, y: t.clientY, id: t.identifier } : null;
+      if (nara && e.touches.length > 1) naraStop();
+      start = e.touches.length === 1 && !(nara && (window.visualViewport?.scale ?? 1) > 1.01) && t && !overlayOpen.current && !el?.closest?.("[data-noswipe]") && t.clientX >= 24 && t.clientX <= window.innerWidth - 24 ? { x: t.clientX, y: t.clientY, id: t.identifier } : null;
     };
     const onMove = (e: TouchEvent) => {
-      if (!start) return;
+      if (!start || (nara && e.touches.length > 1)) return;
       const t = [...e.touches].find((x) => x.identifier === start!.id);
       if (!t) return;
       const dx = t.clientX - start.x;
@@ -628,7 +648,29 @@ export default function StationPage() {
       root.removeEventListener("touchend", onEnd);
       root.removeEventListener("touchcancel", onEnd);
     };
-  }, []);
+  }, [nara, naraStop]);
+  // ?an=5: 二本指で広げている間は、1本指で縦にも横にも画面を動かせるようにする
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!nara || !vv) return;
+    const on = () => rootRef.current?.classList.toggle("is-zoomed", vv.scale > 1.01);
+    vv.addEventListener("resize", on);
+    on();
+    return () => vv.removeEventListener("resize", on);
+  }, [nara]);
+  // ?an=5: 何も選んでいない時も、左右の矢印キーで中央を替える（字を打つ所と、窓が開いている間は奪わない）
+  useEffect(() => {
+    if (!nara) return;
+    const on = (e: KeyboardEvent) => {
+      const d = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+      if (!d || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !naraFrontRef.current || overlayOpen.current) return;
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable], [role=dialog], [role=tablist]")) return;
+      e.preventDefault();
+      naraRef.current?.step(d);
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [nara]);
 
   // 1回の払いで1度だけ振り向く。振り向いたら鍵を掛け、横の動きが300ms途切れたら外す（指を離した後の惰性で何度も振り向かない）
   const wheelAcc = useRef({ v: 0, t: 0, locked: false, endAt: -1e9 });
@@ -798,6 +840,8 @@ export default function StationPage() {
     const p = lastSheet.current;
     lastSheet.current = sheet;
     if (!layered || sheet || !p) return;
+    // ?an=5: 見ていた電車を中央にする（窓の中で電車を替えた時と同じ結果にそろえる）
+    if (nara && p.type === "list") setCenter(LINES4.indexOf(p.line as Line4));
     const id = requestAnimationFrame(() => {
       const a = document.activeElement as HTMLElement | null;
       const onPlate = !!a?.closest(".st-plates");
@@ -842,6 +886,9 @@ export default function StationPage() {
         case "shops":
           setSheet({ type: "back", tab: "shops" });
           return;
+        case "swipe":
+          naraRef.current?.step(narabe === 1 && center === LINES4.length - 1 ? -1 : 1);
+          return;
       }
     }
     switch (g.to) {
@@ -875,15 +922,24 @@ export default function StationPage() {
     }
   };
 
+  const fcCount = cur.fc.length;
   const frontLines: GuideLine[] = useMemo(() => {
     const L = layered ? { ...GUIDE_FRONT, ...GUIDE_LAYER, ...(nara ? GUIDE_NARA : null) } : GUIDE_FRONT;
+    // ?an=5: 払える事を最初に言う。チケットが0件の時は締切の台詞を飛ばす
+    if (nara) {
+      const news = fcArrived || ytArrived ? [{ ...L.newTrain, to: fcArrived ? "board-fc" : "board-youtube" } as GuideLine] : [];
+      const deadline = fcCount > 0 ? [L.fc] : [];
+      const video = ytArrived ? [L.youtube] : [];
+      if (!oshi) return [L.swipe, L.kiosk, ...deadline, L.turn, ...video, L.bulletin];
+      return [L.swipe, ...news, ...deadline, ...(tab.kind === "member" ? [L.groupTab] : []), ...video, L.turn, L.kioskChange, L.bulletin];
+    }
     if (!oshi) return [L.kiosk, L.fc, L.turn, ...(ytArrived ? [L.youtube] : []), L.bulletin];
     // 新しい電車の台詞は、電車が来ている方の発車案内へ案内する（FCが来ていなければ YouTube へ）
     const newTrain = { ...L.newTrain, to: fcArrived ? "board-fc" : "board-youtube" } as GuideLine;
     // 推しメンのタブを見ている間は、グループ全体の締切がそこに出ないことを伝える
     const onMemberTab = tab.kind === "member";
     return [...(fcArrived || ytArrived ? [newTrain] : []), L.fc, ...(onMemberTab ? [L.groupTab] : []), ...(ytArrived ? [L.youtube] : []), L.kioskChange, L.turn, L.bulletin];
-  }, [oshi, fcArrived, ytArrived, tab.kind, layered]);
+  }, [oshi, fcArrived, ytArrived, tab.kind, layered, nara, fcCount]);
   const backLines: GuideLine[] = useMemo(() => [GUIDE_BACK.shops, GUIDE_BACK.bulletin, GUIDE_BACK.back], []);
 
   const emptyText = tab.kind === "member" && tab.name ? UI.boardEmptyMember(tab.name) : UI.boardEmpty;
@@ -1211,7 +1267,7 @@ export default function StationPage() {
 
   return (
     <No3dContext.Provider value={flat}>
-    <div ref={rootRef} className={`station station-art${no3d ? " is-no3d" : flat ? " is-flat" : ""}${layered ? " is-layered" : ""}`} onPointerDown={onPointerDown} onPointerMove={nara ? onPointerMove : undefined} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onClickCapture={onClickCapture} onDragStart={(e) => e.preventDefault()}>
+    <div ref={rootRef} className={`station station-art${no3d ? " is-no3d" : flat ? " is-flat" : ""}${layered ? " is-layered" : ""}${nara ? " is-naramode" : ""}`} onPointerDown={onPointerDown} onPointerMove={nara ? onPointerMove : undefined} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onClickCapture={onClickCapture} onDragStart={(e) => e.preventDefault()}>
       <Stage3D
         rootRef={rootRef}
         side={side}
@@ -1277,8 +1333,8 @@ export default function StationPage() {
               states={states4}
               cur={cur}
               now={now}
+              quiet={overlayOpenNow || !!turning || side !== "front"}
               newSinceOf={newSinceOf}
-              emptyText={emptyText}
               filter={filter}
               zentai={zentai}
               onOpen={(l) => setSheet({ type: "list", line: l })}
@@ -1340,6 +1396,7 @@ export default function StationPage() {
               turnLabel={an34 ? LAYER.rabbitBack : UI.turnBack}
               reduced={reduced}
               active={side === "front" && !turning}
+              breaks={nara ? GUIDE_BREAKS : undefined}
               rabbitRef={frontRabbit}
               aside={layered ? <div className="ly-aside">{kioskBtn}{turnChip}</div> : kioskBtn}
             >

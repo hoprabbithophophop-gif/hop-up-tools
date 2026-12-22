@@ -11,6 +11,7 @@ import type { Narabe } from "./narabe";
 export const PREVIEW_HOSTS = ["feature-station-top.hop-up-tools.pages.dev", "localhost", "127.0.0.1"];
 // 印を付けて開いた形を、そのブラウザのタブの中だけ覚える（アプリの中の「←」で戻っても同じ形で開くように）
 const KEY_AN = "hut-station-an";
+const KEY_NARABE = "hut-station-narabe";
 
 export type AnMode = 0 | 1 | 3 | 4 | 5;
 
@@ -62,8 +63,20 @@ export const tonariMode = (): Tonari => pick<Tonari>("tonari", [1, 2, 3], 2);
 export type Tsuri = 1 | 2;
 export const tsuriMode = (): Tsuri => pick<Tsuri>("tsuri", [1, 2], 1);
 export const mejirushiMode = (): boolean => pick<0 | 1>("mejirushi", [0, 1], 0) === 1;
-/** ?an=5 の並べ方（確認用の住所と手元だけ）。&narabe=1 線路のまま ／ 2 入れ替わる・中央を寄せる ／ 3 入れ替わる・中央を真ん中。既定は【仮】1 */
-export const narabeMode = (): Narabe => (typeof window !== "undefined" && PREVIEW_HOSTS.includes(window.location.hostname) ? pick<Narabe>("narabe", [1, 2, 3], 1) : 1);
+/** ?an=5 の並べ方（確認用の住所と手元だけ）。&narabe=1 線路のまま ／ 2 入れ替わる・中央を寄せる ／ 3 入れ替わる・中央を真ん中。既定は【仮】1。
+ *  印を付けて開いた並べ方は、?an= と同じようにそのタブの中だけ覚える */
+export function narabeMode(): Narabe {
+  if (typeof window === "undefined" || !PREVIEW_HOSTS.includes(window.location.hostname)) return 1;
+  const read = (v: string | null): Narabe | null => (v === "1" ? 1 : v === "2" ? 2 : v === "3" ? 3 : null);
+  const given = read(new URLSearchParams(window.location.search).get("narabe"));
+  try {
+    if (given !== null) window.sessionStorage.setItem(KEY_NARABE, String(given));
+    else return read(window.sessionStorage.getItem(KEY_NARABE)) ?? 1;
+  } catch {
+    /* 覚えられない端末では覚えない */
+  }
+  return given ?? 1;
+}
 export const miseMode = (): Mise => pick<Mise>("mise", [1, 2, 3, 4], 1);
 /** 住所に読める &mise= がある時は、その形に固定する。無い時は、画面の大きさで成り立つ置き方を自動で選ぶ（plateLayout.ts の backFits） */
 export const miseGiven = (): boolean => pick<0 | Mise>("mise", [1, 2, 3, 4], 0) !== 0;

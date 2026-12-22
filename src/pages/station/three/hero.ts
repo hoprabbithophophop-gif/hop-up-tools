@@ -594,9 +594,9 @@ function ensureNaraRig(w: HeroWorld, n: Narabe): NaraRig {
     const len = BODY_LEN[n] + 1.4;
     for (let i = 0; i < w.trains.length; i++) {
       const g = new THREE.Group();
-      add(g, steel, 0, 0.06, -len / 2 + 1.4, 3.4, 0.08, len);
+      add(g, steel, 0, 0.06, -len / 2 + 1.4, 2.3, 0.08, len);
       for (const x of [-0.82, 0.82]) add(g, rail, x, 0.13, -len / 2 + 1.4, 0.09, 0.08, len);
-      add(g, brass, 0, 0.07, 1.42, 3.4, 0.12, 0.06);
+      add(g, brass, 0, 0.07, 1.42, 2.3, 0.12, 0.06);
       root.add(g);
       tables.push(g);
     }
@@ -644,7 +644,8 @@ function placeNara(el: HTMLElement, w: HeroWorld, L: Layout, n: Narabe, lw: numb
   cam.fov = THREE.MathUtils.radToDeg(Math.atan(L.yh / L.F) + Math.atan((lh - L.yh) / L.F));
   cam.projectionMatrix.makePerspective((-L.p / L.F) * k, ((lw - L.p) / L.F) * k, (L.yh / L.F) * k, (-(lh - L.yh) / L.F) * k, k, cam.far);
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-  // 確かめ用（画面には出ない）: 立体の先頭の角を写した所と、文字の層の箱のずれ（px）
+  if (!import.meta.env.DEV) return;
+  // 確かめ用（手元だけ。画面には出ない）: 立体の先頭の角を写した所と、文字の層の箱のずれ（px）
   let err = 0;
   L.trains.forEach((t, i) => {
     const tr = w.trains.find((x) => x.key === ["train-media", "train-fc", "train-youtube", "train-sns"][i]);
@@ -778,11 +779,23 @@ export function createHeroFrontType(shared: Shared): ElementType {
       warp: () => (warpOn ? { A: warpOn.A, fs: warpOn.fs, fo: warpOn.fo, mag: warpOn.mag, floorE: warpOn.floorE, scale: Math.min(1.6, warpOn.mag) } : null),
       update(f: FrameInfo) {
         // カメラと札は、レイアウトの大きさで合わせる
-        lw = el.clientWidth || f.w;
-        lh = el.clientHeight || f.h;
-        const bb = bubbleBox(el);
-        if (bb) w.lay.front = bb;
-        w.lay.hang = Math.round(hangBottom(el));
+        const nv = el.dataset.nara ? readLayout(el) : null;
+        if (nv) {
+          // ?an=5 の大きさは文字の層が測った値を使う（払っている間に毎コマ画面を測らない）
+          if (lw !== nv.L.W || lh !== nv.L.H) {
+            const bb = bubbleBox(el);
+            if (bb) w.lay.front = bb;
+          }
+          lw = nv.L.W;
+          lh = nv.L.H;
+          w.lay.hang = 0;
+        } else {
+          lw = el.clientWidth || f.w;
+          lh = el.clientHeight || f.h;
+          const bb = bubbleBox(el);
+          if (bb) w.lay.front = bb;
+          w.lay.hang = Math.round(hangBottom(el));
+        }
         w.boards = el.dataset.boards ?? "";
         const four = el.dataset.layout === "four";
         if (four !== w.four) {
@@ -797,7 +810,6 @@ export function createHeroFrontType(shared: Shared): ElementType {
         }
         w.miage = el.dataset.miage === "1";
         w.iki = el.dataset.iki === "2" ? 2 : el.dataset.iki === "3" ? 3 : 1;
-        const nv = el.dataset.nara ? readLayout(el) : null;
         w.nara = nv ? nv.narabe : 0;
         computePoses(w, lw, lh);
         if (nv) placeNara(el, w, nv.L, nv.narabe, lw, lh, f.turn ? f.turn.yaw : 0);

@@ -2,9 +2,9 @@
 // 置き場所と大きさは ./narabe.ts の1つの計算から取り、同じ値を立体と平面の絵へ渡す（./narabeBus.ts）。立体が出る前も後も同じ部品のまま
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type KeyboardEvent, type Ref } from "react";
 import { CopyText } from "./parts";
-import { LAYER } from "./copy";
-import { Count, LINES4, LINE_DOT, LINE_NAME, Marks, hangBody, hangRowList, stateLabel, type FilterMark, type Items4, type Line4, type LineState, type Zentai } from "./layers";
-import { PULL, SWIPE, boardDims, layoutAt, makePlan, mod, warmPlan, type Narabe, type Plan } from "./narabe";
+import { LAYER, UI } from "./copy";
+import { Count, LINES4, LINE_DOT, LINE_NAME, allNearFirst, hangRowList, stateLabel, type FilterMark, type Items4, type Line4, type LineState, type Zentai } from "./layers";
+import { LOCO_LEN, PULL, SWIPE, boardDims, layoutAt, makePlan, mod, stripPlan, warmPlan, type Layout, type Narabe, type Plan, type PlanInput } from "./narabe";
 import { writeLayout } from "./narabeBus";
 import { plateBand } from "./plateLayout";
 import "./narabe.css";
@@ -14,14 +14,39 @@ const SETTLE_MS = 280;
 /** 離した時に1本進める、払いの速さ（px/ms）と、進んだ量 */
 const FLICK = 0.2;
 const NEAR_HALF = 0.4;
+/** 開いて少しした後に、次の電車が1回だけ寄って戻る動き（待つ時間・長さ・寄る量）。タブで1回 */
+const HINT = { wait: 2600, ms: 1200, by: 0.2, key: "hut-station-narahint" };
 
 export interface NaraHandle {
-  /** 指を置いた所からの横の動き（px）。指についてくる */
+  /** 横の払いと認めた所。今見えている位置から数え始める */
+  grab(): void;
+  /** 認めた所からの横の動き（px）。指についてくる */
   drag(dx: number): void;
   /** 指を離した。v は離す直前の速さ（px/ms） */
   release(dx: number, v: number): void;
+  /** 払いをやめて、止まる先へ戻す */
+  cancel(): void;
   /** 1本ぶん替える（札・キーボード・トラックパッド） */
   step(d: 1 | -1): void;
+}
+
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+/** 発車案内1枚の中の部品と、その幅（描いた後に1回測り、払っている間は測らない） */
+interface Parts {
+  el: HTMLElement;
+  name: HTMLElement;
+  mark: HTMLElement | null;
+  count: HTMLElement | null;
+  rows: HTMLElement;
+  row: HTMLElement[];
+  wire: HTMLElement;
+  nameW: number;
+  markW: number;
+  /** 数や「全体」まで入れた印の幅 */
+  markFull: number;
+  countW: number;
 }
 
 export function NarabeLayer({
@@ -30,11 +55,11 @@ export function NarabeLayer({
   center,
   onCenter,
   reduced,
+  quiet,
   states,
   cur,
   now,
   newSinceOf,
-  emptyText,
   filter,
   zentai,
   onOpen,
@@ -44,11 +69,12 @@ export function NarabeLayer({
   center: number;
   onCenter: (i: number) => void;
   reduced: boolean;
+  /** 窓が開いている・振り向いている間（寄って戻る動きを出さない） */
+  quiet: boolean;
   states: Record<Line4, LineState>;
   cur: Items4;
   now: number;
   newSinceOf: (l: Line4) => number;
-  emptyText: string;
   filter: FilterMark | null;
   zentai: Zentai;
   onOpen: (l: Line4) => void;
@@ -60,9 +86,32 @@ export function NarabeLayer({
   const f = useRef(center);
   const anim = useRef(0);
   const plan = useRef<{ key: string; P: Plan } | null>(null);
+  const parts = useRef<Parts[]>([]);
 
   /** 親の景色の箱（親の ref は子の処理より後に付くので、自分の位置から探す） */
   const heroOf = () => rootRef.current?.closest<HTMLElement>(".st-hero") ?? null;
+
+  /** 発車案内の中の部品を集めて幅を測る */
+  const measure = () => {
+    const root = rootRef.current;
+    if (!root) return;
+    parts.current = LINES4.map((l) => {
+      const el = root.querySelector<HTMLElement>(`[data-board="${l}"]`)!;
+      const q = (s: string) => el.querySelector<HTMLElement>(s);
+      const mark = q(".nb-mark");
+      const count = q(".nb-count");
+      const name = q(".nb-name")!;
+      let markW = 0;
+      let markFull = 0;
+      if (mark) {
+        mark.classList.remove("is-full");
+        markW = Math.ceil(mark.offsetWidth);
+        mark.classList.add("is-full");
+        markFull = Math.ceil(mark.offsetWidth);
+      }
+      return { el, name, mark, count, rows: q(".nb-rows")!, row: [...el.querySelectorAll<HTMLElement>(".nb-rows > *")], wire: root.querySelector<HTMLElement>(`[data-wire="${l}"]`)!, nameW: Math.ceil(name.offsetWidth), markW, markFull, countW: Math.ceil(count?.offsetWidth ?? 0) };
+    });
+  };
 
   /** 画面の大きさ・帯・見出しの幅が替わった時だけ、並べ方の決まりを作り直す */
   const ensurePlan = () => {
@@ -73,71 +122,158 @@ export function NarabeLayer({
     const H = hero.clientHeight;
     if (W < 1 || H < 1) return null;
     const band = plateBand(hero);
-    const top = Math.round(Number.isFinite(band.top) ? band.top : 8);
-    const bottom = Math.round(Number.isFinite(band.bottom) ? band.bottom : H - 8);
-    const labelW = LINES4.map((l) => Math.max(46, Math.ceil(root.querySelector<HTMLElement>(`[data-board="${l}"] .nb-side`)?.offsetWidth ?? 0) + 12));
+    const bottom = Math.floor(Number.isFinite(band.bottom) ? band.bottom : H - 8);
+    let top = Math.ceil(Number.isFinite(band.top) ? band.top : 8);
+    // 高さが無い画面では、サイトの一言の場所まで発車案内に使う（読み上げには残る）
+    const low = bottom - top < 130;
+    if (low) {
+      const site = hero.querySelector(".st-site")?.getBoundingClientRect();
+      if (site) top = Math.min(top, Math.ceil(site.bottom - hero.getBoundingClientRect().top) + 1);
+    }
+    hero.toggleAttribute("data-low", low);
+    // 幅は一番広い印（「読込中」）が入る広さで決めておき、中身が届いた時に箱が動かないようにする
+    const wide = W >= 900;
+    const labelW = parts.current.map((p) => Math.max(p.nameW, wide ? 60 : 40) + (wide ? 16 : 12));
     const key = `${W}x${H}|${top}|${bottom}|${labelW}`;
     if (plan.current?.key === key) return plan.current.P;
     const d = boardDims(W);
-    const P = makePlan({ narabe, W, H, top, bottom, labelW, labelH: d.label, centerW: d.centerW, centerMinW: d.minW, centerH: d.center });
+    const inp: PlanInput = { narabe, W, H, top, bottom, labelW, labelH: d.label, centerW: d.centerW, centerMinW: d.minW, centerH: d.center };
+    let P: Plan;
+    try {
+      P = makePlan(inp);
+    } catch {
+      P = stripPlan(inp);
+    }
     plan.current = { key, P };
-    root.style.setProperty("--nb-in", `${P.centerW - 4}px`);
+    hero.dataset.naraLevel = String(P.level);
     return P;
+  };
+
+  /** 発車案内1枚の中: 名前と印の場所、件数と行の濃さを、箱の大きさから決める */
+  const paintBoard = (P: Plan, q: Parts, w: number, h: number, side: number) => {
+    const wide = P.in.W >= 900;
+    const pad = wide ? 10 : P.in.W < 360 ? 4 : 6;
+    const row = wide ? 20 : 16;
+    const nameH = wide ? 24 : 18;
+    const iw = w - 4;
+    const ih = h - 4;
+    const headY = Math.min(wide ? 5 : 3, (ih - nameH) / 2);
+    const e = clamp01((w - side) / 36);
+    const m = q.mark ? clamp01((iw - (pad * 2 + q.nameW + 8 + q.markW)) / 20) : 1;
+    const oneRow = P.level === 1;
+    const showSide = P.level <= 1;
+    const markH = wide ? 20 : 16;
+    const sideW = oneRow && q.mark ? q.nameW + 4 + q.markW : q.nameW;
+    const sideY = P.level === 0 && q.mark ? (ih - nameH - 1 - markH) / 2 : (ih - nameH) / 2;
+    const fit = Math.min(1, (iw - 2) / q.nameW);
+    const nx = lerp((iw - sideW * fit) / 2, pad, e);
+    q.name.style.transform = `translate(${nx.toFixed(1)}px, ${lerp(sideY, headY, e).toFixed(1)}px)${fit < 1 ? ` scale(${fit.toFixed(3)})` : ""}`;
+    if (q.mark) {
+      const x0 = oneRow ? nx + q.nameW + 4 : (iw - q.markW) / 2;
+      const y0 = oneRow ? (ih - markH) / 2 : sideY + nameH + 1;
+      const full = iw >= pad * 2 + q.nameW + 14 + q.countW + q.markFull;
+      q.mark.classList.toggle("is-full", full);
+      const mw = full ? q.markFull : q.markW;
+      q.mark.style.transform = `translate(${lerp(x0, iw - pad - mw, m).toFixed(1)}px, ${lerp(y0, headY + (nameH - 2 - markH) / 2, m).toFixed(1)}px)`;
+      q.mark.style.opacity = showSide ? "1" : m.toFixed(2);
+    }
+    if (q.count) {
+      q.count.style.transform = `translate(${(pad + q.nameW + 6).toFixed(1)}px, ${(headY + (nameH - 2 - markH) / 2).toFixed(1)}px)`;
+      q.count.style.opacity = (e * clamp01((iw - (pad * 2 + q.nameW + 6 + q.countW + 6 + q.markW)) / 10)).toFixed(2);
+    }
+    const y = headY + nameH + 1;
+    q.rows.style.transform = `translate(${pad}px, ${y.toFixed(1)}px)`;
+    q.rows.style.width = `${Math.max(0, iw - pad * 2).toFixed(1)}px`;
+    const wOk = m >= 1 ? clamp01((iw - 140) / 16) : 0;
+    // 1行ずつ、箱に全部入ってから出す（読めない時などの文は、3行ぶんの高さになってから）
+    q.row.forEach((r, i) => (r.style.opacity = (wOk * clamp01((ih - y - (r.classList.contains("nb-msg") ? 3 : i + 1) * row) / 3)).toFixed(2)));
   };
 
   const paint = () => {
     const hero = heroOf();
     const root = rootRef.current;
-    const P = plan.current?.P;
-    if (!hero || !root || !P) return;
-    const L = layoutAt(P, f.current);
+    if (!hero || !root || !plan.current) return;
+    let L: Layout;
+    try {
+      L = layoutAt(plan.current.P, f.current);
+    } catch {
+      // 途中の道筋が作れない時も、駅を消さずに一番下の段の形を出す
+      plan.current = { ...plan.current, P: stripPlan(plan.current.P.in) };
+      L = layoutAt(plan.current.P, f.current);
+    }
+    const P = plan.current.P;
     // 止まった所では画素の境目にそろえる（字がにじまない）
     const rest = Math.abs(f.current - Math.round(f.current)) < 1e-4;
-    const px = (v: number) => (rest ? Math.round(v) : v).toFixed(2);
-    LINES4.forEach((l, i) => {
+    const px = (v: number) => (rest ? Math.round(v) : v);
+    const order = [0, 1, 2, 3].sort((a, b) => L.trains[b].d - L.trains[a].d);
+    parts.current.forEach((q, i) => {
       const b = L.boards[i];
-      const n = L.trains[i].nose;
-      const el = root.querySelector<HTMLElement>(`[data-board="${l}"]`);
-      if (el) {
-        el.style.transform = `translate(${px(b.l)}px, ${px(b.t)}px)`;
-        el.style.width = `${px(b.r - b.l)}px`;
-        el.style.height = `${px(b.b - b.t)}px`;
-        el.style.setProperty("--k", b.k.toFixed(3));
-        // 見えないほど薄い間も、選んでいる所を失わないように visibility では消さない
-        el.style.opacity = b.a.toFixed(2);
-        el.style.pointerEvents = b.a < 0.3 ? "none" : "";
-        el.style.zIndex = String(2 + Math.round(b.k * 10));
-        // 吊り線: 上にある物に当たる手前まで
-        let up = Math.min(46, b.t - P.in.top);
-        for (const q of [...L.trains.map((t) => t.nose), ...L.boards.filter((o, j) => j !== i && o.a > 0.1)]) if (q.l < b.r - 4 && q.r > b.l + 4 && q.b <= b.t + 1) up = Math.min(up, b.t - q.b - 2);
-        el.style.setProperty("--wire", `${Math.max(0, up).toFixed(1)}px`);
+      const l = px(b.l);
+      const t = px(b.t);
+      const w = px(b.r - b.l);
+      const h = px(b.b - b.t);
+      q.el.style.transform = `translate(${l.toFixed(2)}px, ${t.toFixed(2)}px)`;
+      q.el.style.width = `${w.toFixed(2)}px`;
+      q.el.style.height = `${h.toFixed(2)}px`;
+      // 見えないほど薄い間も、選んでいる所を失わないように visibility では消さない
+      q.el.style.opacity = b.a.toFixed(2);
+      q.el.style.pointerEvents = b.a < 0.3 ? "none" : "";
+      q.el.style.zIndex = String(12 + Math.round(b.k * 10));
+      paintBoard(P, q, w, h, P.labelW[i]);
+      // 梁から下りる吊り線（案内より後ろの層なので、手前の案内の上にも続いて見える）
+      const on = P.beam !== null && t - P.beam > 6;
+      q.wire.style.display = on ? "" : "none";
+      if (on) {
+        q.wire.style.transform = `translate(${(l + 8).toFixed(1)}px, ${P.beam! + 3}px)`;
+        q.wire.style.width = `${Math.max(4, w - 16).toFixed(1)}px`;
+        q.wire.style.height = `${(t - P.beam! - 2).toFixed(1)}px`;
+        q.wire.style.opacity = b.a.toFixed(2);
       }
-      const loco = root.querySelector<HTMLElement>(`[data-loco="${l}"]`);
-      if (loco) {
-        const x0 = Math.max(0, n.l);
-        const x1 = Math.min(P.in.W, n.r);
-        loco.style.transform = `translate(${x0.toFixed(1)}px, ${n.t.toFixed(1)}px)`;
-        loco.style.width = `${Math.max(0, x1 - x0).toFixed(1)}px`;
-        loco.style.height = `${(n.b - n.t).toFixed(1)}px`;
-        loco.style.zIndex = String(Math.max(0, 60 - Math.round(L.trains[i].d)) > 50 ? 1 : 0);
+    });
+    const beam = root.querySelector<HTMLElement>(".nb-beam");
+    if (beam) {
+      beam.style.display = P.beam === null ? "none" : "";
+      if (P.beam !== null) beam.style.transform = `translateY(${P.beam}px)`;
+    }
+    LINES4.forEach((l, i) => {
+      const T = L.trains[i];
+      const n = T.nose;
+      const z = order.indexOf(i);
+      const place = (el: HTMLElement | null, x0: number, y0: number, x1: number, y1: number, zi: number) => {
+        if (!el) return;
+        el.style.transform = `translate(${x0.toFixed(1)}px, ${y0.toFixed(1)}px)`;
+        el.style.width = `${Math.max(0, x1 - x0).toFixed(1)}px`;
+        el.style.height = `${Math.max(0, y1 - y0).toFixed(1)}px`;
+        el.style.zIndex = String(zi);
+      };
+      const cut = (v: number) => Math.min(P.in.W, Math.max(0, v));
+      place(root.querySelector<HTMLElement>(`[data-loco="${l}"]`), cut(n.l), n.t, cut(n.r), n.b, 4 + z);
+      // 見えている機関車の胴: 先頭の箱と、機関車の後ろの端の箱を結んだ形。ほかの電車の先頭と案内はこの上
+      const k = T.d / (T.d + LOCO_LEN);
+      const far = { l: L.p + (n.l - L.p) * k, r: L.p + (n.r - L.p) * k, t: L.yh + (n.t - L.yh) * k, b: L.yh + (n.b - L.yh) * k };
+      const x0 = cut(Math.min(n.l, far.l));
+      const x1 = cut(Math.max(n.r, far.r));
+      const y0 = Math.min(n.t, far.t);
+      const y1 = Math.max(n.b, far.b);
+      const body = root.querySelector<HTMLElement>(`[data-body="${l}"]`);
+      place(body, x0, y0, x1, y1, z);
+      if (body) {
+        const right = far.r > n.r;
+        const pts = right ? [[n.l, n.t], [n.r, n.t], [far.r, far.t], [far.r, far.b], [n.r, n.b], [n.l, n.b]] : far.l < n.l ? [[n.r, n.t], [n.l, n.t], [far.l, far.t], [far.l, far.b], [n.l, n.b], [n.r, n.b]] : [[n.l, n.t], [n.r, n.t], [n.r, n.b], [n.l, n.b]];
+        body.style.clipPath = `polygon(${pts.map(([x, y]) => `${(x - x0).toFixed(1)}px ${(y - y0).toFixed(1)}px`).join(", ")})`;
       }
     });
     for (const k of ["prev", "next"] as const) {
       const a = root.querySelector<HTMLElement>(`[data-center="${k}"]`);
       const r = P[k];
       if (!a) continue;
-      a.style.transform = `translate(${r.l}px, ${r.t}px)`;
+      a.style.transform = `translate(${r.l.toFixed(1)}px, ${r.t.toFixed(1)}px)`;
       a.style.width = `${r.r - r.l}px`;
       a.style.height = `${r.b - r.t}px`;
-      // 端に着く途中で消す（先頭が下に来る）
-      a.style.opacity = L[k] ? "" : "0";
-      a.style.pointerEvents = L[k] ? "" : "none";
     }
     const dots = root.querySelector<HTMLElement>(".nb-dots");
     if (dots) {
-      const at = P.dots;
-      if (at) dots.style.transform = `translate(${at.l}px, ${at.t}px)`;
-      dots.style.opacity = L.dots ? "1" : "0";
+      dots.style.transform = `translate(${P.dots.l.toFixed(1)}px, ${P.dots.t.toFixed(1)}px)`;
       const c = mod(Math.round(f.current), N);
       dots.querySelectorAll<HTMLElement>("i").forEach((d, i) => d.classList.toggle("is-on", i === c));
     }
@@ -169,43 +305,51 @@ export function NarabeLayer({
     if (mod(t, N) !== center) onCenter(mod(t, N));
   };
   const dragging = useRef(false);
+  /** 払いを数え始めた時の位置（前の払いが止まる前なら、その途中の位置） */
+  const base = useRef(center);
+  const widthOf = () => plan.current?.P.in.W ?? window.innerWidth;
   const api = useRef<NaraHandle>(null!);
   api.current = {
-    drag(dx) {
+    grab() {
       if (reduced) return;
-      if (!dragging.current) {
-        dragging.current = true;
-        cancelAnimationFrame(anim.current);
-      }
-      const W = plan.current?.P.in.W ?? window.innerWidth;
-      let d = Math.max(-1, Math.min(1, -dx / (W * SWIPE)));
-      let v = pos.current + d;
+      dragging.current = true;
+      cancelAnimationFrame(anim.current);
+      base.current = f.current;
+    },
+    drag(dx) {
+      if (reduced || !dragging.current) return;
+      let v = Math.max(pos.current - 1, Math.min(pos.current + 1, base.current - dx / (widthOf() * SWIPE)));
       // 端の先は、少しだけ引っ張れる
       if (!ring && (v < 0 || v > N - 1)) {
         const over = v < 0 ? -v : v - (N - 1);
         const soft = PULL * (1 - Math.exp(-over / PULL));
         v = v < 0 ? -soft : N - 1 + soft;
-        d = v - pos.current;
       }
-      f.current = pos.current + d;
+      f.current = v;
       cancelAnimationFrame(anim.current);
       anim.current = requestAnimationFrame(paint);
     },
     release(dx, v) {
       dragging.current = false;
-      const W = plan.current?.P.in.W ?? window.innerWidth;
-      const d = -dx / (W * SWIPE);
-      const s = Math.sign(d);
+      const flick = Math.abs(v) >= FLICK && Math.abs(dx) > 24 ? -Math.sign(v) : 0;
+      const d = f.current - pos.current;
       // 払った向きへ十分に速いか、半分近くまで来ていたら1本進める。途中で戻す向きに払ったら戻す
-      const go = (Math.abs(d) >= NEAR_HALF && -v * s > -FLICK) || (-v * s >= FLICK && Math.abs(dx) > 24) || (reduced && Math.abs(dx) > 70);
-      goTo(pos.current + (go ? s : 0));
+      let go = Math.abs(d) >= NEAR_HALF ? Math.sign(d) : 0;
+      if (flick) go = d * flick < 0 && base.current === pos.current ? 0 : flick;
+      if (reduced) go = Math.abs(dx) > 60 ? -Math.sign(dx) : 0;
+      goTo(pos.current + go);
+    },
+    cancel() {
+      if (!dragging.current) return;
+      dragging.current = false;
+      animateTo(pos.current);
     },
     step(d) {
       dragging.current = false;
       goTo(pos.current + d);
     },
   };
-  useImperativeHandle(ref, () => ({ drag: (dx) => api.current.drag(dx), release: (dx, v) => api.current.release(dx, v), step: (d) => api.current.step(d) }), []);
+  useImperativeHandle(ref, () => ({ grab: () => api.current.grab(), drag: (dx) => api.current.drag(dx), release: (dx, v) => api.current.release(dx, v), cancel: () => api.current.cancel(), step: (d) => api.current.step(d) }), []);
 
   // 中身と画面の大きさに合わせて置き直す。外から中央が替わった時（一覧の窓で電車を替えた時）は、動かさずに合わせる
   useLayoutEffect(() => {
@@ -216,6 +360,7 @@ export function NarabeLayer({
       pos.current += d;
       f.current = pos.current;
     }
+    measure();
     ensurePlan();
     paint();
   });
@@ -228,12 +373,17 @@ export function NarabeLayer({
       window.clearTimeout(idle);
       idle = window.setTimeout(() => {
         const P = plan.current?.P;
-        if (P && !dragging.current && warmPlan(P)) warm();
+        try {
+          if (P && !dragging.current && warmPlan(P)) warm();
+        } catch {
+          /* 作れなければ、描く時に下の段へ替わる */
+        }
       }, 60);
     };
     const redo = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
+        measure();
         ensurePlan();
         paint();
         warm();
@@ -241,8 +391,8 @@ export function NarabeLayer({
     };
     const ro = new ResizeObserver(redo);
     ro.observe(hero);
-    // 一言と吹き出しの高さが替わった時（字の形が届いた時など）も、使ってよい上下の範囲が替わる
-    hero.querySelectorAll(".st-head, .st-concourse").forEach((x) => ro.observe(x));
+    // 一言と吹き出しの高さ・名前の幅が替わった時（字の形が届いた時など）も、置き直す
+    hero.querySelectorAll(".st-head, .st-concourse, .nb-name").forEach((x) => ro.observe(x));
     warm();
     return () => {
       ro.disconnect();
@@ -253,27 +403,83 @@ export function NarabeLayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 開いて少しした後に1回だけ、次の電車が寄って戻る（払えると分かるように）。先に触った人・動きを減らす設定の人には出さない
+  const quietRef = useRef(quiet);
+  quietRef.current = quiet;
+  useEffect(() => {
+    if (reduced) return;
+    try {
+      if (window.sessionStorage.getItem(HINT.key)) return;
+    } catch {
+      return;
+    }
+    let timer = 0;
+    let done = false;
+    const finish = () => {
+      done = true;
+      window.clearTimeout(timer);
+      window.removeEventListener("pointerdown", finish, true);
+      window.removeEventListener("keydown", finish, true);
+      window.removeEventListener("wheel", finish, true);
+      try {
+        window.sessionStorage.setItem(HINT.key, "1");
+      } catch {
+        /* 覚えられない端末では、開くたびに1回出る */
+      }
+    };
+    const start = () => {
+      if (done) return;
+      if (quietRef.current || document.visibilityState !== "visible") {
+        timer = window.setTimeout(start, 800);
+        return;
+      }
+      const from = pos.current;
+      const dir = ring || from < N - 1 ? 1 : -1;
+      const t0 = performance.now();
+      const step = (t: number) => {
+        if (done || dragging.current || pos.current !== from) return;
+        const k = clamp01((t - t0) / HINT.ms);
+        f.current = k < 1 ? from + dir * HINT.by * Math.sin(Math.PI * k) ** 2 : from;
+        paint();
+        if (k < 1) anim.current = requestAnimationFrame(step);
+        else finish();
+      };
+      cancelAnimationFrame(anim.current);
+      anim.current = requestAnimationFrame(step);
+    };
+    timer = window.setTimeout(start, HINT.wait);
+    window.addEventListener("pointerdown", finish, true);
+    window.addEventListener("keydown", finish, true);
+    window.addEventListener("wheel", finish, { capture: true, passive: true });
+    return () => {
+      done = true;
+      window.clearTimeout(timer);
+      window.removeEventListener("pointerdown", finish, true);
+      window.removeEventListener("keydown", finish, true);
+      window.removeEventListener("wheel", finish, true);
+      if (f.current !== pos.current && !dragging.current) {
+        cancelAnimationFrame(anim.current);
+        f.current = pos.current;
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduced]);
+
   const canGo = (d: 1 | -1) => ring || (center + d >= 0 && center + d < N);
-  const boardEl = (i: number) => rootRef.current?.querySelector<HTMLElement>(`[data-board="${LINES4[mod(i, N)]}"]`);
   const onKey = (e: KeyboardEvent) => {
     const d = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
     if (!d) return;
     e.preventDefault();
     if (!canGo(d)) return;
-    // 選んでいる所も、新しい中央の発車案内へ移る
-    boardEl(center + d)?.focus({ preventScroll: true });
-    api.current.step(d);
-  };
-  const press = (d: 1 | -1) => {
-    // 端まで来て札が消える時は、選んでいる所を反対の札へ移す
-    if (!ring && (center + d === 0 || center + d === N - 1)) rootRef.current?.querySelector<HTMLElement>(`[data-center="${d < 0 ? "next" : "prev"}"]`)?.focus({ preventScroll: true });
+    // 発車案内を選んでいる時は、選んでいる所も新しい中央の発車案内へ移る（札を選んでいる時は札のまま）
+    if ((e.target as HTMLElement).closest("[data-board]")) rootRef.current?.querySelector<HTMLElement>(`[data-board="${LINES4[mod(center + d, N)]}"]`)?.focus({ preventScroll: true });
     api.current.step(d);
   };
   const arrow = (k: "prev" | "next") => {
     const d = k === "prev" ? -1 : 1;
     const ok = canGo(d);
     return (
-      <button type="button" className="nb-arrow" data-center={k} data-off={ok ? undefined : ""} onClick={() => ok && press(d)} aria-label={ok ? LAYER.naraToAria(LINE_NAME[LINES4[mod(center + d, N)]]) : undefined} aria-hidden={ok ? undefined : true} tabIndex={ok ? undefined : -1}>
+      <button type="button" className="nb-arrow" data-center={k} aria-disabled={ok ? undefined : true} onClick={() => ok && api.current.step(d)} aria-label={ok ? LAYER.naraToAria(LINE_NAME[LINES4[mod(center + d, N)]]) : LAYER.naraEndAria(k)}>
         <span aria-hidden="true">{k === "prev" ? LAYER.centerPrev : LAYER.centerNext}</span>
       </button>
     );
@@ -281,20 +487,28 @@ export function NarabeLayer({
   return (
     <div ref={rootRef} className="st-plates nb-layer" onKeyDown={onKey}>
       <h2 className="st-visually-hidden">{LAYER.linesLabel}</h2>
-      {/* 電車の先頭の範囲の、見えない押せる所（キーボードと読み上げは発車案内で同じ働き） */}
+      {/* 電車の先頭と機関車の胴の、見えない押せる所（キーボードと読み上げは発車案内で同じ働き） */}
+      {LINES4.map((l) => (
+        <button key={`body-${l}`} type="button" className="ly-loco nb-loco" data-body={l} tabIndex={-1} aria-hidden="true" onClick={() => onOpen(l)} />
+      ))}
       {LINES4.map((l) => (
         <button key={`loco-${l}`} type="button" className="ly-loco nb-loco" data-loco={l} tabIndex={-1} aria-hidden="true" onClick={() => onOpen(l)} />
       ))}
-      {LINES4.map((l, i) => (
-        <NaraBoard key={l} line={l} center={i === center} s={states[l]} cur={cur} now={now} newSince={newSinceOf(l)} emptyText={emptyText} filter={filter} zentai={zentai} onOpen={() => onOpen(l)} />
+      {/* 天井の梁と、そこから下りる吊り線 */}
+      <span className="nb-beam" aria-hidden="true" />
+      {LINES4.map((l) => (
+        <span key={`wire-${l}`} className="nb-wire" data-wire={l} aria-hidden="true" />
+      ))}
+      {LINES4.map((l) => (
+        <NaraBoard key={l} line={l} s={states[l]} cur={cur} now={now} newSince={newSinceOf(l)} filter={filter} zentai={zentai} onOpen={() => onOpen(l)} />
       ))}
       {arrow("prev")}
-      {arrow("next")}
       <span className="nb-dots" aria-hidden="true">
         {LINES4.map((l) => (
           <i key={l} />
         ))}
       </span>
+      {arrow("next")}
       <p className="st-visually-hidden" aria-live="polite">
         {LAYER.naraNowAria(LINE_NAME[LINES4[center]], center + 1, N)}
       </p>
@@ -302,21 +516,41 @@ export function NarabeLayer({
   );
 }
 
-/** 発車案内1枚。見出しだけの形（脇）と3行の形（中央）を同じ箱に重ねて持ち、箱の大きさと --k（0〜1）で続けて変える */
-function NaraBoard({ line, center, s, cur, now, newSince, emptyText, filter, zentai, onOpen }: { line: Line4; center: boolean; s: LineState; cur: Items4; now: number; newSince: number; emptyText: string; filter: FilterMark | null; zentai: Zentai; onOpen: () => void }) {
+/** 印1つ。間近 → 新着 → グループ全体の新着（縁だけ）の順。数と「全体」は、全部入る幅の時だけ出す（.is-full） */
+function NaraMark({ s, zentai }: { s: LineState; zentai: Zentai }) {
+  if (s.status === "error") return <span className="nb-mark nb-stat is-error">{LAYER.sideError}</span>;
+  if (s.status === "loading") return <span className="nb-mark nb-stat">{LAYER.sideLoading}</span>;
+  if (s.near > 0)
+    return (
+      <span className="nb-mark ly-mark is-near">
+        {LAYER.near}
+        <span className="nb-more">{s.near}</span>
+      </span>
+    );
+  if (s.fresh > 0)
+    return (
+      <span className="nb-mark ly-mark is-new">
+        {UI.newMark}
+        <span className="nb-more">{s.fresh}</span>
+      </span>
+    );
+  if (!s.more || zentai === 2) return null;
+  const near = zentai === 1 && s.all && allNearFirst(s);
+  return (
+    <span className="nb-mark ly-mark is-all">
+      <span className="nb-more is-word">{LAYER.allMark} </span>
+      {near ? LAYER.near : UI.newMark}
+      {zentai === 1 && s.all && <span className="nb-more">{near ? s.all.near : s.all.fresh}</span>}
+    </span>
+  );
+}
+
+/** 発車案内1枚。名前と印は1つずつだけ持ち、脇の形から中央の見出しへ場所を動かす。行と件数は、全部入る大きさの時だけ濃くする（narabeLayer の paintBoard） */
+function NaraBoard({ line, s, cur, now, newSince, filter, zentai, onOpen }: { line: Line4; s: LineState; cur: Items4; now: number; newSince: number; filter: FilterMark | null; zentai: Zentai; onOpen: () => void }) {
   const name = LINE_NAME[line];
   const sample = line === "media" || line === "sns";
   const lit = s.status === "ok" && (s.fresh > 0 || s.near > 0);
   const ready = s.status === "ok" && s.count > 0;
-  const headRef = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    // 見出しが箱に入らない時は、印の数を外す（読み上げの名前と一覧で分かる）
-    const h = headRef.current;
-    if (!h) return;
-    h.classList.remove("is-tight", "is-tight2");
-    if (h.scrollWidth > h.clientWidth + 1) h.classList.add("is-tight");
-    if (h.scrollWidth > h.clientWidth + 1) h.classList.add("is-tight2");
-  });
   return (
     <button
       type="button"
@@ -324,39 +558,31 @@ function NaraBoard({ line, center, s, cur, now, newSince, emptyText, filter, zen
       data-board={line}
       style={{ ["--line" as string]: LINE_DOT[line] }}
       onClick={onOpen}
-      aria-label={`${stateLabel(sample ? `${name} ${LAYER.sampleTag}` : name, s, filter, zentai, true)}${s.status === "error" ? ` ${LAYER.sideError.text}` : s.status === "loading" ? ` ${LAYER.sideLoading.text}` : ""} ${LAYER.openList}`}
-      aria-describedby={center ? `nb-rows-${line}` : undefined}
+      aria-label={`${stateLabel(sample ? `${name} ${LAYER.sampleTag}` : name, s, filter, zentai, true)}${s.status === "error" ? ` ${UI.boardError}` : s.status === "loading" ? ` ${LAYER.sideLoading}` : ""} ${LAYER.openList}`}
+      aria-describedby={s.status === "ok" ? `nb-rows-${line}` : undefined}
     >
       <span className="nb-face">
-        <span className="nb-side" aria-hidden="true">
-          <span className="nb-name">{name}</span>
-          <span className="nb-sidemark ly-board">
-            {s.status === "error" ? (
-              <span className="nb-stat is-error">{LAYER.sideError.text}</span>
-            ) : s.status === "loading" ? (
-              <span className="nb-stat">{LAYER.sideLoading.text}</span>
-            ) : (
-              <Marks s={s} one zentai={zentai} />
-            )}
-          </span>
+        <span className="nb-name" aria-hidden="true">
+          {name}
         </span>
-        <span className="nb-main ly-board">
-          <span className="ly-board-head" ref={headRef} aria-hidden="true">
-            <span className="ly-board-name">{name}</span>
+        {s.status === "ok" && (
+          <span className="nb-count" aria-hidden="true">
             {sample ? <span className="ly-sample">{LAYER.sampleTag}</span> : <Count s={s} filter={filter} zentai={zentai} />}
-            <Marks s={s} one zentai={zentai} />
           </span>
-          <span className="ly-board-rows" id={`nb-rows-${line}`}>
-            {ready ? (
-              hangRowList(line, cur, now, newSince, true).slice(0, 3)
-            ) : s.status === "ok" ? (
-              <span className="ly-hang-msg">
-                <CopyText c={LAYER.boardEmptyShort} />
-              </span>
-            ) : (
-              hangBody(line, s, cur, 3, now, newSince, emptyText)
-            )}
-          </span>
+        )}
+        <span aria-hidden="true">
+          <NaraMark s={s} zentai={zentai} />
+        </span>
+        <span className="nb-rows" id={`nb-rows-${line}`}>
+          {ready ? (
+            hangRowList(line, cur, now, newSince, true).slice(0, 3)
+          ) : s.status === "ok" ? (
+            <span className="nb-msg">
+              <CopyText c={LAYER.boardEmptyShort} />
+            </span>
+          ) : (
+            <span className="nb-msg">{s.status === "loading" ? LAYER.sideLoading : LAYER.boardErrorParts.map((w) => <span key={w} className="nb-word">{w}</span>)}</span>
+          )}
         </span>
       </span>
     </button>

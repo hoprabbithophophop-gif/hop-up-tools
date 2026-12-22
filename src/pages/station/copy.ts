@@ -52,7 +52,7 @@ export const FC_KIND: Record<string, { label: string; hint: Copy }> = {
 };
 
 /** うさぎの吹き出し。to は押した時に行く先（下の GuideTarget） */
-export type GuideTarget = "kiosk" | "board-fc" | "board-youtube" | "tab-group" | "turn" | "bulletin" | "shops" | "front";
+export type GuideTarget = "kiosk" | "board-fc" | "board-youtube" | "tab-group" | "turn" | "bulletin" | "shops" | "front" | "swipe";
 export interface GuideLine extends Copy { to: GuideTarget }
 
 /** 前側のうさぎ。kiosk は初めての人・推しメンを選んでいない人に最初に言う */
@@ -139,11 +139,12 @@ export const LAYER = {
   centerToAria: (name: string) => `${name}の電車を中央へ`,
   centerNowAria: (name: string, i: number, n: number) => `中央の電車 ${name}（${i}本目／${n}本）`,
   /** ?an=5 の読み上げ【仮】 */
-  naraToAria: (name: string) => `${name}を中央に`,
-  naraNowAria: (name: string, i: number, n: number) => `${name}、${n}本中${i}本目`,
+  naraToAria: (name: string) => `${name}の電車を手前に出す`,
+  naraEndAria: (k: "prev" | "next") => (k === "prev" ? "前の電車はありません" : "次の電車はありません"),
+  naraNowAria: (name: string, i: number, n: number) => `手前は${name}の電車です。${n}本中${i}本目です。`,
   /** ?an=5 の脇の発車案内の、読めない時・読んでいる間の短い印 */
-  sideError: kari("失敗"),
-  sideLoading: kari("読込中"),
+  sideError: "失敗",
+  sideLoading: "読込中",
   /** ?an=4 &tsuri=2: ホーム1つに1台の発車案内の、番線の札 */
   track: (n: number) => `${n}番線`,
   near: "間近",
@@ -159,7 +160,9 @@ export const LAYER = {
   turnChip: kari("後ろ"),
   turnChipAria: (shops: number, papers: number) => `後ろを向く（店${shops}軒・掲示板${papers}件）`,
   turnFront: "改札の方を向く（電車）",
-  boardError: "情報を読み込めませんでした。時間をおいて開き直してください。",
+  boardError: "情報を読み込めませんでした。時間をおいて、ページを再読み込みしてください。",
+  /** 上の文を、折ってよい所で分けた物（発車案内の3行の所） */
+  boardErrorParts: ["情報を読み込めませんでした。", "時間をおいて、", "ページを再読み込みしてください。"],
   openListOf: (name: string) => `${name}の一覧を開く`,
   /** 推しで絞っている時の、札の読み上げに足す言葉 */
   filterOf: (label: string) => `${label}の分`,
@@ -218,7 +221,20 @@ export const GUIDE_LAYER: Record<string, GuideLine> = {
   groupTab: { ...kari("グループ全体の締切や動画は、電車の一覧の「グループ全体」で見られるよ"), to: "tab-group" },
 };
 
+/** ?an=5 の吹き出しで、折ってよい所（言葉の途中で折らない） */
+export const GUIDE_BREAKS: Record<string, string> = {
+  "横に払うか ‹ › を押すと、ほかの電車が手前に来るよ": "横に払うか|‹ ›|を|押すと、|ほかの|電車が|手前に|来るよ",
+  "ぼくを押すと後ろを向けるよ。後ろには遊べるお店があるよ": "ぼくを|押すと|後ろを|向けるよ。|後ろには|遊べる|お店が|あるよ",
+  "左下の案内端末で推しメンを選ぶと、電車の一覧がその子の情報に絞れるよ": "左下の|案内端末で|推しメンを|選ぶと、|電車の|一覧が|その子の|情報に|絞れるよ",
+  "推しメンを変える時は、左下の案内端末へどうぞ": "推しメンを|変える時は、|左下の|案内端末へ|どうぞ",
+  "チケットの電車を押すと、もうすぐ来る締切が見られるよ": "チケットの|電車を|押すと、|もうすぐ|来る|締切が|見られるよ",
+  "YouTube の電車に、新しい動画が来てるよ": "YouTube の|電車に、|新しい|動画が|来てるよ",
+  "グループ全体の締切や動画は、電車の一覧の「グループ全体」で見られるよ": "グループ全体の|締切や|動画は、|電車の|一覧の|「グループ全体」で|見られるよ",
+  "新しい情報を乗せた電車が着いたよ": "新しい|情報を|乗せた|電車が|着いたよ",
+  "お知らせや規約は、改札の外の掲示板に貼ってあるよ": "お知らせや|規約は、|改札の|外の|掲示板に|貼って|あるよ",
+};
 /** ?an=5 のうさぎの台詞（払うと電車が入れ替わる形に合わせた言い方。仮） */
 export const GUIDE_NARA: Record<string, GuideLine> = {
-  turn: { ...kari("横に払うと電車が入れ替わるよ。後ろのお店へは、ぼくを押してね"), to: "turn" },
+  swipe: { ...kari("横に払うか ‹ › を押すと、ほかの電車が手前に来るよ"), to: "swipe" },
+  turn: { ...kari("ぼくを押すと後ろを向けるよ。後ろには遊べるお店があるよ"), to: "turn" },
 };

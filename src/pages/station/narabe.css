@@ -1,5 +1,10 @@
-/* ?an=5（見上げる形・ゆがめない版）の文字の層。箱の大きさ・場所・--k は narabeLayer.tsx が毎コマ書く */
+/* ?an=5（見上げる形・ゆがめない版）の文字の層。箱の大きさ・場所と、中の名前・印・行の場所は narabeLayer.tsx が毎コマ書く */
 .st-hero.is-nara { user-select: none; -webkit-user-select: none; background: #0a0f1c; }
+/* 横の払いはこの画面が受け取り、縦の動きと二本指の拡大はブラウザに任せる。拡大して見ている間は、1本指で縦にも横にも動かせる */
+.station.is-naramode { touch-action: pan-y pinch-zoom; }
+.station.is-naramode.is-zoomed { touch-action: auto; }
+/* 高さの無い画面: 一言の場所まで発車案内に使う（読み上げには残る） */
+.st-hero.is-nara[data-low] .st-tagline { opacity: 0; }
 .nb-layer { z-index: 3; }
 .nb-loco { left: 0; top: 0; }
 .nb-board {
@@ -15,33 +20,38 @@
   cursor: pointer;
   pointer-events: auto;
 }
-/* 押せる所は見える箱より 2px ずつ広い（脇の高さ 40px を 44px に） */
-.nb-board::after { content: ""; position: absolute; inset: -2px; }
-/* 吊り線（上の物に当たる手前まで。上ほど薄い） */
-.nb-board::before {
-  content: "";
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 100%;
-  height: var(--wire, 0px);
-  background: linear-gradient(to top, #c9a45c, rgba(201, 164, 92, 0)) left / 2px 100% no-repeat, linear-gradient(to top, #c9a45c, rgba(201, 164, 92, 0)) right / 2px 100% no-repeat;
-  pointer-events: none;
-}
+/* 1行だけの低い札でも、押せる高さは 44px */
+.nb-board::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 44px); transform: translateY(-50%); }
+/* 天井の梁と吊り線 */
+.nb-beam, .nb-wire { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 9; }
+.nb-beam { width: 100%; height: 5px; background: linear-gradient(#5d5038, #2b2a30 60%, #14161d); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
+.nb-wire { background: linear-gradient(#c9a45c, #c9a45c) left / 2px 100% no-repeat, linear-gradient(#c9a45c, #c9a45c) right / 2px 100% no-repeat; }
 .nb-face { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; border: 2px solid var(--st-brass); border-radius: 3px; background: #0b0d12; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55); }
 .nb-board.is-lit .nb-face { border-color: #ffcf8a; }
 .nb-board:focus-visible { outline: 0; }
-.nb-board:focus-visible .nb-face { outline: 3px solid var(--st-focus); outline-offset: 1px; }
-/* 脇の形: 名前と印の2段。中央に近づくにつれて消える */
-.nb-side { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 1px; width: max-content; opacity: calc(1.2 - var(--k) * 5); }
-.nb-name { font-size: 12px; font-weight: 800; line-height: 16px; color: var(--st-brass-l); white-space: nowrap; border-bottom: 2px solid var(--line); }
-.nb-board .nb-sidemark { position: static; display: flex; width: auto; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none; }
-.nb-sidemark:empty { display: none; }
-.nb-sidemark .ly-mark-n, .nb-sidemark .ly-mark-w { display: none; }
-.nb-stat { font-size: 12px; font-weight: 700; line-height: 16px; color: #efe6d2; white-space: nowrap; }
+/* 選んでいる枠は、明るい床の上でも見えるように外側に暗い縁を付ける */
+.nb-board:focus-visible .nb-face { outline: 3px solid var(--st-focus); outline-offset: 1px; box-shadow: 0 0 0 7px #0b0d12; }
+.nb-name, .nb-mark, .nb-count, .nb-rows { position: absolute; left: 0; top: 0; }
+.nb-name { box-sizing: border-box; height: 18px; font-size: 13px; font-weight: 800; line-height: 16px; color: var(--st-brass-l); white-space: nowrap; border-bottom: 2px solid var(--line); transform-origin: 0 0; }
+.nb-mark { box-sizing: border-box; white-space: nowrap; line-height: 16px; }
+.nb-mark.ly-mark { padding: 0 4px; }
+.nb-more { display: none; }
+.nb-mark.is-full .nb-more { display: inline; margin-left: 2px; }
+.nb-mark.is-full .nb-more.is-word { margin-left: 0; }
+.nb-stat { font-size: 12px; font-weight: 700; color: #efe6d2; }
 .nb-stat.is-error { color: #ff9f84; }
-/* 中央の形: 見出しと3行。中央に来た時の幅で組んでおき、箱で切る（途中で字が組み直らない） */
-.nb-board .nb-main { position: absolute; left: 0; top: 0; width: var(--nb-in, 240px); padding: 3px 6px 4px; border: 0; background: none; box-shadow: none; pointer-events: none; opacity: calc((var(--k) - 0.1) * 5); }
+.nb-count { display: flex; align-items: center; gap: 4px; height: 16px; white-space: nowrap; }
+.nb-count .ly-count { flex: none; min-width: 0; padding: 0 4px; }
+.nb-rows { display: block; }
+.nb-rows .ly-hang-row { display: flex; align-items: center; min-height: 0; height: 16px; padding: 0; gap: 5px; border-top: 1px solid rgba(201, 164, 92, 0.18); }
+.nb-rows .ly-hang-row:first-child { border-top: 0; }
+.nb-rows .ly-hang-time { flex: none; font-size: 12px; font-weight: 700; color: #ffc46b; line-height: 16px; }
+.nb-rows .ly-hang-time.is-soon { color: #ff9f84; }
+.nb-rows .ly-hang-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; color: #efe6d2; }
+.nb-rows .st-new, .nb-rows .st-soon-mark { flex: none; font-size: 12px; padding: 0 4px; line-height: 14px; }
+.nb-msg { display: block; font-size: 12px; line-height: 16px; color: #efe6d2; }
+.nb-word { display: inline-block; }
+.st-bubble-text.is-words { word-break: keep-all; overflow-wrap: anywhere; }
 .nb-arrow {
   position: absolute;
   left: 0;
@@ -57,28 +67,33 @@
   line-height: 1;
   pointer-events: auto;
   cursor: pointer;
-  z-index: 14;
+  z-index: 30;
 }
-.nb-arrow[data-off] { visibility: hidden; }
-.nb-arrow::after { content: ""; position: absolute; inset: -11px -11px -7px -7px; }
-.nb-arrow[data-center="next"]::after { inset: -11px -7px -7px -11px; }
-.nb-arrow:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
-.nb-dots { position: absolute; left: 0; top: 0; display: flex; justify-content: space-between; width: 44px; height: 8px; transition: opacity 0.15s; pointer-events: none; }
-.nb-dots i { width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid rgba(228, 200, 138, 0.8); }
+/* 端の札は消さず、押せない見た目にする */
+.nb-arrow[aria-disabled] { border-color: #6b6455; color: #8d8676; cursor: default; }
+.nb-arrow::after { content: ""; position: absolute; inset: -9px; }
+.nb-arrow:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; box-shadow: 0 0 0 7px #0b0d12; }
+/* 点は「‹」と「›」の間。明るい床の上でも見えるよう、暗い地の上に置く */
+.nb-dots { position: absolute; left: 0; top: 0; z-index: 29; display: flex; justify-content: space-between; width: 44px; height: 8px; pointer-events: none; }
+.nb-dots::before { content: ""; position: absolute; inset: -5px -5px; border-radius: 9px; background: rgba(11, 13, 18, 0.82); }
+.nb-dots i { position: relative; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid rgba(228, 200, 138, 0.9); }
 .nb-dots i.is-on { background: var(--st-brass-l); }
 .nb-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* 案内端末と「後ろ」の札は、床の明るさによらず字が読めるよう、地を透けない色にする */
+.st-hero.is-nara .ly-aside .ly-turnchip { background: #0b1222; }
+/* 案内端末の絵は立体が後ろに描くので、絵の所だけ透ける */
+.st-hero.is-nara .ly-aside .st-kioskbtn { background: linear-gradient(90deg, rgba(11, 18, 34, 0.35) 26px, #0b1222 28px); }
+.st-hero.is-nara .ly-aside .st-kioskbtn:focus-visible, .st-hero.is-nara .ly-aside .ly-turnchip:focus-visible { box-shadow: 0 0 0 7px #0b0d12; }
 @media (min-width: 900px) {
-  .nb-name { font-size: 15px; line-height: 20px; }
-  .nb-sidemark .ly-mark, .nb-stat { font-size: 13px; }
-  .nb-board .nb-main { padding: 5px 10px; }
-  .nb-main .ly-board-head { height: 24px; }
-  .nb-main .ly-board-name { font-size: 17px; line-height: 24px; }
-  .nb-main .ly-board-rows { height: 60px; }
-  .nb-main .ly-hang-row { height: 20px; }
-  .nb-main .ly-hang-time, .nb-main .ly-hang-text { font-size: 14px; line-height: 20px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .nb-dots { transition: none; }
+  .nb-name { height: 24px; font-size: 16px; line-height: 21px; }
+  .nb-mark, .nb-mark.ly-mark, .nb-stat { font-size: 13px; line-height: 20px; }
+  .nb-count { height: 20px; }
+  .nb-count .ly-count, .nb-count .ly-sample { font-size: 13px; line-height: 18px; }
+  /* 脇でも「全体 新着」まで出せる幅がある */
+  .nb-mark.is-all .nb-more.is-word { display: inline; }
+  .nb-rows .ly-hang-row { height: 20px; }
+  .nb-rows .ly-hang-time, .nb-rows .ly-hang-text, .nb-msg { font-size: 14px; line-height: 20px; }
+  .nb-rows .st-new, .nb-rows .st-soon-mark { font-size: 13px; line-height: 17px; }
 }
 /* 平面の絵のまま振り向く時の横への流れ（station.css の .st-hero > svg と同じ） */
 .st-face.is-out.to-left .st-hero > .nb-art { animation: st-strip-to-left 640ms cubic-bezier(0.65, 0, 0.35, 1) forwards; }
@@ -86,8 +101,8 @@
 .st-face.is-in.from-right .st-hero > .nb-art { animation: st-strip-from-right 640ms cubic-bezier(0.65, 0, 0.35, 1) both; }
 .st-face.is-in.from-left .st-hero > .nb-art { animation: st-strip-from-left 640ms cubic-bezier(0.65, 0, 0.35, 1) both; }
 @media (max-width: 359px) {
-  .nb-board .nb-main { padding-left: 4px; padding-right: 3px; }
-  .nb-main .ly-hang-row { gap: 3px; }
-  .nb-main .ly-hang-time { letter-spacing: -0.3px; }
-  .nb-main .ly-hang-row .st-new, .nb-main .ly-hang-row .st-soon-mark { padding: 0 1px; }
+  .nb-name { font-size: 12px; }
+  .nb-rows .ly-hang-row { gap: 3px; }
+  .nb-rows .ly-hang-time { letter-spacing: -0.3px; }
+  .nb-rows .st-new, .nb-rows .st-soon-mark { padding: 0 1px; }
 }

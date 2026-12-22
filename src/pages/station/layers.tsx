@@ -70,7 +70,7 @@ export function lineStates(
 
 const countText = (s: LineState) => `${s.count}${s.capped ? "+" : ""}`;
 /** 全体の印の直し案1: 見出しの印と同じ順（間近 → 新着）で、グループ全体に間近があれば間近を先に出す */
-const allNearFirst = (s: LineState) => !!s.all && s.all.near > s.near;
+export const allNearFirst = (s: LineState) => !!s.all && s.all.near > s.near;
 
 export function stateLabel(name: string, s: LineState, filter: FilterMark | null, zentai: Zentai = 0, an3 = false): string {
   if (s.status !== "ok") return name;
