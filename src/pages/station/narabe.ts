@@ -278,7 +278,9 @@ function glideFlow(P: Plan, c: number): Rail[] | null {
   // 入れ替わる瞬間の2本の大きさ。大きいほど2本が離れるので、左へ送れる量で上限が決まる
   const cap = Math.min(P.s0 * 0.66, (2 * fall + Da + Db) / 2 / gap);
   let best = { v: Infinity, g: [] as Rail[] };
-  for (const k of [0.995, 0.96, 0.92, 0.86, 0.78])
+  for (const k of [0.995, 0.96, 0.92, 0.86, 0.78]) {
+    // 大きいまま動かせる道が見つかったら、小さくなる道は探さない
+    if (k < 0.95 && best.v < 80) break;
     for (const uh of c === 1 ? [0.5] : [0.3, 0.38, 0.46, 0.54])
       for (const m0 of [0.6, 1, 1.4])
         for (const cv of c === 1 ? [0.5] : [0.25, 0.4, 0.55, 0.7])
@@ -333,6 +335,7 @@ function glideFlow(P: Plan, c: number): Rail[] | null {
               }
               if (v < best.v && g.length === FR + 1) best = { v, g: [...g.slice(0, FR), B] };
             }
+  }
   return best.g.length ? best.g : null;
 }
 
