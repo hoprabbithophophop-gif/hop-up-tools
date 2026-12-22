@@ -4,7 +4,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type KeyboardE
 import { CopyText } from "./parts";
 import { LAYER, UI } from "./copy";
 import { Count, LINES4, LINE_DOT, LINE_NAME, allNearFirst, hangRowList, stateLabel, stateWord, type FilterMark, type Items4, type Line4, type LineState, type Zentai } from "./layers";
-import { LOCO_LEN, PULL, SWIPE, boardDims, layoutAt, makePlan, mod, stripPlan, warmPlan, type Layout, type Narabe, type Plan, type PlanInput, type Rect } from "./narabe";
+import { LOCO_LEN, PULL, SWIPE, boardDims, layoutAt, makePlan, mod, stripPlan, tailA, tailOf, warmPlan, type Layout, type Narabe, type Plan, type PlanInput, type Rect } from "./narabe";
 import { writeLayout } from "./narabeBus";
 import { plateBand } from "./plateLayout";
 import "./narabe.css";
@@ -42,6 +42,7 @@ interface Parts {
   rows: HTMLElement;
   row: HTMLElement[];
   wire: HTMLElement;
+  tail: SVGSVGElement;
   nameW: number;
   markW: number;
   /** 数や「全体」まで入れた印の幅 */
@@ -112,7 +113,7 @@ export function NarabeLayer({
         mark.classList.add("is-full");
         markFull = Math.ceil(mark.offsetWidth);
       }
-      return { el, name, mark, count, rows: q(".nb-rows")!, row: [...el.querySelectorAll<HTMLElement>(".nb-rows > *")], wire: root.querySelector<HTMLElement>(`[data-wire="${l}"]`)!, nameW: Math.ceil(name.offsetWidth), markW, markFull, countW: Math.ceil(count?.offsetWidth ?? 0) };
+      return { el, name, mark, count, rows: q(".nb-rows")!, row: [...el.querySelectorAll<HTMLElement>(".nb-rows > *")], wire: root.querySelector<HTMLElement>(`[data-wire="${l}"]`)!, tail: root.querySelector<SVGSVGElement>(`[data-tail="${l}"]`)!, nameW: Math.ceil(name.offsetWidth), markW, markFull, countW: Math.ceil(count?.offsetWidth ?? 0) };
     });
   };
 
@@ -131,12 +132,12 @@ export function NarabeLayer({
     const siteTop = site ? Math.min(top, Math.ceil(site.bottom - hero.getBoundingClientRect().top) + 1) : top;
     // 幅は一番広い印（「読込中」）が入る広さで決めておき、中身が届いた時に箱が動かないようにする
     const wide = W >= 900;
-    const labelW = parts.current.map((p) => Math.max(p.nameW, wide ? 60 : 40) + (wide ? 16 : 12));
+    const labelW = parts.current.map((p) => Math.max(p.nameW, wide ? 60 : 40) + (wide ? 16 : 8));
     const key = `${W}x${H}|${top}|${siteTop}|${bottom}|${labelW}`;
     if (plan.current?.key === key) return plan.current.P;
     const d = boardDims(W);
     const planFrom = (from: number): Plan => {
-      const inp: PlanInput = { narabe, W, H, top: from, bottom, labelW, labelH: d.label, centerW: d.centerW, centerMinW: d.minW, centerH: d.center };
+      const inp: PlanInput = { narabe, W, H, top: from, bottom, labelW, labelH: d.label, centerW: d.centerW, centerMinW: d.minW, ownMinW: d.ownMinW, centerH: d.center };
       try {
         return makePlan(inp);
       } catch {
@@ -237,9 +238,19 @@ export function NarabeLayer({
       // 見えないほど薄い間も、選んでいる所を失わないように visibility では消さない
       q.el.style.opacity = b.a.toFixed(2);
       q.el.style.pointerEvents = b.a < 0.3 ? "none" : "";
-      q.el.style.zIndex = String(12 + Math.round(b.k * 10));
+      // 途中で重なる時は小さい案内を上に置く（名前と印だけなので、隠れるとどの電車か分からなくなる）
+      q.el.style.zIndex = String(12 + Math.round((1 - b.k) * 10));
       paintBoard(P, q, w, h, P.labelW[i]);
       // 梁から下りる吊り線（案内より後ろの層なので、手前の案内の上にも続いて見える）
+      // 中央の案内から自分の電車を指す三角。入れ替わる途中は、大きい方だけに出す
+      const box = { l, t, r: l + w, b: t + h };
+      const tip = P.level < 4 && b.k > 0.5 ? tailOf(box, L.trains[i].nose) : null;
+      q.tail.style.opacity = (tip ? clamp01((b.k - 0.5) / 0.2) * tailA(tip, box, L.boards.filter((o, j) => j !== i && o.a > 0.02)) : 0).toFixed(2);
+      if (tip) {
+        q.tail.style.zIndex = q.el.style.zIndex;
+        const [p1, p2, p3] = tip.map((v) => v.map((x) => x.toFixed(1)).join(" "));
+        q.tail.firstElementChild!.setAttribute("d", `M${p1}L${p3}L${p2}`);
+      }
       const on = P.beam !== null && t - P.beam > 6;
       q.wire.style.display = on ? "" : "none";
       if (on) {
@@ -542,6 +553,11 @@ export function NarabeLayer({
       ))}
       {LINES4.map((l) => (
         <NaraBoard key={l} line={l} s={states[l]} cur={cur} now={now} newSince={newSinceOf(l)} filter={filter} zentai={zentai} onOpen={() => onOpen(l)} />
+      ))}
+      {LINES4.map((l) => (
+        <svg key={`tail-${l}`} className={`nb-tail${states[l].status === "ok" && (states[l].fresh > 0 || states[l].near > 0) ? " is-lit" : ""}`} data-tail={l} aria-hidden="true">
+          <path />
+        </svg>
       ))}
       {arrow("prev")}
       <span className="nb-dots" aria-hidden="true">

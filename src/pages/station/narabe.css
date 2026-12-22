@@ -26,6 +26,10 @@
 .nb-beam, .nb-wire { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 9; }
 .nb-beam { width: 100%; height: 5px; background: linear-gradient(#5d5038, #2b2a30 60%, #14161d); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
 .nb-wire { background: linear-gradient(#c9a45c, #c9a45c) left / 2px 100% no-repeat, linear-gradient(#c9a45c, #c9a45c) right / 2px 100% no-repeat; }
+/* 中央の発車案内から自分の電車を指す三角（うさぎの吹き出しと同じ形）。付け根は額の縁に重ねて、箱とつながって見せる */
+.nb-tail { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.nb-tail path { fill: #0b0d12; stroke: var(--st-brass); stroke-width: 2; stroke-linejoin: round; }
+.nb-tail.is-lit path { stroke: #ffcf8a; }
 .nb-face { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; border: 2px solid var(--st-brass); border-radius: 3px; background: #0b0d12; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55); }
 .nb-board.is-lit .nb-face { border-color: #ffcf8a; }
 .nb-board:focus-visible { outline: 0; }
@@ -56,7 +60,10 @@
 /* 狭い画面: 「仮」の印は「▶」の上の空きに置く（字の行に入れると吹き出しが1行高くなり、駅が低くなる） */
 @media (max-width: 374px) {
   .st-bubble-text.is-words .st-kari { position: absolute; top: 4px; right: 6px; margin: 0; }
+  /* 出てくる動きで位置を動かすと、その間だけ印の置き場所の基準が変わって字に重なるので、濃さだけ替える */
+  .st-bubble-text.is-words.is-on { animation-name: nb-fade; }
 }
+@keyframes nb-fade { from { opacity: 0; } }
 .nb-arrow {
   position: absolute;
   left: 0;
