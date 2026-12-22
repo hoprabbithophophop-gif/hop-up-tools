@@ -840,6 +840,8 @@ export default function StationPage() {
     const o = { group: m.group, name: m.name };
     setOshiRaw(o);
     writeOshi(o);
+    // 同じ人を選び直した時も、その人の案内へ戻す（人が替わらないと、上の「選んだ人のタブへ」が動かない）
+    if (nara) setTabKey(tabKeyMember(m.group, m.name));
     showResultNext.current = true;
     closeSheet();
   };
@@ -1097,7 +1099,7 @@ export default function StationPage() {
             <span className="nb-kiosk-group">{oshi.group} </span>
             {LAYER.groupAllShort}
           </>
-        ) : oshi ? (layered && tab.kind === "group" ? LAYER.groupAllOf(oshi.group) : oshi.name) : UI.kioskOpen}
+        ) : oshi ? (layered && tab.kind === "group" ? LAYER.groupAllOf(oshi.group) : nara && tab.name ? tab.name : oshi.name) : UI.kioskOpen}
       </span>
     </button>
   );

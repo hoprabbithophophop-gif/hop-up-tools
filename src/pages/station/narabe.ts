@@ -4,6 +4,8 @@
 // 写し方は素の遠近だけ: 画面x = p + (世界の横 − 視点の横) × s、s = 1m が何 px か = F ÷ 奥行き。目の高さは画面の yh。
 // narabe=1 は電車が自分の線路に載ったまま止まる奥行きだけ替わる。2・3 は置き場所が4つ（左・中央・右・奥）あり、電車が輪のように場所を移る。
 // 発車案内は、1・2 は3行の箱を中央の先頭の真横に吊り、脇の箱は自分の先頭の上に1段でそろえる。3 は中央の先頭の上に高めに吊る。
+import { isTate, tatePlan } from "./narabeTate";
+
 export type Narabe = 1 | 2 | 3;
 
 /** 電車の寸法（m。模型の倍率 1.3 を掛けた値）。先頭の幅の半分・先頭の下と屋根の高さ・客車の幅の半分 */
@@ -13,7 +15,17 @@ export const BODY_LEN: Record<Narabe, number> = { 1: 31, 2: 15, 3: 15 };
 /** 機関車の長さ（m。この後ろから客車） */
 export const LOCO_LEN = 5.8;
 export const TRACKS = [-10.2, -3.4, 3.4, 10.2];
+/** 線路の間隔（m）。縦に持ったスマホの並び（narabeTate.ts）だけ、画面に合わせて替える */
+export const GAP = 6.8;
+export const tracksFor = (gap: number) => [-1.5 * gap, -0.5 * gap, 0.5 * gap, 1.5 * gap];
 export const N = 4;
+/** 線路の間隔を替えた時の、線路6本（外側の2本は電車なし）とホーム5本の横の位置・ホームの幅 */
+export const OUT_TRACK = 3.2;
+export const groundFor = (gap: number) => {
+  const e = 1.5 * gap;
+  const w = clamp(gap - 3.2, 1.2, 6);
+  return { tracks: [-e - OUT_TRACK, -e, -gap / 2, gap / 2, e, e + OUT_TRACK], plats: [-e - 6.8, -gap, 0, gap, e + 6.8], widths: gap === GAP ? [3, 3, 3.6, 3, 3] : [3, w, w, w, 3] };
+};
 /** 視点の奥行きの位置（世界の z）と、中央の電車の先頭までの奥行き（m） */
 export const CAM_Z = -1;
 export const D0 = 5.6;
@@ -86,6 +98,8 @@ export interface Layout {
   H: number;
   trains: TrainPose[];
   boards: BoardPose[];
+  /** 線路の間隔（m）。床とホームもこれに合わせる */
+  gap: number;
 }
 /** 発車案内の出し方の段。画面が低いほど下がる: 名前と印の2段 → 名前と印を1行 → 名前だけ → 中央も見出しだけ */
 export type Level = 0 | 1 | 2 | 3 | 4;
@@ -165,6 +179,8 @@ export interface Plan {
   glideRun?: (Generator<void, Rail[] | null> | undefined)[];
   /** 2・3 の途中の、奥を回る電車の道筋（FO+1 点の x）と、その案内を消す所（真ん中と、そこから半分の長さ） */
   orbit: { lb: number[]; br: number[]; gone: { at: number; half: number }[] } | null;
+  /** 線路の間隔（m）。無ければ GAP */
+  gap?: number;
 }
 
 /** 途中を割る数（この間は直線でつなぐ） */
@@ -172,7 +188,10 @@ const FR = 24;
 const FO = 50;
 
 // ---- 電車 ----
-const railPoses = (g: Rail, F: number, yh: number, eye: number) => g.s.map((s, j) => pose(g.p + (TRACKS[j] - g.camX) * s, s, TRACKS[j], F, yh, eye));
+const railPoses = (g: Rail, F: number, yh: number, eye: number, gap = GAP) => {
+  const X = gap === GAP ? TRACKS : tracksFor(gap);
+  return g.s.map((s, j) => pose(g.p + (X[j] - g.camX) * s, s, X[j], F, yh, eye));
+};
 
 /** 左右を裏返した形（線路は左右対称なので、中央が 3−c の時の形になる） */
 const mirror = (g: Rail, W: number): Rail => ({ p: W - g.p, camX: -g.camX, s: [...g.s].reverse() });
@@ -433,13 +452,13 @@ export function trainsAt(P: Plan, f: number): { trains: TrainPose[]; camX: numbe
     // 端の先は、少しだけ引っ張れる（指についてきて戻る）
     const c = clamp(f, 0, N - 1);
     const i = Math.min(N - 2, Math.floor(c));
-    if (c === Math.round(c)) return { trains: railPoses(P.rail[c], P.F, P.yh, P.eye), camX: P.rail[c].camX, p: P.rail[c].p };
+    if (c === Math.round(c)) return { trains: railPoses(P.rail[c], P.F, P.yh, P.eye, P.gap), camX: P.rail[c].camX, p: P.rail[c].p };
     const w = (P.glide[i] ??= glideOf(P, i));
     const q = (c - i) * FR;
     const m = Math.min(FR - 1, Math.floor(q));
     const h = q - m;
     const g: Rail = { p: lerp(w[m].p, w[m + 1].p, h), camX: lerp(w[m].camX, w[m + 1].camX, h), s: w[m].s.map((v, j) => lerp(v, w[m + 1].s[j], h)) };
-    return { trains: railPoses(g, P.F, P.yh, P.eye), camX: g.camX, p: g.p };
+    return { trains: railPoses(g, P.F, P.yh, P.eye, P.gap), camX: g.camX, p: g.p };
   }
   const base = Math.floor(f);
   const k = f - base;
@@ -712,7 +731,7 @@ function boardK(P: Plan, f: number, i: number): number {
   return Math.max(0, 1 - d) ** (P.in.W < 360 ? 1.15 : 1);
 }
 /** 1行目が入る幅（名前と印が横に並んだ所）になるまで、高さは脇の札のまま。中身の無い箱を見せない */
-function sizeAt(P: Plan, i: number, k: number): { w: number; h: number } {
+export function sizeAt(P: Plan, i: number, k: number): { w: number; h: number } {
   const w = lerp(P.labelW[i], P.centerW, k);
   const w0 = P.labelW[i] + ROW_FROM(P.in.W);
   const q = clamp((w - w0) / Math.max(1, P.centerW - w0), 0, 1);
@@ -1310,6 +1329,11 @@ export function makePlan(inp: PlanInput): Plan {
 }
 /** makePlan を少しずつ進める形（画面の大きさが変わった時に、画面を止めずに探すため） */
 export function* findPlan(inp: PlanInput): Generator<void, Plan> {
+  // 縦に持ったスマホの並べ方1は、探さずに式で決める（高さや札の折れで別の並びに切り替わらない）
+  if (isTate(inp)) {
+    const T = tatePlan(inp);
+    if (T) return T;
+  }
   const { W, narabe } = inp;
   const V = Math.max(1, inp.bottom - inp.top);
   const btn = btnSize(W, V);
@@ -1600,7 +1624,7 @@ export function layoutAt(P: Plan, f: number): Layout {
     }
   }
   const boards = rects.map((r, i) => ({ ...r, k: boardK(P, g, i), a: i === orb && u > 1e-6 && u < 1 - 1e-6 ? orbitA(P, u) : 1 }));
-  return { f, cam: { x: camX, y: P.eye }, p: p + dx, yh: P.yh, F: P.F, W: P.in.W, H: P.in.H, trains, boards };
+  return { f, cam: { x: camX, y: P.eye }, p: p + dx, yh: P.yh, F: P.F, W: P.in.W, H: P.in.H, trains, boards, gap: P.gap ?? GAP };
 }
 /** 途中の道筋を先に作っておく（手の空いた時に少しずつ）。全部できていたら false */
 export function warmPlan(P: Plan): boolean {
