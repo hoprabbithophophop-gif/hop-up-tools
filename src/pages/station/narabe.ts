@@ -1033,28 +1033,40 @@ function flowGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
       if (top) one.push(top);
     }
   }
-  let best: { v: number; a: (typeof one)[number]; b: (typeof two)[number] } | null = null;
+  const all: { v: number; a: (typeof one)[number]; b: (typeof two)[number] }[] = [];
   for (const b of two)
     for (const a of one) {
       if (b.g.p - a.g.p > FAR_BACK + 0.5) continue;
       const mv = [a.x[0] - b.x[0], a.x[1] - b.x[1], b.x[1] + b.x[2] - W];
       const low = Math.min(...mv);
       if (low <= 0) continue;
-      // 一番動かない替わり目を大きくする。画面の幅の 12% も動けば足りるので、その先は案内の幅と脇の電車の大きさを取る
-      const v = Math.min(low, W * 0.12) + Math.min(low, W * 0.3) * 0.12 + (mv[0] + mv[1] + mv[2]) * 0.02 + Math.min(a.w, b.w) * 0.25 + ((a.side + 2 * Math.min(...b.g.s) + b.g.s[0] + b.g.s[2] + b.g.s[3]) / s0) * 7;
-      if (!best || v > best.v) best = { v, a, b };
+      // 一番動かない替わり目を大きくする。画面の幅の 12% も動けば足りるので、その先は案内の幅と脇の電車の大きさを取る。
+      // 端の電車の外側（電車のいない線路）は、広く空けない
+      const v = Math.min(low, W * 0.12) + Math.min(low, W * 0.3) * 0.12 + (mv[0] + mv[1] + mv[2]) * 0.02 + Math.min(a.w, b.w) * 0.25 + ((a.side + 2 * Math.min(...b.g.s) + b.g.s[0] + b.g.s[2] + b.g.s[3]) / s0) * 7 - (Math.max(0, a.x[0] - s0 - W * 0.12) / W) * 80;
+      all.push({ v, a, b });
     }
-  if (!best) return null;
-  const { a, b } = best;
-  const cw = Math.min(a.w, b.w);
-  const rail = [a.g, b.g, mirror(b.g, W), mirror(a.g, W)];
-  const rest: Rect[][] = [];
-  for (let c = 0; c < N; c++) {
-    const h = hang(railPoses(rail[c], F, yh, eye), c, c < 2 ? 1 : -1, { ...z, centerW: cw, centerMinW: Math.min(cw, z.centerMinW) }, env);
-    if (!h) return null;
-    rest.push(h.rects);
+  all.sort((q, r) => r.v - q.v);
+  // 4つの形の案内を同じ幅にそろえ、左右を裏返しても全部吊れる組を、点の高い順に探す
+  const ng = new Map<object, number>();
+  let left = 60;
+  for (const { v, a, b } of all) {
+    const cw = Math.min(a.w, b.w);
+    // その幅で吊れないと分かった形は、もう試さない
+    if (ng.get(a) === cw || ng.get(b) === cw) continue;
+    if (left-- <= 0) break;
+    const rail = [a.g, b.g, mirror(b.g, W), mirror(a.g, W)];
+    const rest: Rect[][] = [];
+    for (let c = 0; c < N; c++) {
+      const h = hang(railPoses(rail[c], F, yh, eye), c, c < 2 ? 1 : -1, { ...z, centerW: cw, centerMinW: Math.min(cw, z.centerMinW) }, env);
+      if (!h) {
+        ng.set(c === 0 || c === 3 ? a : b, cw);
+        break;
+      }
+      rest.push(h.rects);
+    }
+    if (rest.length === N) return { rail, slots: [], p: 0, rest, centerW: cw, c: -v };
   }
-  return { rail, slots: [], p: 0, rest, centerW: cw, c: -best.v };
+  return null;
 }
 /** narabe=2・3 の置き場所（どの先頭も、手前の電車の車体の陰に入らない物だけ） */
 function ringGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, min: number, beside: boolean, up: number, own: boolean): Geo | null {
@@ -1155,7 +1167,7 @@ export function makePlan(inp: PlanInput): Plan {
     const cost = pen[level] - (flow ? 0.15 : 0) + (own || inp.ownMinW <= 0 || flatScreen ? 0 : 0.3);
     if (best && best.v >= 1 - cost) continue;
     // 脇の案内を近づける並びは電車どうしの間が詰まるので、少し低い画面でも帯を空ける
-    const lift = W < 600 && V >= (own ? 200 : 240) ? btn - 3 : 0;
+    const lift = W < (flow ? 900 : 600) && V >= (own ? 200 : 240) ? btn - 3 : 0;
     const z = own ? { ...sizesOf(inp, level), centerMinW: flow ? flowMinW(W, inp.ownMinW) : inp.ownMinW } : sizesOf(inp, level);
     for (let sh = 1; sh >= 0.4; sh -= 0.05) {
       const s0 = sT * sh;
