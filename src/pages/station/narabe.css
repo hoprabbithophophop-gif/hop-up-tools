@@ -99,6 +99,13 @@
 @media (max-width: 699px) {
   .st-hero.is-nara .ly-aside .st-kioskbtn { background: linear-gradient(90deg, rgba(11, 18, 34, 0.35) 26px, #0b1222 28px); }
 }
+/* 案内端末と「後ろ」の札を1段に保つ（2段に折れると駅の景色が低くなり、電車が指と逆へ動く並びになる）。入らない時は案内端末の字を「…」で縮める */
+@media (max-width: 699px) {
+  .st-hero.is-boards.is-nara .ly-aside .st-kioskbtn { flex: 1 1 76px; min-width: 0; max-width: max-content; grid-template-columns: 20px minmax(0, 1fr); }
+  .st-hero.is-boards.is-nara .ly-aside .st-kiosk-label, .st-hero.is-boards.is-nara .ly-aside .st-kiosk-state { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st-hero.is-boards.is-nara .ly-aside .ly-turnchip { flex: none; }
+  .nb-kiosk-group { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 /* 明るい印の中の濃い字は、影でにじませない */
 .st-hero.is-nara .ly-turnchip .ly-mark, .st-hero.is-nara .ly-turnchip .st-new { text-shadow: none; }
 .st-hero.is-nara .ly-aside .st-kioskbtn:focus-visible, .st-hero.is-nara .ly-aside .ly-turnchip:focus-visible { box-shadow: 0 0 0 7px #0b0d12; }

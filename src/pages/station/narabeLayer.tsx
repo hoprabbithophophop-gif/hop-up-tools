@@ -182,10 +182,13 @@ export function NarabeLayer({
     const fit = Math.min(1, (iw - 2) / q.nameW);
     const nx = lerp((iw - sideW * fit) / 2, pad, e);
     q.name.style.transform = `translate(${nx.toFixed(1)}px, ${lerp(sideY, headY, e).toFixed(1)}px)${fit < 1 ? ` scale(${fit.toFixed(3)})` : ""}`;
+    let noCount = false;
     if (q.mark) {
       const x0 = oneRow ? nx + q.nameW + 4 : (iw - q.markW) / 2;
       const y0 = oneRow ? (ih - markH) / 2 : sideY + nameH + 1;
-      const full = iw >= pad * 2 + q.nameW + 14 + q.countW + q.markFull;
+      // 「全体 新着」は、入り切らない時に件数の方を先に外す（「全体」が落ちて「0 新着」と読めないように）
+      noCount = q.mark.classList.contains("is-all") && iw < pad * 2 + q.nameW + 14 + q.countW + q.markFull && iw >= pad * 2 + q.nameW + 8 + q.markFull;
+      const full = noCount || iw >= pad * 2 + q.nameW + 14 + q.countW + q.markFull;
       q.mark.classList.toggle("is-full", full);
       const mw = full ? q.markFull : q.markW;
       // 先に横へ寄せ、名前の右に出てから上げる（名前の字にかからない）
@@ -196,7 +199,7 @@ export function NarabeLayer({
     }
     if (q.count) {
       q.count.style.transform = `translate(${(pad + q.nameW + 6).toFixed(1)}px, ${(headY + (nameH - 2 - markH) / 2).toFixed(1)}px)`;
-      q.count.style.opacity = (e * clamp01((iw - (pad * 2 + q.nameW + 6 + q.countW + 6 + q.markW)) / 10)).toFixed(2);
+      q.count.style.opacity = noCount ? "0" : (e * clamp01((iw - (pad * 2 + q.nameW + 6 + q.countW + 6 + q.markW)) / 10)).toFixed(2);
     }
     const y = headY + nameH + 1;
     q.rows.style.transform = `translate(${pad}px, ${y.toFixed(1)}px)`;
@@ -503,6 +506,12 @@ export function NarabeLayer({
       };
       cancelAnimationFrame(anim.current);
       anim.current = requestAnimationFrame(step);
+      // 動いている途中に、触った合図の無い押し方（読み上げなど）で電車が替わると step が止められる。その時も「終わった」を必ず知らせる
+      timer = window.setTimeout(() => {
+        if (done) return;
+        if (dragging.current || pos.current !== from) done = true;
+        finish();
+      }, HINT.ms + 400);
     };
     timer = window.setTimeout(start, settled ? HINT.wait : HINT.late);
     window.addEventListener("pointerdown", finish, true);

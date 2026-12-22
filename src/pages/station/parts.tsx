@@ -389,6 +389,24 @@ export function RabbitLane({
 // ─── 窓（下から出る） ───────────────────────────────
 /** 試作（?an=1・2）で、窓から窓へ移る時に立てる印。次に開く窓は、今の窓の履歴の1段をそのまま引き継ぐ（積み直さない） */
 export const overlayHandoff = { pending: false };
+/** 「閉じる」を続けて2回押した時の2回目が、窓の消えた後ろの物（貼り紙・発車案内）に当たらないよう、少しの間だけ「押す」を受け付けない。
+ *  指・マウス・Enter・読み上げの押し方は、どれも click で届く。時刻だけで決めるので、止まったまま残らない。払う動きは止めない */
+const AFTER_CLOSE_MS = 700;
+let closedAt = -Infinity;
+let guarding = false;
+function swallowClick(e: MouseEvent) {
+  if (performance.now() - closedAt < AFTER_CLOSE_MS) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}
+function guardAfterClose() {
+  closedAt = performance.now();
+  if (guarding) return;
+  guarding = true;
+  window.addEventListener("click", swallowClick, true);
+}
+
 /** 窓を戻るボタンでも閉じられるようにする（@/hooks/useBackClose と同じ働き）。
  *  layered の時だけ: 開発中の二重の呼び出しで履歴を2段積まない・窓から窓へ移る時は履歴の1段を引き継ぐ */
 export function useStationBackClose(onClose: () => void, layered: boolean): () => void {
@@ -405,7 +423,11 @@ export function useStationBackClose(onClose: () => void, layered: boolean): () =
       overlayHandoff.pending = false;
       if (!adopt) window.history.pushState({ overlay: true }, "");
     }
-    const onPop = () => cb.current();
+    const onPop = () => {
+      // 端末の「戻る」で閉じ始めた時も、下がっている間の「閉じる」や Esc を数えない
+      closing.current = true;
+      cb.current();
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
     // 開いた時に1回だけ
@@ -414,6 +436,7 @@ export function useStationBackClose(onClose: () => void, layered: boolean): () =
   return useCallback(() => {
     if (closing.current) return;
     closing.current = true;
+    guardAfterClose();
     window.history.back();
   }, []);
 }

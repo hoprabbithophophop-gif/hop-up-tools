@@ -207,6 +207,7 @@ export const LAYER = {
     "非公式のファンツールです。株式会社アップフロントグループとは関係がありません。": "非公式の|ファンツールです。|株式会社|アップフロントグループとは|関係が|ありません。",
   } as Record<string, string>,
   groupAllOf: (group: string) => `${group} グループ全体`,
+  groupAllShort: "グループ全体",
   hints: {
     fc: kari("FCの申し込み・入金、グッズまで"),
     media: null,

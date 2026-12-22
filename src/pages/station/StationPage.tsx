@@ -132,6 +132,8 @@ function TrainPlate({ anchor, name, isNew, color, onOpen }: { anchor: string; na
   );
 }
 
+/** 払いを教える動きの終わりを待つ、いちばん長い時間（立体が出ない時は、開いて約17秒後に動く） */
+const HINT_CAP_MS = 40000;
 const NEWS_KEY = "~news";
 
 export default function StationPage() {
@@ -534,6 +536,11 @@ export default function StationPage() {
   const swiped = useRef(false);
   // 並べ方1: 払えると教える最初の動きが終わるまで、うさぎの「横に払うか…」を出したままにする
   const [hinted, setHinted] = useState(false);
+  useEffect(() => {
+    // 動きの終わりが届かなかった時も、台詞が止まったままにならないよう、長くてもここまで
+    const id = window.setTimeout(() => setHinted(true), HINT_CAP_MS);
+    return () => window.clearTimeout(id);
+  }, []);
   const overlayOpen = useRef(false);
   /** 払いを数えない所か。?an=5 の前側では、うさぎの上から始めた払いも数える（軽く押した時の振り向きはそのまま） */
   const noSwipe = (el: Element | null | undefined) => !!el?.closest?.("[data-noswipe]") && !(naraFrontRef.current && el.closest(".st-rabbitbtn"));
@@ -1074,7 +1081,15 @@ export default function StationPage() {
       </span>
       <span className="st-kiosk-label">{UI.kioskLabel}</span>
       {/* 試作: 一覧の中でグループ全体に替えて閉じた時も、今どちらを見ているかが前側で分かるように */}
-      <span className="st-kiosk-state">{oshi ? (layered && tab.kind === "group" ? LAYER.groupAllOf(oshi.group) : oshi.name) : UI.kioskOpen}</span>
+      <span className="st-kiosk-state">
+        {oshi && nara && tab.kind === "group" ? (
+          // 狭い画面では、下の札が2段に折れて駅の景色が低くならないよう、グループ名を目には出さない（読み上げには残す）
+          <>
+            <span className="nb-kiosk-group">{oshi.group} </span>
+            {LAYER.groupAllShort}
+          </>
+        ) : oshi ? (layered && tab.kind === "group" ? LAYER.groupAllOf(oshi.group) : oshi.name) : UI.kioskOpen}
+      </span>
     </button>
   );
   // 試作: 案内端末の横の、振り向いた先（店と掲示板）を知らせる札。押すと振り向く
