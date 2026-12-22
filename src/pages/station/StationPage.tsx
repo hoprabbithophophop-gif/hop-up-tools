@@ -532,6 +532,8 @@ export default function StationPage() {
     swipe.current = null;
   }, []);
   const swiped = useRef(false);
+  // 並べ方1: 払えると教える最初の動きが終わるまで、うさぎの「横に払うか…」を出したままにする
+  const [hinted, setHinted] = useState(false);
   const overlayOpen = useRef(false);
   /** 払いを数えない所か。?an=5 の前側では、うさぎの上から始めた払いも数える（軽く押した時の振り向きはそのまま） */
   const noSwipe = (el: Element | null | undefined) => !!el?.closest?.("[data-noswipe]") && !(naraFrontRef.current && el.closest(".st-rabbitbtn"));
@@ -1347,6 +1349,7 @@ export default function StationPage() {
               now={now}
               quiet={overlayOpenNow || !!turning || side !== "front"}
               settled={no3d || (shown3d && !flatFade)}
+              onHintDone={() => setHinted(true)}
               newSinceOf={newSinceOf}
               filter={filter}
               zentai={zentai}
@@ -1410,6 +1413,7 @@ export default function StationPage() {
               reduced={reduced}
               active={side === "front" && !turning}
               breaks={nara ? GUIDE_BREAKS : undefined}
+              stayOn={nara && narabe === 1 && !hinted ? "swipe" : undefined}
               rabbitRef={frontRabbit}
               aside={layered ? <div className="ly-aside">{kioskBtn}{turnChip}</div> : kioskBtn}
             >

@@ -58,6 +58,7 @@ export function NarabeLayer({
   reduced,
   quiet,
   settled,
+  onHintDone,
   states,
   cur,
   now,
@@ -75,6 +76,8 @@ export function NarabeLayer({
   quiet: boolean;
   /** 平面の絵から立体へ替わり終わった（立体の出ない端末では、出ないと分かった時から） */
   settled: boolean;
+  /** 払えると教える最初の動きが終わった（または、出さないと決まった）時 */
+  onHintDone?: () => void;
   states: Record<Line4, LineState>;
   cur: Items4;
   now: number;
@@ -378,9 +381,9 @@ export function NarabeLayer({
       const flick = Math.abs(v) >= FLICK && Math.abs(dx) > 24 ? -Math.sign(v) : 0;
       const d = f.current - pos.current;
       // 払った向きへ十分に速いか、半分近くまで来ていたら1本進める。途中で戻す向きに払ったら戻す。
-      // narabe=1 は大小の入れ替わりが真ん中とは限らないので、離した時に大きい方の電車へ止まる
+      // narabe=1 は大小の入れ替わりが真ん中とは限らないので、先に大きい方が替わっていても進める
       const P = plan.current?.P;
-      const near = ring || !P ? Math.abs(d) >= NEAR_HALF : grown(P, pos.current, Math.sign(d));
+      const near = Math.abs(d) >= NEAR_HALF || (!ring && !!P && grown(P, pos.current, Math.sign(d)));
       let go = near ? Math.sign(d) : 0;
       if (flick) go = d * flick < 0 && base.current === pos.current ? 0 : flick;
       if (reduced) go = Math.abs(dx) > 60 ? -Math.sign(dx) : 0;
@@ -454,13 +457,15 @@ export function NarabeLayer({
   // 景色が落ち着いて少しした後に1回だけ、次の電車が寄って戻る（払えると分かるように）。先に触った人・動きを減らす設定の人には出さない
   const quietRef = useRef(quiet);
   quietRef.current = quiet;
+  const hintDone = useRef(onHintDone);
+  hintDone.current = onHintDone;
   useEffect(() => {
-    if (reduced) return;
+    if (reduced) return hintDone.current?.();
     const key = `${HINT.key}-${narabe}`;
     try {
-      if (window.sessionStorage.getItem(key)) return;
+      if (window.sessionStorage.getItem(key)) return hintDone.current?.();
     } catch {
-      return;
+      return hintDone.current?.();
     }
     let timer = 0;
     let done = false;
@@ -468,6 +473,7 @@ export function NarabeLayer({
       // 途中で触られた時も、必ず止まる所へなめらかに戻す（払いが始まったら、払いが今の位置から引き継ぐ）
       if (!done) settle();
       done = true;
+      hintDone.current?.();
       window.clearTimeout(timer);
       window.removeEventListener("pointerdown", finish, true);
       window.removeEventListener("keydown", finish, true);
@@ -552,7 +558,7 @@ export function NarabeLayer({
         <span key={`wire-${l}`} className="nb-wire" data-wire={l} aria-hidden="true" />
       ))}
       {LINES4.map((l) => (
-        <NaraBoard key={l} line={l} s={states[l]} cur={cur} now={now} newSince={newSinceOf(l)} filter={filter} zentai={zentai} onOpen={() => onOpen(l)} />
+        <NaraBoard key={l} line={l} s={states[l]} cur={cur} now={now} newSince={newSinceOf(l)} filter={filter} zentai={zentai} narrow={!ring} onOpen={() => onOpen(l)} />
       ))}
       {LINES4.map((l) => (
         <svg key={`tail-${l}`} className={`nb-tail${states[l].status === "ok" && (states[l].fresh > 0 || states[l].near > 0) ? " is-lit" : ""}`} data-tail={l} aria-hidden="true">
@@ -633,7 +639,7 @@ function NaraMark({ s, zentai }: { s: LineState; zentai: Zentai }) {
 }
 
 /** 発車案内1枚。名前と印は1つずつだけ持ち、脇の形から中央の見出しへ場所を動かす。行と件数は、全部入る大きさの時だけ濃くする（narabeLayer の paintBoard） */
-function NaraBoard({ line, s, cur, now, newSince, filter, zentai, onOpen }: { line: Line4; s: LineState; cur: Items4; now: number; newSince: number; filter: FilterMark | null; zentai: Zentai; onOpen: () => void }) {
+function NaraBoard({ line, s, cur, now, newSince, filter, zentai, narrow, onOpen }: { narrow: boolean; line: Line4; s: LineState; cur: Items4; now: number; newSince: number; filter: FilterMark | null; zentai: Zentai; onOpen: () => void }) {
   const name = LINE_NAME[line];
   const sample = line === "media" || line === "sns";
   const lit = s.status === "ok" && (s.fresh > 0 || s.near > 0);
@@ -668,7 +674,7 @@ function NaraBoard({ line, s, cur, now, newSince, filter, zentai, onOpen }: { li
               <CopyText c={LAYER.boardEmptyShort} />
             </span>
           ) : (
-            <span className="nb-msg">{s.status === "loading" ? LAYER.sideLoading : LAYER.boardErrorParts.map((w) => <span key={w} className="nb-word">{w}</span>)}</span>
+            <span className="nb-msg">{s.status === "loading" ? LAYER.sideLoading : (narrow ? LAYER.boardErrorWords : LAYER.boardErrorParts).map((w) => <span key={w} className="nb-word">{w}</span>)}</span>
           )}
         </span>
       </span>

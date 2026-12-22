@@ -184,6 +184,7 @@ export function RabbitLane({
   aside,
   children,
   breaks,
+  stayOn,
 }: {
   lines: GuideLine[];
   onGo: (line: GuideLine) => void;
@@ -196,6 +197,8 @@ export function RabbitLane({
   children?: ReactNode;
   /** 台詞の、折ってよい所（「|」で区切った文）。渡した時だけ、言葉の途中で折らない */
   breaks?: Record<string, string>;
+  /** この行き先の台詞が出ている間は、次の台詞へ送らない */
+  stayOn?: GuideLine["to"];
 }) {
   const laneRef = useRef<HTMLDivElement>(null);
   const floorRef = useRef<HTMLDivElement>(null);
@@ -291,11 +294,12 @@ export function RabbitLane({
   // 案内を切り替え続ける。読んでいる間（指やマウスが乗っている・選んでいる間）は止める
   const linesKey = lines.map((l) => l.text).join("|");
   useEffect(() => setIdx(0), [linesKey]);
+  const stay = !!stayOn && lines[Math.min(idx, lines.length - 1)]?.to === stayOn;
   useEffect(() => {
-    if (!active || hold || lines.length < 2) return;
+    if (!active || hold || stay || lines.length < 2) return;
     const t = setTimeout(() => setIdx((i) => (i + 1) % lines.length), reduced ? 8000 : 6000);
     return () => clearTimeout(t);
-  }, [idx, active, hold, lines.length, reduced, linesKey]);
+  }, [idx, active, hold, stay, lines.length, reduced, linesKey]);
 
   const line = lines[Math.min(idx, lines.length - 1)];
   const laneW = laneRef.current?.clientWidth ?? 0;
