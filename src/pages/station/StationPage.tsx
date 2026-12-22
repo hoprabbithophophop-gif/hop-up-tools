@@ -1466,6 +1466,7 @@ export default function StationPage() {
                 turnLabel={an34 ? LAYER.rabbitFront : layered ? LAYER.turnFront : UI.turnFront}
                 reduced={reduced}
                 active={side === "back" && !turning}
+                breaks={nara ? GUIDE_BREAKS : undefined}
                 rabbitRef={backRabbit}
                 aside={
                   an34 ? (

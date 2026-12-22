@@ -53,6 +53,10 @@
 .nb-msg { display: block; overflow: hidden; font-size: 12px; line-height: 16px; color: #efe6d2; }
 .nb-word { display: inline-block; }
 .st-bubble-text.is-words { word-break: keep-all; overflow-wrap: anywhere; }
+/* 狭い画面: 「仮」の印は「▶」の上の空きに置く（字の行に入れると吹き出しが1行高くなり、駅が低くなる） */
+@media (max-width: 374px) {
+  .st-bubble-text.is-words .st-kari { position: absolute; top: 4px; right: 6px; margin: 0; }
+}
 .nb-arrow {
   position: absolute;
   left: 0;

@@ -322,6 +322,11 @@ export function RabbitLane({
             {lines.map((l, i) => (
               breaks?.[l.text] ? (
                 <span key={i + linesKey} className={`st-bubble-text is-words${l === line ? " is-on" : ""}`}>
+                  {l.kari && (
+                    <span className="st-kari" aria-hidden="true">
+                      {UI.kariMark}
+                    </span>
+                  )}
                   {breaks[l.text].split("|").map((w, k) => (
                     <Fragment key={k}>
                       {k > 0 && <wbr />}
