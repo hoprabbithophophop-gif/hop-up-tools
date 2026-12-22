@@ -1182,7 +1182,8 @@ export function makePlan(inp: PlanInput): Plan {
     // 脇の案内を近づける並びは電車どうしの間が詰まるので、少し低い画面でも帯を空ける
     const lift = W < (flow ? 900 : 600) && V >= (own ? 200 : 240) ? btn - 3 : 0;
     const z = own ? { ...sizesOf(inp, level), centerMinW: flow ? flowMinW(W, inp.ownMinW) : inp.ownMinW } : sizesOf(inp, level);
-    for (let sh = 1; sh >= 0.4; sh -= 0.05) {
+    // 狭い画面で中央の電車をいっぱいまで大きくすると、低い時に2本がほとんど動かなくなる
+    for (let sh = flow && W < 360 ? 0.95 : 1; sh >= 0.4; sh -= 0.05) {
       const s0 = sT * sh;
       if (s0 < 13 || (best && sh - cost <= best.v)) break;
       const min = Math.min(SIDE_MIN, s0 * 0.36);
