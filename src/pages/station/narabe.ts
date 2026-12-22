@@ -131,7 +131,7 @@ export interface Plan {
   prev: Rect;
   next: Rect;
   dots: Rect;
-  /** 発車案内を下ろす梁の高さ。吊り線を引く余地が無い時は null */
+  /** 発車案内を下ろす梁の高さ。一番下の段（案内を1列に並べる形）は null */
   beam: number | null;
   /** narabe=1: 中央が c の時の形。2・3: 置き場所 [左, 中央, 右, 奥] */
   rail: Rail[];
@@ -960,9 +960,9 @@ export function makePlan(inp: PlanInput): Plan {
   const P = best ? best.P : stripPlan(inp);
   if (!best) placePager(P, btn);
   const tops = Math.min(...P.rest.flat().map((r) => r.t));
-  // 梁は、一番高い案内の少し上。線を引く余地が 9px 無い時は、梁も線も出さない
+  // 梁は、一番高い案内の少し上。線を引く余地が 9px 無い時は、一番高い案内を梁（太さ5px）にじかに付け、ほかの案内だけ線で吊る
   const beam = Math.max(inp.top + 4, tops - Math.max(18, Math.min(64, V * 0.12)));
-  P.beam = P.level < 4 && tops - beam >= 9 ? beam : null;
+  P.beam = P.level < 4 ? (tops - beam >= 9 ? beam : tops - 5) : null;
   if (narabe !== 1) P.orbit = orbitOf(P);
   let bad = 0;
   for (let c = 0; c < N; c++) bad += badOf(layoutAt(P, c));
