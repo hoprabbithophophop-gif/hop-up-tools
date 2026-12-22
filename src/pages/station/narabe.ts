@@ -1112,6 +1112,7 @@ function flowBeside(inp: PlanInput, s0: number, yh: number, eye: number, z: Size
   const form = (c: number, x: number, p: number, over: number): Form | null => {
     const a = (x - p) / s0;
     const camX = TRACKS[c] - a;
+    const boxR = x + s0 + G + z.centerMinW;
     let best: Form | null = null;
     const ids = [0, 1, 2, 3].filter((i) => i !== c);
     for (const o of sizes) {
@@ -1124,6 +1125,10 @@ function flowBeside(inp: PlanInput, s0: number, yh: number, eye: number, z: Size
       if (X.some((q, i) => i > 0 && q - s[i] - X[i - 1] - s[i - 1] < 3)) continue;
       // 次に手前へ来る1本の案内は、その電車の外側に吊る（内側だと、払う途中で2枚が互いに相手の電車の上へ来る）
       if (X[c + 2] - s[c + 2] - X[c + 1] - s[c + 1] < zz.labelW[c + 1] + 5) continue;
+      // その1本の上に3行の箱が来る高さが無ければ、案内を置いてみない
+      const n = noseOf(X[c + 1], s[c + 1], yh, eye);
+      const lt = Math.min(n.b, n.t + Math.max(z.labelH, (n.b - n.t + z.labelH) / 2)) - z.labelH;
+      if (Math.min(n.l < boxR ? n.t : Infinity, n.r + 3 < boxR ? lt : Infinity) - G - z.centerH < inp.top + 5) continue;
       const v = o.v - ((Math.max(0, X[0] - s[0] - W * 0.12) + Math.max(0, R - X[3] - s[3] - W * 0.12)) / W) * 300;
       if (best && v <= best.v) continue;
       const g: Rail = { p, camX, s };
@@ -1299,7 +1304,12 @@ export function makePlan(inp: PlanInput): Plan {
   const flows: [Level, boolean][] = [[0, true], [1, true]];
   const hi = W < 360 ? 0.95 : 1;
   const canFlow = narabe === 1 && inp.ownMinW > 0 && !(flatScreen && V < 240);
+  /** 脇の案内を先頭の横に吊って、指の向きへ動く並びを探す（高さの無い画面）。中身の多い段で見つかったら、下の段は探さない */
+  const lay = (floor: number) => {
+    for (const l of [0, 1, 2, 3] as Level[]) if (!best) scan([[l, false]], true, 1, floor, true);
+  };
   if (canFlow) scan(flows, true, hi, sT * (hi - 0.06));
+  if (narabe === 1 && flatScreen && V < 240) lay(sT * 0.62);
   if (!best) {
     scan(near, false, 1, 0);
     const old = best as { P: Plan; v: number } | null;
@@ -1308,11 +1318,11 @@ export function makePlan(inp: PlanInput): Plan {
       scan(flows, true, hi - 0.1, old ? old.P.s0 * 0.8 : 0);
       best ??= old;
     }
-    // 高さの無い画面は、脇の案内を横に吊って、指の向きへ動く並びを探す
+    // 見つからなければ、脇の案内を横に吊る並びも探す
     const now = best as { P: Plan; v: number } | null;
     if (narabe === 1 && now && !now.P.flow) {
       best = null;
-      scan(([0, 1, 2, 3] as Level[]).map((l) => [l, false]), true, 1, now.P.s0 * 0.7, true);
+      lay(now.P.s0 * 0.7);
       best ??= now;
     }
   }
