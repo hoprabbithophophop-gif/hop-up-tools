@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { aspectK, avoidPlateOverlaps, spreadTrainPlates, bubbleBox, plateBand, frontFracsFor, frontView, shopFeetFrac, shopPlateStack, hangBottom, HANG_CLEAR, planBoards, writeBoards, boardHeights, pickAuto, writeAutoPick, boardEdge, backInputs, writeBackBoard, writePlateFold, foldKey, type FrontFracs, type BoardLine, type V3 } from "../plateLayout";
 import { createBackdrop, HERO, type Backdrop } from "./backdrop";
-import { Bag, KEY_COLOR, makeHalo, setColorSafe, type ElementInstance, type ElementType, type FrameInfo, type Shared } from "./common";
+import { Bag, KEY_COLOR, PAL, makeHalo, setColorSafe, type ElementInstance, type ElementType, type FrameInfo, type Shared } from "./common";
 import { GATES_DEPTH, GATES_TOTAL_W, type GatesType } from "./gates";
 import type { TrainType } from "./train";
 import type { BarrierType } from "./barrier";
@@ -553,6 +553,8 @@ interface NaraRig {
   bag: Bag;
   root: THREE.Group;
   lights: THREE.PointLight[];
+  /** 振り向きの途中だけ全体を明るくする光 */
+  fill: THREE.HemisphereLight;
   tables: THREE.Group[];
 }
 function ensureNaraRig(w: HeroWorld, n: Narabe): NaraRig {
@@ -569,6 +571,8 @@ function ensureNaraRig(w: HeroWorld, n: Narabe): NaraRig {
     root.add(l);
     return l;
   });
+  const fill = new THREE.HemisphereLight(0xb9c6ee, 0x8a6a48, 0);
+  root.add(fill);
   const tables: THREE.Group[] = [];
   // 1 は電車が線路の上だけを動くので、床はそのまま。2・3 はホームを外し、台と横向きのレールにする
   for (const o of w.backdrop.platforms) o.visible = n === 1;
@@ -599,13 +603,22 @@ function ensureNaraRig(w: HeroWorld, n: Narabe): NaraRig {
     for (let z = -5; z > -60; z -= 6) for (const o of [0, 0.7]) add(root, floor, 0, 0.012, z - o, 78, 0.02, 0.12);
   }
   w.scene.add(root);
-  w.naraRig = { key: n, bag, root, lights, tables };
+  w.naraRig = { key: n, bag, root, lights, fill, tables };
   return w.naraRig;
 }
 
+/** 振り向きの途中の空の色 */
+const TURN_SKY = new THREE.Color(0x3d5492);
+
 /** ?an=5: 文字の層が決めた値のとおりに、電車を置き、カメラの枠をずらす（目の向きは正面のまま。景色はゆがまない） */
-function placeNara(el: HTMLElement, w: HeroWorld, L: Layout, n: Narabe, lw: number, lh: number, turning: boolean) {
+function placeNara(el: HTMLElement, w: HeroWorld, L: Layout, n: Narabe, lw: number, lh: number, yaw: number) {
   const rig = ensureNaraRig(w, n);
+  // 振り向きの途中ほど大きい山（始めと終わりは 0。明るさが跳ねない）
+  const mid = Math.sin(Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))));
+  rig.fill.intensity = mid * 14;
+  // 何もない所が画面の大半になるので、空の色も途中だけ持ち上げる
+  if (w.scene.background instanceof THREE.Color) w.scene.background.set(PAL.night).lerp(TURN_SKY, mid);
+  w.scene.fog?.color.set(PAL.night).lerp(TURN_SKY, mid);
   L.trains.forEach((t, i) => {
     const line = ["train-media", "train-fc", "train-youtube", "train-sns"][i];
     const tr = w.trains.find((x) => x.key === line);
@@ -617,8 +630,8 @@ function placeNara(el: HTMLElement, w: HeroWorld, L: Layout, n: Narabe, lw: numb
     // 横に離れた電車は、こちらから見える側の横の面にも当てる
     const side = Math.abs(L.cam.x - t.X) < 3 ? 1.6 : Math.max(-5, Math.min(5, (L.cam.x - t.X) * 0.5));
     lamp?.position.set(t.X + side, 4.2, z + 3.4 - Math.abs(side) * 0.4);
-    // 奥の電車ほど強く（小さく見える分、色が分かるように）。振り向きの途中は、上の階へ上がる間が真っ暗にならないように明るくする
-    if (lamp) lamp.intensity = turning ? 60 : 12 + Math.min(34, Math.max(0, t.d - 5.6) * 3);
+    // 奥の電車ほど強く（小さく見える分、色が分かるように）
+    if (lamp) lamp.intensity = 12 + Math.min(34, Math.max(0, t.d - 5.6) * 3);
   });
   const cam = w.camF;
   const k = 0.1;
@@ -787,7 +800,7 @@ export function createHeroFrontType(shared: Shared): ElementType {
         const nv = el.dataset.nara ? readLayout(el) : null;
         w.nara = nv ? nv.narabe : 0;
         computePoses(w, lw, lh);
-        if (nv) placeNara(el, w, nv.L, nv.narabe, lw, lh, !!f.turn);
+        if (nv) placeNara(el, w, nv.L, nv.narabe, lw, lh, f.turn ? f.turn.yaw : 0);
         if (four && w.boards) placeBoards(el, w, lw, lh);
         warpOn = null;
         if (w.miage) ensureHang(el.dataset.tsuri === "2" ? 2 : 1).group.visible = true;
