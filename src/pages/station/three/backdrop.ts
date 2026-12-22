@@ -9,6 +9,8 @@ import { rng, type TextureKit } from "./textures";
 export interface Backdrop {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
+  /** 1階のホーム・線路・灯柱と光だまり（床と壁は除く）。?an=5 の、電車が横へ移る並べ方の時だけ隠す */
+  platforms: THREE.Object3D[];
   update(o: { dt: number; t: number; scrollY: number; yaw: number; aspect: number; reduced: boolean; lite: boolean }): void;
   // カメラは動かさず、塵・湯気・灯のちらつきだけ進める（玄関の場面が自分のカメラで使う）
   animate(o: { dt: number; reduced: boolean; lite: boolean; fov: number }): void;
@@ -205,6 +207,12 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
   };
 
   // ================= 下の階：ホームと線路 =================
+  const platforms: THREE.Object3D[] = [];
+  let from = scene.children.length;
+  const keep = () => {
+    platforms.push(...scene.children.slice(from));
+    from = scene.children.length;
+  };
   const PLAT_X = hero ? HERO.PLAT_X : [-22.5, -7.5, 7.5, 22.5];
   const platW = (i: number) => (hero ? HERO.PLAT_W[i] : 6);
   const PLAT_H = 1.0;
@@ -225,7 +233,9 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
     }
     TRACK_X.push(PLAT_X[0] - 5.2, PLAT_X[3] + 5.2);
   }
+  keep();
   addBox(gravel, 0, -0.05, platZ, HALF_W * 2, 0.1, platLen);
+  from = scene.children.length;
   {
     const rails: THREE.Matrix4[] = [];
     const sleepers: THREE.Matrix4[] = [];
@@ -237,9 +247,11 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
     inst(box, railM, rails);
     inst(box, sleeperM, sleepers);
   }
+  keep();
   // 両側の壁
   for (const sx of [-1, 1]) addBox(wall, sx * (HALF_W + 0.5), SPRING_Y / 2, (Z_FAR + DECK_Z1) / 2, 1, SPRING_Y, DECK_Z1 - Z_FAR);
 
+  from = scene.children.length;
   // ---- ホームの灯（灯柱・柱ごとの灯・ホームに落ちる光だまり） ----
   // ホームの上のガラスの上屋は、発車案内が見えにくくなるので外して試す（Hop の言葉 2026-12-19「無くていいかも」。確定ではない）。
   // 戻す時は PLATFORM_CANOPY を true にする。上屋が無い時は、平面の絵と同じく細い灯柱がホームに立つ
@@ -303,6 +315,7 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
     bag.add(pm);
     poolMat.map = pm;
   }
+  keep();
   point(-7.5, 3.6, -16, 18, 34);
   point(7.5, 3.6, -30, 18, 34);
   point(-22.5, 3.6, -42, 14, 30);
@@ -628,6 +641,7 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
   return {
     scene,
     camera,
+    platforms,
     update,
     animate,
     dispose() {

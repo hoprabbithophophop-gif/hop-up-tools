@@ -277,7 +277,7 @@ function candidates(i: number, T: TrainPose[], blocks: Rect[], w: number, h: num
     if (!Number.isFinite(c)) return;
     let o = 0;
     for (const q of T) o += hit(r, q.nose, 2);
-    for (const q of blocks) o += hit(r, q, 3);
+    for (const q of blocks) o += hit(r, q, 4);
     if (o > 0) over.push({ r, c: c + 500 + o * 4 });
     else out.push({ r, c });
   };
@@ -324,7 +324,7 @@ function placeRest(c: number, T: TrainPose[], blocks: Rect[], inp: PlanInput, ce
         for (const cd of ls[u]) {
           if (pick && cd.c >= pick.v) break;
           let o = 0;
-          for (const b of put) o += hit(cd.r, b, 3);
+          for (const b of put) o += hit(cd.r, b, 4);
           const v = cd.c + (o > 0 ? 500 + o * 4 : 0);
           if (!pick || v < pick.v) pick = { r: cd.r, v };
         }
@@ -497,7 +497,6 @@ interface Geo {
   /** 並びのよさ（小さいほどよい） */
   c: number;
 }
-const D_OF = (F: number, s: number) => F / s;
 /** 2・3 の置き場所の候補（どの先頭も、手前の電車の車体の陰に入らない物だけ） */
 function ringGeos(inp: PlanInput, s0: number, eye: number, yh: number, ratio: number): Geo[] {
   const { W, narabe } = inp;
@@ -703,7 +702,7 @@ export function badOf(L: Layout): number {
 const DOTS_W = 44;
 const DOTS_H = 8;
 function placeDots(P: Plan): Rect | null {
-  const Ls = Array.from({ length: P.in.narabe === 1 ? 4 * (N - 1) + 1 : 4 * N }, (_, i) => layoutAt(P, i / 4));
+  const Ls = Array.from({ length: N }, (_, i) => layoutAt(P, i));
   const y = (P.next.t + P.next.b) / 2 - DOTS_H / 2;
   const xs = [P.next.l - 8 - DOTS_W, P.prev.r + 8];
   for (let x = P.prev.r + 12; x < P.next.l - DOTS_W - 8; x += 8) xs.push(x);
@@ -715,7 +714,8 @@ function placeDots(P: Plan): Rect | null {
   return null;
 }
 
-/** 端の先へ引っ張った時に進める量（narabe=1） */
+/** 1本ぶん替わるまでに指を動かす量（画面の幅に対して）と、端の先へ引っ張れる量（1本ぶんに対して。narabe=1） */
+export const SWIPE = 0.45;
 export const PULL = 0.16;
 
 /** 中央の値 f の時の、全部の位置と大きさ */
@@ -741,18 +741,38 @@ export function layoutAt(P: Plan, f: number): Layout {
     });
     if (ring) rects[orb] = u < 0.5 ? P.rest[c][orb] : P.rest[mod(c + 1, N)][orb];
   }
+  // 端の先へ引っ張った分は、景色と発車案内をまとめて横へずらす
+  const dx = ring ? 0 : (g - f) * P.in.W * SWIPE;
+  if (dx) {
+    rects = rects.map((r) => ({ ...r, l: r.l + dx, r: r.r + dx }));
+    for (const t of trains) {
+      t.x += dx;
+      t.nose = { ...t.nose, l: t.nose.l + dx, r: t.nose.r + dx };
+    }
+  }
   const boards = rects.map((r, i) => ({ ...r, k: boardK(P, g, i), a: i === orb && u > 0 ? orbitA(u) : 1 }));
   return {
     f,
     cam: { x: camX, y: P.eye },
-    p,
+    p: p + dx,
     yh: P.yh,
     F: P.F,
     trains,
     boards,
     prev: arrowOn(P, g, "prev") ? P.prev : null,
     next: arrowOn(P, g, "next") ? P.next : null,
-    dots: P.dots,
+    dots: P.dots && trains.every((t) => !hit(P.dots!, t.nose, 1)) && boards.every((b) => b.a < 0.02 || !hit(P.dots!, b, 1)) ? P.dots : null,
   };
 }
-export const depthOf = D_OF;
+/** 途中の道筋を先に作っておく（手の空いた時に1つずつ）。全部できていたら false */
+export function warmPlan(P: Plan): boolean {
+  const max = P.in.narabe === 1 ? N - 1 : N;
+  for (let c = 0; c < max; c++)
+    if (!P.moves[c]) {
+      P.moves[c] = planMove(P, c);
+      return true;
+    }
+  return false;
+}
+/** 札の見た目の寸法（発車案内の額・余白・行の高さ。narabe.css と同じ値） */
+export const boardDims = (W: number) => (W >= 900 ? { label: 52, center: 100, centerW: 340, minW: 340 } : { label: 40, center: 76, centerW: W < 360 ? 214 : 244, minW: W < 360 ? 204 : 232 });

@@ -8,9 +8,11 @@ import ContactModal from "@/components/ContactModal";
 import IconCredit from "@/components/IconCredit";
 import { SHOP_SHOTS } from "./shopShots";
 import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
-import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_FRONT, GUIDE_LAYER, LAYER, SHOPS, SITE, UI, type GuideLine } from "./copy";
-import { anMode, autoBoards, wakiMode, ikiMode, mejirushiMode, miseGiven, miseMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, tsuriMode, zentaiMode, type MiniItem } from "./anPrototype";
+import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_FRONT, GUIDE_LAYER, GUIDE_NARA, LAYER, SHOPS, SITE, UI, type GuideLine } from "./copy";
+import { anMode, autoBoards, wakiMode, ikiMode, mejirushiMode, miseGiven, miseMode, narabeMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, tsuriMode, zentaiMode, type MiniItem } from "./anPrototype";
 import { MiageLayer } from "./miageLayer";
+import { NarabeLayer, type NaraHandle } from "./narabeLayer";
+import { NarabeArt } from "./art/NarabeArt";
 import { KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, type FilterMark, type Line4, type LineState } from "./layers";
 import "./layers.css";
 import {
@@ -137,8 +139,11 @@ export default function StationPage() {
   // 試作の切り替え（確認用の住所と手元だけ。ほかの住所ではいつも今の形）。?an=0 今の形 ／ 1 電車を押すと一覧が重なる ／ 3 電車ごとの隣に電光掲示板・お店側の景色に掲示板
   const [an] = useState(anMode);
   const layered = an !== 0;
-  // ?an=4（1階から見上げる形）は、視点に関係しない物を ?an=3 から引き継ぐ。an34 は引き継ぐ物、miage は見上げる形だけの物
-  const an34 = an === 3 || an === 4;
+  // ?an=4・5（1階から見上げる形）は、視点に関係しない物を ?an=3 から引き継ぐ。an34 は引き継ぐ物、miage は ?an=4 の見上げる形だけの物、nara は ?an=5 だけの物
+  const an34 = an === 3 || an === 4 || an === 5;
+  const nara = an === 5;
+  const [narabe] = useState(narabeMode);
+  const naraRef = useRef<NaraHandle>(null);
   // 立体が使えない端末（WebGL が無い等）の時は、平面の絵を代わりに出す
   const [no3d, setNo3d] = useState(false);
   // 立体を描ける端末でも、最初は平面の絵（立体と同じ構図）を出して押せるようにしておき、立体は裏で準備する。
@@ -512,6 +517,10 @@ export default function StationPage() {
   // ?an=4 で前側が見えていて、振り向きの途中でない（払う操作は中央の電車を替える）
   const miageFrontRef = useRef(false);
   miageFrontRef.current = miage && side === "front" && !turning;
+  // ?an=5 も同じ。払っている間は中央の値が指についてくる（立体が出る前から効く）
+  const naraFrontRef = useRef(false);
+  naraFrontRef.current = nara && side === "front" && !turning;
+  const naraDrag = useRef<{ on: boolean; x: number; t: number; v: number }>({ on: false, x: 0, t: 0, v: 0 });
   const swiped = useRef(false);
   const overlayOpen = useRef(false);
   const onPointerDown = (e: React.PointerEvent) => {
@@ -521,11 +530,46 @@ export default function StationPage() {
     if (overlayOpen.current || e.button !== 0 || el.closest("[data-noswipe]")) return;
     if (e.clientX < 24 || e.clientX > window.innerWidth - 24) return;
     swipe.current = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+    naraDrag.current = { on: false, x: e.clientX, t: performance.now(), v: 0 };
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const s = swipe.current;
+    if (!naraFrontRef.current || !s || s.id !== e.pointerId) return;
+    const d = naraDrag.current;
+    const dx = e.clientX - s.x;
+    const dy = e.clientY - s.y;
+    if (!d.on) {
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+        d.on = true;
+        swiped.current = true;
+        rootRef.current?.setPointerCapture?.(e.pointerId);
+      } else {
+        if (Math.abs(dy) > 10) swipe.current = null; // 縦に動き始めたら、払いとは数えない
+        return;
+      }
+    }
+    const t = performance.now();
+    if (t > d.t) d.v = d.v * 0.4 + ((e.clientX - d.x) / (t - d.t)) * 0.6;
+    d.x = e.clientX;
+    d.t = t;
+    naraRef.current?.drag(dx);
+  };
+  const onPointerCancel = (e: React.PointerEvent) => {
+    if (naraDrag.current.on && swipe.current?.id === e.pointerId) naraRef.current?.release(0, 0);
+    naraDrag.current.on = false;
+    swipe.current = null;
   };
   const onPointerUp = (e: React.PointerEvent) => {
     const s = swipe.current;
     swipe.current = null;
     if (!s || s.id !== e.pointerId) return;
+    if (naraFrontRef.current) {
+      const d = naraDrag.current;
+      // 止めてから離した時は、速さを数えない
+      if (d.on) naraRef.current?.release(e.clientX - s.x, performance.now() - d.t > 80 ? 0 : d.v);
+      d.on = false;
+      return;
+    }
     const dx = e.clientX - s.x;
     const dy = e.clientY - s.y;
     // パソコンで文字をなぞって選んだ時は振り向かない
@@ -616,7 +660,8 @@ export default function StationPage() {
         a.locked = true;
         const dir = a.v > 0 ? 1 : -1;
         a.v = 0;
-        if (miageFrontRef.current) moveCenter(dir);
+        if (naraFrontRef.current) naraRef.current?.step(dir);
+        else if (miageFrontRef.current) moveCenter(dir);
         else turn(undefined, { dir: e.deltaX > 0 ? "left" : "right" });
       }
     };
@@ -779,7 +824,8 @@ export default function StationPage() {
       // 試作: 下へ送る所が無いので、行き先は重ねて開く一覧
       switch (g.to) {
         case "board-fc":
-          setSheet({ type: "list", line: fcArrived || !ytArrived ? "fc" : "youtube" });
+          // ?an=5 は台詞の言うとおりチケットを開く
+          setSheet({ type: "list", line: nara || fcArrived || !ytArrived ? "fc" : "youtube" });
           return;
         case "board-youtube":
           setSheet({ type: "list", line: "youtube" });
@@ -830,7 +876,7 @@ export default function StationPage() {
   };
 
   const frontLines: GuideLine[] = useMemo(() => {
-    const L = layered ? { ...GUIDE_FRONT, ...GUIDE_LAYER } : GUIDE_FRONT;
+    const L = layered ? { ...GUIDE_FRONT, ...GUIDE_LAYER, ...(nara ? GUIDE_NARA : null) } : GUIDE_FRONT;
     if (!oshi) return [L.kiosk, L.fc, L.turn, ...(ytArrived ? [L.youtube] : []), L.bulletin];
     // 新しい電車の台詞は、電車が来ている方の発車案内へ案内する（FCが来ていなければ YouTube へ）
     const newTrain = { ...L.newTrain, to: fcArrived ? "board-fc" : "board-youtube" } as GuideLine;
@@ -977,7 +1023,9 @@ export default function StationPage() {
     </button>
   );
 
-  const heroFrontArt = (
+  const heroFrontArt = nara ? (
+    <NarabeArt heroRef={frontHeroRef} colors={[MEDIA_PAINT, FC_PAINT, YT_PAINT, SNS_PAINT]} lit={LINES4.map((l) => lit4(l))} />
+  ) : (
     <HeroFrontArt
       fcNew={layered ? lit4("fc") : fcArrived}
       ytNew={layered ? lit4("youtube") : ytArrived}
@@ -1163,7 +1211,7 @@ export default function StationPage() {
 
   return (
     <No3dContext.Provider value={flat}>
-    <div ref={rootRef} className={`station station-art${no3d ? " is-no3d" : flat ? " is-flat" : ""}${layered ? " is-layered" : ""}`} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipe.current = null)} onClickCapture={onClickCapture} onDragStart={(e) => e.preventDefault()}>
+    <div ref={rootRef} className={`station station-art${no3d ? " is-no3d" : flat ? " is-flat" : ""}${layered ? " is-layered" : ""}`} onPointerDown={onPointerDown} onPointerMove={nara ? onPointerMove : undefined} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onClickCapture={onClickCapture} onDragStart={(e) => e.preventDefault()}>
       <Stage3D
         rootRef={rootRef}
         side={side}
@@ -1183,13 +1231,14 @@ export default function StationPage() {
         <section className={`st-face st-front${faceClass("front")}`} hidden={!showFront} inert={!frontLive || overlayOpenNow ? true : undefined} aria-label="改札の中">
           {/* 開いた最初の1画面は、まるごと駅の視界（2階の改札を通った先の手すりから、1階のホームと停まっている電車を見下ろす） */}
           <div
-            className={`st-hero is-front${layered ? " is-layered" : ""}${an3Look ? ` is-boards${nige.map((n) => ` is-nige${n}`).join("")}` : miage ? " is-boards is-miage" : ""}`}
+            className={`st-hero is-front${layered ? " is-layered" : ""}${an3Look ? ` is-boards${nige.map((n) => ` is-nige${n}`).join("")}` : miage ? " is-boards is-miage" : nara ? " is-boards is-nara" : ""}`}
             data-3d="hero-front"
             data-layout={layered ? "four" : undefined}
             ref={frontHeroRef}
             data-boards={an3Look ? tonari : undefined}
             data-auto={an3Look && auto ? "1" : undefined}
             data-miage={miage ? "1" : undefined}
+            data-nara={nara ? narabe : undefined}
             data-tsuri={miage ? tsuri : undefined}
             data-iki={miage && iki !== 1 ? iki : undefined}
             data-fc-new={(layered ? lit4("fc") : fcArrived) ? "true" : "false"}
@@ -1218,7 +1267,24 @@ export default function StationPage() {
 
 
           {/* 押せる物の並び（Tab の順）を、画面の真ん中の行き先表示 → 下の案内端末とうさぎ、にそろえる */}
-          {an3Look ? (
+          {nara ? (
+            <NarabeLayer
+              ref={naraRef}
+              heroRef={frontHeroRef}
+              narabe={narabe}
+              center={center}
+              onCenter={setCenter}
+              reduced={reduced}
+              states={states4}
+              cur={cur}
+              now={now}
+              newSinceOf={newSinceOf}
+              emptyText={emptyText}
+              filter={filter}
+              zentai={zentai}
+              onOpen={(l) => setSheet({ type: "list", line: l })}
+            />
+          ) : an3Look ? (
             // 電車ごとの隣に立つ電光掲示板（電車の上の名札は出さない。名前・件数・印は掲示板の見出しにまとめる）
             <div className="st-plates ly-boards">
               {/* 読み上げで見出しを飛ぶ人が、掲示板の並びへ一気に行けるように（見えない見出し） */}
@@ -1454,7 +1520,11 @@ export default function StationPage() {
             ) : undefined
           }
         >
-          <LineTabs current={sheet.line} states={states4} onPick={(l) => setSheet({ type: "list", line: l })} idPrefix="ly-sheet" filter={filter} autoFocus zentai={an34 ? zentai : 0} an3={an34} />
+          <LineTabs current={sheet.line} states={states4} onPick={(l) => {
+              setSheet({ type: "list", line: l });
+              // ?an=5: 窓の中で電車を替えたら、景色の中央もその電車にしておく
+              if (nara) setCenter(LINES4.indexOf(l));
+            }} idPrefix="ly-sheet" filter={filter} autoFocus zentai={an34 ? zentai : 0} an3={an34} />
           {/* 一覧の枠はキーボードでも止まれる（行に押せる物が無いメディアと SNS でも、矢印・PageDown で下まで読めるように） */}
           <div id="ly-sheet-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-sheet-tab-${sheet.line}`} className="ly-panel">
             <LineHint line={sheet.line} />

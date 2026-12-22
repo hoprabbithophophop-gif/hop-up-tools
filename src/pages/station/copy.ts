@@ -138,6 +138,12 @@ export const LAYER = {
   centerNext: "›",
   centerToAria: (name: string) => `${name}の電車を中央へ`,
   centerNowAria: (name: string, i: number, n: number) => `中央の電車 ${name}（${i}本目／${n}本）`,
+  /** ?an=5 の読み上げ【仮】 */
+  naraToAria: (name: string) => `${name}を中央に`,
+  naraNowAria: (name: string, i: number, n: number) => `${name}、${n}本中${i}本目`,
+  /** ?an=5 の脇の発車案内の、読めない時・読んでいる間の短い印 */
+  sideError: kari("失敗"),
+  sideLoading: kari("読込中"),
   /** ?an=4 &tsuri=2: ホーム1つに1台の発車案内の、番線の札 */
   track: (n: number) => `${n}番線`,
   near: "間近",
@@ -210,4 +216,9 @@ export const GUIDE_LAYER: Record<string, GuideLine> = {
   fc: { ...kari("チケットの電車を押すと、もうすぐ来る締切が見られるよ"), to: "board-fc" },
   youtube: { ...kari("YouTube の電車に、新しい動画が来てるよ"), to: "board-youtube" },
   groupTab: { ...kari("グループ全体の締切や動画は、電車の一覧の「グループ全体」で見られるよ"), to: "tab-group" },
+};
+
+/** ?an=5 のうさぎの台詞（払うと電車が入れ替わる形に合わせた言い方。仮） */
+export const GUIDE_NARA: Record<string, GuideLine> = {
+  turn: { ...kari("横に払うと電車が入れ替わるよ。後ろのお店へは、ぼくを押してね"), to: "turn" },
 };

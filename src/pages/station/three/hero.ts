@@ -10,6 +10,8 @@ import { GATES_DEPTH, GATES_TOTAL_W, type GatesType } from "./gates";
 import type { TrainType } from "./train";
 import type { BarrierType } from "./barrier";
 import { SHOP_H, SHOP_W, type ShopType } from "./shop";
+import { BODY, BODY_LEN, CAM_Z, type Layout, type Narabe } from "../narabe";
+import { readLayout } from "../narabeBus";
 import { MIAGE, MIAGE_TUNE, hangX, miageView, type MiageView } from "../miage";
 
 const DECK_Y = HERO.DECK_Y;
@@ -42,8 +44,10 @@ interface HeroTrain {
   /** 外側の2本（メディア・SNS）。電車4本の形（data-layout="four"）の時だけ出し、少し奥に停める */
   outer: boolean;
   model: THREE.Object3D;
-  /** 奥へずらす（外側の2本だけ）。先頭・灯・湯気・札の点を一緒に動かす */
-  shift(dz: number): void;
+  /** 奥へずらす（外側の2本だけ）。先頭・灯・湯気・札の点を一緒に動かす。?an=5 は横（dx）にも動かす */
+  shift(dz: number, dx?: number): void;
+  /** 元の横の位置（自分の線路） */
+  x0: number;
 }
 interface HeroWorld {
   scene: THREE.Scene;
@@ -56,6 +60,9 @@ interface HeroWorld {
   four: boolean | null;
   /** ?an=4: 1階のホームから見上げる形（前側のカメラを ../miage.ts の決まりに替え、外側の2本も奥へずらさない） */
   miage: boolean;
+  /** ?an=5: 見上げる形・ゆがめない版の並べ方（0 = 使わない）と、そのための足し物（灯・横へ送る台） */
+  nara: 0 | Narabe;
+  naraRig: NaraRig | null;
   /** ?an=4 の見比べ: お店側への行き方（1 = その場で振り向く・2 = 階段を上がってから振り向く・3 = 横へ歩いてから振り向く） */
   iki: 1 | 2 | 3;
   /** 外側の2本を組み立てる（電車4本の形の画面が初めて来た時に1回だけ） */
@@ -141,6 +148,7 @@ function buildWorld(shared: Shared): HeroWorld {
     const chimney = front(-2.35, 2.75);
     const anchor = front(-2.1, 3.55);
     const base = { train: m.train.position.z, glow: glow.position.z, lamp: lamp.position.z, chimney: chimney.z, anchor: anchor.z };
+    const baseX = { train: m.train.position.x, glow: glow.position.x, lamp: lamp.position.x, chimney: chimney.x, anchor: anchor.x };
     const outer = !!d.outer;
     if (outer) {
       m.train.visible = false;
@@ -166,7 +174,13 @@ function buildWorld(shared: Shared): HeroWorld {
       color: "",
       outer,
       model: m.train,
-      shift(dz: number) {
+      x0: d.x,
+      shift(dz: number, dx = 0) {
+        m.train.position.x = baseX.train + dx;
+        glow.position.x = baseX.glow + dx;
+        lamp.position.x = baseX.lamp + dx;
+        chimney.x = baseX.chimney + dx;
+        anchor.x = baseX.anchor + dx;
         m.train.position.z = base.train + dz;
         glow.position.z = base.glow + dz;
         lamp.position.z = base.lamp + dz;
@@ -235,6 +249,8 @@ function buildWorld(shared: Shared): HeroWorld {
     boardKey: "",
     four: null,
     miage: false,
+    nara: 0,
+    naraRig: null,
     iki: 1,
     addOuterTrains: () => outerDefs.map(makeTrain),
     camF: new THREE.PerspectiveCamera(60, 0.5, 0.1, 400),
@@ -263,6 +279,7 @@ function release(shared: Shared) {
   const e = worlds.get(shared);
   if (!e) return;
   if (--e.refs > 0) return;
+  e.w.naraRig?.bag.dispose();
   e.w.backdrop.dispose();
   e.w.bag.dispose();
   worlds.delete(shared);
@@ -351,7 +368,7 @@ function placeBarriers(cam: THREE.PerspectiveCamera, w: HeroWorld, lw: number, l
   const hits = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   const trainBoxes = w.trains.filter((t) => !t.outer).map((t) => plateBox(t.anchor, true));
   // ?an=3 の電光掲示板の形: 停める深さは掲示板の置き方が決める（planBoards）。?an=4 は4本とも同じ深さに停める
-  if (w.four && (w.boards || w.miage)) return;
+  if (w.four && (w.boards || w.miage || w.nara)) return;
   if (w.four) {
     // 電車4本の形: 外側の2本は、車体が画面の端で切れず、札が中央の2本の札に重ならない所まで奥に停める（柵は出さない）。
     // ?an=2 は、吊った発車案内の陰に隠れる深さまでは奥へ行かない。初めから隠れる時は手前へ寄せる
@@ -496,6 +513,10 @@ function blendCamera(out: THREE.PerspectiveCamera, a: THREE.PerspectiveCamera, b
 
 /** この面のカメラ：振り向きの途中は2つの間、そうでなければ自分の側の構図 */
 function applyCamera(out: THREE.PerspectiveCamera, w: HeroWorld, side: "front" | "back", f: FrameInfo) {
+  if (f.turn && w.nara) {
+    blendNara(out, w, f.turn.yaw);
+    return;
+  }
   if (f.turn) {
     blendCamera(out, w.camF, w.camB, f.turn.yaw, w.miage || w.iki !== 1 ? w.iki : 1);
     return;
@@ -524,6 +545,133 @@ function setMiageCamera(cam: THREE.PerspectiveCamera, v: MiageView) {
   cam.fov = THREE.MathUtils.radToDeg(Math.atan(v.cam.t) - Math.atan(v.cam.b));
   cam.projectionMatrix.makePerspective(v.cam.l * n, v.cam.r * n, v.cam.t * n, v.cam.b * n, n, cam.far);
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+}
+
+/** ?an=5 の足し物: 中央の電車を照らす灯・奥の電車を照らす灯と、2・3 で電車を載せて横へ送る台（床の横向きのレールの上を走る） */
+interface NaraRig {
+  key: number;
+  bag: Bag;
+  root: THREE.Group;
+  lights: THREE.PointLight[];
+  tables: THREE.Group[];
+}
+function ensureNaraRig(w: HeroWorld, n: Narabe): NaraRig {
+  if (w.naraRig?.key === n) return w.naraRig;
+  if (w.naraRig) {
+    w.scene.remove(w.naraRig.root);
+    w.naraRig.bag.dispose();
+  }
+  const bag = new Bag();
+  const root = new THREE.Group();
+  const lights = [0, 1, 2].map((i) => {
+    const l = new THREE.PointLight(KEY_COLOR, [34, 60, 60][i], [16, 40, 40][i], 1.2);
+    root.add(l);
+    return l;
+  });
+  const tables: THREE.Group[] = [];
+  // 1 は電車が線路の上だけを動くので、床はそのまま。2・3 はホームを外し、台と横向きのレールにする
+  for (const o of w.backdrop.platforms) o.visible = n === 1;
+  for (const t of w.trains)
+    for (const c of t.model.children) if (c.position.x > 8.4) c.visible = n === 1; // 2・3 の客車は1両だけ
+  if (n !== 1) {
+    const steel = bag.add(new THREE.MeshStandardMaterial({ color: 0x3a4154, roughness: 0.6, metalness: 0.4 }));
+    const rail = bag.add(new THREE.MeshStandardMaterial({ color: 0x9aa1b0, roughness: 0.3, metalness: 0.9 }));
+    const brass = bag.add(new THREE.MeshStandardMaterial({ color: 0xc9a45c, roughness: 0.4, metalness: 0.7 }));
+    const floor = bag.add(new THREE.MeshStandardMaterial({ color: 0x5a6172, roughness: 0.7, metalness: 0.5 }));
+    const box = bag.add(new THREE.BoxGeometry(1, 1, 1));
+    const add = (g: THREE.Group, m: THREE.Material, x: number, y: number, z: number, sx: number, sy: number, sz: number) => {
+      const o = new THREE.Mesh(box, m);
+      o.position.set(x, y, z);
+      o.scale.set(sx, sy, sz);
+      g.add(o);
+    };
+    const len = BODY_LEN[n] + 1.4;
+    for (let i = 0; i < w.trains.length; i++) {
+      const g = new THREE.Group();
+      add(g, steel, 0, 0.06, -len / 2 + 1.4, 3.4, 0.08, len);
+      for (const x of [-0.82, 0.82]) add(g, rail, x, 0.13, -len / 2 + 1.4, 0.09, 0.08, len);
+      add(g, brass, 0, 0.07, 1.42, 3.4, 0.12, 0.06);
+      root.add(g);
+      tables.push(g);
+    }
+    for (let z = -5; z > -60; z -= 6) for (const o of [0, 0.7]) add(root, floor, 0, 0.012, z - o, 78, 0.02, 0.12);
+  }
+  w.scene.add(root);
+  w.naraRig = { key: n, bag, root, lights, tables };
+  return w.naraRig;
+}
+
+/** ?an=5: 文字の層が決めた値のとおりに、電車を置き、カメラの枠をずらす（目の向きは正面のまま。景色はゆがまない） */
+function placeNara(el: HTMLElement, w: HeroWorld, L: Layout, n: Narabe, lw: number, lh: number, turning: boolean) {
+  const rig = ensureNaraRig(w, n);
+  let near = 0;
+  L.trains.forEach((t, i) => {
+    const line = ["train-media", "train-fc", "train-youtube", "train-sns"][i];
+    const tr = w.trains.find((x) => x.key === line);
+    if (!tr) return;
+    const z = CAM_Z - t.d;
+    tr.shift(z - TRAIN_NOSE_Z, t.X - tr.x0);
+    rig.tables[i]?.position.set(t.X, 0, z);
+    if (t.d < L.trains[near].d) near = i;
+  });
+  const c = L.trains[near];
+  // 中央の電車の顔の斜め前と、奥の電車の並びの左右
+  rig.lights[0].position.set(c.X + 1.6, 4.2, CAM_Z - c.d + 3.4);
+  rig.lights[1].position.set(L.cam.x - 7, 6.5, -8);
+  rig.lights[2].position.set(L.cam.x + 7, 6.5, -8);
+  // 振り向きの途中は、上の階へ上がる間が真っ暗にならないように明るくする
+  rig.lights[0].intensity = turning ? 80 : 34;
+  const cam = w.camF;
+  const k = 0.1;
+  cam.position.set(L.cam.x, L.cam.y, CAM_Z);
+  cam.rotation.set(0, 0, 0, "YXZ");
+  cam.updateMatrixWorld();
+  cam.near = k;
+  cam.far = 400;
+  cam.aspect = lw / lh;
+  cam.fov = THREE.MathUtils.radToDeg(Math.atan(L.yh / L.F) + Math.atan((lh - L.yh) / L.F));
+  cam.projectionMatrix.makePerspective((-L.p / L.F) * k, ((lw - L.p) / L.F) * k, (L.yh / L.F) * k, (-(lh - L.yh) / L.F) * k, k, cam.far);
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  // 確かめ用（画面には出ない）: 立体の先頭の角を写した所と、文字の層の箱のずれ（px）
+  let err = 0;
+  L.trains.forEach((t, i) => {
+    const tr = w.trains.find((x) => x.key === ["train-media", "train-fc", "train-youtube", "train-sns"][i]);
+    if (!tr) return;
+    const x = tr.model.position.x;
+    const z = tr.model.position.z + 3.2 * TRAIN_SCALE;
+    for (const [sx, y, ex, ey] of [
+      [-1, BODY.TOP, t.nose.l, t.nose.t],
+      [1, BODY.BOTTOM, t.nose.r, t.nose.b],
+    ]) {
+      _p.set(x + sx * BODY.HALF, y, z).project(cam);
+      err = Math.max(err, Math.abs(((_p.x + 1) / 2) * lw - ex), Math.abs(((1 - _p.y) / 2) * lh - ey));
+    }
+  });
+  el.dataset.naraErr = err.toFixed(2);
+}
+
+/** ?an=5 の振り向き: 先に上の階の高さまで上がり（上の階の床の手前なので突き抜けない）、上がりながら後ろを向き、最後に奥へ入る */
+function blendNara(out: THREE.PerspectiveCamera, w: HeroWorld, yaw: number) {
+  const a = w.camF;
+  const b = w.camB;
+  const yN = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+  const u = Math.abs(yN) / Math.PI;
+  const sm = (t: number) => {
+    const c = Math.min(1, Math.max(0, t));
+    return c * c * (3 - 2 * c);
+  };
+  const up = sm(u / 0.6);
+  const go = sm((u - 0.55) / 0.45);
+  const mix = sm((u - 0.1) / 0.8);
+  out.position.set(lerp(a.position.x, b.position.x, mix), lerp(a.position.y, b.position.y, up), lerp(a.position.z, b.position.z, go));
+  out.rotation.set(lerp(a.rotation.x, b.rotation.x, mix), Math.sign(yN || 1) * Math.PI * sm((u - 0.06) / 0.94), 0, "YXZ");
+  out.updateMatrixWorld();
+  const pa = a.projectionMatrix.elements;
+  const pb = b.projectionMatrix.elements;
+  const po = _pm.elements;
+  for (let i = 0; i < 16; i++) po[i] = pa[i] + (pb[i] - pa[i]) * mix;
+  out.projectionMatrix.copy(_pm);
+  out.projectionMatrixInverse.copy(_pm).invert();
 }
 
 /** ?an=3: 電光掲示板を置き、電車を停める深さを合わせる（大きさや吹き出しが変わった時だけ計算し直す） */
@@ -637,7 +785,10 @@ export function createHeroFrontType(shared: Shared): ElementType {
         }
         w.miage = el.dataset.miage === "1";
         w.iki = el.dataset.iki === "2" ? 2 : el.dataset.iki === "3" ? 3 : 1;
+        const nv = el.dataset.nara ? readLayout(el) : null;
+        w.nara = nv ? nv.narabe : 0;
         computePoses(w, lw, lh);
+        if (nv) placeNara(el, w, nv.L, nv.narabe, lw, lh, !!f.turn);
         if (four && w.boards) placeBoards(el, w, lw, lh);
         warpOn = null;
         if (w.miage) ensureHang(el.dataset.tsuri === "2" ? 2 : 1).group.visible = true;

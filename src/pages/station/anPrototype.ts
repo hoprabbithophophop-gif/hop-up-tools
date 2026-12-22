@@ -2,16 +2,19 @@
 // 動くのはこの枝の確認用の住所と手元だけ。ほかの住所では、住所の後ろに何を付けても今の形（?an=0）のまま。
 // ?an=1 電車を押すと一覧が景色の上に重なって開く ／ ?an=3 電車ごとの隣に電光掲示板、お店側の景色に掲示板 ／ ?an=0 今の形
 // ?an=4 1階のホームから見上げる形（電車の間に吊った発車案内・魚眼レンズ風。見比べ用の試作 2026-12-21）
+// ?an=5 1階のホームから見上げる形・ゆがめない版（電車が止まる奥行きの違いで大小を作り、払うと入れ替わる。2026-12-22）
 // ?an=2（吊った案内。2026-12-21 Hop の言葉でやめた）は 3 として開く
 // 倉庫には何も読みに行かない・書かない。メディアと SNS の電車の中身は、見本の文だけで作る。
+
+import type { Narabe } from "./narabe";
 
 export const PREVIEW_HOSTS = ["feature-station-top.hop-up-tools.pages.dev", "localhost", "127.0.0.1"];
 // 印を付けて開いた形を、そのブラウザのタブの中だけ覚える（アプリの中の「←」で戻っても同じ形で開くように）
 const KEY_AN = "hut-station-an";
 
-export type AnMode = 0 | 1 | 3 | 4;
+export type AnMode = 0 | 1 | 3 | 4 | 5;
 
-const parseAn = (v: string | null): AnMode | null => (v === "0" ? 0 : v === "1" ? 1 : v === "2" || v === "3" ? 3 : v === "4" ? 4 : null);
+const parseAn = (v: string | null): AnMode | null => (v === "0" ? 0 : v === "1" ? 1 : v === "2" || v === "3" ? 3 : v === "4" ? 4 : v === "5" ? 5 : null);
 
 /** 確認用の住所と手元だけで切り替わる。それ以外の住所では、いつも 0。
  *  印が無い時は、そのタブで前に付けた印、それも無ければ localhost と確認用の住所は 3、127.0.0.1 は 0
@@ -59,6 +62,8 @@ export const tonariMode = (): Tonari => pick<Tonari>("tonari", [1, 2, 3], 2);
 export type Tsuri = 1 | 2;
 export const tsuriMode = (): Tsuri => pick<Tsuri>("tsuri", [1, 2], 1);
 export const mejirushiMode = (): boolean => pick<0 | 1>("mejirushi", [0, 1], 0) === 1;
+/** ?an=5 の並べ方（確認用の住所と手元だけ）。&narabe=1 線路のまま ／ 2 入れ替わる・中央を寄せる ／ 3 入れ替わる・中央を真ん中。既定は【仮】1 */
+export const narabeMode = (): Narabe => (typeof window !== "undefined" && PREVIEW_HOSTS.includes(window.location.hostname) ? pick<Narabe>("narabe", [1, 2, 3], 1) : 1);
 export const miseMode = (): Mise => pick<Mise>("mise", [1, 2, 3, 4], 1);
 /** 住所に読める &mise= がある時は、その形に固定する。無い時は、画面の大きさで成り立つ置き方を自動で選ぶ（plateLayout.ts の backFits） */
 export const miseGiven = (): boolean => pick<0 | Mise>("mise", [1, 2, 3, 4], 0) !== 0;

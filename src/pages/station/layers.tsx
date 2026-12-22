@@ -72,7 +72,7 @@ const countText = (s: LineState) => `${s.count}${s.capped ? "+" : ""}`;
 /** 全体の印の直し案1: 見出しの印と同じ順（間近 → 新着）で、グループ全体に間近があれば間近を先に出す */
 const allNearFirst = (s: LineState) => !!s.all && s.all.near > s.near;
 
-function stateLabel(name: string, s: LineState, filter: FilterMark | null, zentai: Zentai = 0, an3 = false): string {
+export function stateLabel(name: string, s: LineState, filter: FilterMark | null, zentai: Zentai = 0, an3 = false): string {
   if (s.status !== "ok") return name;
   // ?an=3 の読み上げは「300+件」でなく「300件以上」
   const parts = [an3 && s.capped ? LAYER.countAtLeast(s.count) : `${countText(s)}${UI.countUnit}`];
@@ -85,7 +85,7 @@ function stateLabel(name: string, s: LineState, filter: FilterMark | null, zenta
 }
 
 /** 件数（推しで絞っている時は、今見ているタブの色の丸を前に付ける）。zentai=2 の時は、メンバーのタブでグループ全体の件数を後ろに並べる */
-function Count({ s, filter, zentai = 0 }: { s: LineState; filter: FilterMark | null; zentai?: Zentai }) {
+export function Count({ s, filter, zentai = 0 }: { s: LineState; filter: FilterMark | null; zentai?: Zentai }) {
   if (s.status !== "ok") return null;
   return (
     <>
@@ -102,7 +102,7 @@ function Count({ s, filter, zentai = 0 }: { s: LineState; filter: FilterMark | n
 
 /** 印: 新着と期限間近と、グループ全体の分。狭い所では数を省き、広い所では数を添える（件数は別に出る）。
  *  one: 電光掲示板の見出しでは、印は1つだけ（間近 → 新着 → 全体 の順。新着の行は3行の中にも印が付く） */
-function Marks({ s, one, zentai = 0 }: { s: LineState; one?: boolean; zentai?: Zentai }) {
+export function Marks({ s, one, zentai = 0 }: { s: LineState; one?: boolean; zentai?: Zentai }) {
   const allMark = s.more && zentai !== 2;
   if (s.status !== "ok" || (!s.fresh && !s.near && !allMark)) return null;
   const near = s.near > 0;
@@ -323,7 +323,7 @@ export function fmtBoardTime(t: number, now: number): string {
 }
 
 /** 発車案内の行。short は電光掲示板（?an=3）の短い日時の書き方 */
-function hangRowList(line: Line4, cur: Items4, now: number, newSince: number, short = false): ReactNode[] {
+export function hangRowList(line: Line4, cur: Items4, now: number, newSince: number, short = false): ReactNode[] {
   if (line === "fc")
     return cur.fc.map((it) => {
       const near = it.deadlineAt - now < NEAR_MS;
@@ -362,7 +362,7 @@ function hangRows(line: Line4, cur: Items4, rows: number, now: number, newSince:
   return hangRowList(line, cur, now, newSince).slice(0, rows);
 }
 
-function hangBody(line: Line4, s: LineState, cur: Items4, rows: number, now: number, newSince: number, emptyText: string): ReactNode {
+export function hangBody(line: Line4, s: LineState, cur: Items4, rows: number, now: number, newSince: number, emptyText: string): ReactNode {
   if (s.status === "loading") return <span className="ly-hang-msg">{UI.boardLoading}</span>;
   if (s.status === "error") return <span className="ly-hang-msg">{LAYER.boardError}</span>;
   if (s.count === 0) return <span className="ly-hang-msg">{emptyText}</span>;
