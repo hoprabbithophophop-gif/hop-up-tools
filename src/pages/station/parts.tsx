@@ -392,16 +392,18 @@ export const overlayHandoff = { pending: false };
 /** 「閉じる」を続けて2回押した時の2回目が、窓の消えた後ろの物（貼り紙・発車案内）に当たらないよう、少しの間だけ「押す」を受け付けない。
  *  指・マウス・Enter・読み上げの押し方は、どれも click で届く。時刻だけで決めるので、止まったまま残らない。払う動きは止めない */
 const AFTER_CLOSE_MS = 700;
-let closedAt = -Infinity;
+/** 端末の「戻る」で閉じた時は、指が画面に無いので短く */
+const AFTER_BACK_MS = 350;
+let blockUntil = -Infinity;
 let guarding = false;
 function swallowClick(e: MouseEvent) {
-  if (performance.now() - closedAt < AFTER_CLOSE_MS) {
+  if (performance.now() < blockUntil) {
     e.preventDefault();
     e.stopPropagation();
   }
 }
-function guardAfterClose() {
-  closedAt = performance.now();
+function guardAfterClose(ms: number) {
+  blockUntil = Math.max(blockUntil, performance.now() + ms);
   if (guarding) return;
   guarding = true;
   window.addEventListener("click", swallowClick, true);
@@ -425,6 +427,7 @@ export function useStationBackClose(onClose: () => void, layered: boolean): () =
     }
     const onPop = () => {
       // 端末の「戻る」で閉じ始めた時も、下がっている間の「閉じる」や Esc を数えない
+      if (!closing.current) guardAfterClose(AFTER_BACK_MS);
       closing.current = true;
       cb.current();
     };
@@ -436,7 +439,7 @@ export function useStationBackClose(onClose: () => void, layered: boolean): () =
   return useCallback(() => {
     if (closing.current) return;
     closing.current = true;
-    guardAfterClose();
+    guardAfterClose(AFTER_CLOSE_MS);
     window.history.back();
   }, []);
 }
