@@ -998,15 +998,22 @@ function flowGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
       const s3 = Math.min(hi, (R - p) / (2 * gap + a + 1));
       if (s3 < lo) continue;
       const x3 = p + (2 * gap + a) * s3;
-      for (let x2 = x3 - s3 - lo - 2.5; x2 > Math.max(x1 + s0 + lo + 2.5, W - x1 + 1); x2 -= step / 2) {
+      // 粗く左へ寄せて、置けた所から半歩ずつ右へ戻す
+      const from = x3 - s3 - lo - 2.5;
+      let hit: (typeof two)[number] | null = null;
+      for (let x2 = from, back = 0; x2 <= from && x2 > Math.max(x1 + s0 + lo + 2.5, W - x1 + 1) && back < 4; x2 += hit ? step / 2 : -step * 2) {
+        if (hit) back += 1;
         const s2 = (x2 - p) / (gap + a);
-        if (s2 < lo || s2 > hi || x2 + s2 + 2.5 > x3 - s3) continue;
+        if (s2 < lo || s2 > hi || x2 + s2 + 2.5 > x3 - s3) {
+          if (hit) break;
+          continue;
+        }
         const g: Rail = { p, camX: TRACKS[1] - a, s: [sL, s0, s2, s3] };
         const h = hang(railPoses(g, F, yh, eye), 1, 1, zz, env);
-        if (!h) continue;
-        two.push({ g, x: [xL, x1, x2, x3], w: h.centerW });
-        break;
+        if (h) hit = { g, x: [xL, x1, x2, x3], w: h.centerW };
+        else if (hit) break;
       }
+      if (hit) two.push(hit);
     }
   if (!two.length) return null;
   // 中央が1本目: 4本目は右の端。できるだけ右に止める（右に止めるほど、次に払った時に大きく動く）
@@ -1014,7 +1021,9 @@ function flowGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
   const pLo = Math.min(...two.map((q) => q.g.p)) - FAR_BACK;
   for (let p = pLo; p <= W * 0.6; p += step) {
     const from = Math.min(xR, R - L[1] - L[2] - L[3] - 3 * G - s0);
-    for (let x0 = from; x0 >= M + s0; x0 -= Math.max(step / 2, (from - M - s0) / 24)) {
+    let near = false;
+    // 置ける所が見つかるまでは細かく、見つかった後は粗く
+    for (let x0 = from; x0 >= M + s0; x0 -= Math.max(near ? step * 2 : step / 2, (from - M - s0) / 24)) {
       const a = (x0 - p) / s0;
       const s3 = Math.min(hi, (R - p) / (3 * gap + a + 1));
       if (s3 < lo) continue;
@@ -1034,6 +1043,7 @@ function flowGeo(inp: PlanInput, s0: number, yh: number, eye: number, z: Sizes, 
           if (h) top = { g, x: [x0, x1, x2, x3], w: h.centerW, side };
         }
       if (top) one.push(top);
+      near ||= !!top;
     }
   }
   const all: { v: number; a: (typeof one)[number]; b: (typeof two)[number] }[] = [];
