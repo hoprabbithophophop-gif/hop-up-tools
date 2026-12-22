@@ -1,6 +1,6 @@
 // 計算と 2D canvas で作る手続きテクスチャ（外部素材なし）。
 // 光の輪・湯気のように淡く重ねる物と、画素を1つずつ計算する物は、2D canvas を通さず数字の列のまま立体へ渡す。
-// iPhone では 2D canvas のぼかしに端末側で細かい粒が混ざることがあり、重ねた先（電車の先頭の丸い面）に砂のように見えうるため
+// iPhone で電車の先頭の丸い面に砂のような粒が見えた。光の輪の絵に粒が混ざると同じ見え方になる事は手元で確かめたが、iPhone で混ざる原因は未確認
 import * as THREE from "three";
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -77,12 +77,30 @@ function finish(t: THREE.DataTexture, srgb: boolean, repeat: boolean): THREE.Dat
   t.needsUpdate = true;
   return t;
 }
-/** 白のまま、濃さだけが変わる模様。濃さは小数のまま持つ（256段に丸めると、重ねた先に輪の段が見えるため） */
-function alphaTex(size: number, at: (x: number, y: number) => number): THREE.DataTexture {
+/** 白のまま、濃さだけが変わる模様。濃さは小数のまま持つ（256段に丸めると、重ねた先に輪の段が見えるため）。
+ *  縮小の段は自分で作って渡す（端末に作らせると、小数の絵へ描く拡張の無い端末で模様ごと消えるため） */
+function alphaTex(size: number, a: Float32Array): THREE.DataTexture {
   const one = THREE.DataUtils.toHalfFloat(1);
-  const d = new Uint16Array(size * size * 4).fill(one);
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) d[(y * size + x) * 4 + 3] = THREE.DataUtils.toHalfFloat(at(x + 0.5, y + 0.5));
-  return finish(new THREE.DataTexture(d, size, size, THREE.RGBAFormat, THREE.HalfFloatType), false, false);
+  const level = (v: Float32Array, n: number) => {
+    const d = new Uint16Array(n * n * 4).fill(one);
+    for (let i = 0; i < v.length; i++) d[i * 4 + 3] = v[i] > 0 ? THREE.DataUtils.toHalfFloat(v[i]) : 0;
+    return { data: d, width: n, height: n };
+  };
+  const levels = [level(a, size)];
+  for (let n = size / 2, v = a; n >= 1; n /= 2) {
+    const q = new Float32Array(n * n);
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const i = y * 2 * n * 2 + x * 2;
+        q[y * n + x] = (v[i] + v[i + 1] + v[i + n * 2] + v[i + n * 2 + 1]) / 4;
+      }
+    levels.push(level(q, n));
+    v = q;
+  }
+  const t = finish(new THREE.DataTexture(levels[0].data, size, size, THREE.RGBAFormat, THREE.HalfFloatType), false, false);
+  t.mipmaps = levels;
+  t.generateMipmaps = false;
+  return t;
 }
 /** 折れ線（位置, 値）の途中の値 */
 function ramp(stops: [number, number][], t: number): number {
@@ -92,20 +110,27 @@ function ramp(stops: [number, number][], t: number): number {
 
 function glowTex(): THREE.Texture {
   const stops: [number, number][] = [[0, 1], [0.12, 0.75], [0.35, 0.22], [0.7, 0.05], [1, 0]];
-  return alphaTex(128, (x, y) => ramp(stops, Math.hypot(x - 64, y - 64) / 64));
+  const a = new Float32Array(128 * 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) a[y * 128 + x] = ramp(stops, Math.sqrt((x - 63.5) ** 2 + (y - 63.5) ** 2) / 64);
+  return alphaTex(128, a);
 }
 
 function smokeTex(): THREE.Texture {
   const r = rng(7);
-  // 淡い丸を40個重ねる
-  const puffs = Array.from({ length: 40 }, () => ({ x: 64 + (r() - 0.5) * 50, y: 64 + (r() - 0.5) * 50, rad: 14 + r() * 30 }));
-  return alphaTex(128, (x, y) => {
-    let clear = 1;
-    for (const p of puffs) clear *= 1 - 0.1 * Math.max(0, 1 - Math.hypot(x - p.x, y - p.y) / p.rad);
-    // 縁を必ず透明に
-    const d = Math.hypot(x - 0.5 - 64, y - 0.5 - 64) / 64;
-    return (1 - clear) * Math.max(0, 1 - d * d);
-  });
+  const a = new Float32Array(128 * 128).fill(1);
+  // 淡い丸を40個重ねる（丸の中の画素だけ計算する）
+  for (let i = 0; i < 40; i++) {
+    const px = 63.5 + (r() - 0.5) * 50;
+    const py = 63.5 + (r() - 0.5) * 50;
+    const rad = 14 + r() * 30;
+    for (let y = Math.max(0, Math.ceil(py - rad)); y <= Math.min(127, py + rad); y++) {
+      const w = Math.sqrt(Math.max(0, rad * rad - (y - py) ** 2));
+      for (let x = Math.max(0, Math.ceil(px - w)); x <= Math.min(127, px + w); x++) a[y * 128 + x] *= 0.9 + (0.1 * Math.sqrt((x - px) ** 2 + (y - py) ** 2)) / rad;
+    }
+  }
+  // 縁を必ず透明に
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) a[y * 128 + x] = (1 - a[y * 128 + x]) * Math.max(0, 1 - ((x - 64) ** 2 + (y - 64) ** 2) / 4096);
+  return alphaTex(128, a);
 }
 
 // 値ノイズ（なめらかな汚れ用）
