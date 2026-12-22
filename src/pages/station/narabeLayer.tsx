@@ -174,7 +174,10 @@ export function NarabeLayer({
       const full = iw >= pad * 2 + q.nameW + 14 + q.countW + q.markFull;
       q.mark.classList.toggle("is-full", full);
       const mw = full ? q.markFull : q.markW;
-      q.mark.style.transform = `translate(${lerp(x0, iw - pad - mw, m).toFixed(1)}px, ${lerp(y0, headY + (nameH - 2 - markH) / 2, m).toFixed(1)}px)`;
+      // 先に横へ寄せ、名前の右に出てから上げる（名前の字にかからない）
+      const mx = clamp01(m * 2);
+      const my = clamp01(m * 2 - 1);
+      q.mark.style.transform = `translate(${lerp(x0, iw - pad - mw, mx).toFixed(1)}px, ${lerp(y0, headY + (nameH - 2 - markH) / 2, my).toFixed(1)}px)`;
       q.mark.style.opacity = showSide ? "1" : m.toFixed(2);
     }
     if (q.count) {

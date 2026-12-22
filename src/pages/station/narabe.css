@@ -71,7 +71,8 @@
 }
 /* 端の札は消さず、押せない見た目にする */
 .nb-arrow[aria-disabled] { border-color: #6b6455; color: #8d8676; cursor: default; }
-.nb-arrow::after { content: ""; position: absolute; inset: -9px; }
+/* 押せる所は44px。下はすぐ一言なので、上へ広げる */
+.nb-arrow::after { content: ""; position: absolute; inset: -18px -10px -2px; }
 .nb-arrow:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; box-shadow: 0 0 0 7px #0b0d12; }
 /* 点は「‹」と「›」の間。明るい床の上でも見えるよう、暗い地の上に置く */
 .nb-dots { position: absolute; left: 0; top: 0; z-index: 29; display: flex; justify-content: space-between; width: 44px; height: 8px; pointer-events: none; }
@@ -86,6 +87,8 @@
 @media (max-width: 699px) {
   .st-hero.is-nara .ly-aside .st-kioskbtn { background: linear-gradient(90deg, rgba(11, 18, 34, 0.35) 26px, #0b1222 28px); }
 }
+/* 明るい印の中の濃い字は、影でにじませない */
+.st-hero.is-nara .ly-turnchip .ly-mark, .st-hero.is-nara .ly-turnchip .st-new { text-shadow: none; }
 .st-hero.is-nara .ly-aside .st-kioskbtn:focus-visible, .st-hero.is-nara .ly-aside .ly-turnchip:focus-visible { box-shadow: 0 0 0 7px #0b0d12; }
 @media (min-width: 900px) {
   .nb-name { height: 24px; font-size: 16px; line-height: 21px; }
@@ -109,8 +112,16 @@
   .nb-rows .ly-hang-time { letter-spacing: -0.3px; }
   .nb-rows .st-new, .nb-rows .st-soon-mark { padding: 0 1px; }
 }
-/* 1行だけの一言は高さが36pxなので、押せる所だけ上下に広げる（見た目の大きさは変えない） */
-.st-hero.is-nara .st-bubble::after { content: ""; position: absolute; inset: -4px 0; }
+/* 1行だけの一言になる横長の画面でも、押せる高さを44pxにする */
+@media (min-width: 600px) and (max-width: 699px) {
+  .st-hero.is-boards.is-nara .st-bubble { min-height: 44px; padding-top: 10px; padding-bottom: 10px; }
+}
+
+/* その分の8pxは、サイトの名前まわりの余白から出す（発車案内の3行を残すため） */
+@media (min-width: 600px) and (max-width: 699px) and (max-height: 340px) {
+  .st-hero.is-boards.is-nara > .st-head { padding: 2px 12px 0; }
+  .st-hero.is-boards.is-nara .st-tagline { margin-top: 0; }
+}
 
 /* 低い画面: 案内端末と「後ろ」の札を横に並べ、うさぎの床を細くして、駅の景色の高さを空ける */
 @media (max-height: 340px) and (min-width: 300px) and (max-width: 699px) {
