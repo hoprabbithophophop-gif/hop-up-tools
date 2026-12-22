@@ -502,7 +502,6 @@ window.__DICT = {
   // 名場面の動画の「○人目」。[番号の上に置く言葉, 番号の右に置く言葉]（1st・2nd・3rd・4th…）
   '__nth': function (n) { var t = n % 100, u = n % 10; return ['', (t > 10 && t < 14) ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th']; },
   // 2026-12-22 に足したセリフ【仮】訳は CC
-  '来た人に手を振って 話しかけてくれた人に返すゲームです': 'Wave to fans and reply to those who talk',
   '苦笑': 'Wry smile',
   '困ったように笑う': 'An awkward smile',
   '聞いてくれてるよ 答えてあげて！': 'They\'re asking you! Answer them!',
