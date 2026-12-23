@@ -27,6 +27,31 @@ export function createMiseBackType(shared: Shared): ElementType {
       else if (o instanceof THREE.PointLight && (o.distance === 14 || o.userData.mise)) light = o;
     }
     if (light) light.userData.mise = true;
+    /** 改札を隠す・出す。
+     *  形3では、改札と電車側の灯りを場に残し、明るさだけ 0 にする（見た目は丸ごと隠した時と同じ）。
+     *  灯りの数が変わると全部の物の描き方が作り直しになり、振り向くたびに2秒ほど止まるため。
+     *  電車側の灯りの明るさは、電車側（hero.ts の placeNara）が毎コマ書き直すので、出す時はここでは戻さない */
+    const showGates = (on: boolean, omise: number) => {
+      if (omise !== 3) {
+        if (gates) gates.visible = on;
+        return;
+      }
+      for (const g of inner.scene.children) {
+        const rig = g.name === "nara-rig";
+        if (!rig && g.name !== "kaisatsu") continue;
+        for (const o of g.children) {
+          if (o instanceof THREE.Light) {
+            if (!rig) o.userData.full ??= o.intensity;
+            if (!on) o.intensity = 0;
+            else if (!rig) o.intensity = o.userData.full;
+          } else {
+            o.userData.shown ??= o.visible;
+            o.visible = on && o.userData.shown;
+          }
+        }
+      }
+    };
+    let form = 0;
     const pos = new THREE.Vector3();
     const pro = new THREE.Matrix4();
     /** 箱のとおりに、足元の高さから奥行きを、奥行きから大きさを決める。画面の左は +x */
@@ -49,7 +74,8 @@ export function createMiseBackType(shared: Shared): ElementType {
         light.intensity = L.omise === 1 ? 40 : 14;
         light.distance = L.omise === 1 ? 30 : 14;
       }
-      if (gates) gates.visible = false;
+      form = L.omise;
+      showGates(false, form);
       pos.set(camX, HERO.DECK_Y + eye, zc);
       const n = 0.1;
       pro.makePerspective((-L.W / 2 / F) * n, (L.W / 2 / F) * n, (L.yh / F) * n, (-(L.H - L.yh) / F) * n, n, 400);
@@ -67,7 +93,7 @@ export function createMiseBackType(shared: Shared): ElementType {
         // 振り向きの後半で、駅の決まったカメラからこの形のカメラへ続けてつなぐ
         const yaw = f.turn ? Math.atan2(Math.sin(f.turn.yaw), Math.cos(f.turn.yaw)) : Math.PI;
         const q = f.turn ? sm((Math.abs(yaw) / Math.PI - 0.5) / 0.5) : 1;
-        if (gates && f.turn) gates.visible = q < 0.5;
+        if (f.turn) showGates(q < 0.5, form);
         camera.position.lerp(pos, q);
         if (!f.turn) camera.rotation.set(0, Math.PI, 0, "YXZ");
         camera.updateMatrixWorld();
@@ -77,7 +103,7 @@ export function createMiseBackType(shared: Shared): ElementType {
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       },
       dispose() {
-        if (gates) gates.visible = true;
+        showGates(true, form);
         if (light) {
           light.intensity = 14;
           light.distance = 14;

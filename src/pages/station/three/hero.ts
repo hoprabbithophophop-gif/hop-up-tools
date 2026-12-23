@@ -102,6 +102,7 @@ function buildWorld(shared: Shared): HeroWorld {
   gm.group.rotation.y = Math.PI;
   const gateLight = new THREE.PointLight(KEY_COLOR, 6, 9, 1.6);
   gm.group.add(gateLight);
+  gm.group.name = "kaisatsu"; // お店側（mise.ts）が、隠す相手を探す時の名前
   gateLight.position.set(-0.8, 2.6, 2.2);
 
   // ---- 列車（中央の2本。先頭がこちら向き。電車4本の形では、その外側の2本も少し奥に停める） ----
@@ -589,6 +590,7 @@ function ensureNaraRig(w: HeroWorld, n: Narabe): NaraRig {
   }
   const bag = new Bag();
   const root = new THREE.Group();
+  root.name = "nara-rig";
   // 電車1本に灯1つ（顔の斜め前の上。横へ動いても奥へ下がっても付いていく）
   const lights = w.trains.map(() => {
     const l = new THREE.PointLight(KEY_COLOR, 12, 18, 1.2);
@@ -843,6 +845,8 @@ export function createHeroFrontType(shared: Shared): ElementType {
         w.iki = el.dataset.iki === "2" ? 2 : el.dataset.iki === "3" ? 3 : 1;
         w.nara = nv ? nv.narabe : 0;
         computePoses(w, lw, lh);
+        // 隠れている間に先に組み立てる時（stage.ts の data-3d-ahead）は、並びの値がまだ無い。灯りの数だけ先にそろえる
+        if (!nv && el.dataset.nara && "3dAhead" in el.dataset) ensureNaraRig(w, Number(el.dataset.nara) as Narabe);
         if (nv) placeNara(el, w, nv.L, nv.narabe, lw, lh, f.turn ? f.turn.yaw : 0);
         if (four && w.boards) placeBoards(el, w, lw, lh);
         warpOn = null;

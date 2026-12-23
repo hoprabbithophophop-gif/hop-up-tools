@@ -1341,6 +1341,7 @@ export default function StationPage() {
             data-auto={an3Look && auto ? "1" : undefined}
             data-miage={miage ? "1" : undefined}
             data-nara={nara ? narabe : undefined}
+            data-3d-ahead={turnFix ? "" : undefined}
             data-tsuri={miage ? tsuri : undefined}
             data-iki={miage && iki !== 1 ? iki : undefined}
             data-fc-new={(layered ? lit4("fc") : fcArrived) ? "true" : "false"}

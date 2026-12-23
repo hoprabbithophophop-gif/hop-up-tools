@@ -763,6 +763,15 @@ export function createStationStage(
       await yieldTask();
     }
     if (!alive()) return;
+    // 1b. お店側から開いた時（data-3d-ahead の印がある時だけ）は、隠れている電車側（景色・案内端末・うさぎ）も先に組み立てる。
+    // 後から組み立てると灯りの数が増え、初めて前を向いた瞬間に全部の描き方を作り直して2〜3秒止まる
+    const ahead = root.querySelector("[hidden] [data-3d-ahead]")?.closest("[hidden]");
+    for (const el of ahead?.querySelectorAll<HTMLElement>("[data-3d]") ?? []) {
+      const e = entryFor(el, el.dataset["3d"] ?? "");
+      if (e?.inst.layer === "hero") e.inst.update({ dt: 0, t: elapsed, el, w: width, h: height, x: 0, reduced, orbitYaw: 0, orbitPitch: 0, ext: null, lite: quality === "low", turn: null, place: false });
+      await yieldTask();
+      if (!alive()) return;
+    }
     // 2. 描かずに1コマ動かして、カメラと場面の中身を最初の1コマと同じ状態にする
     frame(performance.now(), true);
     await yieldTask();
