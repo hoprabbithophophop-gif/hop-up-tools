@@ -1,22 +1,17 @@
 /**
  * 推し転の点の計算（Hop 決定 2026-12-24：サーバー側で計算し、配点の数字は外から読めないようにする）。
- * 配点の数字は Cloudflare の秘密の設定 OSHITEN_SCORE（JSON 1本）にだけ置く。
+ * 配点の数字は Supabase の表 oshiten_score_weights にだけ置く（確認用と本番で1行ずつ。画面からは読めない）。
  * この倉庫は誰でも見られるので、数字を コード・コメント・試しの台本・コミットの説明 に書かない。
  */
 
 const WEIGHT_KEYS = ["flow", "talk", "quick", "repeat", "mc", "half", "remember", "miss", "busted"] as const;
 export type Weights = Record<(typeof WEIGHT_KEYS)[number], number>;
 
-/** 秘密の設定を読む。無い・壊れている・足りない時は null（仮の数字で計算しない） */
-export function readWeights(raw: string | undefined): Weights | null {
-  if (!raw) return null;
-  try {
-    const o = JSON.parse(raw) as Record<string, unknown> | null;
-    if (!o || typeof o !== "object") return null;
-    return WEIGHT_KEYS.every((k) => typeof o[k] === "number" && Number.isFinite(o[k])) ? (o as Weights) : null;
-  } catch {
-    return null;
-  }
+/** 表から読んだ配点を確かめる。無い・足りない時は null（仮の数字で計算しない） */
+export function readWeights(v: unknown): Weights | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  return WEIGHT_KEYS.every((k) => typeof o[k] === "number" && Number.isFinite(o[k])) ? (o as Weights) : null;
 }
 
 /** 返しの数: [合った, まあまあ, 合わない, 返せなかった] */
