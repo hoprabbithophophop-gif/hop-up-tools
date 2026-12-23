@@ -451,7 +451,7 @@ svg#fx{position:absolute;inset:0;overflow:visible;pointer-events:none}
 #share .shb #shshare,#share .shb #shsave.mn{background:linear-gradient(90deg,var(--mc) var(--pg,100%),var(--mc2) var(--pg,100%));color:var(--mct,#fff);min-height:52px;font-size:15px;opacity:1}
 #share .shb #shshare:disabled,#share .shb #shsave.mn:disabled{color:#2B2540;background:linear-gradient(90deg,color-mix(in srgb,var(--mc) 45%,#fff) var(--pg,0%),var(--mc2) var(--pg,0%))}
 #share .shb #shx{background:none;box-shadow:none;text-decoration:underline;text-underline-offset:3px}
-#result .score.tx{font-size:28px;line-height:1.4}#result .score[hidden],#result .lead[hidden]{display:none}
+#result .score.tx{font-size:28px;line-height:1.4}#result .score.wt{font-size:16px;line-height:1.5;color:var(--ink)}#result .score.wt button{display:block;margin:4px auto 0}#result .score[hidden],#result .lead[hidden]{display:none}
 #result .exb{background:#fff;color:#2B2540;font-size:15px;padding:12px 24px;box-shadow:0 0 0 2px #2B2540,0 6px 0 rgba(0,0,0,.2)}
 #rheard{margin:18px 0 6px;background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 4px 14px rgba(40,30,60,.08)}#rheard[hidden]{display:none}
 #rheard h3{font-size:16px;margin:0 0 8px}#rheard ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -508,7 +508,7 @@ svg#fx{position:absolute;inset:0;overflow:visible;pointer-events:none}
 <div id="rot"><div>スマホを縦に持つと遊べます</div></div>
 <section id="result" class="scr" hidden>
   <h2>今日のお見送り</h2><p class="lead" id="rlead"></p>
-  <div class="score" id="rscore"></div>
+  <div class="score" id="rscore" role="status"></div>
   <dl id="rlist"></dl>
   <div class="row" id="rrow"></div>
   <div id="share"><canvas id="shcv" width="720" height="1280"></canvas><div class="shb"><button type="button" id="shshare">動画つきで投稿</button><button type="button" id="shsave">動画を保存</button><button type="button" id="shx">Xに投稿</button><p id="shst" hidden></p></div></div>
