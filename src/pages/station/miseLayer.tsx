@@ -19,6 +19,12 @@ const PULL = 0.16;
 const NEAR = 0.475;
 const HINT = { wait: 2600, ms: 1200, by: 0.2, key: "hut-station-omisehint" };
 const PAPERS = 6;
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+/** 形3: 脇の店を押して主役にした直後、同じ所（48px 以内）をもう1度押しても、その店や隣の店を押した事にしない（parts.tsx の窓の2度押しと同じ値） */
+const AGAIN = { ms: 500, px: 48 };
+/** 主役の度合い k から、名札と一言の濃さを決める。形3は、払いの真ん中を過ぎたらすぐ次の店の一言を出し、主役が分からない所を残さない */
+const capFade = (omise: Omise, k: number) => (omise === 3 ? clamp01((k - 0.5) / 0.05) : clamp01((k - 0.55) / 0.3));
+const plateFade = (omise: Omise, k: number) => 1 - (omise === 3 ? clamp01((k - 0.5) / 0.15) : clamp01((k - 0.55) / 0.3));
 const ph = (text: string) =>
   (OMISE.breaks[text] ?? text).split("|").map((p, i) => (
     <Fragment key={i}>
@@ -36,8 +42,6 @@ const Line = ({ c }: { c: Copy }) => (
     {ph(c.text)}
   </>
 );
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-
 export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBoard }: { ref: Ref<NaraHandle>; omise: Omise; reduced: boolean; quiet: boolean; newsMark: ReactNode; newsAria: string; onBoard: () => void }) {
   const N = countOf(omise);
   const navigate = useNavigate();
@@ -52,6 +56,9 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
   const base = useRef(center);
   const anim = useRef(0);
   const dragging = useRef(false);
+  /** 人が動かした（払った・押した）動きの途中か。教える動きは数えない */
+  const moved = useRef(false);
+  const again = useRef<{ x: number; y: number; at: number } | null>(null);
   const widthRef = useRef(375);
   const plateW = useRef<number[]>([]);
 
@@ -77,7 +84,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
       const z = 2 + Math.round(q.k * 10);
       box(root.querySelector(`[data-ms="${i}"]`), q.cx - q.w / 2, q.feet - q.h, q.w, q.h, z);
       const p = root.querySelector<HTMLElement>(`[data-ms-plate="${i}"]`);
-      const small = 1 - clamp01((q.k - 0.55) / 0.3);
+      const small = plateFade(omise, q.k);
       if (p) {
         p.style.transform = `translate(${q.plate.l.toFixed(1)}px, ${q.plate.t.toFixed(1)}px)`;
         p.style.opacity = small.toFixed(2);
@@ -94,7 +101,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
       }
       const c = root.querySelector<HTMLElement>(`[data-ms-cap="${i}"]`);
       if (c) {
-        const a = clamp01((q.k - 0.55) / 0.3);
+        const a = capFade(omise, q.k);
         c.style.opacity = a.toFixed(2);
         c.style.visibility = a > 0 ? "visible" : "hidden";
       }
@@ -108,6 +115,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     cancelAnimationFrame(anim.current);
     const from = f.current;
     if (reduced || Math.abs(from - to) < 1e-4) {
+      moved.current = false;
       f.current = to;
       paint();
       return;
@@ -118,12 +126,14 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
       f.current = from + (to - from) * (1 - Math.pow(1 - k, 3));
       paint();
       if (k < 1) anim.current = requestAnimationFrame(step);
+      else moved.current = false;
     };
     anim.current = requestAnimationFrame(step);
   };
   const goTo = (to: number) => {
     const t = Math.max(0, Math.min(N - 1, to));
     pos.current = t;
+    moved.current = true;
     animateTo(t);
     setCenter(t);
   };
@@ -132,6 +142,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     grab() {
       if (reduced) return;
       dragging.current = true;
+      moved.current = true;
       cancelAnimationFrame(anim.current);
       base.current = f.current;
     },
@@ -262,13 +273,21 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
   /** 主役は店に入る。脇は、押すと主役になる */
   const press = (i: number) => (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    // 場所のある押し方（指・マウス）だけ。Enter と読み上げの押し方（detail が 0）は止めない
+    const g = again.current;
+    if (omise === 3 && e.detail > 0 && g && performance.now() - g.at < AGAIN.ms && Math.hypot(e.clientX - g.x, e.clientY - g.y) <= AGAIN.px) {
+      e.preventDefault();
+      return;
+    }
     if (i !== pos.current) {
       e.preventDefault();
+      again.current = { x: e.clientX, y: e.clientY, at: performance.now() };
       goTo(i);
       return;
     }
-    // 店がまだ動いている間に触った時は、入らない（止めるつもりの指で店へ移らないように）
-    if (Math.abs(f.current - pos.current) > 0.08) {
+    // 店がまだ動いている間に触った時は、入らない（止めるつもりの指で店へ移らないように）。
+    // 形3は、教える動きの間に触った時だけは入る（人が動かした物ではないので、押した店が決まっている）
+    if ((omise !== 3 || moved.current) && Math.abs(f.current - pos.current) > 0.08) {
       e.preventDefault();
       return;
     }
