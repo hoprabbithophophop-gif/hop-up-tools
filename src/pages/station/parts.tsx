@@ -390,7 +390,7 @@ export function RabbitLane({
 /** 試作（?an=1・2）で、窓から窓へ移る時に立てる印。次に開く窓は、今の窓の履歴の1段をそのまま引き継ぐ（積み直さない） */
 export const overlayHandoff = { pending: false };
 /** 「閉じる」を続けて2回押した時の2回目が、窓の消えた後ろの物（貼り紙・発車案内）に当たらないよう、少しの間だけ「押す」を受け付けない。
- *  止めるのは、閉じるのに押した所のすぐ近くと、場所の無い押し方（Enter・読み上げ）だけ。離れた所の物は、閉じてすぐ押せる。
+ *  止めるのは、閉じるのに押した所のすぐ近くと、押した場所の分からない押し方（detail が 0。Chrome と Safari の Enter など）だけ。離れた所の物は、閉じてすぐ押せる。
  *  時刻だけで決めるので、止まったまま残らない。払う動きは止めない */
 const AFTER_CLOSE_MS = 700;
 /** 「同じ所をもう1度押した」と見る近さ（px。指の太さで少しずれる分） */
@@ -419,6 +419,12 @@ function guardAfterClose(ms: number, at: { x: number; y: number } | null) {
   if (guarding) return;
   guarding = true;
   window.addEventListener("click", swallowClick, true);
+}
+
+/** 振り向いた直後、同じ所をもう1度押しても、着いた側のその場所にある物に当たらないようにする。
+ *  turnMs は振り向きにかかる時間（動きを減らす設定では 0）。着くまでと、着いて少しの間だけ止める */
+export function guardAfterTurn(turnMs: number) {
+  if (lastPress && performance.now() - lastPress.at < 1000) guardAfterClose(Math.max(AFTER_OPEN_MS, turnMs + 160), lastPress);
 }
 
 /** 窓を戻るボタンでも閉じられるようにする（@/hooks/useBackClose と同じ働き）。

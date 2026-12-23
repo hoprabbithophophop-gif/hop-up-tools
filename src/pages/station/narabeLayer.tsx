@@ -26,6 +26,8 @@ export interface NaraHandle {
   release(dx: number, v: number): void;
   /** 払いをやめて、止まる先へ戻す */
   cancel(): void;
+  /** うさぎの「横に払うか…」を押した時。端では逆へ動く（お店側の形3だけ。無ければ step を使う） */
+  guide?(): void;
   /** 1本ぶん替える（札・キーボード・トラックパッド） */
   step(d: 1 | -1): void;
 }

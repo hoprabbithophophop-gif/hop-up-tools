@@ -33,7 +33,7 @@ import {
   type StationData,
   type VideoItem,
 } from "./data";
-import { Board, CopyText, FullList, KioskPicker, No3dContext, RabbitLane, Sheet, overlayHandoff, useStationBackClose, type LineKey } from "./parts";
+import { Board, CopyText, FullList, KioskPicker, No3dContext, RabbitLane, Sheet, guardAfterTurn, overlayHandoff, useStationBackClose, type LineKey } from "./parts";
 import Stage3D from "./three/Stage3D";
 import {
   FIRST_LOOKBACK_MS,
@@ -313,11 +313,16 @@ export default function StationPage() {
   if (!backSeen && (side === "back" || turning)) setBackSeen(true);
   const afterTurn = useRef<(() => void) | null>(null);
   turningNow.current = !!turning;
+  // ?an=5（お店側の形1・2の見比べは除く）は、振り向き始めた時に、着く側を先に書く。
+  // 振り向き終わる前に店や掲示板を押しても、戻った時に押した側で開く
+  const turnFix = an === 5 && omise !== 1 && omise !== 2;
+  const sideKept = turnFix && turning ? turning.to : side;
   useEffect(() => {
     const st = window.history.state;
     if (st && typeof st === "object" && st.overlay) return; // 窓が開いている間の履歴には書かない
-    window.history.replaceState({ ...(st ?? {}), stationSide: side }, "");
-  }, [side]);
+    window.history.replaceState({ ...(st ?? {}), stationSide: sideKept }, "");
+    // 窓が閉じる途中で振り向き始めた時のために、着いた時にも書く
+  }, [sideKept, turnFix && turning]);
 
   // ─── 窓 ───
   const [sheet, setSheet] = useState<SheetState>(null);
@@ -453,6 +458,7 @@ export default function StationPage() {
         opts?.then?.();
         return;
       }
+      if (turnFix) guardAfterTurn(reduced ? 0 : TURN_MS);
       const hadFocus = document.activeElement instanceof HTMLElement && !!document.activeElement.closest(".st-face");
       window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
       const finish = () => {
@@ -471,7 +477,7 @@ export default function StationPage() {
       setTurning({ to: target, dir: opts?.dir ?? (target === "back" ? "left" : "right") });
       turnTimer.current = setTimeout(finish, TURN_MS);
     },
-    [side, turning, reduced],
+    [side, turning, reduced, turnFix],
   );
   useEffect(() => () => {
     if (turnTimer.current) clearTimeout(turnTimer.current);
@@ -918,7 +924,7 @@ export default function StationPage() {
           setSheet({ type: "back", tab: "shops" });
           return;
         case "swipe":
-          if (omise && side === "back") naraRef.current?.step(1);
+          if (omise && side === "back") omiseLayer.current?.guide?.();
           else naraRef.current?.step(narabe === 1 && center === LINES4.length - 1 ? -1 : 1);
           return;
       }

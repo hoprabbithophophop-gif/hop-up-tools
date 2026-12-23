@@ -180,8 +180,11 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
       dragging.current = false;
       goTo(pos.current + d);
     },
+    guide() {
+      api.current.step(omise === 3 && pos.current === N - 1 ? -1 : 1);
+    },
   };
-  useImperativeHandle(ref, () => ({ grab: () => api.current.grab(), drag: (dx) => api.current.drag(dx), release: (dx, v) => api.current.release(dx, v), cancel: () => api.current.cancel(), step: (d) => api.current.step(d) }), []);
+  useImperativeHandle(ref, () => ({ grab: () => api.current.grab(), drag: (dx) => api.current.drag(dx), release: (dx, v) => api.current.release(dx, v), cancel: () => api.current.cancel(), step: (d) => api.current.step(d), guide: () => api.current.guide?.() }), []);
 
   const measure = () => {
     plateW.current = [...(rootRef.current?.querySelectorAll<HTMLElement>("[data-ms-plate]") ?? [])].map((p) => p.offsetWidth);
@@ -270,10 +273,27 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reduced, quiet]);
 
+  /** 形3: 脇の店は間が狭く、横44pxまで広げた押せる所が隣の店の絵にかかる。押した所の絵の店を選ぶ（絵の外なら一番近い店） */
+  const aim = (i: number, e: MouseEvent) => {
+    const hit = e.currentTarget;
+    const root = rootRef.current;
+    if (omise !== 3 || e.detail === 0 || !root || i === pos.current || !hit.classList.contains("ms-hit")) return i;
+    let best = i;
+    let near = Infinity;
+    root.querySelectorAll<HTMLElement>("[data-ms]").forEach((el, j) => {
+      if (j === pos.current) return;
+      const r = el.getBoundingClientRect();
+      const d = Math.max(r.left - e.clientX, e.clientX - r.right, 0);
+      if (d < near) [best, near] = [j, d];
+    });
+    return best;
+  };
   /** 主役は店に入る。脇は、押すと主役になる */
-  const press = (i: number) => (e: MouseEvent) => {
+  const press = (at: number) => (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-    // 場所のある押し方（指・マウス）だけ。Enter と読み上げの押し方（detail が 0）は止めない
+    const i = aim(at, e);
+    // 押した場所の分かる押し方だけ止める。detail が 0 の押し方（Chrome と Safari の Enter など）は止めない。
+    // 読み上げや Firefox の Enter は 1 で来る物があり、その時は同じ所の2度押しと同じ扱いになる
     const g = again.current;
     if (omise === 3 && e.detail > 0 && g && performance.now() - g.at < AGAIN.ms && Math.hypot(e.clientX - g.x, e.clientY - g.y) <= AGAIN.px) {
       e.preventDefault();
