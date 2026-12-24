@@ -554,9 +554,9 @@ const TOPN={check:'チェックシャツ',hoodie:'パーカー',border:'ボー�
 const desc=p=>p.glasses?'メガネ':(TOPN[p.top]||'服');
 // ---- 並びを作る（開演前に一括）
 // 話しかけてくる人の割合【仮 2026-12-22】：はじめの3分の1（300人なら100人）は30%、次の半分（150人）は50%、最後の6分の1（50人）は100%。人数に上限は無い（Hop「上限を勝手に設けるのはやめて」）
-// hardAt＝100%の区間の始まり。o.ex＝エクストラステージ（最初から最後まで100%。休憩・子連れ・立ち止まる人は無し）
+// hardAt＝100%の区間の始まり
 const SECP=[.3,.5];
-function buildRun(total,seed,o={}){
+function buildRun(total,seed){
   const r=mul(seed),U=(a,b)=>a+(b-a)*r(),pick=a=>a[Math.floor(r()*a.length)],shf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a},W=ps=>{let t=0;for(const q of ps)t+=q[1];let x=r()*t;for(const q of ps){if((x-=q[1])<0)return q[0]}return ps[0][0]};
   const k=total/300,nCast=Math.max(2,Math.round(9*k)),nReg=Math.max(4,Math.round(26*k)),nReal=Math.max(20,Math.round(U(84,96)*k)),nHeavyReg=Math.max(3,Math.round(8*k));
   const people=[];
@@ -587,17 +587,17 @@ function buildRun(total,seed,o={}){
   while(seq.length<need&&line.length){const x=line.shift();x.done=(x.done||0)+1;seq.push({per:x,lap:x.done});if(x.done<x.laps)line.push(x)}
   const last={layer:'new',p:gen(30000+Math.floor(r()*900000)),laps:1};seq.push({per:last,lap:1});
   // 友達の組は 列の全体に散らす【2026-12-22 監査】：前は組が全部 始まってすぐに固まり、最初の区間が いちばん忙しくなっていた。最初の区間には多くても1組、残りは真ん中から後ろへ
-  if(!o.ex){const gs=new Map();seq.forEach(g=>{const q=g.per.pal;if(q)gs.set(q,(gs.get(q)||[]).concat(g))});const G0=[...gs.values()],rg=mul(seed+5151),n0=seq.length;G0.forEach(m=>m.forEach(g=>seq.splice(seq.indexOf(g),1)));const two=G0.length>1;
+  {const gs=new Map();seq.forEach(g=>{const q=g.per.pal;if(q)gs.set(q,(gs.get(q)||[]).concat(g))});const G0=[...gs.values()],rg=mul(seed+5151),n0=seq.length;G0.forEach(m=>m.forEach(g=>seq.splice(seq.indexOf(g),1)));const two=G0.length>1;
     G0.map((m,q)=>[m,two&&q===0?.14+rg()*.14:two?.38+(q-1+rg()*.7)*(.42/(G0.length-1)):.4+rg()*.3]).sort((a,b)=>b[1]-a[1]).forEach(([m,f])=>{const base=Math.max(5,Math.min(seq.length-2,Math.round(f*n0)));let at=base;while(at<seq.length-1&&seq[at-1]&&seq[at]&&seq[at-1].per.pal&&seq[at-1].per.pal===seq[at].per.pal)at++;seq.splice(at,0,...m)})}
-  const N=seq.length,ex=!!o.ex,s1=ex?0:Math.round(N/3),s2=ex?0:Math.round(N*5/6);
+  const N=seq.length,s1=Math.round(N/3),s2=Math.round(N*5/6);
   // 立ち止まる人：1回の遊びで3人ほど（300人の時）。1人目は前半【仮：列の1〜3割の所】。並び直してきた人は立ち止まらないので、1回だけ来る初めての人を その場所へ動かす（遅れて並びに来た人）
-  const stalls=[];if(!ex){const nSt=Math.max(1,Math.round(3*k)),rs=mul(seed+3131),okS=g=>g&&g.per.layer==='new'&&g.per.laps===1&&!g.per.tl&&!g.per.pal&&g.per!==last&&!g.stall;
+  const stalls=[];{const nSt=Math.max(1,Math.round(3*k)),rs=mul(seed+3131),okS=g=>g&&g.per.layer==='new'&&g.per.laps===1&&!g.per.tl&&!g.per.pal&&g.per!==last&&!g.stall;
     for(let q=0;q<nSt;q++){const a=q?.34+(q-1)*.44/(nSt-1):.1,b=q?a+.36/(nSt-1):.3;let at=Math.max(6,Math.floor(N*(a+(b-a)*rs()))),from=-1;for(let d=0;d<N&&from<0;d++){if(okS(seq[at-d]))from=at-d;else if(okS(seq[at+d]))from=at+d}if(from<0)continue;
       const g=seq.splice(from,1)[0];while(at<N-2&&seq[at-1]&&seq[at]&&seq[at].per.pal&&seq[at-1].per.pal===seq[at].per.pal)at++;seq.splice(at,0,g);g.stall=1;g.per.stall=1;stalls.push(g)}}
   // 友達と来た組は 全員が話しかけてくる（Hop 決定 2026-12-22）。tight＝次の連れがすぐ後ろに続く
   const palEnd=[];seq.forEach((x,i)=>{const q=x.per.pal;if(!q)return;x.pm=1;x.grp=1;palEnd.push(i);const nx=seq[i+1];if(nx&&nx.per.pal===q)x.tight=1});
   // 話しかけてくる客の位置（後半ほど密）
-  const slots=new Set([...(ex?[]:[3]),N-1,...palEnd,...stalls.map(g=>seq.indexOf(g))]);
+  const slots=new Set([3,N-1,...palEnd,...stalls.map(g=>seq.indexOf(g))]);
   const feat=people.filter(x=>x.layer==='cast').slice(0,5);feat.forEach(x=>x.feat=1);
   for(const [a,b,pc] of [[0,s1,SECP[0]],[s1,s2,SECP[1]],[s2,N,1]]){if(pc===1){for(let i=a;i<b;i++)slots.add(i);continue}
     const want=Math.round((b-a)*pc);let have=[...slots].filter(i=>i>=a&&i<b).length,g2=0;while(have<want&&g2++<9000){const i=a+Math.floor(r()*(b-a));if(i>3&&!slots.has(i)){slots.add(i);have++}}}
@@ -637,7 +637,7 @@ function buildRun(total,seed,o={}){
      else if(v<DEC.acc+DEC.hat){p.hat=hat();p.hatC=hc()}})}
   // セリフは 同じ回でなるべく同じ物を言わせない（使い切ったら もう一度混ぜる）
   const bags=new Map(),bag=(key,a)=>{let b=bags.get(key);if(!b||!b.length){b=shf(a.slice());bags.set(key,b)}return b.pop()};
-  let firstE=!ex;const seenE=new Set();
+  let firstE=true;const seenE=new Set();
   seq.forEach((g,i)=>{g.i=i;const per=g.per,p=per.p;
     if(g.lap>=3&&['cardigan','blazer','check'].includes(p.top)&&!per.mc&&!per.tl&&r()<.08){if(!per.alt)per.alt=Object.assign({},p,{top:'tee',cloth:p.inn&&p.inn!=='#F4F0EA'?p.inn:'#D8D4CC',print:0,short:1,collarIn:0});g.alt=1}
     if(!slots.has(i))return;
@@ -671,21 +671,21 @@ function buildRun(total,seed,o={}){
    const put=(g,q)=>{const e=g.eng;let l=bagsQ[q];if(!l||!l.length)l=bagsQ[q]=q==='slip'?slipBag():mix(LNS0[q==='ask'?'ASK':'DRIFT'].slice());
      let w=l.pop();if(q==='ask'&&w.q==='前にも来たの 覚えてる？'&&!e.repeat){l.unshift(w);w=l.pop();if(w.q==='前にも来たの 覚えてる？'&&!e.repeat)w=LNS0.ASK[0]}
      Object.assign(e,{q,w,say:w.q||w.b,kind:null,ann:0,tone:q,silent:false,inner:'',pace:'normal',windowMs:q==='ask'?2300:2100,approach:950})};
-   for(const [a,b] of ex?[[0,N]]:[[0,s1],[s1,s2],[s2,N]]){const all=seq.slice(a,b).filter(free),n=all.length;if(!n)continue;
+   for(const [a,b] of [[0,s1],[s1,s2],[s2,N]]){const all=seq.slice(a,b).filter(free),n=all.length;if(!n)continue;
      mix(all.filter(g=>g.lap>=3)).slice(0,Math.round(all.filter(g=>g.lap>=3).length*.18)).forEach(g=>put(g,'drift'));
      const rest=mix(seq.slice(a,b).filter(free));let nA=Math.max(1,Math.round(n*.13)),nS=Math.max(1,Math.round(n*.06));for(const g of rest){if(nA>0){put(g,'ask');nA--}else if(nS>0){put(g,'slip');nS--}else break}}}
   // 始まってすぐの人は 少し長く待ってくれる【仮】：練習（約7秒）から本番（約3秒）への段差をなだらかにする。列の始めの3割（多くても30人）で 1.2秒 → 0秒
-  if(!ex){const sp=Math.min(30,N*.3);seq.forEach((g,i)=>{if(g.eng&&i<sp)g.eng.windowMs+=Math.round(1200*(1-i/sp))})}
+  {const sp=Math.min(30,N*.3);seq.forEach((g,i)=>{if(g.eng&&i<sp)g.eng.windowMs+=Math.round(1200*(1-i/sp))})}
   // 自分のひとことを話す人の枠を 1回の遊びに1つ決める（一言を入れていない時は ふつうの客のまま）。
   // 外す人：最初の人・最後の人・いつもの5人・特別な人・推し色の人・止まる人・連れの子・手を振った分だけ増える人（顔を覚える遊びや教える場面に関わるため）。
   // まず ふつうの客から選び、いなければ 初めての人・また来た人・常連からも選ぶ（短いほうは話しかけてくる人が少ないので）
-  {const rm=mul(seed+7373),ok=(g,wide)=>{const e=g.eng,q=g.per;if(!e||e.q||(!ex&&g.i>=s2)||g.bonus||e.first||e.last||e.staller||e.hasMC||e.kind==='grp'||q.tl||q.feat||q===last)return false;return wide||(!e.kind&&!e.ann&&!e.repeat&&q.layer!=='cast')};
+  {const rm=mul(seed+7373),ok=(g,wide)=>{const e=g.eng,q=g.per;if(!e||e.q||g.i>=s2||g.bonus||e.first||e.last||e.staller||e.hasMC||e.kind==='grp'||q.tl||q.feat||q===last)return false;return wide||(!e.kind&&!e.ann&&!e.repeat&&q.layer!=='cast')};
    let c=seq.filter(g=>ok(g,0));if(!c.length)c=seq.filter(g=>ok(g,1));
    // それでも1人もいない時（人数が少ない回）は、いつもの5人からも選ぶ。まだいなければ 最初の人・止まる人・手を振った分だけ増える人 以外の 話しかけてくる人から選ぶ（入れたひとことが一度も出ない回を作らない）
    if(!c.length)c=seq.filter(g=>{const e=g.eng,q=g.per;return e&&!g.bonus&&!e.first&&!e.last&&!e.staller&&!e.hasMC&&e.kind!=='grp'&&!q.tl&&q!==last});
    if(!c.length)c=seq.filter(g=>g.eng&&!g.bonus&&!g.eng.first&&!g.eng.staller);
    if(c.length)c[Math.floor(rm()*c.length)].eng.mineSlot=1}
-  return{seq,N,breakAt:ex?-1:breakAt,kidsAt:ex?-1:kidsAt,break2At:ex?-1:break2At,hardAt:s2,midAt:s1,ex,nReal,nE:slots.size,L,feat}}
+  return{seq,N,breakAt,kidsAt,break2At,hardAt:s2,midAt:s1,nReal,nE:slots.size,L,feat}}
 window.__buildRun=buildRun;
 // ---- 列（背景）: いま実際に並んでいる人を、蛇腹の列として奥まで描く
 const Q={spr:new Map(),ppl:new Map(),order:[],cv:null,on:false,t0:0};
@@ -785,15 +785,15 @@ function cardsFor(e){const q=e&&(e.q==='ask'||e.q==='slip')?e.q:'',key=q==='ask'
   CBTN.forEach((b,i)=>{if(q==='ask'){b.textContent='';if(i<3){const s=document.createElement('span');s.className='an';phr(s,e.w.a[i]);b.appendChild(s)}}else b.innerHTML=q==='slip'&&i===0?WRY:CBTN0[i]});return true}
 const talkOpen=()=>TALK.filter(t=>t.b&&!t.done),talkCur=()=>{const o=talkOpen();return o.includes(talkSel)?talkSel:o[0]||null};
 function talkSync(tap){const c=talkCur(),cd=$('#cards'),many=talkOpen().length>1;TALK.forEach(t=>t.b&&t.b.classList.toggle('cur',many&&t===c));
-  if(many&&!G.ex&&!G.tut&&!gStick&&!$('#guide').classList.contains('show'))guide('sw','色の枠の人に返してるよ ほかの人も押してみて');
+  if(many&&!G.tut&&!gStick&&!$('#guide').classList.contains('show'))guide('sw','色の枠の人に返してるよ ほかの人も押してみて');
   if(!c){cd.classList.remove('show');cd._cur=null;return}
   const fresh=!cd.classList.contains('show');cardsFor(c.e);cd.classList.add('show');
-  // 札の持ち主が替わった直後は 前の人のつもりで押した指を受けない（はじめて出た時 0.3秒・返して替わった時 0.16秒・前の人が時間切れで行ってしまって替わった時 0.35秒。エクストラは もともと時間が短いので 0.06秒）
-  if(cd._cur!==c){cd._cur=c;if(!tap){const k=cd._arm=(cd._arm||0)+1;cd.classList.add('arm');sleep(c.ex?60:fresh?300:cd._late?350:160).then(()=>{if(cd._arm===k)cd.classList.remove('arm')})}else{cd._arm=(cd._arm||0)+1;cd.classList.remove('arm')}}}
+  // 札の持ち主が替わった直後は 前の人のつもりで押した指を受けない（はじめて出た時 0.3秒・返して替わった時 0.16秒・前の人が時間切れで行ってしまって替わった時 0.35秒）
+  if(cd._cur!==c){cd._cur=c;if(!tap){const k=cd._arm=(cd._arm||0)+1;cd.classList.add('arm');sleep(fresh?300:cd._late?350:160).then(()=>{if(cd._arm===k)cd.classList.remove('arm')})}else{cd._arm=(cd._arm||0)+1;cd.classList.remove('arm')}}}
 function talkClear(){TALK.length=0;talkSel=null;document.querySelectorAll('#stage .bub').forEach(x=>x.remove());const cd=$('#cards');cd.classList.remove('show','arm');cd._cur=null;cardsFor(null)}
 // t＝その人の言葉を出す。slow＝歩きながら少しずつ言う（足が勝手に進む人）。長いひとことは long
 function talkSay(T,t,o={}){let b=T.b;if(!b){b=T.b=document.createElement('div');b.className='bub'+(o.long?' lng':'');stage().insertBefore(b,$('#guide'))}
-  const id=T.sid=(T.sid||0)+1,full=String(tr(t));b.classList.toggle('sm',!o.long&&(TALK.length>1||!!T.ex));phr(b,t);
+  const id=T.sid=(T.sid||0)+1,full=String(tr(t));b.classList.toggle('sm',!o.long&&TALK.length>1);phr(b,t);
   if(T.lane==null){const oth=TALK.filter(x=>x!==T&&x.b&&x.b.isConnected&&x.lane!=null);if(!oth.some(x=>x.lane===0))T.lane=0;else{T.lane=1;const H=stage().clientHeight,h=b.offsetHeight,z=H*.88-5;let y=H*.62;for(const u of oth.filter(x=>x.lane===1).sort((p,q)=>p.y-q.y)){if(y+h+4<=u.y)break;y=Math.max(y,u.y+u.b.offsetHeight+4)}T.y=Math.min(y,z-h)}
     const f=()=>{if(!b.isConnected||!T.el.isConnected)return;if(T.lane===0)bubPlace(b,T.el);else{const p=headXY(T.el);if(p){const w=b.offsetWidth;const lf=Math.min(Math.max(12,p.x-w/2),p.W-12-w);b.style.left=lf.toFixed(1)+'px';b.style.setProperty('--tx',Math.max(16,Math.min(w-16,p.x-lf)).toFixed(1)+'px');b.classList.add('dn');/* 声の枠が出ている間は、枠に隠れないように下の段の吹き出しを全部いっしょに上げる */const gd=$('#guide'),lw=Math.max(...TALK.filter(x=>x.lane===1&&x.b&&x.b.isConnected).map(x=>x.y+x.b.offsetHeight),0),up=gd.classList.contains('show')?Math.max(0,lw+8-gd.offsetTop):0;T.up=(T.up||0)+(up-(T.up||0))*.25;b.style.top=(T.y-T.up).toFixed(1)+'px'}}requestAnimationFrame(f)};f()}
   b.classList.remove('pop');void b.offsetWidth;b.classList.add('show','pop');
@@ -821,9 +821,9 @@ async function qHint(id){await sleep(700);/* 推しの声の吹き出しが出�
   const sync=()=>{for(const x of [el,...el.querySelectorAll('svg,.rp')])for(const a of x.getAnimations())if(a.animationName!=='qfin')a.currentTime=0};
   for(let k=0;alive();k++){const nx=pick(still?1:[0,1,2][k%3]);if(!nx){await sleep(300);continue}from=cur;o=nx;last=nx;t0=performance.now();if(still){while(alive())await sleep(300);break}
     sync();for(const at of [600,1900])sleep(at).then(()=>{if(alive()&&o===nx)nx.cj=performance.now()});await sleep(2600)}}
-function stray(){if(!G||G.tut||G.ex||PAUSED||Q.cheerOK||$('#main').hidden||$('#over').classList.contains('show')||!$('#story').hidden)return;const n=performance.now();STRAY.t=STRAY.t.filter(x=>n-x<1200);STRAY.t.push(n);
+function stray(){if(!G||G.tut||PAUSED||Q.cheerOK||$('#main').hidden||$('#over').classList.contains('show')||!$('#story').hidden)return;const n=performance.now();STRAY.t=STRAY.t.filter(x=>n-x<1200);STRAY.t.push(n);
   if(STRAY.t.length>=3&&n>STRAY.cool){STRAY.cool=n+2000;STRAY.t=[];addSus(3,'flail');if(!G.toldFlail){G.toldFlail=1;inner('（やみくもに振ると 変に見られる）')}}}
-function addSus(d,why){if(G.ex||(G.tut&&d>0))return;const s=G.sus;G.sus=Math.max(0,Math.min(100,G.sus+d));G.susMax=Math.max(G.susMax,G.sus);G.log.push({seq:G.i+1,delta:d,why});if(G.sus>s){const m=$('#mgr');m.classList.add('glare');clearTimeout(m._t);m._t=setTimeout(()=>m.classList.remove('glare'),1300)}}
+function addSus(d,why){if(G.tut&&d>0)return;const s=G.sus;G.sus=Math.max(0,Math.min(100,G.sus+d));G.susMax=Math.max(G.susMax,G.sus);G.log.push({seq:G.i+1,delta:d,why});if(G.sus>s){const m=$('#mgr');m.classList.add('glare');clearTimeout(m._t);m._t=setTimeout(()=>m.classList.remove('glare'),1300)}}
 const FLOW=[];
 const faceSvg=p=>`<svg viewBox="37 4 126 180" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${person(p)}</svg>`;
 let gq=Promise.resolve();
@@ -839,7 +839,7 @@ const guideOff=()=>{gTok++;gCur=null;$('#guide').classList.remove('show');docume
 window.__wave=()=>waveTap();
 function waveTap(e){if(Q.cheerOK){const n=performance.now();if(e&&Q.cv){const r=Q.cv.getBoundingClientRect(),cx=e.clientX-r.left,cy=e.clientY-r.top,near=qNear(cx,cy);for(const [o,d] of near){if(!o.cj||n-o.cj>420)o.cj=n+d*90}if(near.length)qFocus(cx/r.width,n)}if(G&&(!G.lastCheer||n-G.lastCheer>180)){G.lastCheer=n;G.cheerN=(G.cheerN||0)+1}}const f=FLOW.find(x=>!x.tapped);hands('two');if(f)f.wave();else if(!Q.cheerOK)stray()}
 // 満遍なく手を振る【仮 2026-12-22】：1人の見逃しは許す。続けて4人 振らずに通すと +6。推し色の人には振るのに ほかの人には4割も振っていない時は +8。1回の遊びで合わせて40まで
-function evenOut(R,mc,hit){if(R!==G||G.tut||G.ex)return;const v=R.even||(R.even={run:0,n:[],m:[],sum:0});if(mc){v.m.push(hit?1:0);if(v.m.length>4)v.m.shift()}else{v.n.push(hit?1:0);if(v.n.length>10)v.n.shift();v.run=hit?0:v.run+1}
+function evenOut(R,mc,hit){if(R!==G||G.tut)return;const v=R.even||(R.even={run:0,n:[],m:[],sum:0});if(mc){v.m.push(hit?1:0);if(v.m.length>4)v.m.shift()}else{v.n.push(hit?1:0);if(v.n.length>10)v.n.shift();v.run=hit?0:v.run+1}
   const add=(d,why,t)=>{d=Math.min(d,40-v.sum);if(d<=0)return;v.sum+=d;addSus(d,why);if(!v[why]){v[why]=1;inner(t)}};
   if(v.run>=4){v.run=0;add(6,'skip','（振らずに通した人が続くと 変に思われる）');guide('ev1','みんなのこと 見てあげてね')}
   else if(mc&&hit&&v.n.length>=8&&v.n.reduce((a,b)=>a+b,0)<v.n.length*.4&&v.m.reduce((a,b)=>a+b,0)>=2){v.n=[];v.m=[];add(8,'bias','（同じ人ばかり見てると 変に思われる）');guide('ev2','一人の人だけ見ないでみんなを見てね')}}
@@ -862,17 +862,17 @@ function gapMaker(seed){const r=mul(seed+991);let left=0,kind='n';return late=>{
 function setExtra(){if(G)G.extra=Math.max(0,Math.floor(((G.cheerN||0)-3)/2))}
 const isEng=g=>!!g.eng&&!(g.bonus>((G&&G.extra)||0));
 function doEngage(g){let decided;const dp=new Promise(r=>decided=r);const done=engageBody(g,decided).then(decided,decided);return{dp,done}}
-const solo=g=>!!g.eng&&(g.eng.staller||g.eng.first||g.eng.last||!!(g.eng.mineSlot&&myLine()&&!(G&&G.ex)));
+const solo=g=>!!g.eng&&(g.eng.staller||g.eng.first||g.eng.last||!!(g.eng.mineSlot&&myLine()));
 const hear=(R,t)=>{if(!R.tut&&!String(t).startsWith('（')&&!R.heard.includes(t))R.heard.push(t)};
 const VAL={ask:{s:2,k:2,n:2},slip:{s:1,k:0,n:2,l:0},drift:{s:1,k:1,n:1,l:2},cast:{s:1,k:1,n:2,l:1},new:{s:2,k:0,n:1,l:1},grp:{s:1,k:0,n:2,l:0}};
 const valOf=e=>e.q?VAL[e.q]:e.kind?VAL[e.kind]:TBL[e.tone];
-async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,ex=!!R.ex,hard=ex||(!R.tut&&g.i>=R.run.hardAt),gone=()=>G!==R||R.id!==runId;/* gone＝やめる（または次の回）に切り替わった。前の回の続きが 新しい回の画面や数えを書き換えないよう ここで止める */
-  const T={g,e,el,b:null,done:false,ex};const alone=!TALK.length;TALK.push(T);if(!R.tut)went(g);else R.tw.push(g.per);
+async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,hard=!R.tut&&g.i>=R.run.hardAt,gone=()=>G!==R||R.id!==runId;/* gone＝やめる（または次の回）に切り替わった。前の回の続きが 新しい回の画面や数えを書き換えないよう ここで止める */
+  const T={g,e,el,b:null,done:false};const alone=!TALK.length;TALK.push(T);if(!R.tut)went(g);else R.tw.push(g.per);
   const drop=late=>{T.done=true;if(talkSel===T)talkSel=null;$('#cards')._late=late;talkSync();$('#cards')._late=false},leave=()=>{const k=TALK.indexOf(T);if(k>=0)TALK.splice(k,1);talkHush(T);el.remove()};
   // 自分のひとこと：選んだ返し方が一番合い、ほかの返し方でも外れにはしない【仮】
-  if(e.mineSlot&&!e.mine&&!G.tut&&!ex){const m=myLine();if(m){e.mine=1;e.q='';e.long=chars(m.t).length>LNSHORT;e.tone='自分';e.say=m.t;e.kind=null;e.ann=0;e.silent=false;e.inner='';TBL['自分']=Object.assign({s:1,k:1,n:1,l:1},{[m.v]:2});e.windowMs=Math.max(e.windowMs,2000)}}
+  if(e.mineSlot&&!e.mine&&!G.tut){const m=myLine();if(m){e.mine=1;e.q='';e.long=chars(m.t).length>LNSHORT;e.tone='自分';e.say=m.t;e.kind=null;e.ann=0;e.silent=false;e.inner='';TBL['自分']=Object.assign({s:1,k:1,n:1,l:1},{[m.v]:2});e.windowMs=Math.max(e.windowMs,2000)}}
   // 話しかけられた時の声は、返し方を選ぶまで出したままにする（客が話し始めても引っ込めない）。何人も重なっている時は 出さない（読む間がないので、次の機会に出す）
-  const g0=gTok;if(alone&&!ex){gStick=1;
+  const g0=gTok;if(alone){gStick=1;
   if(e.tg){G.guided[e.tg[0]]=0;guide(e.tg[0],e.tg[1],e.tg[2],1)}
   else if(e.first)guide('eng','話しかけられたら 返してあげて！','all');
   else if(e.q==='ask')guide('ask','聞いてくれてるよ 答えてあげて！','all');
@@ -891,15 +891,14 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,ex=!!R.ex,har
   gStick=0}const gNew=gTok!==g0;const S=R.st;S.engTotal++;const quick=e.q==='ask'||e.q==='slip';
   if(alone){memo('');inner('')}
   const pickP=new Promise(r=>T.res=r);el.style.cursor='pointer';let seenMC=false;
-  let mv=null;if(ex){el.insertAdjacentHTML('beforeend',SHAKE(fp(g)));mv=move(el,112,46,330,'ease-out').then(()=>move(el,46,42,440)).then(()=>null);await sleep(120/SPEED)}
-  else if(e.staller||e.long)await move(el,112,62,e.approach,'ease-out');else{mv=move(el,112,-6,e.approach+e.windowMs).then(()=>null);el.classList.add('cling');await sleep(230/SPEED)}
+  let mv=null;if(e.staller||e.long)await move(el,112,62,e.approach,'ease-out');else{mv=move(el,112,-6,e.approach+e.windowMs).then(()=>null);el.classList.add('cling');await sleep(230/SPEED)}
   if(gone())return;
-  talkSay(T,e.long?chars(e.say)[0]:e.say,{long:e.long,slow:e.q==='drift'?e.approach+e.windowMs-700:0});if(!e.mine&&!ex)hear(R,e.say);
+  talkSay(T,e.long?chars(e.say)[0]:e.say,{long:e.long,slow:e.q==='drift'?e.approach+e.windowMs-700:0});if(!e.mine)hear(R,e.say);
   if(alone){if(!gNew)$('#guide').classList.remove('show');inner(e.inner)}
   $('#wave .hint').classList.remove('show');talkSync();FLOW.forEach(f=>f.ex=1);
-  if(e.hasMC&&!G.mcRing2&&!ex){G.mcRing2=1;el.classList.add('tapme')}el._mcTap=!!e.hasMC;
+  if(e.hasMC&&!G.mcRing2){G.mcRing2=1;el.classList.add('tapme')}el._mcTap=!!e.hasMC;
   // 話している人を押すと 札がその人に切り替わる。推し色の服を押しても その人は流れていかない。喜ぶ間だけ足が止まり、そのあと返し方も選べる
-  el._tap=()=>{const sw=!T.done&&talkCur()!==T;if(sw){talkSel=T;talkSync(1)}if(!e.hasMC||seenMC||ex){if(!sw&&TALK.length<2)stray();return}seenMC=true;el._mcTap=false;el.classList.remove('tapme');G.mcSeen=1;hands('two');aim(el);stars();el.classList.add('glad');evenOut(R,1,1);
+  el._tap=()=>{const sw=!T.done&&talkCur()!==T;if(sw){talkSel=T;talkSync(1)}if(!e.hasMC||seenMC){if(!sw&&TALK.length<2)stray();return}seenMC=true;el._mcTap=false;el.classList.remove('tapme');G.mcSeen=1;hands('two');aim(el);stars();el.classList.add('glad');evenOut(R,1,1);
     const sv=el.querySelector('svg');if(sv)sv.animate([{transform:'translateY(0)'},{transform:'translateY(-14px)'},{transform:'translateY(0)'},{transform:'translateY(-8px)'},{transform:'translateY(0)'}],{duration:520,easing:'ease-out'});
     memo(`（${mcThing(akOf(g))}を見たら 口を覆って喜んだ）`);const a=el._a;if(a&&mv){try{a.pause()}catch(_){}sleep(1000/SPEED).then(()=>{if(el._a===a&&a.playState==='paused'&&!PAUSED)try{a.play()}catch(_){}})}};
   let choice=null;
@@ -927,7 +926,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,ex=!!R.ex,har
   el._tap=null;el._mcTap=false;const lab=e.q==='ask'?e.w.a.slice():null;drop(choice===null);if(gNew)guideOff();decided();
   const cast=g.per.layer==='cast';let out,txt,fol='';
   if(e.hasMC)G.mcSeen=1;
-  // 最後の100%の区間とエクストラでは、返せなかった人を減点しない。返せなかった人の数にだけ入れて、点の分母（推し色・また来た人を含む）と振り返りには入れない（Hop 決定 2026-12-22）
+  // 最後の100%の区間では、返せなかった人を減点しない。返せなかった人の数にだけ入れて、点の分母（推し色・また来た人を含む）と振り返りには入れない（Hop 決定 2026-12-22）
   const cntIt=!(hard&&choice===null&&!seenMC);
   const kp=!hard||!!R.tut;/* 最後の区間は 数えを分ける */if(cntIt){if(e.ann&&(kp||choice==='k'))S.repeatTotal++;if(e.hasMC&&(kp||seenMC)){S.mcTotal++;if(akOf(g))S.acTotal++}if(g.per.feat&&!e.q)S.omaiTotal++}
   if(seenMC){S.mcHit++;if(akOf(g))S.acHit++}
@@ -939,7 +938,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,ex=!!R.ex,har
     if(cast&&e.ann&&choice!=='k'&&!g.per.caught){g.per.caught=1;if(kp)addSus(12*R.sk,'cast-contradiction')}
     if(e.ann&&choice==='k'){out='good';S.good++;S.repeatHit++;txt=G.toldRep?'（ぱっと明るい顔で出ていった）':'（「覚えて…？」って顔で出ていった）';G.toldRep=1}
     else if(v===2){out='good';S.good++;txt=e.q==='ask'?['（答えを聞いて ぱっと笑った）','（うれしそうに 何度もうなずいた）','（「答えてくれた…！」って顔で出ていった）'][S.good%3]:e.q==='slip'?'（大笑いしながら出ていった）':e.q==='drift'?'（うなずきながら 足だけ先に進んでいった）':e.last?'（今日いちばんの顔だった）':e.silent?'（小さく振り返してくれた）':'（ぱっと明るい顔で出ていった）';
-      if(!R.tut&&!ex){if(e.q==='slip')fol=e.w.f;else if(!e.q&&choice==='n'&&LNS0.MORE[e.say]&&Math.random()<.4)fol=LNS0.MORE[e.say]}}
+      if(!R.tut){if(e.q==='slip')fol=e.w.f;else if(!e.q&&choice==='n'&&LNS0.MORE[e.say]&&Math.random()<.4)fol=LNS0.MORE[e.say]}}
     else if(v===1){out='neutral';S.neutral++;txt=e.q==='slip'?'（「すみません…」って笑いながら出ていった）':e.q==='drift'?'（首だけこっちを向いたまま 流れていった）':'（にこにこ会釈して行った）'}
     else{out='bad';S.mismatch++;txt=e.q==='slip'?'（しょんぼりして帰っていった）':'（一瞬 間があった）';if(e.q==='slip')el.classList.add('sad');
       if(e.kind==='new'&&choice==='k'){txt='（「誰かと間違えてる…？」って顔をした）';if(kp)addSus(5*R.sk,'new-individual');if(!G.toldNew){G.toldNew=1;setTimeout(()=>gone()||inner('（初めての人に 知ってる風は変か…）'),600)}}
@@ -948,20 +947,16 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,ex=!!R.ex,har
     if(g.per.feat&&!e.q&&choice==='k'){if(out==='bad')S.mismatch--;else if(out==='neutral')S.neutral--;if(out!=='good')S.good++;out='good';S.omai++;stars();txt='（「覚えてくれてる…！？」って振り返った）';if(!G.toldOmai){G.toldOmai=1;setTimeout(()=>gone()||inner('（顔を覚えててよかった）'),500)}}
     if(out==='good'){G.streak++;if(G.streak%3===0)addSus(-2*R.sk,'good-streak')}else G.streak=0;
     if(g.per.tl&&choice==='k'&&!e.repeat&&!e.q){txt='（「え なんで知って…」と固まった）'}}
-  if(ex&&choice!==null)hear(R,e.say);
   // 点に使う数え：[合った, まあまあ, 合わない, 返せなかった] を、とっさの返し（聞いてくる人・口がすべった人）と ふつうの返し、最後の区間かどうかで分けて数える
   S.cn[(quick?'q':'t')+(kp?'':'l')][out==='good'?0:out==='neutral'?1:out==='bad'?2:3]++;
   if(!R.tut&&!e.mine&&G.sc.length<400)G.sc.push({oth:TALK.filter(t=>t!==T&&t.b&&!t.done&&!t.e.mine&&!t.e.staller).slice(0,2).map(t=>({p:fp(t.g),say:t.e.say})),k:choice===null&&!seenMC?'pass':seenMC?'mc':g.per.feat&&choice==='k'&&!e.q?'omai':e.ann&&choice==='k'?'rep':e.q||'n',p:fp(g),say:e.say,v:choice,lab,q:e.q||'',fol:fol||(e.q==='drift'?e.w.t:''),end:txt,ok:out});
   {const b=bestOf(seenMC?Object.assign({},e,{hasMC:false}):e,g);const miss=out==='bad'||out==='pass'||(e.hasMC&&!seenMC)||(e.ann&&choice!=='k'&&choice!==null);
-   if(miss&&cntIt&&!G.tut&&!ex)G.rev.push({p:fp(g),seq:g.i+1,say:e.say,choice,q:e.q||'',best:b.best,why:b.why})}
+   if(miss&&cntIt&&!G.tut)G.rev.push({p:fp(g),seq:g.i+1,say:e.say,choice,q:e.q||'',best:b.best,why:b.why})}
   memo(txt);if(e.first&&!G.tutDone)inner('（今ので合ってた？ 顔を見るしかない）');
   if(e.q==='drift')fol=e.w.t;
   if(fol){talkSay(T,fol);hear(R,fol);await move(el,null,-46,e.q==='drift'?1000:1250,'ease-in')}
-  else{talkHush(T);if(ex)el.style.transform='translateX(-50%) rotate(-6deg)';await move(el,null,-46,ex?330:out==='pass'?600:e.pace==='fast'?550:850,'ease-in')}
+  else{talkHush(T);await move(el,null,-46,out==='pass'?600:e.pace==='fast'?550:850,'ease-in')}
   if(gone())return;leave()}
-// 握手の絵（エクストラステージ）：上から来る客の腕と、下から出す推しの手が 真ん中で重なる
-const shkSvg=(p,mc)=>`<path d="M22 27Q26 53 58 53" fill="none" stroke="rgba(43,37,64,.35)" stroke-width="29" stroke-linecap="round"/><path d="M22 27Q26 53 58 53" fill="none" stroke="${p.cloth}" stroke-width="26" stroke-linecap="round"/><path d="M126 104Q112 74 86 58" fill="none" stroke="${mc}" stroke-width="26"/><path d="M100 74l12-16" stroke="#fff" stroke-width="9" stroke-linecap="round"/><path d="M66 44c10-7 26-4 32 6 4 8 0 17-9 20-9 2-19-2-25-9z" fill="#F1D3BC" stroke="#2B2540" stroke-width="2.200"/><path d="M56 42c9-5 20-4 28 2 5 4 6 10 1 13-7 5-19 6-28 3-6-3-6-14-1-18z" fill="${p.skin}" stroke="#2B2540" stroke-width="2.200"/><path d="M74 47l11 5M73 53l10 4" stroke="#2B2540" stroke-width="1.600" stroke-linecap="round" fill="none"/>`;
-const SHAKE=p=>`<i class="shk" aria-hidden="true"><svg viewBox="0 0 140 100">${shkSvg(p,'var(--mc)')}</svg></i>`;
 // ---- 壁の時計：14:44:00 から本物の速さで進む。一時停止の間は止まる
 const CLK={on:false,acc:0,last:0,w:[],tk:0};
 {const g=$("#cticks");if(g){let h="";for(let k=0;k<60;k++){const a=k*6*Math.PI/180,big=k%5===0,r0=big?36:40;h+=`<line x1="${(50+Math.sin(a)*r0).toFixed(2)}" y1="${(50-Math.cos(a)*r0).toFixed(2)}" x2="${(50+Math.sin(a)*43).toFixed(2)}" y2="${(50-Math.cos(a)*43).toFixed(2)}" stroke="#4A4460" stroke-width="${big?3:1}"/>`}g.innerHTML=h}}
@@ -1065,39 +1060,38 @@ async function tutorial(id){const ok=()=>id===runId,st0=JSON.stringify(G.st),r=m
   guideOff();if(!ok())return;
   G.st=JSON.parse(st0);G.streak=0;G.tut=0;G.sc=[];G.tutDone=1;setBtn(null);store.set('oshiten_tut','1');await sleep(900/SPEED)}
 // ---- 1回の流れ
-async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();const ex=!!o.ex;SPEED=(window.__speed||1)*TUNE.sp;
+async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();SPEED=(window.__speed||1)*TUNE.sp;
   const seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0;
-  let run0,ready;if(PRE&&PRE.total===total&&!ex){run0=PRE.run;ready=PRE.ready;PRE=null}else{run0=buildRun(total,seed,{ex});Q.ppl.clear();Q.spr.clear();setLine(run0,-1);ready=Promise.all(run0.seq.map(x=>sprite(x.per)))}
-  G={id,seed,total,ex,sc:[],went:[],tw:[],heard:[],sk:Math.min(1,43*total/300/run0.nE),/* 話しかけてくる人が前より増えた分、返し方の外れ1回で上がる怪しまれ度を小さくして、1回の遊びの合計を前と同じくらいにする【仮】 */guided:o.skipIntro&&G&&G.guided?{...G.guided}:{},rev:[],run:run0,i:0,sus:0,susMax:0,log:[],recent:[],streak:0,mcSeen:0,st:{good:0,neutral:0,mismatch:0,pass:0,pushed:0,omai:0,omaiTotal:0,mcHit:0,mcTotal:0,acHit:0,acTotal:0,flowTap:0,flowMiss:0,flowTotal:0,repeatHit:0,repeatTotal:0,engTotal:0,cn:{t:[0,0,0,0],q:[0,0,0,0],tl:[0,0,0,0],ql:[0,0,0,0]}}};
-  window.__G=G;if(!ex)cnt('start');FLOW.length=0;awake(true);histPush();G.tut=!o.skipIntro&&(window.__tut!=null?!!window.__tut:!store.get('oshiten_tut'))?1:0;setBtn(G.tut?'s':null);store.set('oshiten_seen','1');
+  let run0,ready;if(PRE&&PRE.total===total){run0=PRE.run;ready=PRE.ready;PRE=null}else{run0=buildRun(total,seed);Q.ppl.clear();Q.spr.clear();setLine(run0,-1);ready=Promise.all(run0.seq.map(x=>sprite(x.per)))}
+  G={id,seed,total,sc:[],went:[],tw:[],heard:[],sk:Math.min(1,43*total/300/run0.nE),/* 話しかけてくる人が前より増えた分、返し方の外れ1回で上がる怪しまれ度を小さくして、1回の遊びの合計を前と同じくらいにする【仮】 */guided:o.skipIntro&&G&&G.guided?{...G.guided}:{},rev:[],run:run0,i:0,sus:0,susMax:0,log:[],recent:[],streak:0,mcSeen:0,st:{good:0,neutral:0,mismatch:0,pass:0,pushed:0,omai:0,omaiTotal:0,mcHit:0,mcTotal:0,acHit:0,acTotal:0,flowTap:0,flowMiss:0,flowTotal:0,repeatHit:0,repeatTotal:0,engTotal:0,cn:{t:[0,0,0,0],q:[0,0,0,0],tl:[0,0,0,0],ql:[0,0,0,0]}}};
+  window.__G=G;cnt('start');FLOW.length=0;awake(true);histPush();G.tut=!o.skipIntro&&(window.__tut!=null?!!window.__tut:!store.get('oshiten_tut'))?1:0;setBtn(G.tut?'s':null);store.set('oshiten_seen','1');
   setLine(run0,-1);queueOn($('#qcv'));
   show('main');stage().querySelectorAll('.fan').forEach(e=>e.remove());bubbleOff();inner('');memo('');$('#cards').classList.remove('show');$('#over').className='';$("#wave .hint").classList.toggle("show",!!o.skipIntro);clkStart(o.skipIntro?50:30);
   // 開いたらすぐ列。事情は最初の数人のあいだ、心の声として流す【仮：どの行を残すか】
     if(!o.skipIntro){await doOpen(id);if(id!==runId)return;$('#wave .hint').classList.add('show');await Promise.race([ready,sleep(2500)]);await sleep(1200/SPEED)}
-  else{Q.cheerOK=true;qHint(id);await clkAt(60);Q.cheerOK=false;setExtra();if(id!==runId)return;goSignal();if(ex)guide('ex','みんな 握手しに来るよ！');await Promise.race([ready,sleep(2500)]);await sleep(1200/SPEED)}
+  else{Q.cheerOK=true;qHint(id);await clkAt(60);Q.cheerOK=false;setExtra();if(id!==runId)return;goSignal();await Promise.race([ready,sleep(2500)]);await sleep(1200/SPEED)}
   if(id!==runId)return;
   if(G.tut){await tutorial(id);if(id!==runId)return;cnt('tut')}
   const run=G.run;const full=()=>TALK.length>=3,solow=async()=>{while(TALK.length&&id===runId)await sleep(60)};let lateSaid=false,hardSaid=false;const gap=gapMaker(seed),pend=new Set();const clear=()=>Promise.all([...pend]);
-  for(let i=0;i<run.N;i++){if(id!==runId)return;const g=run.seq[i];if(i===(run.N>>1)&&!ex)cnt('half');
+  for(let i=0;i<run.N;i++){if(id!==runId)return;const g=run.seq[i];if(i===(run.N>>1))cnt('half');
     if(i===run.breakAt){await clear();if(id!==runId)return;G.i=i;calmReseat();await doBreak();if(id!==runId)return}
     if(i===run.break2At){await clear();if(id!==runId)return;G.i=i;calmReseat();await doBreak2();if(id!==runId)return}
     if(i===run.kidsAt){await clear();if(id!==runId)return;G.i=i;calmReseat();await doKids();if(id!==runId)return}
     $('#mgr').classList.toggle('peek',i%14<3);
-    if(!lateSaid&&!ex&&i>run.N*.8&&!isEng(g)){lateSaid=true;inner('（後半 知ってる顔ばっかりだ）')}
+    if(!lateSaid&&i>run.N*.8&&!isEng(g)){lateSaid=true;inner('（後半 知ってる顔ばっかりだ）')}
     if(isEng(g)){
       // 話しかけてくる人の間隔【仮】：最初の区間は1人ずつ。次の区間は 返し終わる前に次の人が来る。最後の区間は 約1秒ごとに来て、3人前後が重なる。立ち止まる人・最初と最後の人・自分のひとことの人は いつも1人だけで来る
       if(solo(g)||i<run.midAt&&!(i&&run.seq[i-1].tight))await solow();while(full()&&id===runId)await sleep(60);if(id!==runId)return;
-      G.i=i;setLine(run,i);g.per.passed=1;if(!hardSaid&&i>=run.hardAt&&!run.ex){hardSaid=true;guide('hard','ここからは みんな話しかけてくるよ！')}
+      G.i=i;setLine(run,i);g.per.passed=1;if(!hardSaid&&i>=run.hardAt){hardSaid=true;guide('hard','ここからは みんな話しかけてくるよ！')}
       const E=doEngage(g);pend.add(E.done);E.done.then(()=>pend.delete(E.done));
-      if(run.ex){if(i===6)inner('（速い …顔を見るだけで精いっぱいだ）');await sleep(650/SPEED)}
-      else if(solo(g)||i<run.midAt&&!g.tight){await E.dp;if(id!==runId)return;await sleep((240+Math.random()*460)/SPEED)}
+      if(solo(g)||i<run.midAt&&!g.tight){await E.dp;if(id!==runId)return;await sleep((240+Math.random()*460)/SPEED)}
       else await Promise.race([sleep((g.tight?700:i<run.hardAt?1700+Math.random()*400:900+Math.random()*250)/SPEED),E.dp.then(()=>sleep((g.tight?450:380)/SPEED))]);
       if(id!==runId)return}
     else{G.i=i;setLine(run,i);g.per.passed=1;if(G.st.flowTotal===6)$('#wave .hint').classList.remove('show');const p=doFlow(g);pend.add(p);p.then(()=>pend.delete(p));const gp=gap(i>run.N*.8);await sleep((g.tight?330:i<3&&!o.skipIntro?1500:gp)/SPEED)}}
   await clear();
   if(id!==runId)return;
   // 終幕
-  await sleep(500);queueOff();if(ex)return result(null);const busted=G.sus>=75;G.busted=busted;
+  await sleep(500);queueOff();const busted=G.sus>=75;G.busted=busted;
   if(busted){if(!await story(BUSTED))return;return result(null)}
   const line=G.sus>=40?'「おつかれさまでした。…今日は少しいつもと違った気がしますが もしかして体調が悪いですか？ 気づけなくてすみません」':'「おつかれさまでした！ 今日すごく良かったです」';
   if(!await story([{bg:'room',who:'マネージャー',t:line},{t:'（…バレてないよな）'},...REQUEST]))return;
@@ -1119,9 +1113,9 @@ async function askScore(g){const s=g.st,c=s.cn,ac=new AbortController(),t=setTim
     const v=x.ok?(await x.json()).score:null;return Number.isInteger(v)&&v>=0&&v<=100?v:null}catch(e){return null}finally{clearTimeout(t)}}
 // 点の所だけを書き替える。取れなければ1回だけ自動で聞き直し、それでもだめなら「もう一度」を出す。電波が戻った時も自動で聞き直す。次の回が始まっていたら 遅れて来た返事は捨てる
 async function showScore(g){if(g.asking||g.pt!=null)return;g.asking=1;const b=$('#rscore'),here=()=>G===g&&!$('#result').hidden;b.classList.add('wt');b.textContent='点を計算しています';
-  let v=await askScore(g);if(v===null&&here()){await sleep(1200);if(here())v=await askScore(g)}g.asking=0;if(!here())return;if(v!==null){g.pt=v;b.classList.remove('wt');b.innerHTML=`${v}<small>点</small>`;return}
+  let v=await askScore(g);if(v===null&&here()){await sleep(1200);if(here())v=await askScore(g)}g.asking=0;if(!here())return;if(v!==null){g.pt=v;b.classList.remove('wt');b.innerHTML=`${v}<small>点</small>`;if(CLIP.P&&CLIP.P.g===g&&CLIP.P.miss)makeClip();/* 点なしで動画を作り終えていたら 点を入れて作り直す */return}
   const re=document.createElement('button');re.type='button';re.className='sub';re.textContent='もう一度 点を出す';re.onclick=()=>showScore(g);b.textContent='点を出せませんでした';b.appendChild(re)}
-addEventListener('online',()=>{if(G&&!G.quit&&!G.ex&&$('#rscore').querySelector('button')&&!$('#result').hidden)showScore(G)});
+addEventListener('online',()=>{if(G&&!G.quit&&$('#rscore').querySelector('button')&&!$('#result').hidden)showScore(G)});
 // ---- 聞けたひと言：この端末の中にだけ残す（文ではなく 行の印だけ。サーバーには送らない）
 function heardBox(){const box=$('#rheard'),old=new Set((()=>{try{const a=JSON.parse(store.get('oshiten_heard')||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch(e){return []}})()),L=LNS0,all=[...Object.values(L.SAY).flat(),...L.NEW,...L.GRP,...L.REP,...L.ASK.map(x=>x.q),...L.DRIFT.flatMap(x=>[x.b,x.t]),...L.SLIP.flatMap(x=>[x.q,x.f]),...Object.values(L.MORE),...L.STALL.flatMap(x=>[x.a,x.b]),'今日ちょっと特別な日で','ギリ間に合った…','今日 来てよかったです'].filter(x=>!x.startsWith('（')),known=new Set(all.map(trId));
   const now=G.heard.filter(t=>known.has(trId(t))),nw=now.filter(t=>!old.has(trId(t)));nw.forEach(t=>old.add(trId(t)));const have=[...old].filter(x=>known.has(x));store.set('oshiten_heard',JSON.stringify(have));
@@ -1131,17 +1125,16 @@ function heardBox(){const box=$('#rheard'),old=new Set((()=>{try{const a=JSON.pa
   if(nw.length){box.appendChild(mk('h3','今日はじめて聞けたひと言'));box.appendChild(li(nw.slice(0,6)));if(nw.length>6){const d=document.createElement('details');d.appendChild(mk('summary','ほかのひと言も見る'));d.appendChild(li(nw.slice(6)));box.appendChild(d)}}
   const p=document.createElement('p');p.className='hc';p.appendChild(mk('span','今までに聞けたひと言'));p.appendChild(mk('b',have.length+'種類'));box.appendChild(p)}
 // quit＝途中でやめた時の「ここまでのお見送り」（点と振り返りは出さない）
-function result(ans,quit){const ex=G.ex;awake(false);show('result');$('#result').scrollTop=0;if(!quit&&!ex){cnt('result');if(myLine())cnt('line');if(TUNE.sp<1)cnt('slow');if(TUNE.mv<1)cnt('calm');if(G.total!==300)cnt('num')}/* 結果まで来た回のうち、設定をふつうから変えていた回も数える（line＝ひとこと入り／slow＝剥がしを下げた／calm＝動きを下げた／num＝人数が300以外）。変えていたかどうかだけで、ひとことの中身や数字は送らない（Hop 決定 2026-11-29） */G.quit=!!quit;G.seen=quit?G.went.length:G.run.N;const s=G.st,rows=quit&&G.onlyTut?[['見送った人数',G.seen]]:quit||ex?[[ex?'言葉を返せた人':'見送った人数',ex?s.good+s.neutral:G.seen],...(ex?[]:[['言葉を返せた人',s.good+s.neutral]]),['返し方が合わなかった人',s.mismatch],['返せなかった人',s.pass]]:[['見送った人数',G.run.N],['手を振って見送った人',s.flowTap],['話しかけてきて 笑顔で帰った人',s.good],['話しかけてきて ふつうに帰った人',s.neutral],['返し方が合わなかった人',s.mismatch],['返せなかった人',s.pass],['手を振れなかった人',s.flowMiss],['推しの色の服に気づけた人',`${s.mcHit-s.acHit} / ${s.mcTotal-s.acTotal}`],['推しの色の小物に気づけた人',`${s.acHit} / ${s.acTotal}`],['また来た人を覚えていた回数',`${s.repeatHit} / ${s.repeatTotal}`],['スタッフに押し出された人',s.pushed]];if(s.omai>0&&!quit&&!ex)rows.push(['顔を覚えていた いつもの人',`${s.omai}回`]);
+function result(ans,quit){awake(false);show('result');$('#result').scrollTop=0;if(!quit){cnt('result');if(myLine())cnt('line');if(TUNE.sp<1)cnt('slow');if(TUNE.mv<1)cnt('calm');if(G.total!==300)cnt('num')}/* 結果まで来た回のうち、設定をふつうから変えていた回も数える（line＝ひとこと入り／slow＝剥がしを下げた／calm＝動きを下げた／num＝人数が300以外）。変えていたかどうかだけで、ひとことの中身や数字は送らない（Hop 決定 2026-11-29） */G.quit=!!quit;G.seen=quit?G.went.length:G.run.N;const s=G.st,rows=quit&&G.onlyTut?[['見送った人数',G.seen]]:quit?[['見送った人数',G.seen],['言葉を返せた人',s.good+s.neutral],['返し方が合わなかった人',s.mismatch],['返せなかった人',s.pass]]:[['見送った人数',G.run.N],['手を振って見送った人',s.flowTap],['話しかけてきて 笑顔で帰った人',s.good],['話しかけてきて ふつうに帰った人',s.neutral],['返し方が合わなかった人',s.mismatch],['返せなかった人',s.pass],['手を振れなかった人',s.flowMiss],['推しの色の服に気づけた人',`${s.mcHit-s.acHit} / ${s.mcTotal-s.acTotal}`],['推しの色の小物に気づけた人',`${s.acHit} / ${s.acTotal}`],['また来た人を覚えていた回数',`${s.repeatHit} / ${s.repeatTotal}`],['スタッフに押し出された人',s.pushed]];if(s.omai>0&&!quit)rows.push(['顔を覚えていた いつもの人',`${s.omai}回`]);
   $('#rlist').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
-  $('#result h2').textContent=quit?'ここまでのお見送り':ex?'今日の握手会':'今日のお見送り';$('#rscore').hidden=!!(quit&&!ex);$('#rscore').classList.toggle('tx',ex);$('#rscore').classList.remove('wt');$('#rlead').hidden=!!(quit||ex);
-  if(ex)$('#rscore').textContent=`${G.seen}人と 握手しました`;else if(!quit)showScore(G);
+  $('#result h2').textContent=quit?'ここまでのお見送り':'今日のお見送り';$('#rscore').hidden=!!quit;$('#rscore').classList.remove('wt');$('#rlead').hidden=!!quit;
+  if(!quit)showScore(G);
   heardBox();
-  {const R=G.rev,box=$('#rrev');box.innerHTML=quit||ex?'':R.length?'<h3>振り返り</h3>'+R.slice(0,30).map(x=>`<div class="rv"><div class="fc">${faceSvg(x.p)}</div><div class="bd"><b>${x.seq}人目 「${String(x.say).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]))}」</b><span>${x.why}</span><span class="ch">選んだ：<i class="ng">${x.choice?(x.q==='slip'&&x.choice==='s'?'苦笑':CARD[x.choice]):'返せなかった'}</i>　合うのは：<i class="ok">${x.best.map(c=>CARD[c]).join(' か ')}</i></span></div></div>`).join('')+(R.length>30?`<p class="more">ほか ${R.length-30}人</p>`:''):'<h3>振り返り</h3><p class="more">返し方を外した人はいなかった</p>'}
+  {const R=G.rev,box=$('#rrev');box.innerHTML=quit?'':R.length?'<h3>振り返り</h3>'+R.slice(0,30).map(x=>`<div class="rv"><div class="fc">${faceSvg(x.p)}</div><div class="bd"><b>${x.seq}人目 「${String(x.say).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]))}」</b><span>${x.why}</span><span class="ch">選んだ：<i class="ng">${x.choice?(x.q==='slip'&&x.choice==='s'?'苦笑':CARD[x.choice]):'返せなかった'}</i>　合うのは：<i class="ok">${x.best.map(c=>CARD[c]).join(' か ')}</i></span></div></div>`).join('')+(R.length>30?`<p class="more">ほか ${R.length-30}人</p>`:''):'<h3>振り返り</h3><p class="more">返し方を外した人はいなかった</p>'}
   trFlagBox();
   $('#rlead').textContent=G.busted?'今日は 最後まで隠し通せなかった':'バレずに 最後までやりきった';
   const row=$('#rrow');row.innerHTML='';const mk=(t,f,c)=>{const b=document.createElement('button');b.type='button';b.className=c;b.textContent=t;b.onclick=f;row.appendChild(b)};
   if(ans==='yes')mk('次のお見送り会へ',()=>runGame(G.total,{skipIntro:true}),'big');
-  if(!quit)mk(ex?'もう一度 平成の握手会へ':'平成の握手会を味わう',()=>runGame(G.total,{skipIntro:true,ex:true}),'big exb');
   mk('タイトルへ',()=>title(),ans==='yes'||!quit?'sub':'big');shareSetup()}
 // 途中でやめた時：そこまでに見送った人（練習の途中なら 練習で来た人）で「ここまでのお見送り」と動画を出す。まだ1人も見送っていなければ 題名へ戻る
 function quitRun(){const on=[...FLOW.filter(f=>!f.tapped),...TALK.filter(t=>!t.done)].length;if(!G||G.id!==runId)return title();G.went=(G.tut?G.tw:G.went).slice();G.went.length=Math.max(0,G.went.length-on);if(!G.tut&&!G.went.length&&G.tw.length){G.went=G.tw.slice();G.onlyTut=1}/* 練習を終えてすぐ、まだ1人も見送っていない時は 練習で来た人で出す */leaveRun();stage().querySelectorAll('.fan').forEach(e=>e.remove());if(!G.went.length)return title();result(null,true)}
@@ -1181,14 +1174,14 @@ function pickSC(list){const out=[],good=list.filter(x=>x.ok==='good'),nw=y=>!out
   if(!out.some(many)){if(out.length>=3)out.pop();const mn=many,many2=y=>mn(y)&&nw(y);const x=good.find(y=>many2(y)&&y.oth.length>1)||good.find(many2)||list.find(many2)||[...good,...list].find(y=>!out.includes(y)&&nw(y));if(x)out.push(x)}
   // ほかの場面で もう出ている人は、連れの方から外す（同じ人が2回出ないように）
   const seen=new Set(out.map(x=>x.p));return out.sort((a,b)=>list.indexOf(a)-list.indexOf(b)).map(x=>({...x,oth:(x.oth||[]).filter(o=>!seen.has(o.p)&&seen.add(o.p))}))}
-function clipPlan(){const sc=pickSC(G.sc),n=G.went.length,SC=3.1,TF=Math.min(3.3,1.7+n*.02),TE=2.7,im=p=>{const o=Q.spr.get(p);return o&&o.img};
+function clipPlan(){const sc=pickSC(G.sc),n=G.went.length,SC=3.1,TF=Math.min(3.3,1.7+n*.02),sco=!G.quit,TE=sco?3.1:2.7,im=p=>{const o=Q.spr.get(p);return o&&o.img};
   const uniq=[...new Set(G.went)],back=uniq.filter((x,i)=>i%Math.max(1,Math.floor(uniq.length/14))===0).slice(0,14).map(im).filter(Boolean);
-  return{sc,SC,TF,TE,T:SC*sc.length+TF+TE,N:n,ex:G.ex,back,went:G.went.slice(),flow:G.went.map(im)}}
+  return{sc,SC,TF,TE,T:SC*sc.length+TF+TE,N:n,g:G,sco,back,went:G.went.slice(),flow:G.went.map(im)}}
 // 「300人 お見送りしました」を 数字の前・数字・後ろ に分ける（どの言葉でも 数字を同じ場所に大きく出す）
 // 札の印は 遊びの画面の物をそのまま絵にして使う。色も遊びの画面と同じ
 const CKC={s:['#FFF1BF','#5C4300','#B07A00'],k:['#DCE9FF','#14305E','#2C5DB8'],n:['#FFDCCB','#5E2108','#C4501F'],l:['#D3F1DD','#0F4627','#24804B']},ICI={};
 function iconImgs(){return Promise.all(['s','k','n','l','w'].map(k=>new Promise(res=>{if(ICI[k])return res();const v=k==='w'?'s':k,h=(k==='w'?WRY:CBTN0['skn l'.replace(' ','').indexOf(v)]).match(/<svg[\s\S]*?<\/svg>/)[0].replace('<svg','<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" color="'+CKC[v][2]+'"'),im=new Image();im.onload=()=>{ICI[k]=im;res()};im.onerror=()=>res();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(h)})))}
-function endParts(P){const s=String(tr(P.ex?`${P.N}人と 握手しました`:`${P.N}人 お見送りしました`)),n=String(P.N),i=s.indexOf(n);if(i<0)return['',n,s,''];const af=s.slice(i+n.length),m=af.match(/^(\S+)(.*)$/);return[s.slice(0,i).trim(),n,(m?m[2]:af).trim(),m?m[1]:'']}/* 4つ目＝数字にすぐ続く「人」など。数字の横に小さく置く */
+function endParts(P){const s=String(tr(`${P.N}人 お見送りしました`)),n=String(P.N),i=s.indexOf(n);if(i<0)return['',n,s,''];const af=s.slice(i+n.length),m=af.match(/^(\S+)(.*)$/);return[s.slice(0,i).trim(),n,(m?m[2]:af).trim(),m?m[1]:'']}/* 4つ目＝数字にすぐ続く「人」など。数字の横に小さく置く */
 function fitT(c,t,w,fs,min,fam,wt){for(;fs>min;fs-=2){c.font=`${wt} ${fs}px ${fam}`;if(c.measureText(t).width<=w)break}c.font=`${wt} ${fs}px ${fam}`;return fs}
 function drawClip(c,P,faces,t){t=Math.max(0,t);/* 描く合図の時刻は 測り始めより少し前になることがある */const W=720,H=1280,SH=768,mc=getComputedStyle(document.documentElement).getPropertyValue('--mc').trim()||'#E84C7A',mct=lum(mc)>.66?'#2B2540':'#fff';
   const fitA=(ls,w,fs,min,wt)=>Math.min(...ls.map(a=>fitT(c,a,w,fs,min,FT,wt)));const ink='#2B2540',F1='"Dela Gothic One","Zen Kaku Gothic New",sans-serif',F2='"Zen Kaku Gothic New","Hiragino Sans",sans-serif',FT=(DICT&&window.__FAM?window.__FAM+',':'')+F2,mcL=mixc(mc,'#ffffff',.72);
@@ -1203,12 +1196,12 @@ function drawClip(c,P,faces,t){t=Math.max(0,t);/* 描く合図の時刻は 測�
     // 来た人
     const sad=hit&&x.ok==='bad',push=x.k==='stall'&&lt>1.7,out=eio((lt-2.45)/.6),ent=eo((lt+(k?.12:.6))/.5),fw=430,fh=614,px=W*(1.35-.8*ent)-Math.min(lt,2.4)*28-out*W*.95,hop=hit&&!sad?Math.abs(Math.sin(cl01((lt-pr-.1)/.5)*Math.PI*2))*34:0,step=Math.sin(lt*11)*4;
     const ox=j=>W*(1.35-.8*ent)+(j+1)*250-Math.min(lt,2.4)*28-out*330;if(x.oth)for(let j=x.oth.length-1;j>=0;j--){const o=x.oth[j];if(o.im)c.drawImage(o.im,ox(j)-fw/2*.94,716-fh*.94+Math.sin(lt*11+j*2+1)*4,fw*.94,fh*.94)}
-    if(fc){c.save();c.translate(px,716-hop+step);c.rotate(sad?-.05:push?-.12*eo((lt-1.7)/.25):Math.sin(lt*5.5)*.015);c.drawImage(fc,-fw/2,-fh,fw,fh);if(P.ex&&lt>(k?.3:-1)&&lt<2.45){if(x.shk)c.drawImage(x.shk,-fw*.36,-fh*.36+Math.sin(lt*16)*9,fw*.72,fw*.72*100/140)}c.restore()}
+    if(fc){c.save();c.translate(px,716-hop+step);c.rotate(sad?-.05:push?-.12*eo((lt-1.7)/.25):Math.sin(lt*5.5)*.015);c.drawImage(fc,-fw/2,-fh,fw,fh);c.restore()}
     table(676,92);
     // 吹き出し
     {const say2=hit&&x.fol&&lt>pr+.35,s=String(tr(say2?x.fol:x.say)),a=say2?lt-pr-.35:lt+(k?-.22:.5);if(a>0&&lt<2.62){c.font=`900 42px ${FT}`;const L=wrapT(c,s,560).slice(0,3),w=Math.max(...L.map(l=>c.measureText(l).width))+60,bh=L.length*56+34,p=.86+.14*eo(a/.18),bx=Math.max(24+w/2,Math.min(W-24-w/2,px)),by=Math.max(22,212-bh);c.save();c.globalAlpha=cl01(a/.08);c.translate(bx,by+bh);c.scale(p,p);c.fillStyle='rgba(43,37,64,.16)';rrect(c,-w/2+4,-bh+8,w,bh,30);c.fill();c.fillStyle='#fff';rrect(c,-w/2,-bh,w,bh,30);c.fill();c.fillStyle=ink;L.forEach((l,i)=>c.fillText(l,0,-bh+45+i*56));c.restore()}}
-    // 推しの両手（返した瞬間に上がる。握手会では 手は握手に使っているので出さない）
-    if(hit&&!P.ex){const u=eo((lt-pr)/.16)*(1-eio((lt-pr-.75)/.25)),wv=Math.sin((lt-pr)*22)*.16;if(u>0){drawHand(c,120,SH+230-u*190,2.6,.05+wv,mc,0);drawHand(c,W-120,SH+230-u*190,2.6,-.05-wv,mc,1)}}
+    // 推しの両手（返した瞬間に上がる）
+    if(hit){const u=eo((lt-pr)/.16)*(1-eio((lt-pr-.75)/.25)),wv=Math.sin((lt-pr)*22)*.16;if(u>0){drawHand(c,120,SH+230-u*190,2.6,.05+wv,mc,0);drawHand(c,W-120,SH+230-u*190,2.6,-.05-wv,mc,1)}}
     // いっしょに話しかけてきている人の吹き出し（胸の高さに積む）
     if(x.oth&&lt<2.9)x.oth.forEach((o,j)=>{const a=lt-(k?.5:.1)-j*.28;if(a<=0)return;const s=String(tr(o.say));c.font=`900 34px ${FT}`;const l=wrapT(c,s,430)[0]===s?[s]:wrapT(c,s,430).slice(0,2),w=Math.max(...l.map(z=>c.measureText(z).width))+44,h=l.length*44+26,p=.86+.14*eo(a/.18),bx=Math.max(24+w/2,Math.min(W-20-w/2,ox(j))),by=466+j*92;c.save();c.globalAlpha=cl01(a/.08);c.translate(bx,by+h/2);c.scale(p,p);c.fillStyle='rgba(43,37,64,.16)';rrect(c,-w/2+3,-h/2+6,w,h,24);c.fill();c.fillStyle='#fff';rrect(c,-w/2,-h/2,w,h,24);c.fill();c.fillStyle=ink;l.forEach((z,i)=>c.fillText(z,0,(i-(l.length-1)/2)*44+1));c.restore()});
     // 下の枠
@@ -1222,7 +1215,7 @@ function drawClip(c,P,faces,t){t=Math.max(0,t);/* 描く合図の時刻は 測�
     // 相手の反応（様子の文）
     {const a=cl01((lt-(x.v?pr+.45:1.9))/.12);if(a>0&&x.end){c.globalAlpha=a;c.fillStyle='#4A4460';c.font=`900 44px ${FT}`;const L=wrapT(c,String(tr(x.end)),620).slice(0,4);L.forEach((l,i)=>c.fillText(l,W/2,1020+(i-(L.length-1)/2)*66));c.globalAlpha=1}}
   }else{// ---- 来た順に全員が流れる → 締め
-    const lt=t-t1,u=cl01(lt/P.TF),n=P.N,R=n<=8?1:n<=40?2:n<=120?3:5,per=Math.ceil(n/R),gap=n<=8?210:150,span=W*.62+(per-1)*gap+((n-1)%R)*30,ease=u*u*(3-2*u),fin=t>=t2;
+    const lt=t-t1,u=cl01(lt/P.TF),n=P.N,R=n<=8?1:n<=40?2:n<=120?3:5,per=Math.ceil(n/R),gap=n<=8?210:150,span=W*.62+(per-1)*gap+((n-1)%R)*30,ease=u*u*(3-2*u),fin=t>=t2;/* 点は 締めに入った瞬間に届いている物を出す。まだなら点なしで締め、届いた時に作り直す（showScore） */if(!fin)P.pl=0;else if(!P.pl){P.pl=1;P.pt=P.sco&&P.g.pt!=null?P.g.pt:null;P.miss=P.sco&&P.pt==null}
     let pass=0;const pos=i=>{const r=i%R,j=Math.floor(i/R);return[W*.86+j*gap+r*30-span*ease,r]};for(let i=0;i<n;i++)if(pos(i)[0]<W*.5)pass=i+1;if(fin)pass=n;
     const parts=endParts(P),et=t-t2;
     c.fillStyle=mc;c.fillRect(0,0,W,H);
@@ -1230,14 +1223,14 @@ function drawClip(c,P,faces,t){t=Math.max(0,t);/* 描く合図の時刻は 測�
     // 数字は 流れている間から締めまで 同じ場所に置く。最後の人で弾む
     {const pu=fin?1+.2*Math.exp(-et*7)*Math.cos(et*16)*(et<.7?1:0):1,col=fin?mct:mc;c.save();c.translate(W/2,400);c.scale(pu,pu);const uf=DICT?FT:F1,uw=DICT?900:400,un=parts[3];c.font=`${uw} 84px ${uf}`;const w2=un?c.measureText(un).width+14:0;fitT(c,String(pass),640-w2,230,120,F1,400);const w1=c.measureText(String(pass)).width,x0=-w2/2;const put=(s,x,y)=>{if(!fin){c.lineJoin='round';c.lineWidth=22;c.strokeStyle='#fff';c.strokeText(s,x,y)}c.fillStyle=col;c.fillText(s,x,y)};put(String(pass),x0,0);if(un){c.font=`${uw} 84px ${uf}`;put(un,x0+w1/2+w2/2+4,56)}c.restore();
       if(fin){const a=eo((et-.12)/.25);c.globalAlpha=cl01((et-.12)/.1);c.fillStyle=mct;if(parts[0]){fitT(c,parts[0],620,60,34,DICT?FT:F1,DICT?900:400);c.fillText(parts[0],W/2,215)}c.font=`${DICT?900:400} 58px ${DICT?FT:F1}`;fitT(c,parts[2],640,58,34,DICT?FT:F1,DICT?900:400);c.fillText(parts[2],W/2,590+(1-a)*30);c.globalAlpha=1}}
+    // 点（人数の下に、人数より小さく）
+    if(fin&&P.pt!=null&&et>.32){const a=eo((et-.32)/.25),uf=DICT?FT:F1,uw=DICT?900:400,n=String(P.pt),un=String(tr('点'));c.save();c.globalAlpha=cl01((et-.32)/.1);c.translate(W/2,722+(1-a)*30);c.fillStyle=mct;c.font=`${uw} 56px ${uf}`;const w2=c.measureText(un).width+10;c.font=`400 118px ${F1}`;const w1=c.measureText(n).width;c.fillText(n,-w2/2,0);c.font=`${uw} 56px ${uf}`;c.fillText(un,w1/2+5,26);c.restore()}
     // 見送る両手（振ってから止まる）
-    if(fin&&et>.2){const u=eo((et-.2)/.35),wv=Math.sin(et*15)*.2*cl01((1.35-et)/.5);drawHand(c,175,H+330-u*215,3.3,-.08+wv,mixc(mc,'#ffffff',.45),0);drawHand(c,W-175,H+330-u*215,3.3,.08-wv,mixc(mc,'#ffffff',.45),1)}
+    if(fin&&et>.2){const hd=P.pt!=null?385:330/* 点を出す時は 札を下げる分だけ手も下げる */,u=eo((et-.2)/.35),wv=Math.sin(et*15)*.2*cl01((1.35-et)/.5);drawHand(c,175,H+hd-u*215,3.3,-.08+wv,mixc(mc,'#ffffff',.45),0);drawHand(c,W-175,H+hd-u*215,3.3,.08-wv,mixc(mc,'#ffffff',.45),1)}
     // 検索の言葉
-    if(fin&&et>.55){const a=eo((et-.55)/.3),w=640,s=String(tr(CW));let L=[s],sf=fitT(c,s,w-150,48,24,FT,900);if(sf<40){c.font=`900 42px ${FT}`;L=wrapT(c,s,w-150);sf=42;if(L.length>2){sf=fitT(c,s,(w-150)*1.7,42,24,FT,900);L=wrapT(c,s,w-150).slice(0,3)}}const ph=L.length>1?34+L.length*29:62;/* 長い言葉は 字を小さくせず 2段にする */c.save();c.translate(W/2,860-(ph-62)+(1-a)*60);c.globalAlpha=cl01((et-.55)/.1);c.fillStyle='#fff';rrect(c,-w/2,-ph,w,ph*2,62);c.fill();c.strokeStyle=ink;c.lineWidth=6;rrect(c,-w/2,-ph,w,ph*2,62);c.stroke();c.lineWidth=9;c.lineCap='round';c.beginPath();c.arc(-w/2+62,-5,19,0,7);c.moveTo(-w/2+77,11);c.lineTo(-w/2+91,25);c.stroke();c.fillStyle=ink;c.textAlign='left';c.font=`900 ${sf}px ${FT}`;L.forEach((l,i)=>c.fillText(l,-w/2+112,2+(i-(L.length-1)/2)*56));c.restore()}
+    if(fin&&et>.55){const a=eo((et-.55)/.3),w=640,s=String(tr(CW));let L=[s],sf=fitT(c,s,w-150,48,24,FT,900);if(sf<40){c.font=`900 42px ${FT}`;L=wrapT(c,s,w-150);sf=42;if(L.length>2){sf=fitT(c,s,(w-150)*1.7,42,24,FT,900);L=wrapT(c,s,w-150).slice(0,3)}}const ph=L.length>1?34+L.length*29:62;/* 長い言葉は 字を小さくせず 2段にする */c.save();c.translate(W/2,(P.pt!=null?888+(ph-62)*.85:860-(ph-62))+(1-a)*60);c.globalAlpha=cl01((et-.55)/.1);c.fillStyle='#fff';rrect(c,-w/2,-ph,w,ph*2,62);c.fill();c.strokeStyle=ink;c.lineWidth=6;rrect(c,-w/2,-ph,w,ph*2,62);c.stroke();c.lineWidth=9;c.lineCap='round';c.beginPath();c.arc(-w/2+62,-5,19,0,7);c.moveTo(-w/2+77,11);c.lineTo(-w/2+91,25);c.stroke();c.fillStyle=ink;c.textAlign='left';c.font=`900 ${sf}px ${FT}`;L.forEach((l,i)=>c.fillText(l,-w/2+112,2+(i-(L.length-1)/2)*56));c.restore()}
   }
   c.restore()}
-// 握手（エクストラステージの動画）：遊びの画面と同じ絵
-function shkImg(p){return new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100" width="560" height="400">${shkSvg(p,MC)}</svg>`)})}
 const CLIP={blob:null,type:'',busy:false,tok:0};
 // 動画をつくれない端末：動画のボタンを引っ込めて、そう書く
 function noClip(){CLIP.none=true;const st=$('#shst');st.textContent='この端末では動画をつくれません';st.hidden=false;shBtns()}
@@ -1245,9 +1238,9 @@ async function makeClip(){CLIP.none=false;const tok=++CLIP.tok,cv=$('#shcv'),st=
   const types=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm'];
   const mt=window.MediaRecorder&&cv.captureStream?types.find(x=>MediaRecorder.isTypeSupported(x)):null;
   const P=clipPlan();const c=cv.getContext('2d');
-  try{await Promise.all([document.fonts.load('400 54px "Dela Gothic One"','人と お見送り握手しました0123456789'),...['900 40px','700 28px'].flatMap(w=>{const s=[CW,'笑顔苦笑個別ノリ聞くにっこり返す困ったように笑うその人だけへの言葉明るくノリよく返す最後までうなずく',...P.sc.flatMap(x=>[x.say,x.fol,x.end,...(x.lab||[])])],T=[...s,'笑顔','苦笑','個別','ノリ','聞く','にっこり返す','困ったように笑う','その人だけへの言葉','明るくノリよく返す','最後までうなずく'];return[document.fonts.load(w+' "Zen Kaku Gothic New"',s.join('')),...(DICT&&window.__FAM?[document.fonts.load(w+' '+window.__FAM,T.map(x=>String(tr(x||''))).join('')+endParts(P).join(''))]:[])]})])}catch(e){}
+  try{await Promise.all([document.fonts.load('400 54px "Dela Gothic One"','人 お見送りしました点0123456789'),...['900 40px','700 28px'].flatMap(w=>{const s=[CW,'笑顔苦笑個別ノリ聞くにっこり返す困ったように笑うその人だけへの言葉明るくノリよく返す最後までうなずく',...P.sc.flatMap(x=>[x.say,x.fol,x.end,...(x.lab||[])])],T=[...s,'笑顔','苦笑','個別','ノリ','聞く','にっこり返す','困ったように笑う','その人だけへの言葉','明るくノリよく返す','最後までうなずく'];return[document.fonts.load(w+' "Zen Kaku Gothic New"',s.join('')),...(DICT&&window.__FAM?[document.fonts.load(w+' '+window.__FAM,T.map(x=>String(tr(x||''))).join('')+endParts(P).join('')+tr('点'))]:[])]})])}catch(e){}
   const faces=await Promise.all([...P.sc.map(x=>faceImg(x.p)),iconImgs()]);
-  await Promise.all(P.sc.flatMap(x=>[...(x.oth||[]).map(async o=>{o.im=await faceImg(o.p)}),...(P.ex?[shkImg(x.p).then(im=>{x.shk=im})]:[])]));
+  await Promise.all(P.sc.flatMap(x=>[...(x.oth||[]).map(async o=>{o.im=await faceImg(o.p)})]));
   // 列の控えに絵が無い人（練習で来た人など）は ここで描く
   {const ms=[...new Set(P.went.filter((g,i)=>!P.flow[i]))],m=new Map();await Promise.all(ms.map(async g=>m.set(g,await faceImg(g.p))));P.flow=P.flow.map((im,i)=>im||m.get(P.went[i]));if(!P.back.length)P.back=[...m.values()].filter(Boolean)}if(tok!==CLIP.tok)return;CLIP.P=P;CLIP.faces=faces;
   const loop=t0=>new Promise(res=>{const f=now=>{if(tok!==CLIP.tok)return res(false);if(document.hidden)return res(false);const t=(now-t0)/1000;drawClip(c,P,faces,Math.min(t,P.T));if(t<P.T)requestAnimationFrame(f);else res(true)};requestAnimationFrame(f)});
@@ -1261,7 +1254,7 @@ async function makeClip(){CLIP.none=false;const tok=++CLIP.tok,cv=$('#shcv'),st=
   CLIP.type=mt.split(';')[0];CLIP.blob=bl;st.hidden=true;shBtns();
   for(;;){if(!await loop(performance.now()))return}}
 function clipFile(){return new File([CLIP.blob],'oshiten.'+(CLIP.type.includes('mp4')?'mp4':'webm'),{type:CLIP.type})}
-function shareText(){if(G.quit||G.ex){const l=String(tr(G.ex?`${G.seen}人と 握手しました`:`${G.seen}人 お見送りしました`));return `${DICT&&DICT.__title?DICT.__title:document.title}\n${l}`}const ld=G.busted?'今日は 最後まで隠し通せなかった':'バレずに 最後までやりきった';/* ほかの言葉では 題名・結びの文・点を訳だけで書く（日本語の時は今までどおり） */const pt=G.pt==null?'':` ${G.pt}${tr('点')}`;/* 点がまだ無い時は 点を書かない */if(DICT&&DICT.__title)return `${DICT.__title}\n${tr(ld)}${pt}`;return `${document.title}\n${ld}${pt}`}
+function shareText(){if(G.quit){const l=String(tr(`${G.seen}人 お見送りしました`));return `${DICT&&DICT.__title?DICT.__title:document.title}\n${l}`}const ld=G.busted?'今日は 最後まで隠し通せなかった':'バレずに 最後までやりきった';/* ほかの言葉では 題名・結びの文・点を訳だけで書く（日本語の時は今までどおり） */const pt=G.pt==null?'':` ${G.pt}${tr('点')}`;/* 点がまだ無い時は 点を書かない */if(DICT&&DICT.__title)return `${DICT.__title}\n${tr(ld)}${pt}`;return `${document.title}\n${ld}${pt}`}
 /* 訳の言葉では 札だけに効く印（?c=th など）を付ける。開いた人の画面の言葉は変えない */const shareURL=()=>(location.origin==='https://hop-up-tools.pages.dev'||location.origin==='https://hop-up.dev'?'https://hop-up-tools.pages.dev':location.origin)+'/oshiten/'+(['th','ko','tw','en'].includes(window.__LANG)?'?c='+window.__LANG:'');
 // この端末で 動画を共有の画面に渡せるか。できない端末（PC など）では「動画を保存」を主役にして、つくっている間の進み具合もそこに出す
 function canSh(){try{const t=(CLIP.type||'video/mp4');return !!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'oshiten.'+(t.includes('mp4')?'mp4':'webm'),{type:t})]}))}catch(e){return false}}

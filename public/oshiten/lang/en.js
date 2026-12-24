@@ -512,10 +512,8 @@ window.__DICT = {
   '何回も来てくれる人は 足が勝手に進んじゃうんだ 最後まで聞いてあげて': 'Repeat fans\' feet just keep going. Hear them out',
   'みんなのこと 見てあげてね': 'Look at everyone, okay?',
   'ここからは みんな話しかけてくるよ！': 'From here on, everyone will talk to you!',
-  'みんな 握手しに来るよ！': 'They\'re all coming to shake hands!',
   '（同じ人ばかり見てると 変に思われる）': '(Staring at just a few people looks strange)',
   '（振らずに通した人が続くと 変に思われる）': '(Letting people pass without a wave looks strange)',
-  '（速い …顔を見るだけで精いっぱいだ）': '(So fast… I can barely even see their faces)',
   '（うれしそうに 何度もうなずいた）': '(They nodded happily, again and again)',
   '（答えを聞いて ぱっと笑った）': '(They heard the answer and lit up)',
   '（「答えてくれた…！」って顔で出ていった）': '(They left looking like "She answered me…!")',
@@ -525,13 +523,10 @@ window.__DICT = {
   '（うなずきながら 足だけ先に進んでいった）': '(Still nodding, their feet carried them on)',
   '（首だけこっちを向いたまま 流れていった）': '(They drifted off, head still turned my way)',
   'ここまでのお見送り': 'Send-offs so far',
-  '今日の握手会': 'Today\'s handshake event',
   '今日はじめて聞けたひと言': 'New words you heard today',
   '今までに聞けたひと言': 'Words you\'ve heard so far',
   'ほかのひと言も見る': 'See more words',
   '動画つきで投稿': 'Post with video',
-  '平成の握手会を味わう': 'Try a Heisei handshake event',
-  'もう一度 平成の握手会へ': 'Back to the Heisei handshake event',
   '言葉を返せた人': 'People I replied to',
   '質問してくれた人': 'People who asked a question',
   '口がすべった人': 'People whose words slipped',
@@ -552,7 +547,6 @@ window.__DICT = {
     // 振り返り：何人目か と セリフ。セリフは訳だけ（訳が無い文＝遊ぶ人が入れたひとことは、そのまま）
     ['^(\\d+)人目 「(.*)」$', function (m, t) { var v = t(m[2]); return 'Person ' + m[1] + ' 「' + v + '」'; }],
     ['^(\\d+)人 お見送りしました$', function (m) { return 'Saw off ' + m[1] + (m[1] === '1' ? ' person' : ' people'); }],
-    ['^(\\d+)人と 握手しました$', function (m) { return 'Shook hands with ' + m[1] + (m[1] === '1' ? ' person' : ' people'); }],
     ['^(\\d+)種類$', function (m) { return m[1] + (m[1] === '1' ? ' phrase' : ' phrases'); }],
     ['^(.+) か (.+)$', function (m, t) { return t(m[1]) + ' or ' + t(m[2]); }]
   ]
