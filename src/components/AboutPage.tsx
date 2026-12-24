@@ -1,6 +1,7 @@
 // 道具の説明のページ6枚の器。見た目の定義は src/pages/news/style.ts。
 import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { fromShop } from "../lib/shopReturn";
 import { s } from "../pages/news/style";
 import { PlayCountSection } from "./PlayCount";
 
@@ -93,7 +94,7 @@ export default function AboutPage({ tool, name, path, justInCase = false, reload
       <h2 style={s.h2}>関連するページ</h2>
       <ul style={{ listStyle: "disc", paddingLeft: "1.25rem", margin: "0 0 0.8rem" }}>
         <li><Link to={path} reloadDocument={reload} style={footLink}>{label}を開く</Link></li>
-        <li><Link to="/" style={footLink}>hop-up-tools のトップ</Link></li>
+        <li><Link to="/" state={fromShop(path)} style={footLink}>hop-up-tools のトップ</Link></li>
         {!justInCase && <li><a href="https://www.helloproject.com/" target="_blank" rel="noopener noreferrer" style={footLink}>ハロー！プロジェクトの公式サイト</a></li>}
       </ul>
       <p style={s.p}>

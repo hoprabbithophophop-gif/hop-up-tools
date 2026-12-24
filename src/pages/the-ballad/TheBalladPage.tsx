@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { fromShop } from "../../lib/shopReturn";
 import type { VideoLink } from "@/data/the-ballad";
 import { SHOWS, SETLIST, compareAnchor, compareEnd } from "@/data/the-ballad";
 import { C, labelStyle } from "./ui";
@@ -85,7 +86,7 @@ export default function TheBalladPage() {
     <div style={{ background: C.bg, minHeight: "100vh", fontFamily: "Inter, 'Noto Sans JP', sans-serif", color: C.body }}>
       {/* ヘッダー */}
       <header style={{ padding: "2.4rem 1.6rem 1.6rem", maxWidth: 720, margin: "0 auto" }}>
-        <Link to="/" style={{ ...labelStyle, textDecoration: "none", display: "inline-block", marginBottom: "1.6rem" }}>
+        <Link to="/" state={fromShop("/the-ballad")} style={{ ...labelStyle, textDecoration: "none", display: "inline-block", marginBottom: "1.6rem" }}>
           ← hop-up-tools
         </Link>
         <p style={{ ...labelStyle, margin: "0 0 0.4rem" }}>The Ballad</p>

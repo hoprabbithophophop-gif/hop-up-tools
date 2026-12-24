@@ -5,6 +5,7 @@
 // 足した物（グループ・タグ・「初めての人向け」で絞る、作る画面へ戻る入口、ページ移動の波を待たせる、フッターの非公式の一文）。
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { fromShop } from "../../lib/shopReturn";
 import { usePageReady } from "../../lib/pageReady";
 import { dedupeGallery, getPublicPuzzles, type GalleryPuzzle, type SortOption } from "../../lib/crossword/gallery";
 import { prefersReducedMotion } from "../../lib/crossword/motion";
@@ -182,7 +183,7 @@ export default function GalleryPage() {
         <main className="max-w-6xl mx-auto px-4 py-8">
           {/* ヘッダー */}
           <div className="flex items-center gap-3 mb-6">
-            <Link to="/" className="p-1.5 hover:bg-surface-container-high transition-colors" style={{ color: C.ink }} title={T.backToCreate} aria-label={T.backToCreate}>
+            <Link to="/" state={fromShop("/crossword")} className="p-1.5 hover:bg-surface-container-high transition-colors" style={{ color: C.ink }} title={T.backToCreate} aria-label={T.backToCreate}>
               <Icon icon="chevron_left" />
             </Link>
             <h1 className="text-2xl font-bold" style={{ color: C.ink }}>{T.pageTitle}</h1>

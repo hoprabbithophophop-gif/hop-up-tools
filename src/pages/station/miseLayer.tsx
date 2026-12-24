@@ -8,6 +8,7 @@ import type { Omise } from "./anPrototype";
 import type { NaraHandle } from "./narabeLayer";
 import { bubbleCeil } from "./plateLayout";
 import { countOf, miseLayout, writeMise, type MiseLayout } from "./miseLayout";
+import { shopReturnAt } from "./shopReturnAt";
 import "./mise.css";
 
 // narabeLayer.tsx・narabe.ts と同じ値
@@ -48,7 +49,9 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
   const rootRef = useRef<HTMLDivElement>(null);
   // 店へ行って戻った時は、出かけた時の主役のまま開く（今の履歴の1件にだけ覚える）
   const [center, setCenter] = useState(() => {
-    const v = window.history.state?.stationSide === "back" ? Number(window.history.state?.omiseAt) : 0;
+    const st = window.history.state;
+    // 店の中のトップへ戻る口で帰ってきた時は、その店。まだ主役を書いていない1件（帰ってきた直後）の時だけ見る
+    const v = st?.omiseAt === undefined ? shopReturnAt(omise) : st?.stationSide === "back" ? Number(st?.omiseAt) : 0;
     return Number.isInteger(v) && v >= 0 && v < N ? v : 0;
   });
   const pos = useRef(center);

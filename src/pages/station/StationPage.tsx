@@ -14,6 +14,7 @@ import { MiageLayer } from "./miageLayer";
 import { NarabeLayer, type NaraHandle } from "./narabeLayer";
 import { NarabeArt } from "./art/NarabeArt";
 import { MiseLayer } from "./miseLayer";
+import { shopReturnAt } from "./shopReturnAt";
 import { MiseArt } from "./art/MiseArt";
 import { KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, type FilterMark, type Line4, type LineState } from "./layers";
 import "./layers.css";
@@ -304,8 +305,9 @@ export default function StationPage() {
 
   // ─── 前と後ろ ───
   // 開いた時は改札の真ん前（前側）。ブラウザの戻るで店から帰ってきた時だけ、出かけた時の側で開く。
-  // そのため、どちら側にいたかは今の履歴の1件にだけ書いておく（新しく開いた時や、店の「←」で来た時は前側）
-  const [side, setSide] = useState<"front" | "back">(() => (window.history.state?.stationSide === "back" || (!window.history.state?.stationSide && omise && omiseGiven()) ? "back" : "front"));
+  // そのため、どちら側にいたかは今の履歴の1件にだけ書いておく（新しく開いた時や、店の「←」で来た時は前側）。
+  // お店側の形3だけは、店の中のトップへ戻る口で帰ってきた時も、お店側のその店で開く（Hop 2026-12-24。shopReturnAt.ts）
+  const [side, setSide] = useState<"front" | "back">(() => (window.history.state?.stationSide === "back" || (!window.history.state?.stationSide && omise && (omiseGiven() || shopReturnAt(omise) >= 0)) ? "back" : "front"));
   const [turning, setTurning] = useState<null | { to: "front" | "back"; dir: "left" | "right" }>(null);
   const turningNow = useRef(false);
   // 平面の絵の店の写真は、初めて振り向き始めた時から読む（最初の1画面の読み込みに載せない）
