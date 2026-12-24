@@ -759,8 +759,22 @@ function queueOff(){Q.on=false}
 window.__Q=Q;window.__setLine=setLine;window.__buildRun=(n,s)=>buildRun(n,s);
 // ---- 本編の部品
 const stage=()=>$('#stage');
+// 歩く順番：先に来た人を 後ろの人は追い越さない。それぞれの歩き（move）はそのままにして、前の人に近づきすぎた分だけ 後ろへずらす。友達の組は 体が重ならない間、ほかの人は 顔が隠れない間を空ける
+const WALK=[];let walkOn=0,walkT=0;
+function walkIn(el,pal){WALK.push({el,pal,off:0});if(!walkOn){walkOn=1;walkT=performance.now();requestAnimationFrame(walkStep)}}
+function walkStep(now){const dt=Math.min(.1,(now-walkT)/1000);walkT=now;let pre=null;
+  for(let i=0;i<WALK.length;i++){const w=WALK[i],el=w.el;if(!el.isConnected){WALK.splice(i--,1);continue}
+    if(!w.w){w.w=el.offsetWidth;w.W=el.parentElement.clientWidth}
+    const a=el._a,k=a&&a.effect?a.effect.getComputedTiming().progress:null,base=(k!=null&&el._mv?el._mv[0]+(el._mv[1]-el._mv[0])*k:parseFloat(el.style.left)||0)/100*w.W;
+    const need=pre?pre.x+pre.w*(w.pal&&w.pal===pre.pal?.82:.5)-base:0;
+    if(!PAUSED)w.off=Math.max(0,need,w.off-w.W*1.1*dt*SPEED);
+    const o=w.off.toFixed(1);if(o!==w.o){w.o=o;el.style.translate=o==='0.0'?'':o+'px 0'}
+    w.x=base+w.off;pre=w}
+  if(WALK.length)requestAnimationFrame(walkStep);else walkOn=0}
+// 後ろへずれている人は、本当に画面の外へ出るまで消さない
+async function walkOut(el){const w=WALK.find(x=>x.el===el);if(!w)return;while(el.isConnected&&w.x>-w.w*.5)await sleep(50)}
 function curX(el){return parseFloat(getComputedStyle(el).left)/el.parentElement.clientWidth*100}
-function move(el,from,to,ms,ease){if(from==null)from=curX(el);if(el._a)el._a.cancel();el.style.left=from+'%';const a=el.animate([{left:from+'%'},{left:to+'%'}],{duration:Math.max(1,ms/SPEED),easing:ease||'linear',fill:'forwards'});el._a=a;return a.finished.then(()=>{el.style.left=to+'%'},()=>{})}
+function move(el,from,to,ms,ease){if(from==null)from=curX(el);if(el._a)el._a.cancel();el._mv=[from,to];el.style.left=from+'%';const a=el.animate([{left:from+'%'},{left:to+'%'}],{duration:Math.max(1,ms/SPEED),easing:ease||'linear',fill:'forwards'});el._a=a;return a.finished.then(()=>{el.style.left=to+'%'},()=>{})}
 function spawn(g,cls){const el=document.createElement('div');el.className='fan vis '+(cls||'');const p=g.alt&&g.per.alt&&!g.per.mc?g.per.alt:g.per.p;for(const q in p.mvars)el.style.setProperty(q,p.mvars[q]);
   if(g.per.mc&&g.per.ak)el.classList.add('acc');  // 小物の人は光らせない（探す遊びにするため）。最初の「ここを押す」の輪は頭に出す
   if(g.per.mc&&!g.per.ak){el.classList.add('mcp');const late=G&&g.i>G.run.N*.8;el.style.setProperty('--pulse',isEng(g)?(G&&G.mcSeen?(late?.45:.75):1.7):(late?.3:.5))}
@@ -857,7 +871,7 @@ function evenOut(R,mc,hit){if(R!==G||G.tut)return;const v=R.even||(R.even={run:0
   const add=(d,why,t)=>{d=Math.min(d,40-v.sum);if(d<=0)return;v.sum+=d;addSus(d,why);if(!v[why]){v[why]=1;inner(t)}};
   if(v.run>=4){v.run=0;add(6,'skip','（振らずに通した人が続くと 変に思われる）');guide('ev1','みんなのこと 見てあげてね')}
   else if(mc&&hit&&v.n.length>=8&&v.n.reduce((a,b)=>a+b,0)<v.n.length*.4&&v.m.reduce((a,b)=>a+b,0)>=2){v.n=[];v.m=[];add(8,'bias','（同じ人ばかり見てると 変に思われる）');guide('ev2','一人の人だけ見ないでみんなを見てね')}}
-function doFlow(g){const el=spawn(g),R=G;if(!R.tut)went(g);else R.tw.push(g.per);const mc=!!g.per.mc,ak=akOf(g);G.st.flowTotal++;if(mc){G.st.mcTotal++;if(ak)G.st.acTotal++}
+function doFlow(g){const el=spawn(g),R=G;walkIn(el,g.per.pal);if(!R.tut)went(g);else R.tw.push(g.per);const mc=!!g.per.mc,ak=akOf(g);G.st.flowTotal++;if(mc){G.st.mcTotal++;if(ak)G.st.acTotal++}
   const f={el,tapped:false,seen:false};FLOW.push(f);
   if(G.st.flowTotal===1){guide('tapP1','来てくれたよ！ 手を振ってあげて！')}else if(FLOW.length>=3)guide('one','一人ずつ振ってあげてね');
   f.wave=()=>{aim(el);if(G.tut&&gCur&&gCur.key==='tapP1')guideOff();if(!f.tapped){f.tapped=true;G.st.flowTap++;el.classList.add('waved');react(el,'mid');const sv=el.querySelector('svg');if(sv)sv.animate([{transform:'translateY(0)'},{transform:'translateY(-9px)'},{transform:'translateY(0)'}],{duration:340,easing:'ease-out'})}};
@@ -867,7 +881,7 @@ function doFlow(g){const el=spawn(g),R=G;if(!R.tut)went(g);else R.tw.push(g.per)
   if(mc&&!G.mcRing){G.mcRing=1;el.classList.add('tapme')}
   el._mcTap=mc;el._tap=()=>{if(!G.guided.tapP){G.guided.tapP=1;document.querySelectorAll('.fan .fing').forEach(x=>x.remove())}if(f.tapped&&(!mc||f.seen))stray();hands('two');f.wave();if(mc&&!f.seen){f.seen=true;if(G.tut)guideOff();el._mcTap=false;G.st.mcHit++;if(ak)G.st.acHit++;G.mcSeen=1;stars();el.classList.add('glad');react(el,'good');el.querySelector('svg').animate([{transform:'translateY(0)'},{transform:'translateY(-14px)'},{transform:'translateY(0)'},{transform:'translateY(-8px)'},{transform:'translateY(0)'}],{duration:520,easing:'ease-out'});memo(`（${mcThing(ak)}を見たのに気づいて その場で小さく跳ねた）`)}};
   if(mc)guide('mc'+ak,mcVoice(ak));
-  return move(el,112,-42,g.walk||1900).then(()=>{const k=FLOW.indexOf(f);if(k>=0)FLOW.splice(k,1);if(!f.tapped)R.st.flowMiss++;/* 誰かと話している間に通った人も、振れなかった人に数える（点の分母には前から入っている） */if(!f.ex||f.tapped)evenOut(R,mc,mc?f.seen:f.tapped);el.remove()})}
+  return move(el,112,-42,g.walk||1900).then(()=>walkOut(el)).then(()=>{const k=FLOW.indexOf(f);if(k>=0)FLOW.splice(k,1);if(!f.tapped)R.st.flowMiss++;/* 誰かと話している間に通った人も、振れなかった人に数える（点の分母には前から入っている） */if(!f.ex||f.tapped)evenOut(R,mc,mc?f.seen:f.tapped);el.remove()})}
 const went=g=>G.went.push(g.per);
 // 列の間隔：等間隔にしない。数人が詰まって来る／ふっと空く／ふつう、を混ぜる
 function gapMaker(seed){const r=mul(seed+991);let left=0,kind='n';return late=>{if(left<=0){const x=r();kind=x<.38?'b':x<.6?'l':'n';left=kind==='b'?2+Math.floor(r()*4):kind==='l'?1:1+Math.floor(r()*3)}left--;
@@ -880,7 +894,7 @@ const solo=g=>!!g.eng&&(g.eng.staller||g.eng.first||g.eng.last||!!(g.eng.mineSlo
 const hear=(R,t)=>{if(!R.tut&&!String(t).startsWith('（')&&!R.heard.includes(t))R.heard.push(t)};
 const VAL={ask:{s:2,k:2,n:2},slip:{s:1,k:0,n:2,l:0},drift:{s:1,k:1,n:1,l:2},cast:{s:1,k:1,n:2,l:1},new:{s:2,k:0,n:1,l:1},grp:{s:1,k:0,n:2,l:0}};
 const valOf=e=>e.q?VAL[e.q]:e.kind?VAL[e.kind]:TBL[e.tone];
-async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,hard=!R.tut&&g.i>=R.run.hardAt,gone=()=>G!==R||R.id!==runId;/* gone＝やめる（または次の回）に切り替わった。前の回の続きが 新しい回の画面や数えを書き換えないよう ここで止める */
+async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,_w=walkIn(el,g.per.pal),hard=!R.tut&&g.i>=R.run.hardAt,gone=()=>G!==R||R.id!==runId;/* gone＝やめる（または次の回）に切り替わった。前の回の続きが 新しい回の画面や数えを書き換えないよう ここで止める */
   const T={g,e,el,b:null,done:false};const alone=!TALK.length;TALK.push(T);if(!R.tut)went(g);else R.tw.push(g.per);
   const drop=late=>{T.done=true;if(talkSel===T)talkSel=null;$('#cards')._late=late;talkSync();$('#cards')._late=false},leave=()=>{const k=TALK.indexOf(T);if(k>=0)TALK.splice(k,1);talkHush(T);el.remove()};
   // 自分のひとこと：選んだ返し方が一番合い、ほかの返し方でも外れにはしない【仮】
@@ -927,7 +941,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,hard=!R.tut&&
     if(v===null&&k<L.length){el._tap=null;el._mcTap=false;drop();if(gNew)guideOff();decided();
       phr(bb,L.slice(0,k).join('')+'──');S.engTotal=Math.max(0,S.engTotal-1);
       await sleep(260/SPEED);if(gone())return;el.style.transform='translateX(-50%) rotate(-7deg)';S.pushed++;memo('（後ろから押し出された）');
-      await sleep(500/SPEED);if(gone())return;talkHush(T);await move(el,null,-46,480,'ease-in');leave();return}
+      await sleep(500/SPEED);if(gone())return;talkHush(T);await move(el,null,-46,480,'ease-in');await walkOut(el);leave();return}
     choice=v}
   if(e.staller){let told=false;
     for(let kk=0;kk<Math.round(32/SPEED);kk++){const v=told?await sleep(120):await Promise.race([pickP,sleep(120).then(()=>null)]);if(gone())return;if(v&&!told){told=true;const s2=e.say2||'──それでね 去年の秋のあの現場が最後で──';talkSay(T,s2);hear(R,s2)}}
@@ -935,7 +949,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,hard=!R.tut&&
     drop();if(gNew)guideOff();decided();
     await sleep(260/SPEED);if(gone())return;el.style.transform='translateX(-50%) rotate(-7deg)';S.pushed++;memo('（後ろから押し出された）');if(!G.pushSeen){G.pushSeen=1;inner('（立ち止まる人は こうやって流されるんだ）')}
     G.sc.push({k:'stall',p:fp(g),say:e.say,v:null,end:'（後ろから押し出された）'});
-    talkHush(T);await move(el,null,-46,480,'ease-in');leave();return}
+    talkHush(T);await move(el,null,-46,480,'ease-in');await walkOut(el);leave();return}
   if(!e.long)choice=await Promise.race([pickP,mv]);if(gone())return;el.classList.remove('cling');
   el._tap=null;el._mcTap=false;const lab=e.q==='ask'?e.w.a.slice():null;drop(choice===null);if(gNew)guideOff();decided();
   const cast=g.per.layer==='cast';let out,txt,fol='';
@@ -972,7 +986,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,hard=!R.tut&&
   if(e.q==='drift')fol=e.w.t;
   if(fol){talkSay(T,fol);hear(R,fol);await move(el,null,-46,e.q==='drift'?1000:1250,'ease-in')}
   else{talkHush(T);await move(el,null,-46,out==='pass'?600:e.pace==='fast'?550:850,'ease-in')}
-  if(gone())return;leave()}
+  await walkOut(el);if(gone())return;leave()}
 // ---- 壁の時計：14:44:00 から本物の速さで進む。一時停止の間は止まる
 const CLK={on:false,acc:0,last:0,w:[],tk:0};
 {const g=$("#cticks");if(g){let h="";for(let k=0;k<60;k++){const a=k*6*Math.PI/180,big=k%5===0,r0=big?36:40;h+=`<line x1="${(50+Math.sin(a)*r0).toFixed(2)}" y1="${(50-Math.cos(a)*r0).toFixed(2)}" x2="${(50+Math.sin(a)*43).toFixed(2)}" y2="${(50-Math.cos(a)*43).toFixed(2)}" stroke="#4A4460" stroke-width="${big?3:1}"/>`}g.innerHTML=h}}
@@ -1101,7 +1115,7 @@ async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();SPEED=(
       G.i=i;setLine(run,i);g.per.passed=1;if(!hardSaid&&i>=run.hardAt){hardSaid=true;guide('hard','ここからは みんな話しかけてくるよ！')}
       const E=doEngage(g);pend.add(E.done);E.done.then(()=>pend.delete(E.done));
       if(solo(g)||i<run.midAt&&!g.tight){await E.dp;if(id!==runId)return;await sleep((240+Math.random()*460)/SPEED)}
-      else await Promise.race([sleep((g.tight?700:i<run.hardAt?1700+Math.random()*400:900+Math.random()*250)/SPEED),E.dp.then(()=>sleep((g.tight?450:380)/SPEED))]);
+      else await Promise.race([sleep((g.tight?1300:i<run.hardAt?1700+Math.random()*400:900+Math.random()*250)/SPEED),E.dp.then(()=>sleep((g.tight?450:380)/SPEED))]);
       if(id!==runId)return}
     else{G.i=i;setLine(run,i);g.per.passed=1;if(G.st.flowTotal===6)$('#wave .hint').classList.remove('show');const p=doFlow(g);pend.add(p);p.then(()=>pend.delete(p));const gp=gap(i>run.N*.8);await sleep((g.tight?330:i<3&&!o.skipIntro?1500:gp)/SPEED)}}
   await clear();
@@ -1390,7 +1404,7 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
      await sleep(350/TUNE.sp);if(++i>=run.N-1){i=0;again()}continue}
     since++;if(!PAUSED&&!document.hidden&&walks.size<6){const el=spawn(g);el.classList.remove('mcp','acc');st.insertBefore(el,st.querySelector('.tb'));cad(el);
      const a=el.animate([{left:'112%'},{left:'-42%'}],{duration:(g.walk||1900)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);a.finished.then(()=>{walks.delete(a);el.remove()},()=>{walks.delete(a)})}
-    await sleep((g.tight?330:gap(false))/TUNE.sp);if(++i>=run.N-1){i=0;again()}}})()};
+    await sleep((g.tight?1300:gap(false))/TUNE.sp);if(++i>=run.N-1){i=0;again()}}})()};
  const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();st.querySelectorAll('.fan').forEach(e=>e.remove());bubOff();Q.hold=0;st.classList.remove('held');queueOff()};
  // 開いている間は 後ろの題名の画面を 触れない・読まれない状態にする（キーボードで後ろへ出て、設定が開いたまま遊びが始まるのを防ぐ）
  const close=()=>{d.hidden=true;$('#title').inert=false;pvStop();tuneLoad();tb.focus()};
