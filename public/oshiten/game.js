@@ -24,7 +24,7 @@ function trInit(){if(!DICT)return;{const box=document.getElementById('tbtn');if(
 const sh=(hex,a)=>{const n=parseInt(hex.slice(1),16);const f=v=>Math.max(0,Math.min(255,Math.round(a<0?v*(1+a):v+(255-v)*a)));return'#'+((f(n>>16)<<16)|(f(n>>8&255)<<8)|f(n&255)).toString(16).padStart(6,'0')};
 const mixc=(a,b,t)=>{const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const A=p(a),B=p(b);return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')};
 let UID=0;
-function person(p){
+function person(p,rx){/* rx＝返しの後の表情の部品も描く（目の前に来る客だけ。列の人・動画・振り返りの絵は変えない） */
   const u='q'+(UID++), cx=100, top=40, cw=p.cw, H=60*p.len, ch=top+H, ye=top+H*.5+p.eyeY, yn=ye+(ch-ye)*(p.nY||.5), ym=ye+(ch-ye)*(p.mY||.71), jw=p.jw, cq=p.chin;
   const nw=cw*p.neck, ys=ch+(p.nl||10), sw=p.sw, S=p.skin, SS=mixc(S,'#A8674E',.3), SD=mixc(S,'#6E3B2C',.5), C=p.cloth, CS=sh(C,-.18), CD=sh(C,-.36), Hc=p.hair, HL=sh(Hc,.22), HD=sh(Hc,-.3);
   const dp=p.dp||1, k1=(ch-ye)*(p.k1||.6), k2=jw*(p.k2||.8), sl=p.sl||0, eE=p.ear==null?.5:p.ear;
@@ -136,14 +136,17 @@ function person(p){
   for(const sd of[-1,1]){
     const x=cx+sd*p.ex, y=ye+(sd>0?p.asym:0), a=p.ea*1.12, eo=p.eo*1.2, ti=p.eti, id=u+(sd<0?'l':'r');
     const upper=`M${x-sd*a},${y+.35} Q${x-sd*.7},${y-eo*2} ${x+sd*a},${y+ti}`;
-    const shape=`${upper} Q${x+sd*.5},${y+(p.lo||1.9)} ${x-sd*a},${y+.35}Z`;
+    const shape=`${upper} Q${x+sd*.5},${y+(p.lo||1.9)} ${x-sd*a},${y+.35}Z`;if(rx)o.push('<g class="e0">');
     o.push(`<defs><clipPath id="${id}"><path d="${shape}"/></clipPath></defs><path d="${shape}" fill="#EFE9E3"/>`);
     o.push(`<g clip-path="url(#${id})"><g class="ir"><circle cx="${x}" cy="${y-.25}" r="${a*(p.ir||.43)}" fill="${p.iris}"/><circle cx="${x}" cy="${y-.25}" r="${p.ir?a*p.ir*.47:a*.2}" fill="#140E0C"/><circle cx="${x-.7}" cy="${y-1}" r="${p.ir?.8:.42}" fill="#fff" opacity=".85"/></g><path d="${upper}" stroke="#000" stroke-opacity=".28" stroke-width="1.8" fill="none"/></g>`);
     o.push(`<path d="${upper}" stroke="#2C201C" stroke-width="${p.female?1.2:.95}" fill="none" stroke-linecap="round"/>`);
     o.push(`<path d="M${x-sd*(a-.8)},${y-eo-1} Q${x-sd*.4},${y-eo*2-1.3} ${x+sd*(a-.2)},${y+ti-1.2}" stroke="${SD}" stroke-opacity="${p.dbl===0?0:.62}" stroke-width=".6" fill="none" stroke-linecap="round"/><path d="M${x-sd*a*.8},${y+1.7} Q${x},${y+2.9} ${x+sd*a*.85},${y+1.5}" stroke="${SD}" stroke-opacity=".34" stroke-width=".5" fill="none" stroke-linecap="round"/>`);
     o.push(`<ellipse class="lid" style="--b:${p.d*1.9}s" cx="${x}" cy="${y-.2}" rx="${a+.9}" ry="${eo+1.5}" fill="${mixc(S,SD,.12)}"/>`);
+    if(rx){const e1=clamp(eo*1.35,a*.74,a*.98),up=`M${x-sd*a},${y+.5} Q${x-sd*.7},${y-e1*2} ${x+sd*a},${y+ti*.6}`,s1=`${up} Q${x+sd*.5},${y+(p.lo||1.9)+1.5} ${x-sd*a},${y+.5}Z`,r1=a*Math.max(.5,p.ir||0);
+      o.push(`</g><g class="e1"><defs><clipPath id="${id}w"><path d="${s1}"/></clipPath></defs><path d="${s1}" fill="#F6F2EE"/><g clip-path="url(#${id}w)"><circle cx="${x}" cy="${y-.5}" r="${r1}" fill="${p.iris}"/><circle cx="${x}" cy="${y-.5}" r="${r1*.52}" fill="#140E0C"/><circle cx="${x-.9}" cy="${y-1.6}" r=".95" fill="#fff"/><circle cx="${x+.9}" cy="${y+.6}" r=".45" fill="#fff" opacity=".9"/></g><path d="${up}" stroke="#2C201C" stroke-width="${p.female?1.3:1.05}" fill="none" stroke-linecap="round"/></g><g class="bw" style="transform-origin:${x}px ${y-eo-4.4}px;--s:${sd}">`)}
     const by=y-eo-4.4+(sd>0?p.browAs:0)-(p.browY||0), th=p.browTh, ar=p.browAr, ix=x-sd*(a+1.4), ox=x+sd*(a+2);
     o.push(`<path d="M${ix},${by-th*.45} Q${x},${by-th*.5-ar} ${ox},${by+p.browTail} Q${x},${by+th*.5-ar*.7} ${ix},${by+th*.55}Z" fill="${p.brow}" opacity=".88"/>`);
+    if(rx)o.push('</g>');
   }
   // 鼻（線なし・影で）
   o.push(`<path d="M${cx+.9},${ye+1.5} L${cx+p.nw*.95+.8},${yn-2.6} L${cx+.5},${yn-2}Z" fill="${SD}" opacity="${R(Math.min(.8,.44*dp))}" filter="url(#${u}b1)"/><path d="M${cx+.6},${ye-2} L${cx+p.nw*.5+.8},${yn-3} L${cx+.2},${yn-3}Z" fill="${SD}" opacity=".2"/><ellipse cx="${cx-.7}" cy="${yn-2.7}" rx="1.3" ry="1.9" fill="#fff" opacity=".2" filter="url(#${u}b1)"/><path d="M${cx-p.nw-.6},${yn+.2} Q${cx},${yn+3.6} ${cx+p.nw+.9},${yn+.2} Q${cx},${yn+1.6} ${cx-p.nw-.6},${yn+.2}Z" fill="${SD}" opacity=".3" filter="url(#${u}b1)"/>`);
@@ -155,6 +158,12 @@ function person(p){
   o.push(`<ellipse cx="${cx}" cy="${ym+3.4*lf+1.6}" rx="${mw*.62}" ry="1.5" fill="${SD}" opacity=".46" filter="url(#${u}b1)"/>`);
   o.push(`<g class="ms"><path d="M${cx-mw*.86},${ym+.5} Q${cx},${ym+1.1} ${cx+mw*.86},${ym+.5} Q${cx},${ym+3.5*lf} ${cx-mw*.86},${ym+.5}Z" fill="${lipL}"/><path d="${lipTop(0)} Q${cx},${ym+1} ${cx-mw},${ym+cA}Z" fill="${lipU}"/><path d="M${cx-mw},${ym+cA} Q${cx},${ym+1.1} ${cx+mw},${ym+cB}" stroke="${lipD}" stroke-opacity=".6" stroke-width=".5" fill="none" stroke-linecap="round"/><ellipse cx="${cx-mw-.3}" cy="${ym+cA+.3}" rx="1.1" ry=".9" fill="${SD}" opacity=".4" filter="url(#${u}b1)"/><ellipse cx="${cx+mw+.3}" cy="${ym+cB+.3}" rx="1.1" ry=".9" fill="${SD}" opacity=".45" filter="url(#${u}b1)"/></g>`);
   if(p.grin)o.push(`<g class="ms"><path d="M${cx-mw-.8},${ym+cA+.2} Q${cx},${ym+1.4} ${cx+mw+.8},${ym+cB+.2} Q${cx},${ym+8.4} ${cx-mw-.8},${ym+cA+.2}Z" fill="#54202A"/><path d="M${cx-mw*.88},${ym+cA*.5+.4} Q${cx},${ym+1.5} ${cx+mw*.88},${ym+cB*.5+.4} Q${cx},${ym+4.6} ${cx-mw*.88},${ym+cA*.5+.4}Z" fill="#F0EBE4"/><path d="M${cx-mw*.72},${ym+3.4} Q${cx},${ym+6.6} ${cx+mw*.72},${ym+3.4} Q${cx},${ym+8.8} ${cx-mw*.72},${ym+3.4}Z" fill="${lipL}"/><path d="${lipTop(0)} Q${cx},${ym+1.5} ${cx-mw},${ym+cA}Z" fill="${lipU}"/></g>`);
+  if(rx){const w=Math.max(mw*1.22,7),v=Math.max(mw*.95,5.6);
+    // 返しの後の口（うれしい・会釈・しょんぼり）と 染まった頬。話している間（on）は 話す口だけを出す
+    o.push(`<g class="bl" clip-path="url(#${u}f)">${[-1,1].map(q=>`<ellipse cx="${cx+q*cw*.6}" cy="${yn+1}" rx="5.6" ry="3.4" fill="#F0606E" opacity=".72" filter="url(#${u}b2)"/>`).join('')}</g>`);
+    o.push(`<g class="mr mg"><path d="M${cx-w},${ym-1.9} Q${cx},${ym+.9} ${cx+w},${ym-1.9} Q${cx+w*.74},${ym+6.6} ${cx},${ym+6.9} Q${cx-w*.74},${ym+6.6} ${cx-w},${ym-1.9}Z" fill="#54202A" stroke="${lipU}" stroke-width="1.1" stroke-linejoin="round"/><path d="M${cx-w*.86},${ym-1.2} Q${cx},${ym+1.2} ${cx+w*.86},${ym-1.2} Q${cx+w*.6},${ym+2.5} ${cx},${ym+2.8} Q${cx-w*.6},${ym+2.5} ${cx-w*.86},${ym-1.2}Z" fill="#F6F1EA"/><ellipse cx="${cx}" cy="${ym+5.5}" rx="${w*.4}" ry="1.2" fill="#C8656F"/></g>`);
+    o.push(`<g class="mr mm"><path d="M${cx-v},${ym-1.5} Q${cx},${ym+5.4} ${cx+v},${ym-1.5} Q${cx},${ym+2.4} ${cx-v},${ym-1.5}Z" fill="${lipU}"/><path d="M${cx-v-.5},${ym-1.8} Q${cx},${ym+3} ${cx+v+.5},${ym-1.8}" stroke="${lipD}" stroke-width=".8" fill="none" stroke-linecap="round"/></g>`);
+    o.push(`<g class="mr mb"><path d="M${cx-v*.8},${ym+2.3} Q${cx},${ym-2.4} ${cx+v*.8},${ym+2.3} Q${cx},${ym+1.6} ${cx-v*.8},${ym+2.3}Z" fill="${lipU}"/><path d="M${cx-v*.86},${ym+2.6} Q${cx},${ym-1.2} ${cx+v*.86},${ym+2.6}" stroke="${lipD}" stroke-width=".8" fill="none" stroke-linecap="round"/></g>`)}
   if(p.exp==='smile'||p.grin)o.push(`<g clip-path="url(#${u}f)"><path d="M${cx-p.nw-2},${yn} Q${cx-mw-3.4},${ym-2.5} ${cx-mw-2},${ym+2.4} M${cx+p.nw+2},${yn} Q${cx+mw+3.4},${ym-2.5} ${cx+mw+2},${ym+2.4}" stroke="${SD}" stroke-opacity=".34" stroke-width="1.3" fill="none" stroke-linecap="round" filter="url(#${u}b1)"/><ellipse cx="${cx-cw*.5}" cy="${yn+1}" rx="5" ry="3.4" fill="#E08A78" opacity=".16" filter="url(#${u}b2)"/><ellipse cx="${cx+cw*.5}" cy="${yn+1}" rx="5" ry="3.4" fill="#E08A78" opacity=".16" filter="url(#${u}b2)"/></g>`);
   if(p.cheekB)o.push(`<g clip-path="url(#${u}f)"><path d="M${cx-cw+1},${yn-3} Q${cx-cw*.62},${yn+1} ${cx-cw*.7},${ym+2} M${cx+cw-1},${yn-3} Q${cx+cw*.62},${yn+1} ${cx+cw*.7},${ym+2}" stroke="${SD}" stroke-opacity=".38" stroke-width="2.6" fill="none" stroke-linecap="round" filter="url(#${u}b2)"/><ellipse cx="${cx-cw*.6}" cy="${yn-3.5}" rx="4" ry="2" fill="#fff" opacity=".16" filter="url(#${u}b1)"/><ellipse cx="${cx+cw*.55}" cy="${yn-3.5}" rx="3.6" ry="2" fill="#fff" opacity=".1" filter="url(#${u}b1)"/></g>`);
   if(p.mole)o.push(`<circle cx="${R(cx+p.moleX*cw*.7)}" cy="${R(ye+2+p.moleY*(ch-ye-5))}" r=".55" fill="#4A3028" opacity=".75"/>`);
@@ -755,13 +764,18 @@ function move(el,from,to,ms,ease){if(from==null)from=curX(el);if(el._a)el._a.can
 function spawn(g,cls){const el=document.createElement('div');el.className='fan vis '+(cls||'');const p=g.alt&&g.per.alt&&!g.per.mc?g.per.alt:g.per.p;for(const q in p.mvars)el.style.setProperty(q,p.mvars[q]);
   if(g.per.mc&&g.per.ak)el.classList.add('acc');  // 小物の人は光らせない（探す遊びにするため）。最初の「ここを押す」の輪は頭に出す
   if(g.per.mc&&!g.per.ak){el.classList.add('mcp');const late=G&&g.i>G.run.N*.8;el.style.setProperty('--pulse',isEng(g)?(G&&G.mcSeen?(late?.45:.75):1.7):(late?.3:.5))}
-  el.innerHTML=`<div class="stp" style="--sp:${((.46+Math.random()*.16)/TUNE.sp).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s"><svg viewBox="37 4 126 180" aria-hidden="true">${person(p)}</svg></div>`;if(g.per&&g.per.layer){const per=g.per;
+  el.innerHTML=`<div class="stp" style="--sp:${((.46+Math.random()*.16)/TUNE.sp).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s"><svg viewBox="37 4 126 180" aria-hidden="true">${person(p,1)}</svg></div>`;if(g.per&&g.per.layer){const per=g.per;
     if(g.grp||g.tight||g.pm)el.classList.add('pal');
     else if(per.layer==='new'&&g.lap===1&&!per.tl)el.classList.add('shy');
     else if(g.lap>=2||per.layer==='cast')el.classList.add('easy')}
   stage().insertBefore(el,$('#table'));return el}
 function hands(k){const h=$('#hands');h.className='';void h.offsetWidth;h.className=k;clearTimeout(h._t);h._t=setTimeout(()=>{h.className='';h.style.translate=''},620)}
 function aim(el){const h=$('#hands'),st=stage();if(!el||!st)return;const b=el.getBoundingClientRect(),sb=st.getBoundingClientRect();const dx=clamp((b.left+b.width/2-(sb.left+sb.width/2))*.45,-sb.width*.22,sb.width*.22);h.style.translate=dx.toFixed(1)+'px 0'}
+// 返しの後の表情と動き：good＝目を見開き 口角が上がり 頬が染まり 跳ねる／mid＝にこっとする／bad＝眉が下がり 口がへの字になり うつむく／oh＝目を見開いて固まる
+function react(el,k,hop){el.classList.remove('r-good','r-mid','r-bad','r-oh');el.classList.add('r-'+k);
+  const sv=hop&&el.querySelector('svg'),m=TUNE.mv;if(!sv||!m||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const f=(y,x,s,o)=>({transform:`translateY(${(y*m).toFixed(1)}%) scale(${1+x*m},${1+s*m})`,offset:o});
+  sv.style.transformOrigin='50% 100%';sv.animate([f(0,0,0,0),f(1,.03,-.05,.1),f(-13,-.02,.03,.34),f(0,.03,-.04,.58),f(-6,0,.01,.78),f(0,0,0,1)],{duration:640,easing:'ease-out'})}
 function stars(){const s=$('#stars');s.classList.remove('go');void s.offsetWidth;s.classList.add('go')}
 // 心の声と客の様子は 出してから数秒で薄れて消える（ずっと残さない）
 const lineOf=(sel,ms)=>{let tok=0;return t=>{const el=$(sel),k=++tok;el.classList.remove('fade');phr(el,t||'');if(t)sleep(ms/SPEED).then(()=>{if(k!==tok)return;el.classList.add('fade');sleep(520).then(()=>{if(k===tok){phr(el,'');el.classList.remove('fade')}})})}};
@@ -846,12 +860,12 @@ function evenOut(R,mc,hit){if(R!==G||G.tut)return;const v=R.even||(R.even={run:0
 function doFlow(g){const el=spawn(g),R=G;if(!R.tut)went(g);else R.tw.push(g.per);const mc=!!g.per.mc,ak=akOf(g);G.st.flowTotal++;if(mc){G.st.mcTotal++;if(ak)G.st.acTotal++}
   const f={el,tapped:false,seen:false};FLOW.push(f);
   if(G.st.flowTotal===1){guide('tapP1','来てくれたよ！ 手を振ってあげて！')}else if(FLOW.length>=3)guide('one','一人ずつ振ってあげてね');
-  f.wave=()=>{aim(el);if(G.tut&&gCur&&gCur.key==='tapP1')guideOff();if(!f.tapped){f.tapped=true;G.st.flowTap++;el.classList.add('waved');const sv=el.querySelector('svg');if(sv)sv.animate([{transform:'translateY(0)'},{transform:'translateY(-9px)'},{transform:'translateY(0)'}],{duration:340,easing:'ease-out'})}};
+  f.wave=()=>{aim(el);if(G.tut&&gCur&&gCur.key==='tapP1')guideOff();if(!f.tapped){f.tapped=true;G.st.flowTap++;el.classList.add('waved');react(el,'mid');const sv=el.querySelector('svg');if(sv)sv.animate([{transform:'translateY(0)'},{transform:'translateY(-9px)'},{transform:'translateY(0)'}],{duration:340,easing:'ease-out'})}};
   el.style.cursor='pointer';
   // 客を押す操作を教える：押すまで 最初の3人まで 客の上に指の印を出す
   if(!G.guided.tapP&&(G.fingN||0)<3&&!mc){G.fingN=(G.fingN||0)+1;el.insertAdjacentHTML('beforeend','<i class="fing'+(TUNE.mv<.5?' still':'')+'" aria-hidden="true">'+FING+'</i>')}/* 【指の印 2026-12-02】設定の「動き」を半分より下げた人には、指先が触れたままの止まった絵で見せる */
   if(mc&&!G.mcRing){G.mcRing=1;el.classList.add('tapme')}
-  el._mcTap=mc;el._tap=()=>{if(!G.guided.tapP){G.guided.tapP=1;document.querySelectorAll('.fan .fing').forEach(x=>x.remove())}if(f.tapped&&(!mc||f.seen))stray();hands('two');f.wave();if(mc&&!f.seen){f.seen=true;if(G.tut)guideOff();el._mcTap=false;G.st.mcHit++;if(ak)G.st.acHit++;G.mcSeen=1;stars();el.classList.add('glad');el.querySelector('svg').animate([{transform:'translateY(0)'},{transform:'translateY(-14px)'},{transform:'translateY(0)'},{transform:'translateY(-8px)'},{transform:'translateY(0)'}],{duration:520,easing:'ease-out'});memo(`（${mcThing(ak)}を見たのに気づいて その場で小さく跳ねた）`)}};
+  el._mcTap=mc;el._tap=()=>{if(!G.guided.tapP){G.guided.tapP=1;document.querySelectorAll('.fan .fing').forEach(x=>x.remove())}if(f.tapped&&(!mc||f.seen))stray();hands('two');f.wave();if(mc&&!f.seen){f.seen=true;if(G.tut)guideOff();el._mcTap=false;G.st.mcHit++;if(ak)G.st.acHit++;G.mcSeen=1;stars();el.classList.add('glad');react(el,'good');el.querySelector('svg').animate([{transform:'translateY(0)'},{transform:'translateY(-14px)'},{transform:'translateY(0)'},{transform:'translateY(-8px)'},{transform:'translateY(0)'}],{duration:520,easing:'ease-out'});memo(`（${mcThing(ak)}を見たのに気づいて その場で小さく跳ねた）`)}};
   if(mc)guide('mc'+ak,mcVoice(ak));
   return move(el,112,-42,g.walk||1900).then(()=>{const k=FLOW.indexOf(f);if(k>=0)FLOW.splice(k,1);if(!f.tapped)R.st.flowMiss++;/* 誰かと話している間に通った人も、振れなかった人に数える（点の分母には前から入っている） */if(!f.ex||f.tapped)evenOut(R,mc,mc?f.seen:f.tapped);el.remove()})}
 const went=g=>G.went.push(g.per);
@@ -898,7 +912,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,hard=!R.tut&&
   $('#wave .hint').classList.remove('show');talkSync();FLOW.forEach(f=>f.ex=1);
   if(e.hasMC&&!G.mcRing2){G.mcRing2=1;el.classList.add('tapme')}el._mcTap=!!e.hasMC;
   // 話している人を押すと 札がその人に切り替わる。推し色の服を押しても その人は流れていかない。喜ぶ間だけ足が止まり、そのあと返し方も選べる
-  el._tap=()=>{const sw=!T.done&&talkCur()!==T;if(sw){talkSel=T;talkSync(1)}if(!e.hasMC||seenMC){if(!sw&&TALK.length<2)stray();return}seenMC=true;el._mcTap=false;el.classList.remove('tapme');G.mcSeen=1;hands('two');aim(el);stars();el.classList.add('glad');evenOut(R,1,1);
+  el._tap=()=>{const sw=!T.done&&talkCur()!==T;if(sw){talkSel=T;talkSync(1)}if(!e.hasMC||seenMC){if(!sw&&TALK.length<2)stray();return}seenMC=true;el._mcTap=false;el.classList.remove('tapme');G.mcSeen=1;hands('two');aim(el);stars();el.classList.add('glad');react(el,'good');evenOut(R,1,1);
     const sv=el.querySelector('svg');if(sv)sv.animate([{transform:'translateY(0)'},{transform:'translateY(-14px)'},{transform:'translateY(0)'},{transform:'translateY(-8px)'},{transform:'translateY(0)'}],{duration:520,easing:'ease-out'});
     memo(`（${mcThing(akOf(g))}を見たら 口を覆って喜んだ）`);const a=el._a;if(a&&mv){try{a.pause()}catch(_){}sleep(1000/SPEED).then(()=>{if(el._a===a&&a.playState==='paused'&&!PAUSED)try{a.play()}catch(_){}})}};
   let choice=null;
@@ -947,6 +961,8 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,hard=!R.tut&&
     if(g.per.feat&&!e.q&&choice==='k'){if(out==='bad')S.mismatch--;else if(out==='neutral')S.neutral--;if(out!=='good')S.good++;out='good';S.omai++;stars();txt='（「覚えてくれてる…！？」って振り返った）';if(!G.toldOmai){G.toldOmai=1;setTimeout(()=>gone()||inner('（顔を覚えててよかった）'),500)}}
     if(out==='good'){G.streak++;if(G.streak%3===0)addSus(-2*R.sk,'good-streak')}else G.streak=0;
     if(g.per.tl&&choice==='k'&&!e.repeat&&!e.q){txt='（「え なんで知って…」と固まった）'}}
+  // 表情と動きは 結果が決まった後に ここだけで付ける。返せなかった人の顔は変えない
+  if(choice!==null){if(g.per.tl&&choice==='k'&&!e.repeat&&!e.q)react(el,'oh');else react(el,out==='good'?'good':out==='neutral'?'mid':'bad',out==='good')}
   // 点に使う数え：[合った, まあまあ, 合わない, 返せなかった] を、とっさの返し（聞いてくる人・口がすべった人）と ふつうの返し、最後の区間かどうかで分けて数える
   S.cn[(quick?'q':'t')+(kp?'':'l')][out==='good'?0:out==='neutral'?1:out==='bad'?2:3]++;
   if(!R.tut&&!e.mine&&G.sc.length<400)G.sc.push({oth:TALK.filter(t=>t!==T&&t.b&&!t.done&&!t.e.mine&&!t.e.staller).slice(0,2).map(t=>({p:fp(t.g),say:t.e.say})),k:choice===null&&!seenMC?'pass':seenMC?'mc':g.per.feat&&choice==='k'&&!e.q?'omai':e.ann&&choice==='k'?'rep':e.q||'n',p:fp(g),say:e.say,v:choice,lab,q:e.q||'',fol:fol||(e.q==='drift'?e.w.t:''),end:txt,ok:out});
