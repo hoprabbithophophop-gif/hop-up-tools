@@ -381,6 +381,13 @@ function phr(el,t){el.textContent='';const o=String(t||''),v=String(tr(o)||''),t
 const CNT_RATE=10,CNT_ON=Math.random()<1/CNT_RATE;
 function cnt(e){if(!CNT_ON)return;try{const u='/api/oshiten-count',b=JSON.stringify({e,r:CNT_RATE});let ok=false;try{ok=!!(navigator.sendBeacon&&navigator.sendBeacon(u,new Blob([b],{type:'application/json'})))}catch(_){}if(!ok)fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:b,keepalive:true}).catch(()=>{})}catch(_){}}
 // どこでやめたかを見るため、途中の節目も数える（Hop 2026-12-02）：open＝ページを開いた／start＝お見送り会が始まった（次のお見送り会へ も含む）／tut＝練習を終えた／half＝列の半分まで来た。result との差が、その間でやめた回
+// まとめて数える（Hop 決定 2026-12-25）：細かい物は 1回の遊びの始まりと終わりに 1通ずつ、名前と回数だけを送る。名前の一覧は functions/_shared/oshitenCountNames.ts と同じ並び。倉庫は「日付・名前・割合・回数」だけを残す
+function cntMany(m){if(!CNT_ON||!Object.keys(m).length)return;try{const u='/api/oshiten-count',b=JSON.stringify({m,r:CNT_RATE});let ok=false;try{ok=!!(navigator.sendBeacon&&navigator.sendBeacon(u,new Blob([b],{type:'application/json'})))}catch(_){}if(!ok)fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:b,keepalive:true}).catch(()=>{})}catch(_){}}
+// 始まった時：表示している言葉と、推しの色。最初の色はくじで決まるので、自分で選んだことがある人だけ色の名前で数え、ほかは auto。自分で作った色は own だけで、色の値は送らない。同じ訪問で結果まで見た後にまた始めたら again
+let ENDED=false;
+function countStart(){const h=MC.slice(1),m={['l_'+LANG]:1};m[store.get('oshiten_mcp')!=='1'?'c_auto':MCA.some(x=>x[1]===MC)?'c_'+h:'c_own']=1;if(ENDED)m.again=1;cntMany(m)}
+// 話しかけの種類：聞いてくる人・口がすべった人・言い切れなかった人・推しの色の人・また来た人・初めての人・連れの人・いつもの人・重い話・ほか
+const talkKind=(e,g)=>e.q||(e.hasMC?'mc':e.ann?'rep':e.kind==='new'||e.kind==='grp'?e.kind:g.per.layer==='cast'?'cast':e.tone==='深'?'deep':'n');
 if(!window.__RELANG)cnt('open');// 言語を変えて開き直した時は 開いた回に数えない
 // 訳がおかしい所を知らせる（訳の言葉の時だけ）。押した行の「言葉と行の印」だけを、くじ無し（割合1）で受付係へ送る。文や名前は送らない。押したことは端末に残さない。1回の読み込みで送れるのは30行まで
 // 行の印は 見出しの日本語から作る短い印（FNV-1a）。表の並びを変えても同じ行は同じ印になる。受付係は 表にある印だけを数える（scripts/oshiten-tr-ids.mjs で作る一覧）
@@ -991,6 +998,8 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,_w=walkIn(el,
   if(choice!==null){if(g.per.tl&&choice==='k'&&!e.repeat&&!e.q)react(el,'oh');else react(el,out==='good'?'good':out==='neutral'?'mid':'bad',out==='good')}
   // 点に使う数え：[合った, まあまあ, 合わない, 返せなかった] を、とっさの返し（聞いてくる人・口がすべった人）と ふつうの返し、最後の区間かどうかで分けて数える
   S.cn[(quick?'q':'t')+(kp?'':'l')][out==='good'?0:out==='neutral'?1:out==='bad'?2:3]++;
+  // 種類ごとの返しの結果（練習と自分のひとことは入れない）。最後の区間で返せなかった人は h に分ける（わざと間に合わなくなる所なので）
+  if(!R.tut&&!e.mine){const k='k_'+talkKind(e,g)+'_'+(out==='good'?'g':out==='neutral'?'n':out==='bad'?'b':cntIt?'p':'h');G.kd=G.kd||{};G.kd[k]=(G.kd[k]||0)+1}
   if(!R.tut&&!e.mine&&G.sc.length<400)G.sc.push({oth:TALK.filter(t=>t!==T&&t.b&&!t.done&&!t.e.mine&&!t.e.staller).slice(0,2).map(t=>({p:fp(t.g),say:t.e.say})),k:choice===null&&!seenMC?'pass':seenMC?'mc':g.per.feat&&choice==='k'&&!e.q?'omai':e.ann&&choice==='k'?'rep':e.q||'n',p:fp(g),say:e.say,v:choice,lab,q:e.q||'',fol:fol||(e.q==='drift'?e.w.t:''),end:txt,ok:out});
   {const b=bestOf(seenMC?Object.assign({},e,{hasMC:false}):e,g);const miss=out==='bad'||out==='pass'||(e.hasMC&&!seenMC)||(e.ann&&choice!=='k'&&choice!==null);
    if(miss&&cntIt&&!G.tut)G.rev.push({p:fp(g),seq:g.i+1,say:e.say,choice,q:e.q||'',best:b.best,why:b.why})}
@@ -1087,16 +1096,16 @@ async function tutorial(id){const ok=()=>id===runId,st0=JSON.stringify(G.st),r=m
   const learn=async(has,mk)=>{setBtn(has);for(let miss=0,t=0;ok()&&miss<2;t++){const v=await talk(...mk(t));if(v)break;if(v===false)miss++;if(ok())await sleep(500/SPEED)}};
   // 手を振る
   for(;ok();){G.fingN=0;G.guided.tapP1=0;guide('tapP1','来てくれたよ！ 手を振ってあげて！',null,1);const a=G.st.flowTap;await flow({walk:3400});if(G.st.flowTap>a)break}
-  guideOff();if(!ok())return;await rest();if(!ok())return;
+  guideOff();if(!ok())return;cnt('tut1');await rest();if(!ok())return;
   // 笑顔
-  await learn('s',()=>[{tone:'軽',kind:'new',say:pick(NEWSAY),tg:['eng','話しかけられたら 返してあげて！','s']}]);if(!ok())return;await rest();if(!ok())return;
+  await learn('s',()=>[{tone:'軽',kind:'new',say:pick(NEWSAY),tg:['eng','話しかけられたら 返してあげて！','s']}]);if(!ok())return;cnt('tut2');await rest();if(!ok())return;
   // 聞く
-  await learn('sl',()=>[{tone:'深',say:pick(SAY['深']),tg:['deep','大事な話だよ 最後まで聞いてあげて','l']}]);if(!ok())return;await rest();if(!ok())return;
+  await learn('sl',()=>[{tone:'深',say:pick(SAY['深']),tg:['deep','大事な話だよ 最後まで聞いてあげて','l']}]);if(!ok())return;cnt('tut3');await rest();if(!ok())return;
   // ノリ（いつも来てくれる人。推し色の服はまだ教えていないので 着ていない人から選ぶ）
   const nori=G.run.feat.filter(x=>!x.mc).concat(G.run.feat).slice(0,5);
-  await learn('sln',t=>[{tone:'軽',kind:'cast',say:pick(SAY['軽']),inner:'（いつもの人だ！）',tg:['cast','いつも来てくれる人だよ ノリよく返してね','n']},nori[t%nori.length]]);if(!ok())return;await rest();if(!ok())return;
+  await learn('sln',t=>[{tone:'軽',kind:'cast',say:pick(SAY['軽']),inner:'（いつもの人だ！）',tg:['cast','いつも来てくれる人だよ ノリよく返してね','n']},nori[t%nori.length]]);if(!ok())return;cnt('tut4');await rest();if(!ok())return;
   // 個別
-  await learn(null,()=>[{tone:'CD',say:pick(SAY['CD']),tg:['info','教えてくれたことに 言葉で返してあげて','k']}]);if(!ok())return;await rest();if(!ok())return;
+  await learn(null,()=>[{tone:'CD',say:pick(SAY['CD']),tg:['info','教えてくれたことに 言葉で返してあげて','k']}]);if(!ok())return;cnt('tut5');await rest();if(!ok())return;
   // 推し色の服
   for(let t=0;ok()&&t<3;t++){G.mcRing=0;G.guided.mc=0;guide('mc','私の色の服を着てくれてる！',null,1);const a=G.st.mcHit;await flow({mc:1,walk:3000});if(G.st.mcHit>a)break}
   guideOff();if(!ok())return;
@@ -1106,7 +1115,7 @@ async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();SPEED=(
   const seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0;
   let run0,ready;if(PRE&&PRE.total===total){run0=PRE.run;ready=PRE.ready;PRE=null}else{run0=buildRun(total,seed);Q.ppl.clear();Q.spr.clear();setLine(run0,-1);ready=Promise.all(run0.seq.map(x=>sprite(x.per)))}
   G={id,seed,total,sc:[],went:[],tw:[],heard:[],sk:Math.min(1,43*total/300/run0.nE),/* 話しかけてくる人が前より増えた分、返し方の外れ1回で上がる怪しまれ度を小さくして、1回の遊びの合計を前と同じくらいにする【仮】 */guided:o.skipIntro&&G&&G.guided?{...G.guided}:{},rev:[],run:run0,i:0,sus:0,susMax:0,log:[],recent:[],streak:0,mcSeen:0,st:{good:0,neutral:0,mismatch:0,pass:0,pushed:0,omai:0,omaiTotal:0,mcHit:0,mcTotal:0,acHit:0,acTotal:0,flowTap:0,flowMiss:0,flowTotal:0,repeatHit:0,repeatTotal:0,engTotal:0,cn:{t:[0,0,0,0],q:[0,0,0,0],tl:[0,0,0,0],ql:[0,0,0,0]}}};
-  window.__G=G;cnt('start');FLOW.length=0;awake(true);histPush();G.tut=!o.skipIntro&&(window.__tut!=null?!!window.__tut:!store.get('oshiten_tut'))?1:0;setBtn(G.tut?'s':null);store.set('oshiten_seen','1');
+  window.__G=G;cnt('start');countStart();FLOW.length=0;awake(true);histPush();G.tut=!o.skipIntro&&(window.__tut!=null?!!window.__tut:!store.get('oshiten_tut'))?1:0;setBtn(G.tut?'s':null);store.set('oshiten_seen','1');
   setLine(run0,-1);queueOn($('#qcv'));
   show('main');stage().querySelectorAll('.fan').forEach(e=>e.remove());bubbleOff();inner('');memo('');$('#cards').classList.remove('show');$('#over').className='';$("#wave .hint").classList.toggle("show",!!o.skipIntro);clkStart(o.skipIntro?50:30);
   // 開いたらすぐ列。事情は最初の数人のあいだ、心の声として流す【仮：どの行を残すか】
@@ -1155,7 +1164,7 @@ async function askScore(g){const s=g.st,c=s.cn,ac=new AbortController(),t=setTim
     const v=x.ok?(await x.json()).score:null;return Number.isInteger(v)&&v>=0&&v<=100?v:null}catch(e){return null}finally{clearTimeout(t)}}
 // 点の所だけを書き替える。取れなければ1回だけ自動で聞き直し、それでもだめなら「もう一度」を出す。電波が戻った時も自動で聞き直す。次の回が始まっていたら 遅れて来た返事は捨てる
 async function showScore(g){if(g.asking||g.pt!=null)return;g.asking=1;const b=$('#rscore'),here=()=>G===g&&!$('#result').hidden;b.classList.add('wt');b.textContent='点を計算しています';
-  let v=await askScore(g);if(v===null&&here()){await sleep(1200);if(here())v=await askScore(g)}g.asking=0;if(!here())return;if(v!==null){g.pt=v;b.classList.remove('wt');b.innerHTML=`${v}<small>点</small>`;if(CLIP.P&&CLIP.P.g===g&&CLIP.P.miss)makeClip();/* 点なしで動画を作り終えていたら 点を入れて作り直す */return}
+  let v=await askScore(g);if(v===null&&here()){await sleep(1200);if(here())v=await askScore(g)}g.asking=0;if(!here())return;if(v!==null){g.pt=v;cnt('p_'+Math.floor(v/10)*10);b.classList.remove('wt');b.innerHTML=`${v}<small>点</small>`;if(CLIP.P&&CLIP.P.g===g&&CLIP.P.miss)makeClip();/* 点なしで動画を作り終えていたら 点を入れて作り直す */return}
   const re=document.createElement('button');re.type='button';re.className='sub';re.textContent='もう一度 点を出す';re.onclick=()=>showScore(g);b.textContent='点を出せませんでした';b.appendChild(re)}
 addEventListener('online',()=>{if(G&&!G.quit&&$('#rscore').querySelector('button')&&!$('#result').hidden)showScore(G)});
 // ---- 聞けたひと言：この端末の中にだけ残す（文ではなく 行の印だけ。サーバーには送らない）
@@ -1167,7 +1176,7 @@ function heardBox(){const box=$('#rheard'),old=new Set((()=>{try{const a=JSON.pa
   if(nw.length){box.appendChild(mk('h3','今日はじめて聞けたひと言'));box.appendChild(li(nw.slice(0,6)));if(nw.length>6){const d=document.createElement('details');d.appendChild(mk('summary','ほかのひと言も見る'));d.appendChild(li(nw.slice(6)));box.appendChild(d)}}
   const p=document.createElement('p');p.className='hc';p.appendChild(mk('span','今までに聞けたひと言'));p.appendChild(mk('b',have.length+'種類'));box.appendChild(p)}
 // quit＝途中でやめた時の「ここまでのお見送り」（点と振り返りは出さない）
-function result(ans,quit){awake(false);show('result');$('#result').scrollTop=0;if(!quit){cnt('result');if(myLine())cnt('line');if(TUNE.sp<1)cnt('slow');if(TUNE.mv<1)cnt('calm');if(G.total!==300)cnt('num')}/* 結果まで来た回のうち、設定をふつうから変えていた回も数える（line＝ひとこと入り／slow＝剥がしを下げた／calm＝動きを下げた／num＝人数が300以外）。変えていたかどうかだけで、ひとことの中身や数字は送らない（Hop 決定 2026-11-29） */G.quit=!!quit;G.seen=quit?G.went.length:G.run.N;const s=G.st,rows=quit&&G.onlyTut?[['見送った人数',G.seen]]:quit?[['見送った人数',G.seen],['言葉を返せた人',s.good+s.neutral],['返し方が合わなかった人',s.mismatch],['返せなかった人',s.pass]]:[['見送った人数',G.run.N],['手を振って見送った人',s.flowTap],['話しかけてきて 笑顔で帰った人',s.good],['話しかけてきて ふつうに帰った人',s.neutral],['返し方が合わなかった人',s.mismatch],['返せなかった人',s.pass],['手を振れなかった人',s.flowMiss],['推しの色の服に気づけた人',`${s.mcHit-s.acHit} / ${s.mcTotal-s.acTotal}`],['推しの色の小物に気づけた人',`${s.acHit} / ${s.acTotal}`],['また来た人を覚えていた回数',`${s.repeatHit} / ${s.repeatTotal}`],['スタッフに押し出された人',s.pushed]];if(s.omai>0&&!quit)rows.push(['顔を覚えていた いつもの人',`${s.omai}回`]);
+function result(ans,quit){awake(false);show('result');$('#result').scrollTop=0;if(!quit){ENDED=true;cnt('result');cntMany(G.kd||{});if(myLine())cnt('line');if(TUNE.sp<1)cnt('slow');if(TUNE.mv<1)cnt('calm');if(G.total!==300)cnt('num')}/* 結果まで来た回のうち、設定をふつうから変えていた回も数える（line＝ひとこと入り／slow＝剥がしを下げた／calm＝動きを下げた／num＝人数が300以外）。変えていたかどうかだけで、ひとことの中身や数字は送らない（Hop 決定 2026-11-29） */G.quit=!!quit;G.seen=quit?G.went.length:G.run.N;const s=G.st,rows=quit&&G.onlyTut?[['見送った人数',G.seen]]:quit?[['見送った人数',G.seen],['言葉を返せた人',s.good+s.neutral],['返し方が合わなかった人',s.mismatch],['返せなかった人',s.pass]]:[['見送った人数',G.run.N],['手を振って見送った人',s.flowTap],['話しかけてきて 笑顔で帰った人',s.good],['話しかけてきて ふつうに帰った人',s.neutral],['返し方が合わなかった人',s.mismatch],['返せなかった人',s.pass],['手を振れなかった人',s.flowMiss],['推しの色の服に気づけた人',`${s.mcHit-s.acHit} / ${s.mcTotal-s.acTotal}`],['推しの色の小物に気づけた人',`${s.acHit} / ${s.acTotal}`],['また来た人を覚えていた回数',`${s.repeatHit} / ${s.repeatTotal}`],['スタッフに押し出された人',s.pushed]];if(s.omai>0&&!quit)rows.push(['顔を覚えていた いつもの人',`${s.omai}回`]);
   $('#rlist').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
   $('#result h2').textContent=quit?'ここまでのお見送り':'今日のお見送り';$('#rscore').hidden=!!quit;$('#rscore').classList.remove('wt');$('#rlead').hidden=!!quit;
   if(!quit)showScore(G);
@@ -1341,14 +1350,14 @@ $('#start').onclick=()=>runGame(TUNE.n);  // 【設定 2026-11-29】人数は設
  $('#mgr').innerHTML=`<svg viewBox="37 4 126 180" aria-hidden="true">${person(m)}</svg>`}
 $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if(TM.playing())TM.skip()});
 {const box=$('#mcpick'),d=$('#mcdlg'),all=$('#mcall'),inp=$('#mcin'),mk=(n,c,f)=>{const b=document.createElement('button');b.type='button';b.dataset.c=c;b.style.background=c;b.setAttribute('aria-label',n);b.onclick=e=>{e.stopPropagation();f(c)};return b};
- const put=c=>{if(MC!==c.toUpperCase()){setMC(c);prep()}};let was='',own=0;
+ const put=c=>{store.set('oshiten_mcp','1');/* 自分で色を選んだ印 */if(MC!==c.toUpperCase()){setMC(c);prep()}};let was='',own=0;
  MCP.forEach(([n,c])=>box.appendChild(mk(n,c,put)));
  const m=document.createElement('button');m.type='button';m.id='mcmore';m.setAttribute('aria-label','ほかの色');m.setAttribute('aria-haspopup','dialog');m.innerHTML='<i aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M6 2v8M2 6h8" stroke="#2B2540" stroke-width="2" stroke-linecap="round"/></svg></i>';box.appendChild(m);
  const shut=()=>{if(d.hidden)return;d.hidden=true;$('#title').inert=false;if(own){own=0;prep()}m.focus({preventScroll:true})};
  m.onclick=e=>{e.stopPropagation();$('#title').inert=true;d.hidden=false;(all.querySelector('.on')||$('#mcx')).focus({preventScroll:true})};
  MCA.forEach(([n,c])=>all.appendChild(mk(n,c,c=>{own=0;put(c);shut()})));
  // 自分で作る色：端末の色えらびを出す。動かしている間も見た目に反映し、列の作り直しは決まった時だけ
- inp.addEventListener('input',()=>{own=1;setMC(inp.value)});inp.addEventListener('change',()=>{own=0;setMC(inp.value);prep()});
+ inp.addEventListener('input',()=>{own=1;store.set('oshiten_mcp','1');setMC(inp.value)});inp.addEventListener('change',()=>{own=0;store.set('oshiten_mcp','1');setMC(inp.value);prep()});
  $('#mcx').onclick=shut;$('#mcok').onclick=shut;d.onclick=e=>{if(e.target===d)shut()};
  d.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();shut()}else if(e.key==='Tab'){const f=[...d.querySelectorAll('button,input')],i=f.indexOf(document.activeElement);if(e.shiftKey?i<=0:i===f.length-1){e.preventDefault();f[e.shiftKey?f.length-1:0].focus()}}});
  const sv=store.get('oshiten_mc');setMC(/^#[0-9a-f]{6}$/i.test(sv||'')?sv:MCS[Math.floor(Math.random()*MCS.length)][1])}
