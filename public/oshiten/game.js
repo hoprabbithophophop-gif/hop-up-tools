@@ -407,16 +407,28 @@ function setPause(p){if(p===PAUSED)return;if(p&&(!window.__G||$('#main').hidden)
   else{PLIST.forEach(a=>{try{a.play()}catch(e){}});PLIST=[];awake(true)}
   $('#pause').classList.toggle('show',p)}
 const MCS=[['ピンク','#E84C7A'],['赤','#E0353B'],['オレンジ','#F0862C'],['黄','#EBBE22'],['緑','#2BAE66'],['水色','#35B4E6'],['青','#3A6BDD'],['紫','#9457E0']];
+// 最初の画面に並べる15色と、「＋」の窓の24色（Hop 決定 2026-12-24 見本C。中身は CC が選んだ）。MCS の8色は 周りの客の服の色と、初めて開いた時のくじ引きに使う
+const MCP=[['薄いピンク','#F7A8C4'],MCS[0],MCS[1],MCS[2],MCS[3],['黄緑','#9CCB3B'],MCS[4],['ミント','#5CCFB8'],MCS[5],MCS[6],MCS[7],['ラベンダー','#C3A6EE'],['茶','#8A5A3C'],['白','#FFFFFF'],['黒','#26262B']];
+const MCA=[MCP[0],MCS[0],['濃いピンク','#D6248C'],MCS[1],['ワインレッド','#9B2335'],['コーラル','#F58A73'],MCS[2],MCS[3],['レモン色','#EBDC3A'],MCP[5],MCS[4],['深緑','#1E6B45'],MCP[7],['青緑','#1AA3A3'],MCS[5],['淡い水色','#A5D8F3'],MCS[6],['紺','#23346E'],MCS[7],MCP[11],MCP[12],MCP[13],['グレー','#A9ADB5'],MCP[14]];
 let MC='#E84C7A';
+// 推し色の上にのせる字の色（明るい色には濃い字）
+const wlum=c=>{const n=parseInt(c.slice(1),16);return(.2126*(n>>16)+.7152*(n>>8&255)+.0722*(n&255))/255},inkOf=c=>wlum(c)>(MCS.some(x=>x[1]===c)?.66:.56)?'#2B2540':'#FFFFFF';
+const lab=c=>{const n=parseInt(c.slice(1),16),f=v=>{v/=255;return v>.04045?((v+.055)/1.055)**2.4:v/12.92},g=v=>v>.008856?Math.cbrt(v):7.787*v+16/116,a=f(n>>16),b=f(n>>8&255),d=f(n&255),x=g((.4124*a+.3576*b+.1805*d)/.9505),y=g(.2126*a+.7152*b+.0722*d),z=g((.0193*a+.1192*b+.9505*d)/1.089);return[116*y-16,500*(x-y),200*(y-z)]};
 function hsl(hex){const n=parseInt(hex.slice(1),16),r=(n>>16)/255,gg=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,gg,b),mn=Math.min(r,gg,b),d=mx-mn,l=(mx+mn)/2;let h=0;if(d){h=mx===r?((gg-b)/d)%6:mx===gg?(b-r)/d+2:(r-gg)/d+4;h*=60;if(h<0)h+=360}return[h,d?d/(1-Math.abs(2*l-1)):0,l]}
-const nearMC=c=>{if(!/^#[0-9a-f]{6}$/i.test(c||''))return false;const a=hsl(c),b=hsl(MC);const dh=Math.min(Math.abs(a[0]-b[0]),360-Math.abs(a[0]-b[0]));return a[1]>.3&&a[2]>.25&&a[2]<.85&&dh<34};
+const nearMC=c=>{if(!/^#[0-9a-f]{6}$/i.test(c||''))return false;const a=hsl(c),b=hsl(MC);/* 白・黒・グレーのように色みの無い色や、上の8色に無い色は 見た目の近さでも比べる */if(!MCS.some(x=>x[1]===MC)){const p=lab(c),q=lab(MC);if(Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<26)return true;if(Math.hypot(q[1],q[2])<14)return false}const dh=Math.min(Math.abs(a[0]-b[0]),360-Math.abs(a[0]-b[0]));return a[1]>.3&&a[2]>.25&&a[2]<.85&&dh<34};
+// 推し色に近い服は 落ち着いた色に着せ替える（c が推し色に近い時は 次の候補）
+const calm=c=>[c,'#8FA3B8','#C9B89A','#2F3A56'].find(x=>!nearMC(x));
 // ほかのメンバーの色：題名の画面の8色のうち 選んでいない色（推し色に近い色は見分けにくいので除く）
 const otherMC=rnd=>{const O=MCS.map(x=>x[1]).filter(c=>c!==MC&&!nearMC(c));return O.length?O[Math.floor(rnd()*O.length)]:null};
 const otherTee=(p,rnd)=>{if(p.print&&CV.includes(p.cloth)){const c=otherMC(rnd);if(c){p.cloth=c;p.pc=lum(c)>.72?'#2B2B30':'#FFFFFF'}}if(CV.includes(p.inn)){const c=otherMC(rnd);if(c)p.inn=c}};
 // 推し色でない人のうち ほかの色の小物を付ける割合（acc）と バッジ無しの帽子をかぶる男性の割合（hat）。少なめ・中・多めの3通りから 回ごとにくじ引きで決める
 const DECS=[{acc:.04,hat:.05},{acc:.08,hat:.10},{acc:.14,hat:.18}];
-function setMC(c){MC=c;const [h,s,l]=hsl(c),R=document.documentElement.style;R.setProperty('--mc',c);R.setProperty('--mc2',`hsl(${h} ${Math.round(s*85)}% 90%)`);{const n=parseInt(c.slice(1),16),lum=(.2126*(n>>16)+.7152*(n>>8&255)+.0722*(n&255))/255;R.setProperty('--mct',lum>.66?'#2B2540':'#fff');R.setProperty('--mcd',lum>.5?`hsl(${Math.round(h)} ${Math.round(s*100)}% 34%)`:c)}
-  document.querySelectorAll('#hands path[data-mc]').forEach(p=>p.setAttribute('fill',c));store.set('oshiten_mc',c);document.querySelectorAll('#mcpick button').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
+function setMC(c){c=c.toUpperCase();MC=c;const [h,s,l]=hsl(c),R=document.documentElement.style,w=wlum(c);R.setProperty('--mc',c);R.setProperty('--mc2',`hsl(${h} ${Math.round(s*85)}% 90%)`);R.setProperty('--mct',inkOf(c));R.setProperty('--mcd',w>.5?`hsl(${Math.round(h)} ${Math.round(s*100)}% 34%)`:c);
+  /* 線や星の色：とても明るい推し色は 白い地に溶けるので、同じ色みの濃い線にする */R.setProperty('--mce',w>.86?`hsl(${Math.round(h)} ${Math.round(Math.min(s,.5)*100)}% 58%)`:c);R.setProperty('--mcs',w>.86?'1.2px':'0');
+  /* 結果の点の字：足した色のうち 明るい色は 地に溶けるので濃くする（前からの8色はそのまま） */R.setProperty('--mcn',w>.5&&!MCS.some(x=>x[1]===c)?`hsl(${Math.round(h)} ${Math.round(s*100)}% 34%)`:c);
+  document.querySelectorAll('#hands path[data-mc]').forEach(p=>p.setAttribute('fill',c));store.set('oshiten_mc',c);
+  document.querySelectorAll('#mcpick button[data-c],#mcall button').forEach(b=>{const on=b.dataset.c===c;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+  {const m=$('#mcmore'),o=!MCP.some(x=>x[1]===c);if(m){m.classList.toggle('on',o);m.style.background=o?c:''}const k=$('#mcown');if(k){k.classList.toggle('on',!MCA.some(x=>x[1]===c));$('#mcin').value=c.toLowerCase()}}}
 // ---- タイトル演出（前のチャットでHopが「めっちゃいい」と言った15秒の演出をそのまま使う。変えたのは 700→300 と、はめ込みのための名前だけ）
 const TM=(()=>{const $=s=>document.querySelector(s);
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
@@ -510,7 +522,7 @@ function render(t,d=t){
     set(e,p>0?1:0,last?`scale(${2.6-1.6*oB(p,2.2)}) rotate(${(1-oB(p))*-30}deg)`:`translateY(${(1-oB(p))*70}px)`)});
 }
 let t0=null, raf=0, onEnd=null, ended=false;
-function fit(){const app=$('#app'),w=app.clientWidth,h=app.clientHeight,ttr=document.getElementById('ttr'),bh=190+(ttr?ttr.offsetHeight+8:0);/* ほかの言葉の時は 題名の下の訳の分だけ 題名の絵を小さくして 重ならないようにする *//* 【設定 2026-11-29】題名の画面の箱が 推しの色だけになって 46px 低くなった分、題名を大きく出せる */const s=Math.min((w-92)/390,(h-bh)/664);const box=$('#fitbox');const T=((h-bh)-664*s)/2-78*s;box.style.width=390*s+'px';box.style.height=780*s+'px';box.style.marginLeft=-195*s+'px';box.style.top=T+'px';$('#fit').style.transform=`scale(${s})`;
+function fit(){const app=$('#app'),w=app.clientWidth,h=app.clientHeight,ttr=document.getElementById('ttr'),bh=228+(ttr?ttr.offsetHeight+8:0);/* ほかの言葉の時は 題名の下の訳の分だけ 題名の絵を小さくして 重ならないようにする *//* 【設定 2026-11-29】題名の画面の箱が 推しの色だけになって 46px 低くなった分、題名を大きく出せる */const s=Math.min((w-92)/390,(h-bh)/664);const box=$('#fitbox');const T=((h-bh)-664*s)/2-78*s;box.style.width=390*s+'px';box.style.height=780*s+'px';box.style.marginLeft=-195*s+'px';box.style.top=T+'px';$('#fit').style.transform=`scale(${s})`;
   const X=u=>w/2+(u-195)*s,Y=v=>T+v*s,bt=h-bh,sb=$('#stbtn');
   // [中心x, 上端y, 幅] を画面の寸法で決めて、絵の座標に直す。文字の裏・色えらびの板の裏から顔を出す
   const P=[TT?[Math.min(w-46,X(290)+58),Math.max(Y(112),sb.offsetTop+sb.offsetHeight-22),100]:[Math.min(w-46,X(215)+62),Y(52),108],/* 訳の題名は1段目が長いので 右上の人は 2段目の右へ。「設定」のボタンに頭が隠れない高さまで下げる（顔の3割以上が隠れたら直す。Hop 2026-12-23） */[Math.max(46,X(26)-54),Y(196),100],[Math.max(48,X(30)-58),Y(380),110],[Math.min(w-44,X(352)+52),Y(452),96],[Math.max(46,TT?Math.min(X(84)-56,X(20)-24):X(84)-56),Y(604),104]];
@@ -622,19 +634,19 @@ function buildRun(total,seed){
    bonus.sort((a,b)=>a-b).forEach((i,j)=>{slots.add(i);seq[i].bonus=j+1})}
   // 推し色の人
   const engPer=[...new Set([...slots].map(i=>seq[i].per))].filter(x=>!x.tl&&x!==last&&!x.stall);
-  {const safe=['#6B7280','#2F3A56','#F4F1EC','#C9B89A','#33383F','#8FA3B8'].filter(c=>!nearMC(c));[...people,last].forEach((x,k)=>{if(nearMC(x.p.cloth))x.p.cloth=safe[k%safe.length];if(nearMC(x.p.inn))x.p.inn='#F4F0EA'})}
+  {const safe=['#6B7280','#2F3A56','#F4F1EC','#C9B89A','#33383F','#8FA3B8'].filter(c=>!nearMC(c));[...people,last].forEach((x,k)=>{if(nearMC(x.p.cloth))x.p.cloth=safe[k%safe.length];if(nearMC(x.p.inn))x.p.inn=calm('#F4F0EA')})}
   // 推し色を着るのは 若い人（何周もする人ほど）とおじさん。おばさんは着ない。上着の前を開けて 中に着ている人もいる
   {const wMC=x=>{const p=x.p;if(p.female&&p.age!=='y')return 0;return(p.age==='y'?3:1)*(x.laps>=2?2.5:1)};
    const cand=engPer.filter(x=>wMC(x)>0),nMC=Math.max(1,Math.round(5*k))/* 推し色の人の数は 話しかけてくる人を増やしても前のまま */,out=[];
    while(out.length<nMC&&cand.length){let t=0;cand.forEach(x=>t+=wMC(x));let v=r()*t,j=0;for(;j<cand.length-1;j++){if((v-=wMC(cand[j]))<0)break}out.push(cand.splice(j,1)[0])}
-   const pcOf=c=>{const n=parseInt(c.slice(1),16);return(.2126*(n>>16)+.7152*(n>>8&255)+.0722*(n&255))/255>.66?'#2B2540':'#FFFFFF'};
+   const pcOf=inkOf;
    // 小物の人【仮：約4割】: 服は推し色にせず、小物を1つだけ付ける。女性は髪留めかイヤリング（半々）、男性は帽子にバッジ（キャップかニット帽）
    // 推し色の人が2人以上いる回は 小物の人と服の人が必ず1人ずつは入る
    const ra=mul(seed+4242),HATC=['#2F3A56','#33383F','#8A8F96','#C9B89A'].filter(c=>!nearMC(c)),isAcc=out.map(()=>ra()<.4);
    if(out.length>=2){if(!isAcc.some(v=>v))isAcc[Math.floor(ra()*out.length)]=true;if(isAcc.every(v=>v))isAcc[Math.floor(ra()*out.length)]=false}
    out.forEach((x,xi)=>{x.mc=1;const p=x.p,open=['cardigan','blazer','check'].includes(p.top);
      if(isAcc[xi]){if(p.female){p.acc=ra()<.5?'e':'h';x.ak=p.acc}else{p.hat=ra()<.5?'cap':'beanie';p.acc='b';p.hatC=HATC[Math.floor(ra()*HATC.length)];x.ak='b'}return}
-     if(open?r()<.75:(p.age!=='y'&&r()<.35)){if(!open)Object.assign(p,p.female?{top:'cardigan',cloth:pick(['#F1EEE8','#D8D4CC','#6B7280','#2F3A56'])}:{top:'check',cloth:pick(['#3D4B63','#56705A','#5E7C9B','#7A5C48','#6C6A5C'].filter(c=>!nearMC(c)).concat('#6C6A5C')),c2:pick(['#F1EEE8','#2B2B30'])});Object.assign(p,{inn:MC,collarIn:0});x.mcIn=1}
+     if(open?r()<.75:(p.age!=='y'&&r()<.35)){if(!open)Object.assign(p,p.female?{top:'cardigan',cloth:pick(['#F1EEE8','#D8D4CC','#6B7280','#2F3A56'].filter(c=>!nearMC(c)))}:{top:'check',cloth:pick(['#3D4B63','#56705A','#5E7C9B','#7A5C48','#6C6A5C'].filter(c=>!nearMC(c)).concat('#6C6A5C')),c2:pick(['#F1EEE8','#2B2B30'])});Object.assign(p,{inn:MC,collarIn:0});x.mcIn=1}
      else Object.assign(p,{top:'tee',cloth:MC,pc:pcOf(MC),print:1+Math.floor(r()*6),short:1})})}
   // 推し色でない人にも ほかのメンバーの色を混ぜる（帽子や小物を付けているだけでは 推し色の人と分からないようにする）
   // ・プリントTシャツの鮮やかな色は 題名の画面で選ばなかった色から選ぶ　・一部の人は ほかの色の小物を1つ付ける　・一部の男性は バッジ無しの帽子をかぶる
@@ -648,7 +660,7 @@ function buildRun(total,seed){
   const bags=new Map(),bag=(key,a)=>{let b=bags.get(key);if(!b||!b.length){b=shf(a.slice());bags.set(key,b)}return b.pop()};
   let firstE=true;const seenE=new Set();
   seq.forEach((g,i)=>{g.i=i;const per=g.per,p=per.p;
-    if(g.lap>=3&&['cardigan','blazer','check'].includes(p.top)&&!per.mc&&!per.tl&&r()<.08){if(!per.alt)per.alt=Object.assign({},p,{top:'tee',cloth:p.inn&&p.inn!=='#F4F0EA'?p.inn:'#D8D4CC',print:0,short:1,collarIn:0});g.alt=1}
+    if(g.lap>=3&&['cardigan','blazer','check'].includes(p.top)&&!per.mc&&!per.tl&&r()<.08){if(!per.alt)per.alt=Object.assign({},p,{top:'tee',cloth:p.inn&&p.inn!=='#F4F0EA'?p.inn:calm('#D8D4CC'),print:0,short:1,collarIn:0});g.alt=1}
     if(!slots.has(i))return;
     const e={};g.eng=e;const isLast=i===N-1,rep=g.lap>=2;
     if(g.bonus){e.first=false;e.staller=false}else{e.first=firstE;firstE=false}e.last=isLast;e.repeat=rep;
@@ -1065,9 +1077,9 @@ async function doKids(){const o=$('#over'),R=G;const r=mul(G.seed+77);
 // 客は止めない。できなかったら 同じ種類の人がもう一度来る。この間は 怪しまれ度が上がらず、点数・名場面・振り返りにも入れない
 function setBtn(v){const c=$('#cards');if(v)c.dataset.has=v;else delete c.dataset.has}
 async function tutorial(id){const ok=()=>id===runId,st0=JSON.stringify(G.st),r=mul(G.seed+555),pick=a=>a[Math.floor(r()*a.length)];let n=Math.floor(r()*9000);
-  const P=(want)=>{let p;for(let k=0;k<200;k++){p=gen(70000+(n++));if(!want||want(p))break}if(nearMC(p.cloth))p.cloth='#6B7280';if(nearMC(p.inn))p.inn='#F4F0EA';otherTee(p,r);return p};
+  const P=(want)=>{let p;for(let k=0;k<200;k++){p=gen(70000+(n++));if(!want||want(p))break}if(nearMC(p.cloth))p.cloth=calm('#6B7280');if(nearMC(p.inn))p.inn=calm('#F4F0EA');otherTee(p,r);return p};
   const flow=o=>{o=o||{};const g={per:{p:P(o.mc&&(p=>!(p.female&&p.age!=='y'))),layer:'new',mc:o.mc?1:0},lap:1,i:0,walk:o.walk};
-    if(o.mc){const c=parseInt(MC.slice(1),16),lum=(.2126*(c>>16)+.7152*(c>>8&255)+.0722*(c&255))/255;Object.assign(g.per.p,{top:'tee',cloth:MC,pc:lum>.66?'#2B2540':'#FFFFFF',print:1,short:1,inn:0,collarIn:0})}return doFlow(g)};
+    if(o.mc){Object.assign(g.per.p,{top:'tee',cloth:MC,pc:inkOf(MC),print:1,short:1,inn:0,collarIn:0})}return doFlow(g)};
   const rest=async()=>{flow();await sleep(1500/SPEED);if(!ok())return;flow();await sleep(1700/SPEED)};
   // 話しかけてくる人。返しが合ったら true・合わなかったら false・返せなかったら null
   const talk=async(e,per)=>{const g={per:per||{p:P(),layer:'new'},lap:1,i:0,eng:Object.assign({first:false,last:false,repeat:false,pace:'normal',staller:false,kind:null,silent:false,windowMs:6000,approach:950,hasMC:false,inner:'',tut:1},e)};
@@ -1181,7 +1193,7 @@ const hsh=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)}
 const eio=x=>{x=cl01(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
 const HANDP=['M22,140 L26,74 Q50,60 74,74 L78,140Z','M22,82 q7,-9 14,0 q7,-9 14,0 q7,-9 14,0 q7,-9 14,0 v10 h-56z','M34,76 Q30,40 36,22 Q40,14 44,22 L45,44 L47,14 Q51,6 55,14 L55,44 L59,18 Q63,10 66,19 L64,48 L70,30 Q75,25 76,33 L68,76Z'];
 let HP2=null;
-function drawHand(c,x,y,s,rot,mc,flip){HP2=HP2||HANDP.map(d=>new Path2D(d));c.save();c.translate(x,y);c.rotate(rot);c.scale(s*(flip?-1:1),s);c.translate(-50,-140);[mc,'#fff','#F1D3BC'].forEach((col,i)=>{c.fillStyle=col;c.fill(HP2[i])});c.restore()}
+function drawHand(c,x,y,s,rot,mc,flip){HP2=HP2||HANDP.map(d=>new Path2D(d));c.save();c.translate(x,y);c.rotate(rot);c.scale(s*(flip?-1:1),s);c.translate(-50,-140);[mc,'#fff','#F1D3BC'].forEach((col,i)=>{c.fillStyle=col;c.fill(HP2[i]);if(i<2&&wlum(MC)>.86){c.strokeStyle='#A9A3B8';c.lineWidth=1.2;c.stroke(HP2[i])}});c.restore()}
 // 縁取りと影のついた文字（シール風）
 function stk(c,txt,x,y,o){c.lineJoin='round';c.miterLimit=2;const lw=o.lw||10;if(o.sh){c.fillStyle=o.sh;c.strokeStyle=o.sh;c.lineWidth=lw;c.strokeText(txt,x+(o.sx||5),y+(o.sy||7));c.fillText(txt,x+(o.sx||5),y+(o.sy||7))}if(o.line){c.strokeStyle=o.line;c.lineWidth=lw;c.strokeText(txt,x,y)}c.fillStyle=o.fill;c.fillText(txt,x,y)}
 function rays(c,cx,cy,R,n,rot,col,a){if(a<=0)return;c.save();c.globalAlpha=a;c.translate(cx,cy);c.rotate(rot);c.fillStyle=col;c.beginPath();for(let i=0;i<n;i++){const a0=i*2*Math.PI/n,a1=a0+Math.PI/n;c.moveTo(0,0);c.lineTo(Math.cos(a0)*R,Math.sin(a0)*R);c.lineTo(Math.cos(a1)*R,Math.sin(a1)*R);c.closePath()}c.fill();c.restore()}
@@ -1213,11 +1225,11 @@ const CKC={s:['#FFF1BF','#5C4300','#B07A00'],k:['#DCE9FF','#14305E','#2C5DB8'],n
 function iconImgs(){return Promise.all(['s','k','n','l','w'].map(k=>new Promise(res=>{if(ICI[k])return res();const v=k==='w'?'s':k,h=(k==='w'?WRY:CBTN0['skn l'.replace(' ','').indexOf(v)]).match(/<svg[\s\S]*?<\/svg>/)[0].replace('<svg','<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" color="'+CKC[v][2]+'"'),im=new Image();im.onload=()=>{ICI[k]=im;res()};im.onerror=()=>res();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(h)})))}
 function endParts(P){const s=String(tr(`${P.N}人 お見送りしました`)),n=String(P.N),i=s.indexOf(n);if(i<0)return['',n,s,''];const af=s.slice(i+n.length),m=af.match(/^(\S+)(.*)$/);return[s.slice(0,i).trim(),n,(m?m[2]:af).trim(),m?m[1]:'']}/* 4つ目＝数字にすぐ続く「人」など。数字の横に小さく置く */
 function fitT(c,t,w,fs,min,fam,wt){for(;fs>min;fs-=2){c.font=`${wt} ${fs}px ${fam}`;if(c.measureText(t).width<=w)break}c.font=`${wt} ${fs}px ${fam}`;return fs}
-function drawClip(c,P,faces,t){t=Math.max(0,t);/* 描く合図の時刻は 測り始めより少し前になることがある */const W=720,H=1280,SH=768,mc=getComputedStyle(document.documentElement).getPropertyValue('--mc').trim()||'#E84C7A',mct=lum(mc)>.66?'#2B2540':'#fff';
+function drawClip(c,P,faces,t){t=Math.max(0,t);/* 描く合図の時刻は 測り始めより少し前になることがある */const W=720,H=1280,SH=768,mc=getComputedStyle(document.documentElement).getPropertyValue('--mc').trim()||'#E84C7A',mct=inkOf(mc),mce=getComputedStyle(document.documentElement).getPropertyValue('--mce').trim()||mc;
   const fitA=(ls,w,fs,min,wt)=>Math.min(...ls.map(a=>fitT(c,a,w,fs,min,FT,wt)));const ink='#2B2540',F1='"Dela Gothic One","Zen Kaku Gothic New",sans-serif',F2='"Zen Kaku Gothic New","Hiragino Sans",sans-serif',FT=(DICT&&window.__FAM?window.__FAM+',':'')+F2,mcL=mixc(mc,'#ffffff',.72);
   const nS=P.sc.length,t1=P.SC*nS,t2=t1+P.TF;c.save();c.textAlign='center';c.textBaseline='middle';
   const hall=h=>{const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#DCEBF7');g.addColorStop(.46,'#F4EEE6');g.addColorStop(.461,'#E9DFD2');g.addColorStop(1,'#F6F0E8');c.fillStyle=g;c.fillRect(0,0,W,h);c.fillStyle='rgba(255,255,255,.75)';for(let x=0;x<W;x+=144)c.fillRect(x,h*.12,130,h*.2)};
-  const table=(y,h)=>{const g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,'#fff');g.addColorStop(1,'#EDE6F0');c.fillStyle=g;c.fillRect(0,y,W,h);c.fillStyle=mc;c.fillRect(0,y,W,7)};
+  const table=(y,h)=>{const g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,'#fff');g.addColorStop(1,'#EDE6F0');c.fillStyle=g;c.fillRect(0,y,W,h);c.fillStyle=mce;c.fillRect(0,y,W,7)};
   if(t<t1){// ---- 遊んでいる画面
     const k=Math.floor(t/P.SC),x=P.sc[k],lt=t-k*P.SC,fc=faces[k],pr=1.45,hit=x.v&&lt>=pr;
     hall(SH);
@@ -1241,7 +1253,7 @@ function drawClip(c,P,faces,t){t=Math.max(0,t);/* 描く合図の時刻は 測�
     const cell=i=>x.lab&&i===2?[22,1030,676,216]:[i%2?369:22,i<2?798:1030,329,216];
     if(cardA>0){c.globalAlpha=cardA;const fa=fitA(lb.map((l,i)=>i===2&&x.lab?'':l[0]),329-36,x.lab?50:48,26,900),fb=x.lab?0:fitA(lb.map(l=>l[1]),329-30,26,16,700);lb.forEach(([a,b],i)=>{const [cx,cy,cw,ch]=cell(i),on=i===sel&&lt>=pr,dy=on?6:0;c.fillStyle='rgba(40,30,60,.16)';rrect(c,cx,cy+10,cw,ch,28);c.fill();const K=CKC[VI[i]],ic=!x.lab&&ICI[x.q==='slip'&&i===0?'w':VI[i]];c.fillStyle=on?mixc(K[0],K[2],.3):K[0];rrect(c,cx,cy+dy,cw,ch,28);c.fill();if(ic)c.drawImage(ic,cx+cw/2-32,cy+dy+18,64,64);c.fillStyle=K[1];c.font=`900 ${fa}px ${FT}`;c.fillText(a,cx+cw/2,cy+dy+ch/2+(b?6:0));if(b){c.font=`700 ${fb}px ${FT}`;c.fillText(b,cx+cw/2,cy+dy+ch/2+58)}});c.globalAlpha=1}
     // 指（白い丸が寄って 押し込んで 輪が広がる）
-    if(sel>=0&&lt>.95&&lt<pr+.42){const [cx,cy,cw,ch]=cell(sel),u=eo((lt-.95)/.38),fx=cx+cw/2+(1-u)*160,fy=cy+ch*.72+(1-u)*200,pq=lt>=pr?Math.max(0,1-(lt-pr)/.12):0,r=34-8*pq;c.globalAlpha=lt>pr+.25?cl01(1-(lt-pr-.25)/.15):1;if(lt>=pr){const q=cl01((lt-pr)/.38);c.strokeStyle=mc;c.lineWidth=8*(1-q)+1;c.beginPath();c.arc(fx,fy,34+80*eo(q),0,7);c.stroke()}c.fillStyle='rgba(43,37,64,.28)';c.beginPath();c.arc(fx+5,fy+8,r,0,7);c.fill();c.fillStyle='#fff';c.strokeStyle=ink;c.lineWidth=5;c.beginPath();c.arc(fx,fy,r,0,7);c.fill();c.stroke();c.globalAlpha=1}
+    if(sel>=0&&lt>.95&&lt<pr+.42){const [cx,cy,cw,ch]=cell(sel),u=eo((lt-.95)/.38),fx=cx+cw/2+(1-u)*160,fy=cy+ch*.72+(1-u)*200,pq=lt>=pr?Math.max(0,1-(lt-pr)/.12):0,r=34-8*pq;c.globalAlpha=lt>pr+.25?cl01(1-(lt-pr-.25)/.15):1;if(lt>=pr){const q=cl01((lt-pr)/.38);c.strokeStyle=mce;c.lineWidth=8*(1-q)+1;c.beginPath();c.arc(fx,fy,34+80*eo(q),0,7);c.stroke()}c.fillStyle='rgba(43,37,64,.28)';c.beginPath();c.arc(fx+5,fy+8,r,0,7);c.fill();c.fillStyle='#fff';c.strokeStyle=ink;c.lineWidth=5;c.beginPath();c.arc(fx,fy,r,0,7);c.fill();c.stroke();c.globalAlpha=1}
     // 相手の反応（様子の文）
     {const a=cl01((lt-(x.v?pr+.45:1.9))/.12);if(a>0&&x.end){c.globalAlpha=a;c.fillStyle='#4A4460';c.font=`900 44px ${FT}`;const L=wrapT(c,String(tr(x.end)),620).slice(0,4);L.forEach((l,i)=>c.fillText(l,W/2,1020+(i-(L.length-1)/2)*66));c.globalAlpha=1}}
   }else{// ---- 来た順に全員が流れる → 締め
@@ -1328,7 +1340,18 @@ $('#start').onclick=()=>runGame(TUNE.n);  // 【設定 2026-11-29】人数は設
 {const m=gen(777,'bony');Object.assign(m,{female:1,old:0,bags:0,stubble:0,glasses:1,grx:1.6,gsw:1.7,top:'blazer',cloth:'#33383F',collarIn:1,inn:'#F4F0EA',short:0,print:0,h:166,exp:'neutral',grin:0,cA:.4,cB:.4,browTail:-.9,browAr:.5,hairT:'gen',hl:'chin',fr:'center',hv:9.2,hs:3,flip:0});
  $('#mgr').innerHTML=`<svg viewBox="37 4 126 180" aria-hidden="true">${person(m)}</svg>`}
 $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if(TM.playing())TM.skip()});
-{const box=$('#mcpick');MCS.forEach(([n,c])=>{const b=document.createElement('button');b.type='button';b.dataset.c=c;b.style.background=c;b.setAttribute('aria-label',n);b.onclick=e=>{e.stopPropagation();if(MC!==c){setMC(c);prep()}};box.appendChild(b)});const sv=store.get('oshiten_mc');setMC(MCS.some(x=>x[1]===sv)?sv:MCS[Math.floor(Math.random()*MCS.length)][1])}
+{const box=$('#mcpick'),d=$('#mcdlg'),all=$('#mcall'),inp=$('#mcin'),mk=(n,c,f)=>{const b=document.createElement('button');b.type='button';b.dataset.c=c;b.style.background=c;b.setAttribute('aria-label',n);b.onclick=e=>{e.stopPropagation();f(c)};return b};
+ const put=c=>{if(MC!==c.toUpperCase()){setMC(c);prep()}};let was='',own=0;
+ MCP.forEach(([n,c])=>box.appendChild(mk(n,c,put)));
+ const m=document.createElement('button');m.type='button';m.id='mcmore';m.setAttribute('aria-label','ほかの色');m.setAttribute('aria-haspopup','dialog');m.innerHTML='<i aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M6 2v8M2 6h8" stroke="#2B2540" stroke-width="2" stroke-linecap="round"/></svg></i>';box.appendChild(m);
+ const shut=()=>{if(d.hidden)return;d.hidden=true;$('#title').inert=false;if(own){own=0;prep()}m.focus({preventScroll:true})};
+ m.onclick=e=>{e.stopPropagation();$('#title').inert=true;d.hidden=false;(all.querySelector('.on')||$('#mcx')).focus({preventScroll:true})};
+ MCA.forEach(([n,c])=>all.appendChild(mk(n,c,c=>{own=0;put(c);shut()})));
+ // 自分で作る色：端末の色えらびを出す。動かしている間も見た目に反映し、列の作り直しは決まった時だけ
+ inp.addEventListener('input',()=>{own=1;setMC(inp.value)});inp.addEventListener('change',()=>{own=0;setMC(inp.value);prep()});
+ $('#mcx').onclick=shut;$('#mcok').onclick=shut;d.onclick=e=>{if(e.target===d)shut()};
+ d.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();shut()}else if(e.key==='Tab'){const f=[...d.querySelectorAll('button,input')],i=f.indexOf(document.activeElement);if(e.shiftKey?i<=0:i===f.length-1){e.preventDefault();f[e.shiftKey?f.length-1:0].focus()}}});
+ const sv=store.get('oshiten_mc');setMC(/^#[0-9a-f]{6}$/i.test(sv||'')?sv:MCS[Math.floor(Math.random()*MCS.length)][1])}
 // 自分のひとこと：設定の画面の「人数とひとこと」のタブの中で入れる。返し方のボタンは 遊びの中のボタンと同じ絵と名前を使う。
 // 一言と返し方の両方を入れるまでは決められない（Hop 決定 2026-11-28）。一言が空なら「ひとこと無し」で決められる
 const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};

@@ -369,6 +369,7 @@ window.__DICT = {
   'ありがとう、元気出ました': 'Thank you, you cheered me up',
   // ---- 推しの色の名前（読み上げ用）
   'ピンク': 'pink', '赤': 'red', 'オレンジ': 'orange', '黄': 'yellow', '緑': 'green', '水色': 'light blue', '青': 'blue', '紫': 'purple',
+  '薄いピンク': 'light pink', '黄緑': 'lime green', 'ミント': 'mint', 'ラベンダー': 'lavender', '茶': 'brown', '白': 'white', '黒': 'black', '濃いピンク': 'hot pink', 'ワインレッド': 'wine red', 'コーラル': 'coral', 'レモン色': 'lemon yellow', '深緑': 'dark green', '青緑': 'teal', '淡い水色': 'pale blue', '紺': 'navy', 'グレー': 'gray', 'ほかの色': 'More colors', '自分で色を作る': 'Make your own color', 'この色にする': 'Use this color',
   // ---- 始まってすぐの心の声
   '（並んだ もう始まる）': '(They\'re lined up. It\'s starting)',
   '（止まらないのか 1人あたり何秒だこれ）': '(No stopping? How many seconds per person is this?)',
