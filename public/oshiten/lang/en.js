@@ -492,7 +492,6 @@ window.__DICT = {
   '動画を共有': 'Share video',
   '動画を保存': 'Save video',
   'Xに投稿': 'Post to X',
-  'Threadsに投稿': 'Post to Threads',
   '♡ このツールを応援する': '♡ Support this game',
   '利用規約': 'Terms of Use (Japanese)',
   'プライバシーポリシー': 'Privacy Policy (Japanese)',
@@ -532,7 +531,7 @@ window.__DICT = {
   '質問してくれた人': 'People who asked a question',
   '口がすべった人': 'People whose words slipped',
   'どれを選んでも正解': 'Any answer is right',
-  '推しに転生 お見送り会': 'Reborn as My Oshi: Send-off Event',
+  '推しに転生': 'Reborn as My Oshi',
   '検索': 'Search',
   // ---- 数字や ほかの言葉が入る文（左は正規表現。右は置き換えの文、または組み立てる関数。関数は m＝当たった部分の並び、t＝訳す関数 を受け取る）
   __re: [

@@ -1209,7 +1209,7 @@ function sayLines(c,t,F2){for(let fs=50;fs>=40;fs-=2){c.font=`900 ${fs}px ${F2}`
   c.font=`900 46px ${F2}`;const ch=[...t],n=Math.ceil(c.measureText(t).width/540),per=Math.ceil(ch.length/n),out=[];for(let i=0;i<ch.length;i+=per)out.push(ch.slice(i,i+per).join(''));return out}
 // 結果の動画（2026-12-22 に作り直し）：遊んでいる画面そのままに近い形で、話しかけられる→札を押す→相手の反応 を3つ。そのあと 見送った人が来た順に全員流れて、最後に「○人 お見送りしました」と 検索の言葉。
 // 途中でやめて場面が少ない時は、そのぶん短くなる
-const CW='推しに転生 お見送り会';/* 検索で見つけてもらう言葉【仮：Hop が決める】 */
+const CW='推しに転生';/* 検索で見つけてもらう言葉（Hop 決定 2026-12-25） */
 function pickSC(list){const out=[],good=list.filter(x=>x.ok==='good'),nw=y=>!out.some(z=>z.p===y.p),/* 並び直した同じ人を 2つの場面の主役にしない */ord=['slip','ask','omai','drift','rep','mc','stall','n'],many=x=>x.oth&&x.oth.length&&!x.oth.some(o=>out.some(y=>y!==x&&y.p===o.p));for(const src of [good,list])for(const k of ord){if(out.length>=3)break;if(out.some(y=>y.k===k))continue;const x=src.find(y=>y.k===k&&nw(y));if(x)out.push(x)}
   for(const x of [...good.filter(nw),...list.filter(nw),...list]){if(out.length>=3)break;if(!out.includes(x)&&(nw(x)||!list.some(y=>nw(y))))out.push(x)}
   // 何人も同時に話しかけてきた場面を 1つは入れる（大変さが伝わるように）
