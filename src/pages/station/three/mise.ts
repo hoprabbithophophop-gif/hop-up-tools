@@ -86,6 +86,7 @@ export function createMiseBackType(shared: Shared): ElementType {
           // 柱と広告は縦横同じ割合で縮める（箱の縦横比では伸ばさない）
           pillars[i].group.scale.y = sx / o.scale.y;
           pillars[i].fit((q.h / q.w) * SHOP_W);
+          pillars[i].light(q.k);
         }
         // 形3 は主役が真ん中に来るので、正面から当てると窓の絵が照り返しで飛ぶ。灯りを店の屋根より上へ上げ、照り返しを窓の外へ逃がす
         if (light && q.k > 0.5) light.position.set(o.position.x * 0.9 + camX * 0.1, HERO.DECK_Y + (L.omise === 3 ? SHOP_H * o.scale.y * 1.5 : eye * 0.9), zc + D * 0.45);

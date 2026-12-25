@@ -38,11 +38,14 @@
 .ms-wall .ms-papers > span { flex: 1 1 auto; padding: 0 1px; }
 /* 形3 の壁の掲示板: 見出しは縦書き、貼り紙4枚は同じ幅（2026-12-26 Hop の決定） */
 .is-o3 .ms-wall { gap: 4px; padding: 0 4px 0 3px; }
-.is-o3 .ms-wall-h { writing-mode: vertical-rl; text-orientation: upright; font-size: 12px; line-height: 14px; }
+.is-o3 .ms-wall-h { white-space: nowrap; transform-origin: 50% 50%; writing-mode: vertical-rl; text-orientation: upright; font-size: 12px; line-height: 14px; }
 .is-o3 .ms-papers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.is-o3 .ms-wall .ms-papers > span { flex-direction: column; padding: 0; }
-.is-o3 .ms-papers .ly-news-mark { margin: 1px 0 0; gap: 2px; font-size: 12px; }
-.is-o3 .ms-papers .ly-mark, .is-o3 .ms-papers .ly-sample { box-sizing: border-box; height: 15px; padding: 0 2px; line-height: 15px; }
+.is-o3 .ms-wall .ms-papers > span { position: relative; padding: 0; }
+/* 字を大きくしている端末では、紙からはみ出す分だけ中身を縮める（miseLayer.tsx の fitWall） */
+.ms-paper-in { position: absolute; left: 0; top: 50%; width: 100%; transform-origin: 0 0; transform: translateY(-50%); }
+.ms-paper-in > b { display: block; }
+.is-o3 .ms-papers .ly-news-mark { display: flex; justify-content: center; margin: 1px 1px 0; gap: 2px; font-size: 12px; }
+.is-o3 .ms-papers .ly-mark, .is-o3 .ms-papers .ly-sample { box-sizing: border-box; flex: 0 1 38px; justify-content: center; height: 15px; padding: 0 1px; line-height: 15px; text-align: center; }
 @media (max-width: 359px) {
   .is-o3 .ms-wall { left: 4px; right: 4px; padding: 0 2px; }
   .is-o3 .ms-papers { gap: 2px; letter-spacing: -0.06em; }

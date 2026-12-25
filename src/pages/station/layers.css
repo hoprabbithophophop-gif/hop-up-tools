@@ -661,3 +661,5 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 .ly-hangline { position: absolute; width: 2px; background: var(--st-brass); pointer-events: none; display: none; }
 /* ?an=4 の見比べ &waki=ten: 脇の発車案内は色の点と印だけ（名前は読み上げの名前にだけ残る） */
 .ly-miage.is-waki-ten .ly-board.is-side .ly-board-name { display: none; }
+/* 一覧の種類の札（テレビ・ラジオ・雑誌／ブログ・日記）は同じ幅 */
+.ly-sheet .st-kind { box-sizing: border-box; min-width: 50px; text-align: center; }

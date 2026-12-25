@@ -43,6 +43,29 @@ const Line = ({ c }: { c: Copy }) => (
     {ph(c.text)}
   </>
 );
+/** 形3 の壁の掲示板: 端末の字を大きくしている時、紙や見出しからはみ出す分だけ、板の中身を同じ割合で縮める。
+ *  ふつうの字の大きさでは何もしない */
+function fitWall(root: HTMLElement) {
+  const wall = root.querySelector<HTMLElement>(".ms-wall");
+  const ins = [...(wall?.querySelectorAll<HTMLElement>(".ms-paper-in") ?? [])];
+  const head = wall?.querySelector<HTMLElement>(".ms-wall-h");
+  if (!wall || !head || !ins.length) return;
+  const set = (k: number) => {
+    head.style.transform = k < 1 ? `scale(${k})` : "";
+    for (const e of ins) {
+      e.style.width = k < 1 ? `${100 / k}%` : "";
+      e.style.transform = k < 1 ? `scale(${k}) translateY(-50%)` : "";
+    }
+  };
+  set(1);
+  let k = Math.min(1, wall.clientHeight / head.scrollHeight);
+  for (const e of ins) if (e.scrollWidth > e.clientWidth) k = Math.min(k, (e.parentElement!.clientWidth - 2) / e.scrollWidth);
+  if (k < 1) set(k);
+  // 縮めて行の折れ方が替わった後の高さで、もう一度だけ合わせる
+  const tall = Math.min(1, ...ins.map((e) => e.parentElement!.clientHeight / (e.offsetHeight * k)));
+  if (tall < 1) set(k * tall);
+}
+
 export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBoard }: { ref: Ref<NaraHandle>; omise: Omise; reduced: boolean; quiet: boolean; newsMark: ReactNode; newsAria: string; onBoard: () => void }) {
   const N = countOf(omise);
   const navigate = useNavigate();
@@ -217,6 +240,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     plateW.current = [...(rootRef.current?.querySelectorAll<HTMLElement>("[data-ms-plate]") ?? [])].map((p) => p.offsetWidth);
   };
   useLayoutEffect(() => {
+    if (rootRef.current) fitWall(rootRef.current);
     measure();
     paint();
   });
@@ -228,13 +252,14 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     const redo = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
+        fitWall(root);
         measure();
         paint();
       });
     };
     const ro = new ResizeObserver(redo);
     ro.observe(hero);
-    hero.querySelectorAll(".st-bubble-wrap, .ms-wall, .ms-plate").forEach((x) => ro.observe(x));
+    hero.querySelectorAll(".st-bubble-wrap, .ms-wall, .ms-wall-h, .ms-plate").forEach((x) => ro.observe(x));
     return () => {
       ro.disconnect();
       cancelAnimationFrame(raf);
@@ -366,8 +391,17 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     <span className="ms-papers" aria-hidden="true">
       {[UI.bulletinNews, UI.bulletinTerms, UI.bulletinPrivacy, UI.bulletinContact].map((t, i) => (
         <span key={t}>
-          <b>{ph(t)}</b>
-          {i === 0 && mark}
+          {omise === 3 ? (
+            <span className="ms-paper-in">
+              <b>{ph(t)}</b>
+              {i === 0 && mark}
+            </span>
+          ) : (
+            <>
+              <b>{ph(t)}</b>
+              {i === 0 && mark}
+            </>
+          )}
         </span>
       ))}
     </span>

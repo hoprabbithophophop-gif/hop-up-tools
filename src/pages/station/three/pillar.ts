@@ -8,9 +8,14 @@ import { loadShot } from "./shop";
 export interface Pillar {
   group: THREE.Group;
   applyColor(c: string): void;
+  /** 写真の明るさ。k は主役の割合（1 = 主役）。脇の白い広告が、暗い絵の主役より目立たないようにする */
+  light(k: number): void;
   /** 箱の高さ（柱の幅 1.6 に対して） */
   fit(h: number): void;
 }
+
+const HERO_LIGHT = 0.86;
+const SIDE_LIGHT = 0.15;
 
 /** 6軒で同じ石・枠を使い回す */
 export function createPillars(shared: Shared, bag: Bag, n: number): Pillar[] {
@@ -56,7 +61,7 @@ export function createPillars(shared: Shared, bag: Bag, n: number): Pillar[] {
     back.position.z = 0.0715;
     back.scale.set(PW + MAT * 2, PH + MAT * 2, 1);
     ad.add(back);
-    const shot = bag.add(new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveIntensity: 0.72, roughness: 0.6 }));
+    const shot = bag.add(new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveIntensity: HERO_LIGHT, roughness: 0.6 }));
     const pic = new THREE.Mesh(plane, shot);
     pic.position.z = 0.073;
     pic.scale.set(PW, PH, 1);
@@ -86,12 +91,18 @@ export function createPillars(shared: Shared, bag: Bag, n: number): Pillar[] {
       });
     };
     let tall = 0;
+    let lit = -1;
     return {
       group,
       applyColor(c) {
         if (c === color) return;
         color = c;
         setColorSafe(mat.emissive, c, 0x6b1f2a);
+      },
+      light(k) {
+        if (k === lit) return;
+        lit = k;
+        shot.emissiveIntensity = SIDE_LIGHT + (HERO_LIGHT - SIDE_LIGHT) * k;
       },
       fit(h) {
         if (Math.abs(h - tall) < 1e-3) return;

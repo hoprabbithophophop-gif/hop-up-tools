@@ -1,6 +1,6 @@
 // ?an=5（見上げる形・ゆがめない版）の文字の層: 電車と電車の間に浮かぶ発車案内・電車の見えない押せる所・中央を替える札・今何本目かの点。
 // 置き場所と大きさは ./narabe.ts の1つの計算から取り、同じ値を立体と平面の絵へ渡す（./narabeBus.ts）。立体が出る前も後も同じ部品のまま
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type Ref } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type Ref } from "react";
 import { CopyText } from "./parts";
 import { LAYER, UI } from "./copy";
 import { Count, LINES4, LINE_DOT, LINE_NAME, allNearFirst, hangRowList, stateLabel, stateWord, type FilterMark, type Items4, type Line4, type LineState, type Zentai } from "./layers";
@@ -470,6 +470,7 @@ export function NarabeLayer({
   // 景色が落ち着いて少しした後に1回だけ、次の電車が寄って戻る（払えると分かるように）。先に触った人・動きを減らす設定の人には出さない
   const quietRef = useRef(quiet);
   quietRef.current = quiet;
+  const [teaching, setTeaching] = useState(false);
   const hintDone = useRef(onHintDone);
   hintDone.current = onHintDone;
   useEffect(() => {
@@ -486,6 +487,7 @@ export function NarabeLayer({
       // 途中で触られた時も、必ず止まる所へなめらかに戻す（払いが始まったら、払いが今の位置から引き継ぐ）
       if (!done) settle();
       done = true;
+      setTeaching(false);
       hintDone.current?.();
       window.clearTimeout(timer);
       window.removeEventListener("pointerdown", finish, true);
@@ -506,6 +508,7 @@ export function NarabeLayer({
       const from = pos.current;
       const dir = ring || from < N - 1 ? 1 : -1;
       const t0 = performance.now();
+      setTeaching(true);
       const step = (t: number) => {
         if (done || dragging.current || pos.current !== from) return;
         const k = clamp01((t - t0) / HINT.ms);
@@ -529,6 +532,7 @@ export function NarabeLayer({
     window.addEventListener("wheel", finish, { capture: true, passive: true });
     return () => {
       done = true;
+      setTeaching(false);
       window.clearTimeout(timer);
       window.removeEventListener("pointerdown", finish, true);
       window.removeEventListener("keydown", finish, true);
@@ -572,7 +576,7 @@ export function NarabeLayer({
         <button key={`loco-${l}`} type="button" className="ly-loco nb-loco" data-loco={l} tabIndex={-1} aria-hidden="true" onClick={() => onOpen(l)} />
       ))}
       {LINES4.map((l) => (
-        <NaraBoard key={l} line={l} s={states[l]} cur={cur} now={now} newSince={newSinceOf(l)} filter={filter} zentai={zentai} run={l === LINES4[center] && !quiet && !reduced} onOpen={() => onOpen(l)} />
+        <NaraBoard key={l} line={l} s={states[l]} cur={cur} now={now} newSince={newSinceOf(l)} filter={filter} zentai={zentai} run={l === LINES4[center] && !quiet} wait={teaching} paged={reduced} onOpen={() => onOpen(l)} />
       ))}
       {arrow("prev")}
       <span className="nb-dots" aria-hidden="true">
@@ -666,9 +670,11 @@ function NaraMini({ s, zentai }: { s: LineState; zentai: Zentai }) {
 function NaraMarks({ s, zentai }: { s: LineState; zentai: Zentai }) {
   if (s.status !== "ok") return null;
   const digits = `${s.fresh}${s.near}`.length;
+  // 2枚並んで片方が3桁になると、言葉まで入れると数字が欠けるので、絵と数だけにする
+  const huge = s.fresh > 0 && s.near > 0 && Math.max(s.fresh, s.near) > 99;
   if (s.fresh > 0 || s.near > 0)
     return (
-      <span className={`nb-marks${s.fresh > 0 && s.near > 0 ? " is-both" : ""}${digits > 3 ? " is-long" : digits > 2 ? " is-mid" : ""}`}>
+      <span className={`nb-marks${s.fresh > 0 && s.near > 0 ? " is-both" : ""}${huge ? " is-huge" : digits > 3 ? " is-long" : digits > 2 ? " is-mid" : ""}`}>
         {s.fresh > 0 && (
           <span className="ly-mark is-new">
             <Sign kind="new" />
@@ -713,13 +719,13 @@ const blankRow = (i: number, word: boolean) => (
 );
 
 /** 発車案内1枚。主役の時の中身（名前・件数・印・いつも3行）と、脇の時の印を重ねて持ち、どちらを見せるかは paintBoard が決める */
-function NaraBoard({ line, s, cur, now, newSince, filter, zentai, run, onOpen }: { line: Line4; s: LineState; cur: Items4; now: number; newSince: number; filter: FilterMark | null; zentai: Zentai; /** 主役で、窓も開いていない（題名を流してよい） */ run: boolean; onOpen: () => void }) {
+function NaraBoard({ line, s, cur, now, newSince, filter, zentai, run, wait, paged, onOpen }: { line: Line4; s: LineState; cur: Items4; now: number; newSince: number; filter: FilterMark | null; zentai: Zentai; /** 主役で、窓も開いていない（題名を流してよい） */ run: boolean; /** 板そのものが動いている間は、題名をその場で待たせる */ wait: boolean; /** 滑らせずに続きへ差し替える（動きを減らす設定） */ paged: boolean; onOpen: () => void }) {
   const name = LINE_NAME[line];
   const sample = line === "media" || line === "sns";
   const lit = s.status === "ok" && s.fresh > 0;
   const rows = s.status === "ok" && s.count > 0 ? hangRowList(line, cur, now, newSince, true).slice(0, 3) : [];
   const rowsRef = useRef<HTMLSpanElement>(null);
-  const hold = useTicker(rowsRef, run);
+  const hold = useTicker(rowsRef, run, wait, paged);
   return (
     <button
       type="button"

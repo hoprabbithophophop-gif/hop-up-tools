@@ -54,8 +54,10 @@ const FORMS = [
   { lines: 1, h: 160, room: 189 },
   { lines: 1, h: 160, room: 144 },
   { lines: 1, h: 160, room: 160 },
+  // 端末の字を大きくしている時など、少しだけ足りない縦の画面: 電車を小さくして、板の大きさと3行を残す
+  { lines: 1, h: 160, room: 160, small: 0.72 },
   { lines: 0, h: 98, room: 98 },
-] as const;
+] as { lines: 0 | 1; h: number; room: number; small?: number }[];
 
 /** 主役から離れた割合 v の時の、板の広がり（1 = 主役の板、0 = 脇の小さい板） */
 export const wideAt = (v: number) => (v < HOLD[1] ? lerp(1, HALF, sm(v, 0, HOLD[0])) : lerp(HALF, 0, sm(v, HOLD[1], HOLD[2])));
@@ -84,9 +86,10 @@ export function tatePlan(inp: PlanInput): Plan | null {
   };
   const fits = (q: (typeof FORMS)[number]) => {
     const { room, mainB } = poseFor(q.room);
-    return room >= need(1.6) * Math.min(cap, W >= 480 ? 60 : cap) * 0.92 && mainB - q.h * z >= top + 1;
+    if (q.small && W >= 480) return false;
+    return room >= need(1.6) * Math.min(cap, W >= 480 ? 60 : cap) * (q.small ?? 0.92) && mainB - q.h * z >= top + 1;
   };
-  const form = FORMS.find(fits) ?? FORMS[3];
+  const form = FORMS.find(fits) ?? FORMS[FORMS.length - 1];
   const lines = form.lines;
   const centerH = form.h * z;
   const { eye, s0, yh, mainB } = poseFor(form.room);
