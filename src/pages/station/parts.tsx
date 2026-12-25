@@ -436,12 +436,14 @@ export function useStationBackClose(onClose: () => void, layered: boolean): () =
   // 窓が下がっている間にもう1度「閉じる」を押しても、2段戻って駅の外へ出ないようにする
   const closing = useRef(false);
   useEffect(() => {
+    // 新しい形では、どちら側のどの店にいたかも写す（窓を開いたまま読み直しても、同じ所で開くように。StationPage.tsx の dropStaleOverlay）
+    const { stationSide, omiseAt } = window.history.state ?? {};
     if (!layered) window.history.pushState({ overlay: true }, "");
     else if (!entered.current) {
       entered.current = true;
       const adopt = overlayHandoff.pending && window.history.state?.overlay === true;
       overlayHandoff.pending = false;
-      if (!adopt) window.history.pushState({ overlay: true }, "");
+      if (!adopt) window.history.pushState({ overlay: true, stationSide, omiseAt }, "");
     }
     const onPop = () => {
       // 端末の「戻る」で閉じ始めた時も、下がっている間の「閉じる」や Esc を数えない

@@ -139,6 +139,14 @@ function TrainPlate({ anchor, name, isNew, color, onOpen }: { anchor: string; na
 const HINT_CAP_MS = 40000;
 const NEWS_KEY = "~news";
 
+/** 窓を開いたまま読み直した時の後始末。窓は消えるのに「窓がある」の印だけが履歴に残り、その後どちら側・どの店かを書けなくなるので、印を外す */
+function dropStaleOverlay() {
+  const st = window.history.state;
+  if (!st || typeof st !== "object" || !st.overlay) return;
+  const { overlay: _overlay, ...rest } = st;
+  window.history.replaceState(rest, "");
+}
+
 export default function StationPage() {
   useEffect(() => {
     document.title = "hop-up-tools";
@@ -307,6 +315,7 @@ export default function StationPage() {
   // 開いた時は改札の真ん前（前側）。ブラウザの戻るで店から帰ってきた時だけ、出かけた時の側で開く。
   // そのため、どちら側にいたかは今の履歴の1件にだけ書いておく（新しく開いた時や、店の「←」で来た時は前側）。
   // お店側の形3だけは、店の中のトップへ戻る口で帰ってきた時も、お店側のその店で開く（Hop 2026-12-24。shopReturnAt.ts）
+  useState(() => an === 5 && dropStaleOverlay());
   const [side, setSide] = useState<"front" | "back">(() => (window.history.state?.stationSide === "back" || (!window.history.state?.stationSide && omise && (omiseGiven() || shopReturnAt(omise) >= 0)) ? "back" : "front"));
   const [turning, setTurning] = useState<null | { to: "front" | "back"; dir: "left" | "right" }>(null);
   const turningNow = useRef(false);

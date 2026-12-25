@@ -21,7 +21,7 @@
   pointer-events: auto;
 }
 /* 1行だけの低い札でも、押せる高さは 44px */
-.nb-board::after { content: ""; position: absolute; inset: calc(var(--pt, 0px) * -1) 0 calc(var(--pb, 0px) * -1); }
+.nb-board::after { content: ""; position: absolute; inset: calc(var(--pt, 0px) * -1) calc(var(--pr, 0px) * -1) calc(var(--pb, 0px) * -1) calc(var(--pl, 0px) * -1); }
 /* 天井の梁と吊り線 */
 .nb-beam, .nb-wire { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 9; }
 .nb-beam { width: 100%; height: 5px; background: linear-gradient(#5d5038, #2b2a30 60%, #14161d); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
@@ -43,6 +43,8 @@
 .nb-count .ly-count { flex: none; min-width: 0; padding: 0 4px; line-height: 16px; }
 .nb-marks { display: flex; gap: 3px; margin-top: 2px; height: 16px; white-space: nowrap; }
 .nb-marks .ly-mark { align-items: center; gap: 2px; padding: 0 3px; line-height: 16px; }
+.nb-marks.is-mid { gap: 2px; }
+.nb-marks.is-mid .ly-mark { gap: 1px; padding: 0 2px; }
 .nb-marks.is-long .is-near .nb-w { display: none; }
 /* 印の絵 */
 .nb-sign { flex: none; display: block; width: 11px; height: 11px; fill: currentColor; stroke: none; }

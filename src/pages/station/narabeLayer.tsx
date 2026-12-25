@@ -646,6 +646,17 @@ function spreadPress(root: HTMLElement, L: Layout, P: Plan) {
       const side = others.filter((o) => o.t < r.b && o.b > r.t);
       const need = Math.max(0, TAP - (r.r - r.l));
       [pl, pr] = share(need, need / 2, Math.min(99, ...side.filter((o) => o.l + o.r < r.l + r.r).map((o) => r.l - o.r)), Math.min(99, ...side.filter((o) => o.l + o.r >= r.l + r.r).map((o) => o.l - r.r)));
+    } else if (r.r - r.l < TAP / 2) {
+      // 脇の小さい板は横にも広げる。隣の板との真ん中までと、ほかの電車の先頭の手前まで
+      const mid = (r.l + r.r) / 2;
+      const near = others.filter((o) => o.t < r.b && o.b > r.t);
+      const heads = L.trains.filter((_, j) => L.boards[j] !== r).map((t) => t.nose);
+      const room = (d: 1 | -1) => {
+        const gap = (o: Rect) => (d > 0 ? o.l - r.r : r.l - o.r);
+        const on = (o: Rect) => ((o.l + o.r) / 2 - mid) * d > 0;
+        return Math.max(0, Math.min((TAP - (r.r - r.l)) / 2, ...near.filter(on).map((o) => gap(o) / 2), ...heads.filter(on).map(gap)));
+      };
+      [pl, pr] = [room(-1), room(1)];
     }
     const col = others.filter((o) => o.l < r.r + pr && o.r > r.l - pl);
     const need = Math.max(0, TAP - (r.b - r.t));
@@ -691,9 +702,10 @@ function NaraMini({ s, zentai }: { s: LineState; zentai: Zentai }) {
 /** 主役の見出しの下の印。脇の板と同じ絵に言葉と数を添える（脇の印の意味が、主役を見れば分かる） */
 function NaraMarks({ s, zentai }: { s: LineState; zentai: Zentai }) {
   if (s.status !== "ok") return null;
+  const digits = `${s.fresh}${s.near}`.length;
   if (s.fresh > 0 || s.near > 0)
     return (
-      <span className={`nb-marks${s.fresh > 0 && s.near > 0 ? " is-both" : ""}${String(s.fresh).length + String(s.near).length > 3 ? " is-long" : ""}`}>
+      <span className={`nb-marks${s.fresh > 0 && s.near > 0 ? " is-both" : ""}${digits > 3 ? " is-long" : digits > 2 ? " is-mid" : ""}`}>
         {s.fresh > 0 && (
           <span className="ly-mark is-new">
             <Sign kind="new" />
@@ -721,6 +733,21 @@ function NaraMarks({ s, zentai }: { s: LineState; zentai: Zentai }) {
         {zentai === 1 && s.all && <span className="ly-mark-n">{near ? s.all.near : s.all.fresh}</span>}
       </span>
     </span>
+  );
+}
+
+/** 0件の文。言葉の途中で折れないように、切れてよい所で分けて置く */
+function BoardEmpty({ c }: { c: { text: string; kari?: boolean } }) {
+  const [head, ...rest] = c.text.match(/.*?[のは]|.+$/g) ?? [c.text];
+  return (
+    <>
+      <CopyText c={{ ...c, text: head }} className="nb-word" />
+      {rest.map((w) => (
+        <span key={w} className="nb-word">
+          {w}
+        </span>
+      ))}
+    </>
   );
 }
 
@@ -755,7 +782,7 @@ function NaraBoard({ line, s, cur, now, newSince, filter, zentai, onOpen }: { li
               hangRowList(line, cur, now, newSince, true).slice(0, 3)
             ) : s.status === "ok" ? (
               <span className="nb-msg">
-                <CopyText c={line === "fc" ? LAYER.boardEmptyFc : LAYER.boardEmptyShort} />
+                <BoardEmpty c={line === "fc" ? LAYER.boardEmptyFc : LAYER.boardEmptyShort} />
               </span>
             ) : (
               <span className={`nb-msg${s.status === "error" ? " is-error" : ""}`}>{s.status === "loading" ? LAYER.sideLoading : LAYER.boardErrorWords.map((w) => <span key={w} className="nb-word">{w}</span>)}</span>

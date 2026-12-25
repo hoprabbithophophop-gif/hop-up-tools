@@ -1647,7 +1647,7 @@ export function layoutAt(P: Plan, f: number): Layout {
       t.nose = { ...t.nose, l: t.nose.l + d, r: t.nose.r + d };
     }
   }
-  const boards = rects.map((r, i) => ({ ...r, k: boardK(P, g, i), show: clamp((0.53 - distOf(P, g, i)) / 0.06, 0, 1), a: i === orb && u > 1e-6 && u < 1 - 1e-6 ? orbitA(P, u) : 1 }));
+  const boards = rects.map((r, i) => ({ ...r, k: boardK(P, g, i), show: clamp((0.5 - distOf(P, g, i)) / 0.012, 0, 1), a: i === orb && u > 1e-6 && u < 1 - 1e-6 ? orbitA(P, u) : 1 }));
   return { f, cam: { x: camX - dx / near, y: P.eye }, p, yh: P.yh, F: P.F, W: P.in.W, H: P.in.H, trains, boards, gap: P.gap ?? GAP };
 }
 /** 途中の道筋を先に作っておく（手の空いた時に少しずつ）。全部できていたら false */

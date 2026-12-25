@@ -78,7 +78,7 @@ export function narabeMode(): Narabe {
   return given ?? 1;
 }
 /** ?an=5 のお店側の見比べ（確認用の住所と手元だけ）。&omise=1 掲示板も払って出てくる物の1つ ／ 2 奥の横一列から主役だけ手前へ・掲示板は壁 ／ 3 通りを横へ歩く・掲示板は壁。
- *  印が無い時は今のお店側（0）。印を付けて開いた形は、そのタブの中だけ覚える */
+ *  印が無い時は形3（2026-12-24 Hop の決定）。前のお店側は &omise=0。印を付けて開いた形は、そのタブの中だけ覚える */
 export type Omise = 1 | 2 | 3;
 const KEY_OMISE = "hut-station-omise";
 export function omiseMode(): 0 | Omise {
@@ -86,12 +86,12 @@ export function omiseMode(): 0 | Omise {
   const read = (v: string | null): 0 | Omise | null => (v === "0" ? 0 : v === "1" ? 1 : v === "2" ? 2 : v === "3" ? 3 : null);
   const given = read(new URLSearchParams(window.location.search).get("omise"));
   try {
-    if (given === null) return read(window.sessionStorage.getItem(KEY_OMISE)) ?? 0;
+    if (given === null) return read(window.sessionStorage.getItem(KEY_OMISE)) ?? 3;
     window.sessionStorage.setItem(KEY_OMISE, String(given));
   } catch {
     /* 覚えられない端末では覚えない */
   }
-  return given ?? 0;
+  return given ?? 3;
 }
 /** 住所に &omise=1〜3 がある時は、最初からお店側を向いて開く */
 export const omiseGiven = (): boolean => omiseMode() !== 0 && /[?&]omise=[123]/.test(window.location.search);
