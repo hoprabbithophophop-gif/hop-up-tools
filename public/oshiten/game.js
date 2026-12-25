@@ -1391,7 +1391,7 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
 // 結果の画面の「このツールを応援する」が押された回数も数える（ページを開いた時に1度だけ仕掛ける。何度遊んでも二重に数えない）
 {const a=document.querySelector('#result .sup a[href*="ofuse.me"]');if(a)a.addEventListener('click',()=>cnt('ofuse'))}
 // 【設定 2026-11-29】設定の画面：題名の画面の右上の「設定」を押すと開く。タブは2つ（剥がしと動き／人数とひとこと）。
-// 出口は一番下の「閉じる」（保存しない）と「決める」（保存する）。何も変えていない時だけ 外の暗い所を押しても閉じる（変えた後に 指が端に触れて黙って消えるのを防ぐ）。
+// 出口は一番下の「閉じる」（保存しない）と「保存する」。何も変えていない時だけ 外の暗い所を押しても閉じる（変えた後に 指が端に触れて黙って消えるのを防ぐ）。
 // 見本は、遊びの画面の舞台（人の大きさ・歩く道のり・後ろの列・やめるボタン・吹き出し）を そのままの寸法と部品で作り、窓の幅に合わせて丸ごと縮めて見せている。
 // 吹き出しの位置は 遊びの画面と同じ関数（bubPlace）で決めるので、頭への付き方・端での止まり方が本番と同じになる。窓が低い時は舞台の下の方が切れる。
 // 見本だけの違い（Hop 2026-11-29）: 「やめる」ボタンは出さない（何をやめるのか分からないため）。セリフは 顔が全部入って 吹き出しを頭のほぼ真上に置ける所まで来てから出す（本番は寄り始めて0.23秒後。顔は半分入った所で、吹き出しは右端に寄せられて頭の左にずれる）。
@@ -1400,9 +1400,9 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
 {const d=$('#tndlg'),bx=d.querySelector('.bx'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tb=$('#stbtn'),nr=$('#tnnr'),no=$('#tnno'),pv=$('#tnpv'),pp=pv.querySelector('.pp'),st=$('#tnst'),cv=$('#tnq'),bub=$('#tnbub'),ok=$('#tnok'),hint=$('#tnhint'),why1=$('#tnwhy1'),why2=$('#tnwhy2'),why2w=$('#tnwhy2w'),clr=$('#lnclr'),tabs=[...d.querySelectorAll('[role=tab]')],pans=[...d.querySelectorAll('[role=tabpanel]')];
  let pvTok=0,pvRun=null,curN=300,pvK=1,bubT=0,curTab=0,snap='',pvP=false;const walks=new Set();
  const state=()=>[sp.value,mv.value,nr.value,LN.state()].join('/'),dirty=()=>state()!==snap;
- // 一言だけ入れて 返し方を選んでいない間は決められない。理由と 直す場所を「決める」の上に出し、押すとそこへ連れて行く。タブにも印を付ける
- const can=$('#tncan'),mark=()=>{const dz=dirty();can.textContent=dz?'決めずに閉じる':'閉じる';can.classList.toggle('lg',dz)};
- const need=()=>{mark();const g=LN.ok();ok.setAttribute('aria-disabled',g?'false':'true');tabs[1].classList.toggle('need',!g);tabs[1].setAttribute('aria-label',g?'人数とひとこと':'人数とひとこと（返し方を選んでいません）');clr.hidden=!LN.has();hint.hidden=!g;why1.hidden=g;why2w.classList.toggle('on',!g);const t=g?'':'ひとことに合う返し方を選ぶと 決められます';if(why2.textContent!==t)why2.textContent=t;why2.tabIndex=g?-1:0};
+ // 一言だけ入れて 返し方を選んでいない間は決められない。理由と 直す場所を「保存する」の上に出し、押すとそこへ連れて行く。タブにも印を付ける
+ const can=$('#tncan'),mark=()=>{const dz=dirty();can.textContent=dz?'保存せずに閉じる':'閉じる';can.classList.toggle('lg',dz)};
+ const need=()=>{mark();const g=LN.ok();ok.setAttribute('aria-disabled',g?'false':'true');tabs[1].classList.toggle('need',!g);tabs[1].setAttribute('aria-label',g?'人数とひとこと':'人数とひとこと（返し方を選んでいません）');clr.hidden=!LN.has();hint.hidden=!g;why1.hidden=g;why2w.classList.toggle('on',!g);const t=g?'':'ひとことに合う返し方を選ぶと 保存できます';if(why2.textContent!==t)why2.textContent=t;why2.tabIndex=g?-1:0};
  const tab=k=>{curTab=k;tabs.forEach((t,i)=>{const on=i===k;t.setAttribute('aria-selected',on?'true':'false');t.tabIndex=on?0:-1;pans[i].classList.toggle('off',!on);pans[i].setAttribute('aria-hidden',on?'false':'true')});need()};
  tabs.forEach((t,i)=>{t.onclick=()=>tab(i);t.onkeydown=e=>{const n=tabs.length,j=e.key==='ArrowRight'?(i+1)%n:e.key==='ArrowLeft'?(i+n-1)%n:e.key==='Home'?0:e.key==='End'?n-1:-1;if(j>=0){e.preventDefault();tab(j);tabs[j].focus()}}});
  const fix=()=>{tab(1);LN.first().focus()};why1.onclick=fix;why2.onclick=fix;
@@ -1462,9 +1462,9 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
  let pdA=0,pdB=0;addEventListener('pointerdown',()=>{pdA=pdB;pdB=performance.now()},true);
  tb.onclick=ev=>{if(ev&&ev.detail&&pdB-pdA<450)return;tuneLoad();sp.value=Math.round(TUNE.sp*10)*10;mv.value=Math.round(TUNE.mv*10)*10;nr.value=TUNE.n;syncN();LN.load();tab(0);$('#title').inert=true;d.hidden=false;bx.scrollTop=0;live();snap=state();mark();pause(matchMedia('(prefers-reduced-motion: reduce)').matches);pvStart();tabs[0].focus()};
  sp.oninput=live;mv.oninput=live;ok.onclick=save;can.onclick=close;
- $('#tnclr').onclick=()=>{sp.value=100;mv.value=100;live()};  // 剥がしと動きを ふつうに戻す（閉じない。保存は「決める」で）
+ $('#tnclr').onclick=()=>{sp.value=100;mv.value=100;live()};  // 剥がしと動きを ふつうに戻す（閉じない。保存は「保存する」で）
  addEventListener('resize',()=>{if(!d.hidden)pvSize()});addEventListener('storage',()=>{if(d.hidden)tuneLoad()});
- d.addEventListener('click',e=>{if(e.target===d&&!dirty())close()});d.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing&&e.keyCode!==229){if(dirty())can.focus();else close()}});  // 変換中の Esc では閉じない。変えた後の Esc は 黙って捨てずに「決めずに閉じる」へ移る
+ d.addEventListener('click',e=>{if(e.target===d&&!dirty())close()});d.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing&&e.keyCode!==229){if(dirty())can.focus();else close()}});  // 変換中の Esc では閉じない。変えた後の Esc は 黙って捨てずに「保存せずに閉じる」へ移る
  ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>[tb,d].forEach(x=>x.addEventListener(t,e=>e.stopPropagation())))}
 $('#again').onclick=()=>{title.force=true;title()};
 trInit();
