@@ -56,6 +56,9 @@ gas/.clasp.json
 *.m4a
 *.flac
 *.opus
+# 例外は次の2つだけ。推し転の BGM で、曲も音も一から作った物（元の音源を含まない）。ほかの音声は足さない
+!/public/oshiten/oto/bgm.mp3
+!/public/oshiten/oto/bgm-rush.mp3
 
 # 解析スクリプトの副産物
 scripts/song-structure/**/__pycache__/

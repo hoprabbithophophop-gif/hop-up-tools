@@ -564,7 +564,7 @@ async function story(lines,o={}){show('story');if(!Q.on||Q.cv!==$('#sq'))$('#sq'
 function prep(){try{const s=(Date.now()^Math.floor(Math.random()*1e9))>>>0,r=buildRun(TUNE.n,s);Q.ppl.clear();Q.spr.clear();setLine(r,-1);PRE={total:TUNE.n,run:r,ready:Promise.all(r.seq.map(x=>sprite(x.per)))};$('#scat').innerHTML=r.feat.map((x,k)=>`<i style="--hh:${[16,11,20,13,18][k]}px;animation-duration:${[.58,.71,.52,.66,.61][k]}s;animation-delay:${[-.1,-.45,-.27,-.62,-.38][k]}s"><svg viewBox="37 ${(4+Math.max(0,172-x.p.h)*.95).toFixed(1)} 126 136" aria-hidden="true">${person(x.p,1)}</svg></i>`).join('');window.__placeScat&&window.__placeScat()}catch(e){PRE=null}}
 let stTok=0,stLate=0;function stShow(on){const b=$('#stbtn'),k=++stTok;if(!on){b.classList.remove('show');b.inert=true;return}const w=stLate?1200:600;stLate=0;setTimeout(()=>{if(k===stTok&&window.__tnWarm)window.__tnWarm()},120);setTimeout(()=>{if(k===stTok){b.inert=!$('#tndlg').hidden;b.classList.add('show')}},w)}  // 「とばす」を押して出た時は 長めに待つ（同じ場所を続けて押した指で開かないように）
 // 遊びを止める時の片付け（題名へ戻る時・途中でやめて「ここまでのお見送り」を出す時）
-function leaveRun(){++runId;CLIP.tok++;clkStop();$("#hands").classList.remove("look");Q.cheerOK=false;$("#main").classList.remove("open");queueOff();awake(false);OTO.rest();PAUSED=false;$('#pause').classList.remove('show');$('#over').className='';
+function leaveRun(){++runId;CLIP.tok++;clkStop();$("#hands").classList.remove("look");Q.cheerOK=false;$("#main").classList.remove("open");queueOff();awake(false);OTO.bgm('');OTO.rest();PAUSED=false;$('#pause').classList.remove('show');$('#over').className='';
   guideOff();bubbleOff();inner('');memo('');{const b=$('#quit');delete b.dataset.arm;b.textContent='やめる'}$('#mgr').classList.remove('glare');$('#ochoices').innerHTML='';document.querySelectorAll('.qfing').forEach(x=>x.remove());/* 【2026-12-03】やめた回の声や札を 次の回に残さない */}
 // 「はじめる」と「設定」は ムービーの途中から押せる（初めての人も。設定は 2026-12-25 から。前は 演出が終わるまで3秒ほど出なかった）。「とばす」は 長い版の時だけ出す
 function title(){leaveRun();show('title');$('#sq').hidden=true;prep();$('#scat').classList.remove('show');$('#tbtn').classList.add('show');stShow(false);
@@ -594,15 +594,28 @@ const OTO=(()=>{
   const wake=()=>{if(!on||document.hidden||PAUSED)return;try{
     if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(_){}/* 聞いている音楽を止めない */
       ac=new A();out=ac.createDynamicsCompressor();out.threshold.value=-6;out.ratio.value=12;out.attack.value=.002;out.release.value=.12;out.connect(ac.destination);make().catch(()=>{})}
-    if(ac.state!=='running')ac.resume().catch(()=>{})}catch(_){}};
-  const rest=()=>{try{if(ac&&ac.state==='running')ac.suspend().catch(()=>{})}catch(_){}};
+    ac.resume().catch(()=>{});tune()}catch(_){}};
+  // 動かす・止めるは いつも頼む。今の状態を見て飛ばすと、続けて押した時に 前の頼みが後から効いて、消したのに鳴り続けることがある
+  const rest=()=>{try{if(ac)ac.suspend().catch(()=>{})}catch(_){}};
+  // ---- BGM（Hop 決定 2026-12-26 案11「たたみかける」）：CC が作って録った曲を流す。a＝ふつう、r＝最後のラッシュ。[ファイル, 1周の秒数]
+  // 録った音の前後に0.5秒ずつ続きの音が入っていて、内側だけを回すので つなぎ目が切れない。効果音の鳴り方を変えないよう、効果音をそろえる部品（out）は通さない
+  // VOL は聞き比べのページで選んだ時と同じ大きさ。音を消している人には 曲を取りに行かない。取れない時や鳴らせない時は BGM なしで遊びを続ける
+  const BG={a:['bgm.mp3',80],r:['bgm-rush.mp3',32]},HEAD=.5,IN=.25,VOL=.2846,raw={},pcm={};let want='',cur='',node=null,seq=0,lost={};
+  const load=k=>raw[k]=raw[k]||fetch('/oshiten/oto/'+BG[k][0]).then(x=>{if(!x.ok)throw 0;return x.arrayBuffer()}).catch(e=>{delete raw[k];throw e});
+  const ready=k=>pcm[k]=pcm[k]||load(k).then(d=>ac.decodeAudioData(d.slice(0))).catch(e=>{delete pcm[k];lost[k]=1;throw e});
+  const cut=f=>{const n=node;node=null;cur='';if(!n)return;try{if(f){n.g.gain.setTargetAtTime(0,ac.currentTime,f/4);n.s.stop(ac.currentTime+f*1.5)}else{n.g.disconnect();n.s.stop()}}catch(_){}};
+  const tune=()=>{const k=want;if(!on||!ac||!k||k===cur||lost[k])return;const my=++seq;ready(k).then(b=>{if(my!==seq||want!==k)return;cut(.1);
+      const s=ac.createBufferSource(),g=ac.createGain(),t=ac.currentTime+.01;s.buffer=b;s.loop=true;s.loopStart=IN;s.loopEnd=IN+BG[k][1];g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(VOL,t+.02);s.connect(g);g.connect(ac.destination);s.start(t,HEAD);node={s,g};cur=k;
+      if(k==='a')setTimeout(()=>{if(want==='a'&&on)ready('r').catch(()=>{})},4000)/* ラッシュ用は 始まりの重い時を避けて 先に用意しておく */}).catch(()=>{})};
+  // bgm('a')・bgm('r')＝流す／bgm('',秒)＝その秒数で小さくして止める。秒が0なら すぐ止める。広げた音は 1分で約20MBあるので 止めたら手放す（受け取ったファイルは残す）
+  const bgm=(k,f=0)=>{if(k){if(k!==want){want=k;lost={}}tune()}else{want='';seq++;cut(f);delete pcm.a;delete pcm.r}};
   // 鳴らせた時は true。返しの結果の音は ボタンの音の0.12秒後に鳴らす（聞き比べのページと同じ間）。まだ鳴っている音が5つある時は 足さない
   const play=(k,d=0)=>{try{if(!on||!ac||ac.state!=='running'||!buf[k])return false;const t=ac.currentTime+d;ends=ends.filter(x=>x>ac.currentTime);if(ends.length>=5&&k!=='end')return false;const s=ac.createBufferSource();s.buffer=buf[k];s.connect(out);s.start(t);ends.push(t+V[k][0]);n[k]=(n[k]||0)+1;return true}catch(_){return false}};
   const b=$('#snd');b.hidden=!(window.AudioContext||window.webkitAudioContext);const show=()=>{b.classList.toggle('off',!on);b.setAttribute('aria-label',on?'音を消す':'音を出す')};show();
   b.onclick=()=>{on=!on;store.set('oshiten_oto',on?'1':'0');show();on?wake():rest()};
   // スマホは 指を離した時でないと音の装置が動き出さない。電話などで止まった後も、次に触った時に動かし直す（題名の画面では動かさない）
   ['pointerup','touchend','click'].forEach(e=>addEventListener(e,()=>{if(ac&&ac.state!=='running'&&$('#title').hidden)wake()},true));
-  return{wake,rest,play,DON,n,V,buf,get ac(){return ac}}})();
+  return{wake,rest,play,bgm,DON,n,V,buf,get cur(){return cur},get node(){return node},get ac(){return ac}}})();
 window.__OTO=OTO;
 // ---- 台本
 let PRE=null;
@@ -1149,12 +1162,13 @@ async function tutorial(id){const ok=()=>id===runId,st0=JSON.stringify(G.st),r=m
   guideOff();if(!ok())return;
   G.st=JSON.parse(st0);G.streak=0;G.tut=0;G.sc=[];G.tutDone=1;setBtn(null);store.set('oshiten_tut','1');await sleep(900/SPEED)}
 // ---- 1回の流れ
-async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();SPEED=(window.__speed||1)*TUNE.sp;
+async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();OTO.bgm('');SPEED=(window.__speed||1)*TUNE.sp;
   const seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0;
   let run0,ready;if(PRE&&PRE.total===total){run0=PRE.run;ready=PRE.ready;PRE=null}else{run0=buildRun(total,seed);Q.ppl.clear();Q.spr.clear();setLine(run0,-1);ready=Promise.all(run0.seq.map(x=>sprite(x.per)))}
   G={id,seed,total,sc:[],went:[],tw:[],heard:[],sk:Math.min(1,43*total/300/run0.nE),/* 話しかけてくる人が前より増えた分、返し方の外れ1回で上がる怪しまれ度を小さくして、1回の遊びの合計を前と同じくらいにする【仮】 */guided:o.skipIntro&&G&&G.guided?{...G.guided}:{},rev:[],run:run0,i:0,sus:0,susMax:0,log:[],recent:[],streak:0,mcSeen:0,st:{good:0,neutral:0,mismatch:0,pass:0,pushed:0,omai:0,omaiTotal:0,mcHit:0,mcTotal:0,acHit:0,acTotal:0,flowTap:0,flowMiss:0,flowTotal:0,repeatHit:0,repeatTotal:0,engTotal:0,cn:{t:[0,0,0,0],q:[0,0,0,0],tl:[0,0,0,0],ql:[0,0,0,0]}}};
   window.__G=G;cnt('start');countStart();FLOW.length=0;awake(true);histPush();G.tut=!o.skipIntro&&(window.__tut!=null?!!window.__tut:!store.get('oshiten_tut'))?1:0;setBtn(G.tut?'s':null);store.set('oshiten_seen','1');
   setLine(run0,-1);queueOn($('#qcv'));
+  OTO.bgm('a');  // BGM は 会場に入った時（開場の時計が進む所）から、最後の人を見送るまで【仮】
   show('main');stage().querySelectorAll('.fan').forEach(e=>e.remove());bubbleOff();inner('');memo('');$('#cards').classList.remove('show');$('#over').className='';$("#wave .hint").classList.toggle("show",!!o.skipIntro);clkStart(o.skipIntro?50:30);
   // 開いたらすぐ列。事情は最初の数人のあいだ、心の声として流す【仮：どの行を残すか】
     if(!o.skipIntro){await doOpen(id);if(id!==runId)return;$('#wave .hint').classList.add('show');await Promise.race([ready,sleep(2500)]);await sleep(1200/SPEED)}
@@ -1171,7 +1185,7 @@ async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();SPEED=(
     if(isEng(g)){
       // 話しかけてくる人の間隔【仮】：最初の区間は1人ずつ。次の区間は 返し終わる前に次の人が来る。最後の区間は 約1秒ごとに来て、3人前後が重なる。立ち止まる人・最初と最後の人・自分のひとことの人は いつも1人だけで来る
       if(solo(g)||i<run.midAt&&!(i&&run.seq[i-1].tight))await solow();while(full()&&id===runId)await sleep(60);if(id!==runId)return;
-      G.i=i;setLine(run,i);g.per.passed=1;if(!hardSaid&&i>=run.hardAt){hardSaid=true;guide('hard','ここからは みんな話しかけてくるよ！')}
+      G.i=i;setLine(run,i);g.per.passed=1;if(!hardSaid&&i>=run.hardAt){hardSaid=true;OTO.bgm('r');guide('hard','ここからは みんな話しかけてくるよ！')}
       const E=doEngage(g);pend.add(E.done);E.done.then(()=>pend.delete(E.done));
       if(solo(g)||i<run.midAt&&!g.tight){await E.dp;if(id!==runId)return;await sleep((240+Math.random()*460)/SPEED)}
       else await Promise.race([sleep((g.tight?1300:i<run.hardAt?1700+Math.random()*400:900+Math.random()*250)/SPEED),E.dp.then(()=>sleep((g.tight?450:380)/SPEED))]);
@@ -1180,7 +1194,7 @@ async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();SPEED=(
   await clear();
   if(id!==runId)return;
   // 終幕
-  await sleep(500);queueOff();const busted=G.sus>=75;G.busted=busted;
+  OTO.bgm('',1);await sleep(500);queueOff();const busted=G.sus>=75;G.busted=busted;
   if(busted){if(!await story(BUSTED))return;return result(null)}
   const line=G.sus>=40?'「おつかれさまでした。…今日は少しいつもと違った気がしますが もしかして体調が悪いですか？ 気づけなくてすみません」':'「おつかれさまでした！ 今日すごく良かったです」';
   if(!await story([{bg:'room',who:'マネージャー',t:line},{t:'（…バレてないよな）'},...REQUEST]))return;
