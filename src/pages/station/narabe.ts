@@ -182,7 +182,7 @@ export interface Plan {
   /** 線路の間隔（m）。無ければ GAP */
   gap?: number;
   /** 主役の板の題名の行数（0 = 時刻と題名を1行に）。無ければ 0 */
-  lines?: 0 | 1 | 2;
+  lines?: 0 | 1;
   /** 主役から離れた割合 → 板の広がり（narabeTate.ts の並びだけ。無ければ boardK） */
   kAt?: (v: number) => number;
 }
@@ -1552,35 +1552,6 @@ export function badOf(L: Layout): number {
   return o;
 }
 
-/** 中央の発車案内から自分の電車を指す三角の3点（付け根の2点と先）。電車が下にあれば下の縁、横にあれば横の縁から出す */
-export function tailOf(b: Rect, n: Rect): [number, number][] {
-  const cx = (n.l + n.r) / 2;
-  const half = 7;
-  const inset = 4 + half;
-  if (n.t >= b.b - 2 || (cx > b.l && cx < b.r)) {
-    const x = clamp(cx, b.l + inset, b.r - inset);
-    const tx = clamp(x, n.l + 8, n.r - 8);
-    const d = Math.max(1, Math.hypot(tx - x, n.t + 3 - b.b));
-    const k = Math.min(1, 16 / d);
-    return [[x - half, b.b - 2], [x + half, b.b - 2], [x + (tx - x) * k, b.b + Math.max(7, (n.t + 3 - b.b) * k)]];
-  }
-  const left = cx < b.l;
-  const x = left ? b.l : b.r;
-  const y = clamp(n.t + 14, b.t + inset, b.b - inset);
-  return [[x + (left ? 2 : -2), y - half], [x + (left ? 2 : -2), y + half], [x + (left ? -11 : 11), y + 3]];
-}
-
-/** 三角の濃さ。ほかの案内に近づく途中は、かかる前に消す */
-export function tailA(tail: [number, number][], b: Rect, others: Rect[]): number {
-  const xs = tail.map((q) => q[0]);
-  const ys = tail.map((q) => q[1]);
-  const r = { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
-  if (r.b > b.b) r.t = b.b;
-  else if (r.l < b.l) r.r = b.l;
-  else r.l = b.r;
-  return clamp(Math.min(...others.map((o) => rectGap(r, o))) / 2, 0, 1);
-}
-
 /** narabe=1 のホームの灯柱（世界の横 x・視点からの奥行き d）の太さ。後ろの電車の先頭にかかる物は、近づくほど細くして消す（0 = 消す 〜 1）。
  *  先頭を縦に割らず、払う途中も急に点滅しない */
 export function postThin(L: Layout, x: number, d: number): number {
@@ -1591,13 +1562,6 @@ export function postThin(L: Layout, x: number, d: number): number {
 export const SWIPE = 0.45;
 export const PULL = 0.16;
 
-/** 主役の板の高さを、中身の分だけに縮める（tall = 1枚ごとの中身の高さ px）。下の端はそのままで、上の端だけ下げる。
- *  電車の並びと途中の道筋は一番高い板（centerH）で決めたまま動かさないので、中身が替わっても電車は動かない */
-export function fitBoards(L: Layout, P: Plan, tall: number[]): Layout {
-  if (P.centerH <= P.labelH) return L;
-  const cut = (b: BoardPose, i: number) => Math.max(0, P.centerH - (tall[i] ?? P.centerH)) * clamp((b.b - b.t - P.labelH) / (P.centerH - P.labelH), 0, 1);
-  return { ...L, boards: L.boards.map((b, i) => ({ ...b, t: b.t + cut(b, i) })) };
-}
 /** 中央の値 f の時の、全部の位置と大きさ */
 export function layoutAt(P: Plan, f: number): Layout {
   const ring = P.in.narabe !== 1;

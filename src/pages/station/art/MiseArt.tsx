@@ -2,17 +2,20 @@
 // 店1軒ずつの絵は HeroBack.tsx の物を使い回し、文字の層（miseLayer.tsx）が決めた箱に合わせて置く
 import { useEffect, useId, useRef } from "react";
 import { SHOPS } from "../copy";
+import type { Omise } from "../anPrototype";
 import { onMise, readMise } from "../miseLayout";
 import { SHOP_SHOTS } from "../shopShots";
+import { PILLAR, panelMid, panelScale } from "../pillarShape";
 import { shopFront } from "./HeroBack";
+import { PillarArt } from "./PillarArt";
 
 const BW = 150;
 const BH = 250;
 
-export function MiseArt({ shots }: { shots: boolean }) {
+export function MiseArt({ shots, omise }: { shots: boolean; omise: Omise }) {
   const ref = useRef<SVGSVGElement>(null);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const id = Object.fromEntries(["base", "wall", "woodShade", "brass", "shopGlass", "glassSheen", "floor", "wash"].map((n) => [n, `ms${uid}-${n}`]));
+  const id = Object.fromEntries(["base", "wall", "woodShade", "brass", "shopGlass", "glassSheen", "floor", "wash", "stone"].map((n) => [n, `ms${uid}-${n}`]));
   useEffect(() => {
     const svg = ref.current;
     const hero = svg?.parentElement;
@@ -46,13 +49,19 @@ export function MiseArt({ shots }: { shots: boolean }) {
         const el = g?.querySelector<SVGElement>(`[data-shop="${i}"]`);
         const b = L.items[i];
         if (!el) continue;
-        el.setAttribute("transform", `translate(${(b.cx - b.w / 2).toFixed(1)} ${(b.feet - b.h).toFixed(1)}) scale(${(b.w / BW).toFixed(4)} ${(b.h / BH).toFixed(4)})`);
+        if (omise === 3) {
+          // 柱は縦横同じ割合で置き、広告だけを箱の高さに合わせて縮める（立体の three/pillar.ts と同じ）
+          const u = b.w / PILLAR.W;
+          const k = panelScale(b.h / u);
+          el.setAttribute("transform", `translate(${b.cx.toFixed(1)} ${b.feet.toFixed(1)}) scale(${(u / 100).toFixed(5)})`);
+          el.querySelector("[data-ad]")?.setAttribute("transform", `translate(0 ${(-panelMid(b.h / u) * 100).toFixed(1)}) scale(${k.toFixed(4)})`);
+        } else el.setAttribute("transform", `translate(${(b.cx - b.w / 2).toFixed(1)} ${(b.feet - b.h).toFixed(1)}) scale(${(b.w / BW).toFixed(4)} ${(b.h / BH).toFixed(4)})`);
         g?.appendChild(el);
       }
     };
     draw();
     return onMise(hero, draw);
-  }, []);
+  }, [omise]);
   return (
     <svg ref={ref} className="ms-art" viewBox="0 0 375 548" preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <defs>
@@ -62,6 +71,7 @@ export function MiseArt({ shots }: { shots: boolean }) {
         <linearGradient id={id.shopGlass} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffe2a8" /><stop offset="0.6" stopColor="#f0b56a" /><stop offset="1" stopColor="#b8702e" /></linearGradient>
         <linearGradient id={id.glassSheen} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0.22" /><stop offset="0.5" stopColor="#fff" stopOpacity="0" /></linearGradient>
         <linearGradient id={id.floor} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1c2232" /><stop offset="1" stopColor="#272d3b" /></linearGradient>
+        <linearGradient id={id.stone} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#34332f" /><stop offset="0.12" stopColor="#625e56" /><stop offset="0.6" stopColor="#716c62" /><stop offset="1" stopColor="#32312e" /></linearGradient>
       </defs>
       <rect data-wall x="0" y="0" width="100%" height="100" fill={`url(#${id.wall})`} />
       {Array.from({ length: 7 }, (_, i) => (
@@ -78,7 +88,7 @@ export function MiseArt({ shots }: { shots: boolean }) {
       <g data-shops>
         {SHOPS.map((s, i) => (
           <g key={s.key} data-shop={i}>
-            {shopFront(2, BW - 4, s.paint, i, id, 0, BH, shots ? SHOP_SHOTS[s.key] : undefined)}
+            {omise === 3 ? <PillarArt paint={s.paint} stone={id.stone} shot={shots ? SHOP_SHOTS[s.key] : undefined} /> : shopFront(2, BW - 4, s.paint, i, id, 0, BH, shots ? SHOP_SHOTS[s.key] : undefined)}
           </g>
         ))}
       </g>

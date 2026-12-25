@@ -4,10 +4,11 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type CSSProper
 import { CopyText } from "./parts";
 import { LAYER, UI } from "./copy";
 import { Count, LINES4, LINE_DOT, LINE_NAME, allNearFirst, hangRowList, stateLabel, stateWord, type FilterMark, type Items4, type Line4, type LineState, type Zentai } from "./layers";
-import { LOCO_LEN, PULL, SWIPE, boardDims, findPlan, fitBoards, layoutAt, mod, stripPlan, tailA, tailOf, warmPlan, type Layout, type Narabe, type Plan, type PlanInput, type Rect } from "./narabe";
+import { LOCO_LEN, PULL, SWIPE, boardDims, findPlan, layoutAt, mod, stripPlan, warmPlan, type Layout, type Narabe, type Plan, type PlanInput, type Rect } from "./narabe";
 import { writeLayout } from "./narabeBus";
 import { plateBand } from "./plateLayout";
 import { boardZoom } from "./narabeTate";
+import { useTicker } from "./ticker";
 import "./narabe.css";
 
 const N = LINES4.length;
@@ -42,7 +43,6 @@ interface Parts {
   /** 主役の時の中身（字）と、脇の時の印 */
   full: HTMLElement;
   mini: HTMLElement;
-  tail: SVGSVGElement;
 }
 
 /** 画面の大きさが変わり終わってから、並びを探し始めるまで（ms） */
@@ -117,8 +117,6 @@ export function NarabeLayer({
   const anim = useRef(0);
   const plan = useRef<{ key: string; P: Plan } | null>(null);
   const parts = useRef<Parts[]>([]);
-  /** 1枚ごとの、中身の分だけの板の高さ（px）。key が替わった時と、中身が替わった時（collect が key を空にする）だけ測る */
-  const tall = useRef<{ key: string; h: number[] }>({ key: "", h: [] });
   const warmRef = useRef(() => {});
 
   /** 親の景色の箱（親の ref は子の処理より後に付くので、自分の位置から探す） */
@@ -128,10 +126,9 @@ export function NarabeLayer({
   const collect = () => {
     const root = rootRef.current;
     if (!root) return;
-    tall.current.key = "";
     parts.current = LINES4.map((l) => {
       const el = root.querySelector<HTMLElement>(`[data-board="${l}"]`)!;
-      return { el, full: el.querySelector<HTMLElement>(".nb-full")!, mini: el.querySelector<HTMLElement>(".nb-mini")!, tail: root.querySelector<SVGSVGElement>(`[data-tail="${l}"]`)! };
+      return { el, full: el.querySelector<HTMLElement>(".nb-full")!, mini: el.querySelector<HTMLElement>(".nb-mini")! };
     });
   };
 
@@ -237,20 +234,11 @@ export function NarabeLayer({
   /** 発車案内1枚の中: 字は主役の時の大きさで組んでおき、板と一緒に縮める。脇では字を消して、印だけを出す */
   const paintBoard = (P: Plan, q: Parts, w: number, show: number) => {
     const z = boardZoom(P.in.W);
+    const full = `${(P.centerW / z - 4).toFixed(1)}px`;
+    if (q.full.style.width !== full) q.full.style.width = full;
     q.full.style.transform = `scale(${((w - 4) / (P.centerW / z - 4)).toFixed(4)})`;
     q.full.style.opacity = show.toFixed(2);
     q.mini.style.opacity = (1 - show).toFixed(2);
-  };
-
-  /** 主役の時の中身の高さを測る（縮める前の大きさで測るので、払いの途中でも変わらない） */
-  const measure = (P: Plan) => {
-    const key = `${P.lines ?? 0}|${P.centerW}|${P.in.W}`;
-    if (tall.current.key === key) return;
-    const z = boardZoom(P.in.W);
-    for (const q of parts.current) q.full.style.width = `${(P.centerW / z - 4).toFixed(1)}px`;
-    const h = parts.current.map((q) => Math.min(P.centerH, Math.ceil((Math.ceil(parseFloat(getComputedStyle(q.full).height)) + 4) * z)));
-    // 隠れていて測れない間は、一番高い板のまま（見えた時に ResizeObserver が測り直す）
-    tall.current = h.every(Number.isFinite) ? { key, h } : { key: "", h: [] };
   };
 
   const paint = () => {
@@ -267,8 +255,6 @@ export function NarabeLayer({
     }
     const P = plan.current.P;
     root.dataset.lines = String(P.lines ?? 0);
-    measure(P);
-    L = fitBoards(L, P, tall.current.h);
     // 止まった所では画素の境目にそろえる（字がにじまない）
     const rest = Math.abs(f.current - Math.round(f.current)) < 1e-4;
     const px = (v: number) => (rest ? Math.round(v) : v);
@@ -288,15 +274,6 @@ export function NarabeLayer({
       // 途中で重なる時は小さい案内を上に置く（名前と印だけなので、隠れるとどの電車か分からなくなる）
       q.el.style.zIndex = String(12 + Math.round((1 - b.k) * 10));
       paintBoard(P, q, w, b.show);
-      // 中央の案内から自分の電車を指す三角。入れ替わる途中は、大きい方だけに出す
-      const box = { l, t, r: l + w, b: t + h };
-      const tip = P.level < 4 && b.k > 0.5 ? tailOf(box, L.trains[i].nose) : null;
-      q.tail.style.opacity = (tip ? clamp01((b.k - 0.5) / 0.2) * tailA(tip, box, L.boards.filter((o, j) => j !== i && o.a > 0.02)) : 0).toFixed(2);
-      if (tip) {
-        q.tail.style.zIndex = q.el.style.zIndex;
-        const [p1, p2, p3] = tip.map((v) => v.map((x) => x.toFixed(1)).join(" "));
-        q.tail.firstElementChild!.setAttribute("d", `M${p1}L${p3}L${p2}`);
-      }
     });
     LINES4.forEach((l, i) => {
       const T = L.trains[i];
@@ -477,7 +454,7 @@ export function NarabeLayer({
     const ro = new ResizeObserver(redo);
     ro.observe(hero);
     // 一言と吹き出しの高さが替わった時（字の形が届いた時など）も、置き直す
-    hero.querySelectorAll(".st-head, .st-concourse, .nb-full").forEach((x) => ro.observe(x));
+    hero.querySelectorAll(".st-head, .st-concourse").forEach((x) => ro.observe(x));
     warm();
     return () => {
       ro.disconnect();
@@ -595,12 +572,7 @@ export function NarabeLayer({
         <button key={`loco-${l}`} type="button" className="ly-loco nb-loco" data-loco={l} tabIndex={-1} aria-hidden="true" onClick={() => onOpen(l)} />
       ))}
       {LINES4.map((l) => (
-        <NaraBoard key={l} line={l} s={states[l]} cur={cur} now={now} newSince={newSinceOf(l)} filter={filter} zentai={zentai} onOpen={() => onOpen(l)} />
-      ))}
-      {LINES4.map((l) => (
-        <svg key={`tail-${l}`} className={`nb-tail${states[l].status === "ok" && states[l].fresh > 0 ? " is-lit" : ""}`} data-tail={l} aria-hidden="true">
-          <path />
-        </svg>
+        <NaraBoard key={l} line={l} s={states[l]} cur={cur} now={now} newSince={newSinceOf(l)} filter={filter} zentai={zentai} run={l === LINES4[center] && !quiet && !reduced} onOpen={() => onOpen(l)} />
       ))}
       {arrow("prev")}
       <span className="nb-dots" aria-hidden="true">
@@ -727,30 +699,31 @@ function NaraMarks({ s, zentai }: { s: LineState; zentai: Zentai }) {
   );
 }
 
-/** 0件の文。言葉の途中で折れないように、切れてよい所で分けて置く */
-function BoardEmpty({ c }: { c: { text: string; kari?: boolean } }) {
-  const [head, ...rest] = c.text.match(/.*?[のは]|.+$/g) ?? [c.text];
-  return (
-    <>
-      <CopyText c={{ ...c, text: head }} className="nb-word" />
-      {rest.map((w) => (
-        <span key={w} className="nb-word">
-          {w}
-        </span>
-      ))}
-    </>
-  );
-}
+/** 中身の無い行。横棒で「何もありません」と分かるようにする（2026-12-26 Hop の決定）。1件も無い時は、1行目に言葉も出す */
+const blankRow = (i: number, word: boolean) => (
+  <span className="ly-hang-row nb-blank" key={`blank-${i}`}>
+    <span className="ly-hang-time" aria-hidden="true">
+      {LAYER.boardBarTime}
+    </span>
+    <span className="ly-hang-text">
+      {word && <span className="nb-none">{LAYER.boardNone}</span>}
+      <span aria-hidden="true">{LAYER.boardBar}</span>
+    </span>
+  </span>
+);
 
-/** 発車案内1枚。主役の時の中身（名前・件数・印・3行）と、脇の時の印を重ねて持ち、どちらを見せるかは paintBoard が決める */
-function NaraBoard({ line, s, cur, now, newSince, filter, zentai, onOpen }: { line: Line4; s: LineState; cur: Items4; now: number; newSince: number; filter: FilterMark | null; zentai: Zentai; onOpen: () => void }) {
+/** 発車案内1枚。主役の時の中身（名前・件数・印・いつも3行）と、脇の時の印を重ねて持ち、どちらを見せるかは paintBoard が決める */
+function NaraBoard({ line, s, cur, now, newSince, filter, zentai, run, onOpen }: { line: Line4; s: LineState; cur: Items4; now: number; newSince: number; filter: FilterMark | null; zentai: Zentai; /** 主役で、窓も開いていない（題名を流してよい） */ run: boolean; onOpen: () => void }) {
   const name = LINE_NAME[line];
   const sample = line === "media" || line === "sns";
   const lit = s.status === "ok" && s.fresh > 0;
-  const ready = s.status === "ok" && s.count > 0;
+  const rows = s.status === "ok" && s.count > 0 ? hangRowList(line, cur, now, newSince, true).slice(0, 3) : [];
+  const rowsRef = useRef<HTMLSpanElement>(null);
+  const hold = useTicker(rowsRef, run);
   return (
     <button
       type="button"
+      {...hold}
       className={`nb-board${lit ? " is-lit" : ""}`}
       data-board={line}
       style={{ ["--line" as string]: LINE_DOT[line] } as CSSProperties}
@@ -765,16 +738,12 @@ function NaraBoard({ line, s, cur, now, newSince, filter, zentai, onOpen }: { li
             <span className="nb-name">{name}</span>
             {s.status === "ok" && <span className="nb-count">{sample ? <span className="ly-sample">{LAYER.sampleTag}</span> : <Count s={s} filter={filter} zentai={zentai} />}</span>}
           </span>
-          <span aria-hidden="true">
+          <span className="nb-markrow" aria-hidden="true">
             <NaraMarks s={s} zentai={zentai} />
           </span>
-          <span className="nb-rows" id={`nb-rows-${line}`}>
-            {ready ? (
-              hangRowList(line, cur, now, newSince, true).slice(0, 3)
-            ) : s.status === "ok" ? (
-              <span className="nb-msg">
-                <BoardEmpty c={line === "fc" ? LAYER.boardEmptyFc : LAYER.boardEmptyShort} />
-              </span>
+          <span className="nb-rows" id={`nb-rows-${line}`} ref={rowsRef}>
+            {s.status === "ok" ? (
+              [0, 1, 2].map((i) => rows[i] ?? blankRow(i, i === 0 && rows.length === 0))
             ) : (
               <span className={`nb-msg${s.status === "error" ? " is-error" : ""}`}>{s.status === "loading" ? LAYER.sideLoading : LAYER.boardErrorWords.map((w) => <span key={w} className="nb-word">{w}</span>)}</span>
             )}

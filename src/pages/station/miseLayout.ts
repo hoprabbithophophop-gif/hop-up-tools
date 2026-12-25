@@ -120,11 +120,13 @@ export function miseLayout(inp: MiseInput, f: number): MiseLayout {
     // 形3 には名札が無い（2026-12-26 Hop の決定）
     plateT = (_, feet) => feet;
   }
+  /** 形3 の柱は、広告が柱の幅に合う太さまで（横に広い画面で、太い柱に小さい広告にならないように） */
+  const slim = omise === 3 ? Math.min(1, mh / mw / 1.25) : 1;
   const items: Item[] = Array.from({ length: N }, (_, j) => {
     const r = j - f;
     const k = 1 - sm(Math.abs(r));
     const free = omise === 3 ? W * (0.5 + STREET.lean * (f - (N - 1) / 2) + offAt(r)) : W * S.m + j * W * S.p + slack * (0.5 + 0.5 * Math.tanh(S.a * r));
-    const w = lerp(sideW(r), mw, k);
+    const w = lerp(sideW(r), mw, k) * slim;
     // 端の店が主役の時も、画面の中に収める
     const cx = omise === 3 ? free : clamp(free, w / 2 + 5, W - w / 2 - 5);
     const s = side(j, r);

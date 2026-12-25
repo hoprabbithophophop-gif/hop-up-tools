@@ -28,7 +28,7 @@ const Y = (t: number) => H - t * H;
 
 // ショーウィンドウの写真：画像は店ごとに1回だけ取る。取れなければ null（今の看板のまま）
 const shotImages = new Map<string, Promise<HTMLImageElement | null>>();
-function loadShot(url: string): Promise<HTMLImageElement | null> {
+export function loadShot(url: string): Promise<HTMLImageElement | null> {
   let p = shotImages.get(url);
   if (!p) {
     p = new Promise((resolve) => {

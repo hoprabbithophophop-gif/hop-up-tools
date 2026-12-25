@@ -1,5 +1,7 @@
 /* ?an=5&omise=1〜3（お店側の試作 2026-12-23）。置き場所は miseLayer.tsx が毎コマ書く */
 .st-hero.is-omise { background: #0a0f1c; }
+/* 画面の外の店を「見える所へ寄せる」命令（読み上げなど）で、景色ごと横へずれないようにする */
+.st-hero.is-omise[data-omise="3"] { overflow: clip; }
 .ms-hit { position: absolute; left: 0; top: 0; box-sizing: border-box; padding: 0; margin: 0; border: 0; background: transparent; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; font: inherit; }
 .ms-hit:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
 /* 細い店でも、押せる所は横44pxまで広げる */
@@ -10,8 +12,9 @@
   font-size: 12px; line-height: 14px; font-weight: 800; text-align: center; white-space: normal; word-break: keep-all; overflow-wrap: normal; pointer-events: auto; cursor: pointer;
 }
 .st-plate.ms-plate::after { content: ""; position: absolute; inset: -7px 0 -7px; }
-/* 形3 は脇の店が主役の後ろに重なるので、選んでいる枠は隠れないように一番上へ出す */
-.is-o3 .ms-hit:focus-visible { z-index: 19 !important; }
+/* 形3 は脇の店が主役の後ろに重なるので、選んでいる枠だけを一番上に出す（miseLayer.tsx の paintRing） */
+.is-o3 .ms-hit:focus-visible { outline: 0; }
+.ms-ring { position: absolute; left: 0; top: 0; z-index: 19; box-sizing: border-box; outline: 3px solid var(--st-focus); outline-offset: 2px; pointer-events: none; }
 .ms-line { position: absolute; left: 0; top: 0; width: 1px; z-index: 1; background: var(--st-brass); pointer-events: none; }
 .ms-dot { position: absolute; right: -4px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: #ffcf8a; }
 .ms-cap { position: absolute; left: 0; top: 0; z-index: 20; }
@@ -33,6 +36,17 @@
 .ms-papers > span { display: flex; align-items: center; justify-content: center; background: #efe4cc; color: #0b1222; font-size: 12px; font-weight: 700; line-height: 13px; text-align: center; border-radius: 2px; }
 .ms-wall .ms-papers { flex: 1; height: 34px; overflow: hidden; }
 .ms-wall .ms-papers > span { flex: 1 1 auto; padding: 0 1px; }
+/* 形3 の壁の掲示板: 見出しは縦書き、貼り紙4枚は同じ幅（2026-12-26 Hop の決定） */
+.is-o3 .ms-wall { gap: 4px; padding: 0 4px 0 3px; }
+.is-o3 .ms-wall-h { writing-mode: vertical-rl; text-orientation: upright; font-size: 12px; line-height: 14px; }
+.is-o3 .ms-papers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.is-o3 .ms-wall .ms-papers > span { flex-direction: column; padding: 0; }
+.is-o3 .ms-papers .ly-news-mark { margin: 1px 0 0; gap: 2px; font-size: 12px; }
+.is-o3 .ms-papers .ly-mark, .is-o3 .ms-papers .ly-sample { box-sizing: border-box; height: 15px; padding: 0 2px; line-height: 15px; }
+@media (max-width: 359px) {
+  .is-o3 .ms-wall { left: 4px; right: 4px; padding: 0 2px; }
+  .is-o3 .ms-papers { gap: 2px; letter-spacing: -0.06em; }
+}
 .ms-board.is-stand { overflow: visible; }
 .ms-board.is-stand .ms-papers { position: absolute; inset: 5px; flex-direction: column; overflow: hidden; }
 .ms-board.is-stand .ms-papers > span { flex: 1 1 0; min-height: 0; font-size: 0; }

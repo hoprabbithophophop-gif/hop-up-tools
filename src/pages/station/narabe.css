@@ -22,25 +22,24 @@
 }
 /* 1行だけの低い札でも、押せる高さは 44px */
 .nb-board::after { content: ""; position: absolute; inset: calc(var(--pt, 0px) * -1) calc(var(--pr, 0px) * -1) calc(var(--pb, 0px) * -1) calc(var(--pl, 0px) * -1); }
-/* 中央の発車案内から自分の電車を指す三角（うさぎの吹き出しと同じ形）。付け根は額の縁に重ねて、箱とつながって見せる */
-.nb-tail { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
-.nb-tail path { fill: #0b0d12; stroke: var(--st-brass); stroke-width: 2; stroke-linejoin: round; }
-.nb-tail.is-lit path { stroke: #ffcf8a; }
-.nb-face { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; border: 2px solid var(--st-brass); border-radius: 3px; background: #0b0d12; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55); }
-.nb-board.is-lit .nb-face { border-color: #ffcf8a; }
+/* 電光掲示板の筐体: 黒い鉄の枠に細い真鍮の縁。画面には、消えている電球の粒を薄く見せる（字は粒にせず、読みやすさを優先） */
+.nb-face { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; border: 2px solid #2b303c; border-radius: 1px; background: radial-gradient(circle at 1.5px 1.5px, rgba(255, 190, 100, 0.13) 0.6px, transparent 1px) 0 0 / 3px 3px #07080b; box-shadow: 0 0 0 1px var(--st-brass), 0 3px 10px rgba(0, 0, 0, 0.6); }
+.nb-board.is-lit .nb-face { box-shadow: 0 0 0 1px #ffcf8a, 0 3px 10px rgba(0, 0, 0, 0.6); }
 .nb-board:focus-visible { outline: 0; }
 /* 選んでいる枠は、明るい床の上でも見えるように外側に暗い縁を付ける */
-.nb-board:focus-visible .nb-face { outline: 3px solid var(--st-focus); outline-offset: 1px; box-shadow: 0 0 0 7px #0b0d12; }
-/* 主役の時の中身。高さは中身の分だけで、narabeLayer.tsx が測って板の高さにする。一番高い時（3行とも題名が2行）は narabeTate.ts の boardH と同じ */
+.nb-board:focus-visible .nb-face { outline: 3px solid var(--st-focus); outline-offset: 2px; box-shadow: 0 0 0 1px var(--st-brass), 0 0 0 8px #0b0d12; }
+/* 主役の時の中身。どの行もいつも同じ高さで、件数や状態で動かない。板の高さは narabeTate.ts の FORMS と同じ */
 .nb-full { position: absolute; left: 0; top: 0; box-sizing: border-box; padding: 3px 5px 4px; overflow: hidden; transform-origin: 0 0; }
 .nb-head { display: flex; align-items: center; justify-content: space-between; gap: 3px; height: 18px; }
 .nb-name { flex: none; box-sizing: border-box; height: 18px; font-size: 13px; font-weight: 800; line-height: 16px; color: var(--st-brass-l); white-space: nowrap; border-bottom: 2px solid var(--line); }
 .nb-count { display: flex; align-items: center; gap: 4px; height: 16px; white-space: nowrap; }
 .nb-count .ly-count { flex: none; min-width: 0; padding: 0 4px; line-height: 16px; }
-.nb-marks { display: flex; gap: 3px; margin-top: 2px; height: 16px; white-space: nowrap; }
-.nb-marks .ly-mark { align-items: center; gap: 2px; padding: 0 3px; line-height: 16px; }
-.nb-marks.is-mid { gap: 2px; }
-.nb-marks.is-mid .ly-mark { gap: 1px; padding: 0 2px; }
+.nb-markrow { display: block; margin-top: 2px; height: 16px; }
+.nb-marks { display: flex; gap: 3px; height: 16px; white-space: nowrap; }
+/* 新着と間近の札は同じ幅 */
+.nb-marks .ly-mark { box-sizing: border-box; flex: 0 0 calc(50% - 1.5px); min-width: 0; justify-content: center; align-items: center; gap: 2px; padding: 0 1px; line-height: 16px; }
+.nb-marks .ly-mark.is-all { flex: none; padding: 0 3px; }
+.nb-marks.is-mid .ly-mark { gap: 1px; }
 .nb-marks.is-long .is-near .nb-w { display: none; }
 /* 印の絵 */
 .nb-sign { flex: none; display: block; width: 11px; height: 11px; fill: currentColor; stroke: none; }
@@ -56,21 +55,22 @@
 .nb-mini .is-error { color: #ff9f84; }
 .nb-off { width: 8px; height: 14px; background: repeating-linear-gradient(#5a5344 0 2px, transparent 2px 6px); }
 .nb-rows { display: block; margin-top: 2px; }
-.nb-rows .ly-hang-row { display: flex; flex-wrap: wrap; align-items: center; min-height: 0; height: auto; padding: 2px 0 0; gap: 0 4px; border-top: 1px solid rgba(201, 164, 92, 0.28); }
+.nb-rows .ly-hang-row { box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; min-height: 0; height: 38px; padding: 2px 0 0; gap: 0 4px; border-top: 1px solid rgba(201, 164, 92, 0.28); }
 .nb-rows .ly-hang-row:first-child { border-top-color: transparent; }
-.nb-rows .ly-hang-time { flex: 1; font-size: 12px; font-weight: 700; color: #ffc46b; line-height: 14px; white-space: nowrap; }
+.nb-rows .ly-hang-time { flex: 1; font-size: 13px; font-weight: 700; color: #ffc46b; line-height: 15px; white-space: nowrap; }
 .nb-rows .ly-hang-time.is-soon { color: #ff9f84; }
 .nb-rows .st-new, .nb-rows .st-soon-mark { order: 1; flex: none; font-size: 12px; padding: 0 3px; line-height: 14px; }
-.nb-rows .ly-hang-text { order: 2; flex: 0 0 100%; height: auto; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: 12px; line-height: 15px; color: #efe6d2; }
-.nb-rows .ly-flow { white-space: inherit; }
-.nb-layer[data-lines="1"] .nb-rows .ly-hang-text { height: 15px; -webkit-line-clamp: 1; }
-/* 1件か2件の時は、題名を途中で切らない。板は中身の高さなので、空きは出ない */
-.nb-layer:not([data-lines="0"]) .nb-rows .ly-hang-row:first-child:nth-last-child(2) .ly-hang-text, .nb-layer:not([data-lines="0"]) .nb-rows .ly-hang-row:nth-child(2):last-child .ly-hang-text { height: auto; -webkit-line-clamp: 2; }
-.nb-layer:not([data-lines="0"]) .nb-rows .ly-hang-row:only-child .ly-hang-text { height: auto; -webkit-line-clamp: 4; }
+/* 題名は1行。入りきらない物は ticker.ts が横へ流す（流さない間と、動きを減らす設定では「…」） */
+.nb-rows .ly-hang-text { order: 2; flex: 0 0 100%; height: 20px; overflow: hidden; font-size: 14px; line-height: 20px; color: #ffe2b4; white-space: nowrap; text-overflow: ellipsis; }
+.nb-rows .ly-hang-text.is-flowing { text-overflow: clip; }
+.nb-rows .ly-hang-text.is-flowing > .ly-flow { display: inline-block; will-change: transform; }
+/* 中身の無い行: 横棒 */
+.nb-blank .ly-hang-time, .nb-blank .ly-hang-text { color: #a08a5f; text-overflow: clip; }
+.nb-none { margin-right: 6px; color: #ffe2b4; }
 /* 高さの無い画面: 時刻と題名を1行に。行の印は外し、題名に幅を回す（新着と間近の数は、見出しの下に出ている） */
-.nb-layer[data-lines="0"] .nb-rows .ly-hang-row { flex-wrap: nowrap; height: 16px; padding: 0; }
-.nb-layer[data-lines="0"] .nb-rows .ly-hang-time { flex: none; }
-.nb-layer[data-lines="0"] .nb-rows .ly-hang-row .ly-hang-text.ly-hang-text { flex: 1; min-width: 0; display: block; height: 16px; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
+.nb-layer[data-lines="0"] .nb-rows .ly-hang-row { flex-wrap: nowrap; height: 16px; padding: 0; gap: 0 6px; }
+.nb-layer[data-lines="0"] .nb-rows .ly-hang-time { flex: none; font-size: 12px; }
+.nb-layer[data-lines="0"] .nb-rows .ly-hang-row .ly-hang-text.ly-hang-text { flex: 1; min-width: 0; height: 16px; font-size: 12px; line-height: 16px; }
 .nb-layer[data-lines="0"] .nb-rows .st-new, .nb-layer[data-lines="0"] .nb-rows .st-soon-mark { display: none; }
 .nb-msg { display: block; overflow: hidden; font-size: 12px; line-height: 16px; color: #efe6d2; }
 .nb-word { display: inline-block; }
@@ -117,16 +117,21 @@
 @media (max-width: 699px) {
   .st-hero.is-nara .ly-aside .st-kioskbtn { background: linear-gradient(90deg, rgba(11, 18, 34, 0.35) 26px, #0b1222 28px); }
 }
-/* 案内端末と「後ろ」の札を1段に保つ（2段に折れると駅の景色が低くなり、電車が指と逆へ動く並びになる）。入らない時は案内端末の字を「…」で縮める */
+/* 案内端末と「後ろ」の札は、同じ幅で1段に並べる（2段に折れると駅の景色が低くなる）。2枚で吹き出しと同じ幅。入らない字は「…」で縮める */
 @media (max-width: 699px) {
-  .st-hero.is-boards.is-nara .ly-aside .st-kioskbtn { flex: 1 1 76px; min-width: 0; max-width: max-content; grid-template-columns: 20px minmax(0, 1fr); }
+  .st-hero.is-boards.is-nara .ly-aside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 4px; max-width: 254px; }
+  .st-hero.is-boards.is-nara .ly-aside .st-kioskbtn { align-self: stretch; min-width: 0; grid-template-columns: 16px minmax(0, 1fr); column-gap: 3px; padding: 3px 4px; }
+  .st-hero.is-boards.is-nara .ly-aside .st-kiosk-art { width: 16px; }
   .st-hero.is-boards.is-nara .ly-aside .st-kiosk-label, .st-hero.is-boards.is-nara .ly-aside .st-kiosk-state { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .st-hero.is-boards.is-nara .ly-aside .ly-turnchip { flex: none; }
   .nb-kiosk-group { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 /* 幅360 前後では「推しメンを選ぶ」が切れるので、うさぎとの間の空きへ少しはみ出させる */
 @media (max-width: 374px) {
   .st-hero.is-boards.is-nara .ly-aside { margin-right: -14px; }
+}
+/* 幅700以上でも、2つの札は同じ幅 */
+@media (min-width: 700px) {
+  .st-hero.is-boards.is-nara .ly-aside .st-kioskbtn, .st-hero.is-boards.is-nara .ly-aside .ly-turnchip { box-sizing: border-box; width: 124px; }
 }
 /* 明るい印の中の濃い字は、影でにじませない */
 .st-hero.is-nara .ly-turnchip .ly-mark, .st-hero.is-nara .ly-turnchip .st-new { text-shadow: none; }

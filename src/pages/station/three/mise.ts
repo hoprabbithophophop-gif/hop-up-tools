@@ -3,8 +3,9 @@
 import * as THREE from "three";
 import { readMise, type MiseLayout } from "../miseLayout";
 import { HERO } from "./backdrop";
-import type { ElementInstance, ElementType, FrameInfo, Shared } from "./common";
+import { Bag, type ElementInstance, type ElementType, type FrameInfo, type Shared } from "./common";
 import { createHeroBackType } from "./hero";
+import { createPillars, type Pillar } from "./pillar";
 import { SHOP_H, SHOP_W } from "./shop";
 
 const sm = (v: number) => {
@@ -14,6 +15,17 @@ const sm = (v: number) => {
 
 export function createMiseBackType(shared: Shared): ElementType {
   const back = createHeroBackType(shared);
+  /** 形3の柱。駅の世界（店6軒の置き場）ごとに1度だけ作り、振り向くたびに作り直さない */
+  let made: { at: THREE.Object3D; bag: Bag; list: Pillar[] } | null = null;
+  const pillarsFor = (shops: THREE.Object3D[]) => {
+    if (made?.at === shops[0]) return made.list;
+    made?.bag.dispose();
+    const bag = new Bag();
+    const list = createPillars(shared, bag, shops.length);
+    list.forEach((p, i) => shops[i].add(p.group));
+    made = { at: shops[0], bag, list };
+    return list;
+  };
   function create(el: HTMLElement): ElementInstance {
     const inner = back.create(el);
     const camera = inner.camera;
@@ -27,6 +39,9 @@ export function createMiseBackType(shared: Shared): ElementType {
       else if (o instanceof THREE.PointLight && (o.distance === 14 || o.userData.mise)) light = o;
     }
     if (light) light.userData.mise = true;
+    // 形3は、店の絵の代わりに柱を立てる（店の模型は、ほかの形と今のトップのために残す）
+    const pillars = el.dataset.omise === "3" && shops.length ? pillarsFor(shops) : null;
+    if (pillars) shops.forEach((o) => (o.children[0].visible = false));
     /** 改札を隠す・出す。
      *  形3では、改札と電車側の灯りを場に残し、明るさだけ 0 にする（見た目は丸ごと隠した時と同じ）。
      *  灯りの数が変わると全部の物の描き方が作り直しになり、振り向くたびに2秒ほど止まるため。
@@ -67,6 +82,11 @@ export function createMiseBackType(shared: Shared): ElementType {
         const sx = ((q.w / F) * D) / SHOP_W;
         o.position.set(camX - ((q.cx - L.W / 2) / F) * D, HERO.DECK_Y, zc + D);
         o.scale.set(sx, ((q.h / F) * D) / SHOP_H, sx);
+        if (pillars) {
+          // 柱と広告は縦横同じ割合で縮める（箱の縦横比では伸ばさない）
+          pillars[i].group.scale.y = sx / o.scale.y;
+          pillars[i].fit((q.h / q.w) * SHOP_W);
+        }
         // 形3 は主役が真ん中に来るので、正面から当てると窓の絵が照り返しで飛ぶ。灯りを店の屋根より上へ上げ、照り返しを窓の外へ逃がす
         if (light && q.k > 0.5) light.position.set(o.position.x * 0.9 + camX * 0.1, HERO.DECK_Y + (L.omise === 3 ? SHOP_H * o.scale.y * 1.5 : eye * 0.9), zc + D * 0.45);
       });
@@ -84,6 +104,7 @@ export function createMiseBackType(shared: Shared): ElementType {
     return {
       ...inner,
       update(f: FrameInfo) {
+        if (pillars) (el.dataset.shopColors ?? "").split(",").forEach((x, i) => pillars[i]?.applyColor(x.trim()));
         const L = readMise(el);
         if (!L) return inner.update(f);
         // お店側の決まったカメラの奥行きだけ借りる（時計は進めない）
@@ -113,5 +134,12 @@ export function createMiseBackType(shared: Shared): ElementType {
       },
     };
   }
-  return { create, dispose: () => back.dispose() };
+  return {
+    create,
+    dispose: () => {
+      made?.bag.dispose();
+      made = null;
+      back.dispose();
+    },
+  };
 }

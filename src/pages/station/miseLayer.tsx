@@ -65,6 +65,30 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
   const widthRef = useRef(375);
   const plateW = useRef<number[]>([]);
 
+  const place = (el: HTMLElement | null, l: number, t: number, w: number, h: number, z?: number) => {
+    if (!el) return;
+    el.style.transform = `translate(${l.toFixed(1)}px, ${t.toFixed(1)}px)`;
+    el.style.width = `${w.toFixed(1)}px`;
+    el.style.height = `${h.toFixed(1)}px`;
+    if (z !== undefined) el.style.zIndex = String(z);
+  };
+  const last = useRef<MiseLayout | null>(null);
+  /** 形3: キーボードで選んでいる店の枠。脇の店は主役の後ろに重なるので、枠だけを一番上に出す
+   *  （押せる所ごと上へ出すと、主役の端を押した時に脇の店が取ってしまう） */
+  const paintRing = (L: MiseLayout) => {
+    const root = rootRef.current;
+    const ring = root?.querySelector<HTMLElement>(".ms-ring");
+    if (!root || !ring) return;
+    const a = document.activeElement;
+    const i = a instanceof HTMLElement && root.contains(a) && a.matches(".ms-hit:focus-visible") ? Number(a.dataset.ms) : -1;
+    const q = L.items[i];
+    ring.hidden = !q;
+    if (q) place(ring, q.cx - q.w / 2, q.feet - q.h, q.w, q.h);
+  };
+  const showRing = () => {
+    if (last.current) paintRing(last.current);
+  };
+
   const paint = () => {
     const root = rootRef.current;
     const hero = root?.closest<HTMLElement>(".st-hero");
@@ -76,18 +100,12 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     const top = wall ? wall.offsetTop + wall.offsetHeight + 6 : 8;
     const ceil = bubbleCeil(hero);
     const L: MiseLayout = miseLayout({ omise, W, H, top, bottom: Math.floor(Number.isFinite(ceil) ? ceil : H - 100) - 5, plateW: plateW.current }, f.current);
-    const box = (el: HTMLElement | null, l: number, t: number, w: number, h: number, z?: number) => {
-      if (!el) return;
-      el.style.transform = `translate(${l.toFixed(1)}px, ${t.toFixed(1)}px)`;
-      el.style.width = `${w.toFixed(1)}px`;
-      el.style.height = `${h.toFixed(1)}px`;
-      if (z !== undefined) el.style.zIndex = String(z);
-    };
+    last.current = L;
     const big = Math.max(...L.items.map((q) => q.w));
     L.items.forEach((q, i) => {
       // 形3 は店どうしが重なるので、手前（大きい）の店を上にする
       const z = 2 + Math.round((omise === 3 ? q.w / big : q.k) * 10);
-      box(root.querySelector(`[data-ms="${i}"]`), q.cx - q.w / 2, q.feet - q.h, q.w, q.h, z);
+      place(root.querySelector(`[data-ms="${i}"]`), q.cx - q.w / 2, q.feet - q.h, q.w, q.h, z);
       const p = root.querySelector<HTMLElement>(`[data-ms-plate="${i}"]`);
       const small = plateFade(q.k);
       if (p) {
@@ -111,9 +129,10 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
         c.style.visibility = a > 0 ? "visible" : "hidden";
       }
     });
+    paintRing(L);
     const cap = root.querySelector<HTMLElement>(".ms-cap");
-    box(cap, L.caption.l, L.caption.t, L.caption.r - L.caption.l, L.caption.b - L.caption.t);
-    for (const k of ["prev", "next"] as const) box(root.querySelector(`[data-ms-go="${k}"]`), L[k].l, L[k].t, L[k].r - L[k].l, L[k].b - L[k].t);
+    place(cap, L.caption.l, L.caption.t, L.caption.r - L.caption.l, L.caption.b - L.caption.t);
+    for (const k of ["prev", "next"] as const) place(root.querySelector(`[data-ms-go="${k}"]`), L[k].l, L[k].t, L[k].r - L[k].l, L[k].b - L[k].t);
     writeMise(hero, L);
   };
   const animateTo = (to: number) => {
@@ -139,6 +158,9 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     const t = Math.max(0, Math.min(N - 1, to));
     pos.current = t;
     moved.current = true;
+    // 形3: 店を選んでいる時は、選んでいる所も新しい主役へ移る（見えない店に選んでいる枠を残さない。電車側の発車案内と同じ）
+    const a = document.activeElement;
+    if (omise === 3 && a instanceof HTMLElement && a.matches("[data-ms]") && rootRef.current?.contains(a)) rootRef.current.querySelector<HTMLElement>(`[data-ms="${t}"]`)?.focus({ preventScroll: true });
     animateTo(t);
     setCenter(t);
   };
@@ -339,11 +361,13 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
         {p}
       </Fragment>
     ));
-  const paper = (
+  /** 貼り紙。形3の壁の掲示板では、新着の印をお知らせの紙に付ける（見出しの横に置くと、4枚の幅が取れない） */
+  const papers = (mark?: ReactNode) => (
     <span className="ms-papers" aria-hidden="true">
-      {[UI.bulletinNews, UI.bulletinTerms, UI.bulletinPrivacy, UI.bulletinContact].map((t) => (
+      {[UI.bulletinNews, UI.bulletinTerms, UI.bulletinPrivacy, UI.bulletinContact].map((t, i) => (
         <span key={t}>
           <b>{ph(t)}</b>
+          {i === 0 && mark}
         </span>
       ))}
     </span>
@@ -365,9 +389,9 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
         <button type="button" className="ms-wall ms-board" onClick={onBoard} aria-label={`${LAYER.backBoardOpenAria(PAPERS)}${newsAria}`}>
           <span className="ms-wall-h" aria-hidden="true">
             {UI.bulletinTitle}
-            {newsMark}
+            {omise !== 3 && newsMark}
           </span>
-          {paper}
+          {papers(omise === 3 ? newsMark : undefined)}
         </button>
       )}
       {Array.from({ length: N }, (_, i) => {
@@ -377,10 +401,10 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
         return (
           <Fragment key={i}>
             {s ? (
-              <a className={`ms-hit${main ? " is-main" : ""}`} data-ms={i} href={s.to} tabIndex={omise === 3 && Math.abs(i - center) > 2 ? -1 : undefined} aria-label={aria} aria-describedby={main ? `ms-line-${i}` : undefined} onClick={press(i)} draggable={false} />
+              <a className={`ms-hit${main ? " is-main" : ""}`} data-ms={i} href={s.to} tabIndex={omise === 3 && Math.abs(i - center) > 2 ? -1 : undefined} aria-label={aria} aria-describedby={main ? `ms-line-${i}` : undefined} onClick={press(i)} onFocus={showRing} onBlur={showRing} draggable={false} />
             ) : (
               <button type="button" className={`ms-hit ms-board is-stand${main ? " is-main" : ""}`} data-ms={i} aria-label={aria} onClick={press(i)}>
-                {paper}
+                {papers()}
               </button>
             )}
             {/* 形3 は、脇の店に札を付けない（2026-12-26 Hop の決定）。名前は、押せる所の読み上げの名前に残す */}
@@ -396,6 +420,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
           </Fragment>
         );
       })}
+      {omise === 3 && <span className="ms-ring" aria-hidden="true" hidden />}
       {arrow("prev")}
       <div className="ms-cap">
         {Array.from({ length: N }, (_, i) => (

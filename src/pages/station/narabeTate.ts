@@ -1,9 +1,9 @@
 // ?an=5 並べ方1 の並び。探さずに1つの式で決める（2026-12-23 Hop の決定「切り替わらない作りに直す」）。
 // - 発車案内は、電車と電車の間（ホームの上）に、柱も線も無しで浮かせる（2026-12-26 Hop の決定）。どの電車の先頭とも横に重ならない（2026-12-25 Hop の決定）。
 //   メディア・チケットの板は自分の電車の右のホーム、YouTube・SNS の板は左のホーム（いつも電車と電車の間になる側）。
-// - 主役の板は3行まで。ここでは一番高い時の高さで場所を取り、見せる高さは中身の分だけにする（narabe.ts の fitBoards）。脇の板は字の無い小さい板で、印だけ。
+// - 主役の板は3行。大きさは固定で、件数・台詞・推しメンでは変えない（2026-12-26 Hop の決定）。脇の板は字の無い小さい板で、印だけ。
 // - 4本の横の位置は画面の幅だけで決まる。高さ・台詞の行数・下の札の折れでは動かないので、電車が指と逆へ動く並びにはならない。
-// - 使える高さが減った分は、板の題名の行数 → 目の高さ → 電車の大きさの順に小さくする。
+// - 使える高さが減った分は、目の高さ → 電車の大きさ → 低い板（時刻と題名を1行に）の順に小さくする。
 // - 途中の道も式で決める: 2本の大きさ・視点・2本の真ん中を続けて動かし、そこから線路の集まる所を出す。
 import { BODY, D0, DOTS_W, N, btnSize, tracksFor, type Plan, type PlanInput, type Rect } from "./narabe";
 
@@ -46,9 +46,16 @@ const sm = (v: number, a = 0, b = 1) => {
 };
 const mirror = (g: Rail, W: number): Rail => ({ p: W - g.p, camX: -g.camX, s: [...g.s].reverse() });
 
-/** 主役の板の一番高い時の高さ（題名の行数ごと。0 = 時刻と題名を1行に）と、字の倍率。narabe.css の .nb-full と同じ値 */
+/** 字の倍率 */
 export const boardZoom = (W: number) => (W >= 900 ? 1.25 : 1);
-export const boardH = (lines: 0 | 1 | 2, W: number) => ({ 0: 98, 1: 144, 2: 189 })[lines] * boardZoom(W);
+/** 主役の板の高さ h（lines 1 = 時刻の下に題名、0 = 高さの無い画面で時刻と題名を1行に。narabe.css の .nb-full と同じ値）と、
+ *  電車の並びを決める時に板のために見込む高さ room。h は変えずに、使える高さに合わせて上から順に試す */
+const FORMS = [
+  { lines: 1, h: 160, room: 189 },
+  { lines: 1, h: 160, room: 144 },
+  { lines: 1, h: 160, room: 160 },
+  { lines: 0, h: 98, room: 98 },
+] as const;
 
 /** 主役から離れた割合 v の時の、板の広がり（1 = 主役の板、0 = 脇の小さい板） */
 export const wideAt = (v: number) => (v < HOLD[1] ? lerp(1, HALF, sm(v, 0, HOLD[0])) : lerp(HALF, 0, sm(v, HOLD[1], HOLD[2])));
@@ -66,15 +73,26 @@ export function tatePlan(inp: PlanInput): Plan | null {
   // 高さの割り振り: 上から、空き → 主役の板 → 隣の脇の板 → 脇の先頭 → 目の高さ → 中央の先頭の下 → 「‹ ›」の帯
   const need = (eye: number) => (BODY.TOP - eye) * SIDE + eye - BODY.BOTTOM;
   const roomFor = (h: number) => V - (9 + h + G + labelH + G + lift + 6);
-  const lines = ([2, 1, 0] as const).find((n) => roomFor(boardH(n, W)) >= need(1.6) * Math.min(cap, W >= 480 ? 60 : cap) * 0.92) ?? 0;
-  const centerH = boardH(lines, W);
-  const room = roomFor(centerH);
-  const eye = clamp((room / cap - (BODY.TOP * SIDE - BODY.BOTTOM)) / (1 - SIDE), 1.6, 2.1);
-  const s0 = Math.min(cap, room / need(eye));
+  const z = boardZoom(W);
+  const poseFor = (h: number) => {
+    const room = roomFor(h * z);
+    const eye = clamp((room / cap - (BODY.TOP * SIDE - BODY.BOTTOM)) / (1 - SIDE), 1.6, 2.1);
+    const s0 = Math.min(cap, room / need(eye));
+    const yh = bottom - 6 - lift - (eye - BODY.BOTTOM) * s0;
+    // 主役の板の下の端: 一番大きい脇の先頭と、その板のすぐ上
+    return { room, eye, s0, yh, mainB: yh - (BODY.TOP - eye) * SIDE * s0 - labelH - G };
+  };
+  const fits = (q: (typeof FORMS)[number]) => {
+    const { room, mainB } = poseFor(q.room);
+    return room >= need(1.6) * Math.min(cap, W >= 480 ? 60 : cap) * 0.92 && mainB - q.h * z >= top + 1;
+  };
+  const form = FORMS.find(fits) ?? FORMS[3];
+  const lines = form.lines;
+  const centerH = form.h * z;
+  const { eye, s0, yh, mainB } = poseFor(form.room);
   if (!(s0 >= 16)) return null;
   const gap = (SPACING * k) / s0;
   const T = tracksFor(gap);
-  const yh = bottom - 6 - lift - (eye - BODY.BOTTOM) * s0;
 
   const rest = (c: number, x: number[], p: number): Rail => {
     const camX = T[c] + (p - x[c]) / s0;
@@ -121,8 +139,6 @@ export function tatePlan(inp: PlanInput): Plan | null {
 
   // ---- 発車案内 ----
   const roof = (s: number) => yh - (BODY.TOP - eye) * s;
-  /** 主役の板の下の端: 一番大きい脇の先頭と、その板のすぐ上 */
-  const mainB = roof(SIDE * s0) - labelH - G;
   const centerW = clamp(W * CENTER, 100, 340);
   const prev: Rect = { l: (W - (btn * 2 + DOTS_W + 10)) / 2, t: bottom - 3 - btn, r: 0, b: bottom - 3 };
   prev.r = prev.l + btn;
