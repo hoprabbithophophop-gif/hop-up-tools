@@ -1364,7 +1364,22 @@ $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if
 // 自分のひとこと：設定の画面の「人数とひとこと」のタブの中で入れる。返し方のボタンは 遊びの中のボタンと同じ絵と名前を使う。
 // 一言と返し方の両方を入れるまでは決められない（Hop 決定 2026-11-28）。一言が空なら「ひとこと無し」で決められる
 const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
- const sync=()=>{pk.querySelectorAll('button').forEach(n=>{const s=n.dataset.v===cur;n.classList.toggle('on',s);n.setAttribute('aria-checked',s?'true':'false')});on()};
+ // ほかの人のゲームでも使ってよいか聞く（Hop 決定 2026-12-25）：確認の窓で「いいよ 送る」を押した時だけ、窓に見せた文・返し方・言葉を受付係（/api/oshiten-line）へ送る。
+ // 「送りました」は、預かれたという返事を見た時だけ出す。送った印は この画面を開いている間だけ覚える（同じ文がもう一度届いても 倉庫では1行にまとまる）
+ const sb=$('#lsbtn'),sd=$('#lsdlg'),sq=$('#lsq'),se=$('#lse'),sy=$('#lsok'),sn=$('#lsno'),tn=$('#tndlg'),sent=new Set();let ask=null,busy=false;
+ const share=()=>{const t=lnClean(i.value),done=!!t&&sent.has(t+'|'+cur);sb.textContent=done?'送りました ありがとう！':'ほかの人のゲームでも使ってもらう';sb.classList.toggle('done',done);sb.setAttribute('aria-disabled',done||!t||!cur?'true':'false')};
+ const asleep=b=>{busy=b;[sy,sn].forEach(x=>x.setAttribute('aria-disabled',b?'true':'false'));sy.textContent=b?'送っています':'いいよ 送る'};
+ const shut=()=>{if(busy)return;sd.hidden=true;tn.inert=false;ask=null;share();sb.focus({preventScroll:true})};
+ sb.onclick=()=>{const t=lnClean(i.value);if(!t){i.focus();return}if(!cur){first().focus();return}if(sent.has(t+'|'+cur))return;
+  ask={t,v:cur,l:LANG};sq.textContent=t;if(sq.firstChild)sq.firstChild.__tr=t;/* 本人の文は訳さない */se.textContent='';asleep(false);sd.hidden=false;tn.inert=true;sd.querySelector('.bx').scrollTop=0;sn.focus({preventScroll:true})};
+ const LSE={contact:'URLや連絡先のような文字が入っているので 送れません',too_many:'いまは たくさん届いています。時間をおいて もう一度送ってください',preview:'ここは確認用のページなので 送っていません'};
+ sy.onclick=async()=>{if(busy||!ask)return;asleep(true);se.textContent='';let r=null;const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),10000);
+  try{const x=await fetch('/api/oshiten-line',{method:'POST',headers:{'Content-Type':'application/json'},signal:ac.signal,body:JSON.stringify(ask)});r=await x.json()}catch(_){}clearTimeout(tm);asleep(false);
+  if(r&&r.ok===true){sent.add(ask.t+'|'+ask.v);shut()}else se.textContent=(r&&LSE[r.reason])||'送れませんでした。時間をおいて もう一度送ってください'};
+ if(DICT){sn.textContent=tr('送るのをやめる');sn.firstChild.__tr=sn.textContent}/* 遊びの「やめる」（終える）と訳が違うので分ける */sn.onclick=shut;sd.onclick=e=>{if(e.target===sd)shut()};
+ sd.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();shut()}else if(e.key==='Tab'){e.preventDefault();(document.activeElement===sn?sy:sn).focus()}});
+ ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>sd.addEventListener(t,e=>e.stopPropagation()));
+ const sync=()=>{pk.querySelectorAll('button').forEach(n=>{const s=n.dataset.v===cur;n.classList.toggle('on',s);n.setAttribute('aria-checked',s?'true':'false')});share();on()};
  document.querySelectorAll('#cards button').forEach(b=>{const n=document.createElement('button');n.type='button';n.dataset.v=b.dataset.v;n.setAttribute('role','radio');n.innerHTML=b.querySelector('.ci').outerHTML;n.appendChild(document.createTextNode(b.childNodes[1].textContent));n.onclick=()=>{cur=n.dataset.v;sync()};pk.appendChild(n)});
  const first=()=>pk.querySelector('button.on')||pk.querySelector('button');
  // 改行は入れさせず、Enter で 返し方へ移る（居場所を見失わせない）
