@@ -67,7 +67,8 @@ export function createMiseBackType(shared: Shared): ElementType {
         const sx = ((q.w / F) * D) / SHOP_W;
         o.position.set(camX - ((q.cx - L.W / 2) / F) * D, HERO.DECK_Y, zc + D);
         o.scale.set(sx, ((q.h / F) * D) / SHOP_H, sx);
-        if (light && q.k > 0.5) light.position.set(o.position.x * 0.9 + camX * 0.1, HERO.DECK_Y + eye * 0.9, zc + D * 0.45);
+        // 形3 は主役が真ん中に来るので、正面から当てると窓の絵が照り返しで飛ぶ。灯りを店の屋根より上へ上げ、照り返しを窓の外へ逃がす
+        if (light && q.k > 0.5) light.position.set(o.position.x * 0.9 + camX * 0.1, HERO.DECK_Y + (L.omise === 3 ? SHOP_H * o.scale.y * 1.5 : eye * 0.9), zc + D * 0.45);
       });
       if (light) {
         // 奥から3段に並ぶ形（omise=1）は床が広く見えるので、明かりを広げる

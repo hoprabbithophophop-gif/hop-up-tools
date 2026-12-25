@@ -80,7 +80,7 @@ function draw(g: CanvasRenderingContext2D, W: number, H: number, L: Layout, nara
     // 横へ送る台が走る、床の横向きのレール
     for (const d of [5, 9, 14, 20, 28, 40, 60]) for (const o of [0, 0.5]) quad([[-60, 0.03, d + o], [60, 0.03, d + o], [60, 0.03, d + o + 0.1], [-60, 0.03, d + o + 0.1]], "#4d5468");
   }
-  // 灯柱と電車を、奥から順に描く。線路に載ったままの並び（1）は、横に遠い物から描く
+  // ホームの灯と電車を、奥から順に描く。線路に載ったままの並び（1）は、横に遠い物から描く
   // （同じ側では、横に近い線路の車体が必ず手前に来る。先頭の奥行きで並べると、脇の先頭が隣の後ろの車両に塗りつぶされる）
   const things: { x: number; d: number; f: () => void }[] = [];
   if (narabe === 1)
@@ -93,12 +93,7 @@ function draw(g: CanvasRenderingContext2D, W: number, H: number, L: Layout, nara
             const thin = postThin(L, x, z);
             if (thin <= 0) return;
             g.globalAlpha = thin;
-            g.strokeStyle = "#1c2232";
-            g.lineWidth = Math.max(1, (0.14 * F) / z);
-            g.beginPath();
-            g.moveTo(X(x, z), Y(1, z));
-            g.lineTo(X(x, z), Y(4.5, z));
-            g.stroke();
+            // 棒は描かない（掲示板を支える柱に見えるため。2026-12-26 Hop の決定）
             const r = Math.max(1.4, (0.2 * F) / z);
             const h = g.createRadialGradient(X(x, z), Y(4.4, z), 0, X(x, z), Y(4.4, z), r * 4);
             h.addColorStop(0, "rgba(255, 214, 150, 0.95)");

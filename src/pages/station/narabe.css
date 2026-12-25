@@ -22,10 +22,6 @@
 }
 /* 1行だけの低い札でも、押せる高さは 44px */
 .nb-board::after { content: ""; position: absolute; inset: calc(var(--pt, 0px) * -1) calc(var(--pr, 0px) * -1) calc(var(--pb, 0px) * -1) calc(var(--pl, 0px) * -1); }
-/* 天井の梁と吊り線 */
-.nb-beam, .nb-wire { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 9; }
-.nb-beam { width: 100%; height: 5px; background: linear-gradient(#5d5038, #2b2a30 60%, #14161d); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
-.nb-wire { background: linear-gradient(#c9a45c, #c9a45c) left / 2px 100% no-repeat, linear-gradient(#c9a45c, #c9a45c) right / 2px 100% no-repeat; }
 /* 中央の発車案内から自分の電車を指す三角（うさぎの吹き出しと同じ形）。付け根は額の縁に重ねて、箱とつながって見せる */
 .nb-tail { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 .nb-tail path { fill: #0b0d12; stroke: var(--st-brass); stroke-width: 2; stroke-linejoin: round; }
@@ -35,7 +31,7 @@
 .nb-board:focus-visible { outline: 0; }
 /* 選んでいる枠は、明るい床の上でも見えるように外側に暗い縁を付ける */
 .nb-board:focus-visible .nb-face { outline: 3px solid var(--st-focus); outline-offset: 1px; box-shadow: 0 0 0 7px #0b0d12; }
-/* 主役の時の中身。大きさは narabeTate.ts の boardH と同じ値で組み、narabeLayer.tsx が板と一緒に縮める */
+/* 主役の時の中身。高さは中身の分だけで、narabeLayer.tsx が測って板の高さにする。一番高い時（3行とも題名が2行）は narabeTate.ts の boardH と同じ */
 .nb-full { position: absolute; left: 0; top: 0; box-sizing: border-box; padding: 3px 5px 4px; overflow: hidden; transform-origin: 0 0; }
 .nb-head { display: flex; align-items: center; justify-content: space-between; gap: 3px; height: 18px; }
 .nb-name { flex: none; box-sizing: border-box; height: 18px; font-size: 13px; font-weight: 800; line-height: 16px; color: var(--st-brass-l); white-space: nowrap; border-bottom: 2px solid var(--line); }
@@ -65,14 +61,9 @@
 .nb-rows .ly-hang-time { flex: 1; font-size: 12px; font-weight: 700; color: #ffc46b; line-height: 14px; white-space: nowrap; }
 .nb-rows .ly-hang-time.is-soon { color: #ff9f84; }
 .nb-rows .st-new, .nb-rows .st-soon-mark { order: 1; flex: none; font-size: 12px; padding: 0 3px; line-height: 14px; }
-.nb-rows .ly-hang-text { order: 2; flex: 0 0 100%; height: 30px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: 12px; line-height: 15px; color: #efe6d2; }
+.nb-rows .ly-hang-text { order: 2; flex: 0 0 100%; height: auto; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: 12px; line-height: 15px; color: #efe6d2; }
 .nb-rows .ly-flow { white-space: inherit; }
-.nb-layer[data-lines="1"] .nb-rows .ly-hang-text { height: 15px; -webkit-line-clamp: 1; }
-/* 3件に満たない時は、空いた段を題名に回す（板の高さは変えない） */
-.nb-rows .ly-hang-row:only-child .ly-hang-text { height: auto; -webkit-line-clamp: 5; }
-.nb-rows .ly-hang-row:first-child:nth-last-child(2) .ly-hang-text, .nb-rows .ly-hang-row:nth-child(2):last-child .ly-hang-text { height: auto; -webkit-line-clamp: 3; }
-.nb-layer[data-lines="1"] .nb-rows .ly-hang-row:only-child .ly-hang-text { height: auto; -webkit-line-clamp: 4; }
-.nb-layer[data-lines="1"] .nb-rows .ly-hang-row:first-child:nth-last-child(2) .ly-hang-text, .nb-layer[data-lines="1"] .nb-rows .ly-hang-row:nth-child(2):last-child .ly-hang-text { height: auto; -webkit-line-clamp: 2; }
+.nb-layer[data-lines="1"] .nb-rows .ly-hang-text { -webkit-line-clamp: 1; }
 /* 高さの無い画面: 時刻と題名を1行に。行の印は外し、題名に幅を回す（新着と間近の数は、見出しの下に出ている） */
 .nb-layer[data-lines="0"] .nb-rows .ly-hang-row { flex-wrap: nowrap; height: 16px; padding: 0; }
 .nb-layer[data-lines="0"] .nb-rows .ly-hang-time { flex: none; }

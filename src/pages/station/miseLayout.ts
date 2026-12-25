@@ -4,7 +4,7 @@
 import type { Omise } from "./anPrototype";
 
 export type Rect = { l: number; t: number; r: number; b: number };
-/** 店1軒（または掲示板）。cx は横の真ん中、feet は足元、k は主役の度合い（1 = 主役）、plate は小さい時の名札 */
+/** 店1軒（または掲示板）。cx は横の真ん中、feet は足元、k は主役の度合い（1 = 主役）、plate は小さい時の名札（形1・2だけ） */
 export interface Item {
   cx: number;
   feet: number;
@@ -54,7 +54,17 @@ const sm = (v: number) => {
 const SHAPE: Record<Omise, { m: number; p: number; main: number; side: [number, number, number]; a: number; asp: number }> = {
   1: { m: 0.083, p: 0.074, main: 0.345, side: [0.138, 0.138, 0.138], a: 1.4, asp: 1.9 },
   2: { m: 0.075, p: 0.131, main: 0.42, side: [0.12, 0.12, 0.12], a: 1.16, asp: 1.75 },
-  3: { m: 0.053, p: 0.0907, main: 0.4, side: [0.116, 0.1, 0.083], a: 1.16, asp: 1.7 },
+  3: { m: 0, p: 0, main: 0.46, side: [0.25, 0.18, 0.14], a: 0, asp: 1.7 },
+};
+/** 形3 の横の置き方（幅に対して）。主役は真ん中寄りに置き、脇の店はその後ろに重ねる。画面に入り切らない店があってよい
+ *  （2026-12-26 Hop の決定「主役のものが映っているなら脇役のやつは後ろにあればいい」）。
+ *  off は主役から 1・2・3軒目までの離れ方で、その先は1軒ごとに far。lean は主役が1軒替わるごとの主役の動きで、
+ *  far より小さいので、払うとどの店も指と逆へは動かない */
+const STREET = { off: [0, 0.3, 0.42, 0.5], far: 0.07, lean: 0.044 };
+const offAt = (r: number) => {
+  const q = Math.abs(r);
+  const n = Math.floor(q);
+  return Math.sign(r) * (q >= 3 ? STREET.off[3] + (q - 3) * STREET.far : lerp(STREET.off[n], STREET.off[n + 1], q - n));
 };
 export const countOf = (o: Omise) => (o === 1 ? 7 : 6);
 
@@ -67,7 +77,9 @@ export function miseLayout(inp: MiseInput, f: number): MiseLayout {
   const mainFeet = bottom - CAP_H - 6;
   const V = Math.max(60, mainFeet - top);
   const sideW = (r: number) => {
-    const q = clamp(Math.abs(r), 1, 3);
+    const q = clamp(Math.abs(r), 1, 5);
+    // 3軒より先も少しずつ小さくする（同じ大きさだと、重なった所でどちらが手前か決まらない）
+    if (q > 3) return W * S.side[2] * (omise === 3 ? 0.9 ** (q - 3) : 1);
     return W * (q < 2 ? lerp(S.side[0], S.side[1], q - 1) : lerp(S.side[1], S.side[2], q - 2));
   };
   const step = PLATE_H + 2;
@@ -95,27 +107,26 @@ export function miseLayout(inp: MiseInput, f: number): MiseLayout {
     plateT = (j) => feet + 3 + (j % 2) * step;
   } else {
     // 通り: 遠い店ほど小さく、足元が地平線に近い（1つの遠近で決まる）
-    const q = S.side[0] / S.main;
-    const room = Math.max(24, V - step * 3 - 4);
-    mh = Math.min(mw * S.asp, V - 4, room / q);
+    mh = Math.min(mw * S.asp, V - 4);
     const asp = mh / mw;
     // 隣の店も一番奥の店も、上の端が top より下に来る高さ
     const yhOf = (w: number) => (top + 2 + w * asp - (w / mw) * mainFeet) / (1 - w / mw);
-    yh = Math.max(yhOf(W * S.side[0]), yhOf(W * S.side[2]));
+    // 目の高さは、主役の上から4分の1くらい（立って通りを見る高さ）
+    yh = Math.max(yhOf(W * S.side[0]), yhOf(W * S.side[2]), top + V * 0.22);
     side = (_, r) => {
       const w = sideW(r);
       return { feet: yh + ((mainFeet - yh) * w) / mw, h: w * asp };
     };
-    // 脇の札は字の無い小さい板（2026-12-25 Hop の決定）なので、段に分けず、自分の店の真下に置く
-    plateT = (_, feet) => feet + 3;
+    // 形3 には名札が無い（2026-12-26 Hop の決定）
+    plateT = (_, feet) => feet;
   }
   const items: Item[] = Array.from({ length: N }, (_, j) => {
     const r = j - f;
     const k = 1 - sm(Math.abs(r));
-    const free = W * S.m + j * W * S.p + slack * (0.5 + 0.5 * Math.tanh(S.a * r));
+    const free = omise === 3 ? W * (0.5 + STREET.lean * (f - (N - 1) / 2) + offAt(r)) : W * S.m + j * W * S.p + slack * (0.5 + 0.5 * Math.tanh(S.a * r));
     const w = lerp(sideW(r), mw, k);
     // 端の店が主役の時も、画面の中に収める
-    const cx = clamp(free, w / 2 + 5, W - w / 2 - 5);
+    const cx = omise === 3 ? free : clamp(free, w / 2 + 5, W - w / 2 - 5);
     const s = side(j, r);
     const feet = lerp(s.feet, mainFeet, k);
     const h = lerp(s.h, mh, k);
@@ -124,13 +135,13 @@ export function miseLayout(inp: MiseInput, f: number): MiseLayout {
     return { cx, feet, w, h, k, plate: { l: cx - pw / 2, t: pt, r: cx + pw / 2, b: pt + PLATE_H } };
   });
   // 名札は、主役の箱にも、同じ段の隣にもかからない所まで横へ寄せる
-  const levels = omise === 1 ? 3 : omise === 2 ? 2 : 1;
+  const levels = omise === 1 ? 3 : omise === 2 ? 2 : 0;
   for (let v = 0; v < levels; v++) {
     const js = items.map((_, j) => j).filter((j) => j % levels === v);
     const lim = js.map((j) => {
       let lo = 3;
       let hi = W - 3;
-      if (omise !== 2)
+      if (omise === 1)
         items.forEach((o, i) => {
           if (i === j) return;
           const q = clamp(o.k * 2, 0, 1) * (1 - clamp(items[j].k * 2, 0, 1));

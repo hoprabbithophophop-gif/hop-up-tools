@@ -1,10 +1,10 @@
-// ?an=5（見上げる形・ゆがめない版）の文字の層: 電車と電車の間に吊る発車案内・電車の見えない押せる所・中央を替える札・今何本目かの点。
+// ?an=5（見上げる形・ゆがめない版）の文字の層: 電車と電車の間に浮かぶ発車案内・電車の見えない押せる所・中央を替える札・今何本目かの点。
 // 置き場所と大きさは ./narabe.ts の1つの計算から取り、同じ値を立体と平面の絵へ渡す（./narabeBus.ts）。立体が出る前も後も同じ部品のまま
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type Ref } from "react";
 import { CopyText } from "./parts";
 import { LAYER, UI } from "./copy";
 import { Count, LINES4, LINE_DOT, LINE_NAME, allNearFirst, hangRowList, stateLabel, stateWord, type FilterMark, type Items4, type Line4, type LineState, type Zentai } from "./layers";
-import { LOCO_LEN, PULL, SWIPE, boardDims, findPlan, layoutAt, mod, stripPlan, tailA, tailOf, warmPlan, type Layout, type Narabe, type Plan, type PlanInput, type Rect } from "./narabe";
+import { LOCO_LEN, PULL, SWIPE, boardDims, findPlan, fitBoards, layoutAt, mod, stripPlan, tailA, tailOf, warmPlan, type Layout, type Narabe, type Plan, type PlanInput, type Rect } from "./narabe";
 import { writeLayout } from "./narabeBus";
 import { plateBand } from "./plateLayout";
 import { boardZoom } from "./narabeTate";
@@ -42,7 +42,6 @@ interface Parts {
   /** 主役の時の中身（字）と、脇の時の印 */
   full: HTMLElement;
   mini: HTMLElement;
-  wire: HTMLElement;
   tail: SVGSVGElement;
 }
 
@@ -118,6 +117,8 @@ export function NarabeLayer({
   const anim = useRef(0);
   const plan = useRef<{ key: string; P: Plan } | null>(null);
   const parts = useRef<Parts[]>([]);
+  /** 1枚ごとの、中身の分だけの板の高さ（px）。key が替わった時と、中身が替わった時（collect が key を空にする）だけ測る */
+  const tall = useRef<{ key: string; h: number[] }>({ key: "", h: [] });
   const warmRef = useRef(() => {});
 
   /** 親の景色の箱（親の ref は子の処理より後に付くので、自分の位置から探す） */
@@ -127,9 +128,10 @@ export function NarabeLayer({
   const collect = () => {
     const root = rootRef.current;
     if (!root) return;
+    tall.current.key = "";
     parts.current = LINES4.map((l) => {
       const el = root.querySelector<HTMLElement>(`[data-board="${l}"]`)!;
-      return { el, full: el.querySelector<HTMLElement>(".nb-full")!, mini: el.querySelector<HTMLElement>(".nb-mini")!, wire: root.querySelector<HTMLElement>(`[data-wire="${l}"]`)!, tail: root.querySelector<SVGSVGElement>(`[data-tail="${l}"]`)! };
+      return { el, full: el.querySelector<HTMLElement>(".nb-full")!, mini: el.querySelector<HTMLElement>(".nb-mini")!, tail: root.querySelector<SVGSVGElement>(`[data-tail="${l}"]`)! };
     });
   };
 
@@ -235,11 +237,20 @@ export function NarabeLayer({
   /** 発車案内1枚の中: 字は主役の時の大きさで組んでおき、板と一緒に縮める。脇では字を消して、印だけを出す */
   const paintBoard = (P: Plan, q: Parts, w: number, show: number) => {
     const z = boardZoom(P.in.W);
-    q.full.style.width = `${(P.centerW / z - 4).toFixed(1)}px`;
-    q.full.style.height = `${(P.centerH / z - 4).toFixed(1)}px`;
     q.full.style.transform = `scale(${((w - 4) / (P.centerW / z - 4)).toFixed(4)})`;
     q.full.style.opacity = show.toFixed(2);
     q.mini.style.opacity = (1 - show).toFixed(2);
+  };
+
+  /** 主役の時の中身の高さを測る（縮める前の大きさで測るので、払いの途中でも変わらない） */
+  const measure = (P: Plan) => {
+    const key = `${P.lines ?? 0}|${P.centerW}|${P.in.W}`;
+    if (tall.current.key === key) return;
+    const z = boardZoom(P.in.W);
+    for (const q of parts.current) q.full.style.width = `${(P.centerW / z - 4).toFixed(1)}px`;
+    const h = parts.current.map((q) => Math.min(P.centerH, Math.ceil((Math.ceil(parseFloat(getComputedStyle(q.full).height)) + 4) * z)));
+    // 隠れていて測れない間は、一番高い板のまま（見えた時に ResizeObserver が測り直す）
+    tall.current = h.every(Number.isFinite) ? { key, h } : { key: "", h: [] };
   };
 
   const paint = () => {
@@ -256,6 +267,8 @@ export function NarabeLayer({
     }
     const P = plan.current.P;
     root.dataset.lines = String(P.lines ?? 0);
+    measure(P);
+    L = fitBoards(L, P, tall.current.h);
     // 止まった所では画素の境目にそろえる（字がにじまない）
     const rest = Math.abs(f.current - Math.round(f.current)) < 1e-4;
     const px = (v: number) => (rest ? Math.round(v) : v);
@@ -275,7 +288,6 @@ export function NarabeLayer({
       // 途中で重なる時は小さい案内を上に置く（名前と印だけなので、隠れるとどの電車か分からなくなる）
       q.el.style.zIndex = String(12 + Math.round((1 - b.k) * 10));
       paintBoard(P, q, w, b.show);
-      // 梁から下りる吊り線（案内より後ろの層なので、手前の案内の上にも続いて見える）
       // 中央の案内から自分の電車を指す三角。入れ替わる途中は、大きい方だけに出す
       const box = { l, t, r: l + w, b: t + h };
       const tip = P.level < 4 && b.k > 0.5 ? tailOf(box, L.trains[i].nose) : null;
@@ -285,23 +297,7 @@ export function NarabeLayer({
         const [p1, p2, p3] = tip.map((v) => v.map((x) => x.toFixed(1)).join(" "));
         q.tail.firstElementChild!.setAttribute("d", `M${p1}L${p3}L${p2}`);
       }
-      const on = P.beam !== null && t - P.beam > 6;
-      q.wire.style.display = on ? "" : "none";
-      if (on) {
-        const inset = Math.min(8, w / 4);
-        q.wire.style.transform = `translate(${(l + inset).toFixed(1)}px, ${P.beam! + 3}px)`;
-        q.wire.style.width = `${(w - inset * 2).toFixed(1)}px`;
-        q.wire.style.height = `${(t - P.beam! - 2).toFixed(1)}px`;
-        q.wire.style.opacity = b.a.toFixed(2);
-      }
     });
-    const beam = root.querySelector<HTMLElement>(".nb-beam");
-    if (beam) {
-      beam.style.display = P.beam === null ? "none" : "";
-      const v = fit.current;
-      if (P.beam !== null) beam.style.transform = `translate(${v ? -v.ox / v.k : 0}px, ${P.beam}px)`;
-      beam.style.width = v ? `${v.W / v.k}px` : "";
-    }
     LINES4.forEach((l, i) => {
       const T = L.trains[i];
       const n = T.nose;
@@ -481,7 +477,7 @@ export function NarabeLayer({
     const ro = new ResizeObserver(redo);
     ro.observe(hero);
     // 一言と吹き出しの高さが替わった時（字の形が届いた時など）も、置き直す
-    hero.querySelectorAll(".st-head, .st-concourse").forEach((x) => ro.observe(x));
+    hero.querySelectorAll(".st-head, .st-concourse, .nb-full").forEach((x) => ro.observe(x));
     warm();
     return () => {
       ro.disconnect();
@@ -597,11 +593,6 @@ export function NarabeLayer({
       ))}
       {LINES4.map((l) => (
         <button key={`loco-${l}`} type="button" className="ly-loco nb-loco" data-loco={l} tabIndex={-1} aria-hidden="true" onClick={() => onOpen(l)} />
-      ))}
-      {/* 天井の梁と、そこから下りる吊り線 */}
-      <span className="nb-beam" aria-hidden="true" />
-      {LINES4.map((l) => (
-        <span key={`wire-${l}`} className="nb-wire" data-wire={l} aria-hidden="true" />
       ))}
       {LINES4.map((l) => (
         <NaraBoard key={l} line={l} s={states[l]} cur={cur} now={now} newSince={newSinceOf(l)} filter={filter} zentai={zentai} onOpen={() => onOpen(l)} />

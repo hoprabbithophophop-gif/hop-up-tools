@@ -158,8 +158,6 @@ export interface Plan {
   prev: Rect;
   next: Rect;
   dots: Rect;
-  /** 発車案内を下ろす梁の高さ。一番下の段（案内を1列に並べる形）は null */
-  beam: number | null;
   /** narabe=1: 中央が c の時の形。2・3: 置き場所 [左, 中央, 右, 奥] */
   rail: Rail[];
   /** narabe=1: どの替わり目でも、入れ替わる2本が払う指の向きへ動く並び */
@@ -775,8 +773,7 @@ function* tryMove(P: Plan, c: number, sidesFirst: boolean, turn: boolean): Gener
   const orb = ring ? mod(c + 3, N) : -1;
   const out = mod(c, N);
   const inn = mod(c + 1, N);
-  // 梁（太さ5px）より上へは出さない
-  const top = Math.max(P.in.top, P.beam ?? 0) + 5;
+  const top = P.in.top + 5;
   const bottom = Math.max(...from.map((r) => r.b), ...to.map((r) => r.b)) + (P.beside ? 3 : 12);
   const T = Array.from({ length: FB + 1 }, (_, t) => trainsAt(P, c + t / FB).trains);
   const size = T.map((_, t) => [0, 1, 2, 3].map((i) => sizeAt(P, i, boardK(P, c + t / FB, i))));
@@ -1386,7 +1383,7 @@ export function* findPlan(inp: PlanInput): Generator<void, Plan> {
           }
         if (!got) continue;
         const { g, eye, yh } = got;
-        const P: Plan = { in: inp, level, mark: level === 0 ? "under" : level === 1 ? "right" : "none", eye, yh, F: D0 * s0, s0, centerW: g.centerW, labelW: z.labelW, labelH: z.labelH, centerH: z.centerH, prev: { l: 0, t: 0, r: 0, b: 0 }, next: { l: 0, t: 0, r: 0, b: 0 }, dots: { l: 0, t: 0, r: 0, b: 0 }, beam: null, rail: g.rail, flow, beside: flat, slots: g.slots, p: g.p, rest: g.rest, bad: 0, moves: [], tries: [], glide: [], orbit: null };
+        const P: Plan = { in: inp, level, mark: level === 0 ? "under" : level === 1 ? "right" : "none", eye, yh, F: D0 * s0, s0, centerW: g.centerW, labelW: z.labelW, labelH: z.labelH, centerH: z.centerH, prev: { l: 0, t: 0, r: 0, b: 0 }, next: { l: 0, t: 0, r: 0, b: 0 }, dots: { l: 0, t: 0, r: 0, b: 0 }, rail: g.rail, flow, beside: flat, slots: g.slots, p: g.p, rest: g.rest, bad: 0, moves: [], tries: [], glide: [], orbit: null };
         // 札と点が案内や先頭に重なる大きさは選ばない
         if (placePager(P, btn) > 2) continue;
         best = { P, v: sh - cost };
@@ -1423,10 +1420,6 @@ export function* findPlan(inp: PlanInput): Generator<void, Plan> {
   }
   const P = best ? best.P : stripPlan(inp);
   if (!best) placePager(P, btn);
-  const tops = Math.min(...P.rest.flat().map((r) => r.t));
-  // 梁は、一番高い案内の少し上。線を引く余地が 9px 無い時は、一番高い案内を梁（太さ5px）にじかに付け、ほかの案内だけ線で吊る
-  const beam = Math.max(inp.top + 4, tops - Math.max(18, Math.min(64, V * 0.12)));
-  P.beam = P.level < 4 ? (tops - beam >= 9 ? beam : tops - 5) : null;
   if (narabe !== 1) P.orbit = orbitOf(P);
   let bad = 0;
   for (let c = 0; c < N; c++) bad += badOf(layoutAt(P, c));
@@ -1459,7 +1452,7 @@ export function stripPlan(inp: PlanInput): Plan {
   });
   const cx = row.map((r) => (r.l + r.r) / 2);
   const rest = Array.from({ length: N }, () => row.map((r) => ({ ...r })));
-  const base = { in: inp, level: 4 as Level, mark: right ? ("right" as const) : ("none" as const), eye, yh, F: D0 * s0, s0, centerW: Math.min(...labelW), labelW, labelH: h, centerH: h, prev: row[0], next: row[0], dots: row[0], beam: null, bad: 0, moves: [], tries: [], glide: [], orbit: null, flow: false, rest };
+  const base = { in: inp, level: 4 as Level, mark: right ? ("right" as const) : ("none" as const), eye, yh, F: D0 * s0, s0, centerW: Math.min(...labelW), labelW, labelH: h, centerH: h, prev: row[0], next: row[0], dots: row[0], bad: 0, moves: [], tries: [], glide: [], orbit: null, flow: false, rest };
   if (narabe !== 1) {
     // 置き場所は4つとも固定し、輪は使わない（案内の下に電車が並ぶ）
     const s = [s0 / 2, s0, s0 / 2, s0 / 2.4];
@@ -1598,6 +1591,13 @@ export function postThin(L: Layout, x: number, d: number): number {
 export const SWIPE = 0.45;
 export const PULL = 0.16;
 
+/** 主役の板の高さを、中身の分だけに縮める（tall = 1枚ごとの中身の高さ px）。下の端はそのままで、上の端だけ下げる。
+ *  電車の並びと途中の道筋は一番高い板（centerH）で決めたまま動かさないので、中身が替わっても電車は動かない */
+export function fitBoards(L: Layout, P: Plan, tall: number[]): Layout {
+  if (P.centerH <= P.labelH) return L;
+  const cut = (b: BoardPose, i: number) => Math.max(0, P.centerH - (tall[i] ?? P.centerH)) * clamp((b.b - b.t - P.labelH) / (P.centerH - P.labelH), 0, 1);
+  return { ...L, boards: L.boards.map((b, i) => ({ ...b, t: b.t + cut(b, i) })) };
+}
 /** 中央の値 f の時の、全部の位置と大きさ */
 export function layoutAt(P: Plan, f: number): Layout {
   const ring = P.in.narabe !== 1;

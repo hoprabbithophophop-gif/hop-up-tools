@@ -1,7 +1,7 @@
 // ?an=5 並べ方1 の並び。探さずに1つの式で決める（2026-12-23 Hop の決定「切り替わらない作りに直す」）。
-// - 発車案内は、電車と電車の間（ホームの上）に吊る。どの電車の先頭とも横に重ならない（2026-12-25 Hop の決定）。
+// - 発車案内は、電車と電車の間（ホームの上）に、柱も線も無しで浮かせる（2026-12-26 Hop の決定）。どの電車の先頭とも横に重ならない（2026-12-25 Hop の決定）。
 //   メディア・チケットの板は自分の電車の右のホーム、YouTube・SNS の板は左のホーム（いつも電車と電車の間になる側）。
-// - 主役の板は縦に長い3行の板。脇の板は字の無い小さい板で、印だけ。
+// - 主役の板は3行まで。ここでは一番高い時の高さで場所を取り、見せる高さは中身の分だけにする（narabe.ts の fitBoards）。脇の板は字の無い小さい板で、印だけ。
 // - 4本の横の位置は画面の幅だけで決まる。高さ・台詞の行数・下の札の折れでは動かないので、電車が指と逆へ動く並びにはならない。
 // - 使える高さが減った分は、板の題名の行数 → 目の高さ → 電車の大きさの順に小さくする。
 // - 途中の道も式で決める: 2本の大きさ・視点・2本の真ん中を続けて動かし、そこから線路の集まる所を出す。
@@ -46,7 +46,7 @@ const sm = (v: number, a = 0, b = 1) => {
 };
 const mirror = (g: Rail, W: number): Rail => ({ p: W - g.p, camX: -g.camX, s: [...g.s].reverse() });
 
-/** 主役の板の中身の高さ（題名の行数ごと。0 = 時刻と題名を1行に）と、字の倍率。narabe.css の .nb-full と同じ値 */
+/** 主役の板の一番高い時の高さ（題名の行数ごと。0 = 時刻と題名を1行に）と、字の倍率。narabe.css の .nb-full と同じ値 */
 export const boardZoom = (W: number) => (W >= 900 ? 1.25 : 1);
 export const boardH = (lines: 0 | 1 | 2, W: number) => ({ 0: 98, 1: 144, 2: 189 })[lines] * boardZoom(W);
 
@@ -63,7 +63,7 @@ export function tatePlan(inp: PlanInput): Plan | null {
   const btn = btnSize(W, V);
   const lift = btn - 1;
   const cap = W * HERO;
-  // 高さの割り振り: 上から、梁 → 主役の板 → 隣の脇の板 → 脇の先頭 → 目の高さ → 中央の先頭の下 → 「‹ ›」の帯
+  // 高さの割り振り: 上から、空き → 主役の板 → 隣の脇の板 → 脇の先頭 → 目の高さ → 中央の先頭の下 → 「‹ ›」の帯
   const need = (eye: number) => (BODY.TOP - eye) * SIDE + eye - BODY.BOTTOM;
   const roomFor = (h: number) => V - (9 + h + G + labelH + G + lift + 6);
   const lines = ([2, 1, 0] as const).find((n) => roomFor(boardH(n, W)) >= need(1.6) * Math.min(cap, W >= 480 ? 60 : cap) * 0.92) ?? 0;
@@ -142,13 +142,11 @@ export function tatePlan(inp: PlanInput): Plan | null {
     const x = xs(g);
     return x.map((v, j) => place(j, v, g.s[j], wideAt(Math.min(1, Math.abs(f - j)))));
   };
-  const beamTop = mainB - centerH;
   const P: Plan = {
     in: inp, level: 0, mark: "none", eye, yh, F: D0 * s0, s0, centerW, labelW, labelH, centerH, lines, prev, next, dots,
-    beam: Math.max(top + 3, beamTop - clamp(V * 0.12, 18, 64)), rail, flow: true, slots: [], p: W / 2, rest: rail.map((g, c) => boardsAt(g, c)), bad: 0,
+    rail, flow: true, slots: [], p: W / 2, rest: rail.map((g, c) => boardsAt(g, c)), bad: 0,
     moves: [], tries: [], glide, orbit: null, gap, kAt: wideAt,
   };
-  if (beamTop - (P.beam as number) < 7) P.beam = beamTop - 5;
   P.moves = [0, 1, 2].map((c) =>
     Array.from({ length: FB + 1 }, (_, t) => {
       if (t === 0) return P.rest[c];

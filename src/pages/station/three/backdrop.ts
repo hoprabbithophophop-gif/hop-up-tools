@@ -13,7 +13,8 @@ export interface Backdrop {
   platforms: THREE.Object3D[];
   /** 視点のすぐ前に立つ灯柱と灯を隠す・戻す（?an=5。1階に立つと画面をふさぐ） */
   hideNearPosts(on: boolean): void;
-  /** ホームの灯柱を1本ずつ細くする（?an=5）。of(横, 奥行きの位置) は 0 = 消す 〜 1 = 元の太さ */
+  /** ホームの灯柱（?an=5）。棒は描かず、灯だけを残す（掲示板を支える柱に見えるため。2026-12-26 Hop の決定）。
+   *  of(横, 奥行きの位置) は灯の大きさ。0 = 消す 〜 1 = 元の大きさ */
   thinPosts(of: (x: number, z: number) => number): void;
   /** 線路とホームと灯柱を、横の間隔だけ替えて並べ直す（?an=5 の縦に持ったスマホ。呼ばなければ元の並びのまま） */
   layGround(g: { tracks: number[]; plats: number[]; widths: number[] }): void;
@@ -692,7 +693,7 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
         if (!postMoved && Math.abs(k - (postK[i] ?? 1)) < 0.004) return;
         postK[i] = k;
         any = true;
-        colMesh!.setMatrixAt(i, m4.copy(m).scale(v3.set(k, k > 0 ? 1 : 0, k)));
+        colMesh!.setMatrixAt(i, m4.makeScale(0, 0, 0));
         postHalos[i].visible = k > 0;
         postHalos[i].scale.setScalar(2.2 * k);
       });

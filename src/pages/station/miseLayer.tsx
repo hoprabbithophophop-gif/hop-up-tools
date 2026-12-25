@@ -23,9 +23,9 @@ const PAPERS = 6;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 /** 形3: 脇の店を押して主役にした直後、同じ所（48px 以内）をもう1度押しても、その店や隣の店を押した事にしない（parts.tsx の窓の2度押しと同じ値） */
 const AGAIN = { ms: 500, px: 48 };
-/** 主役の度合い k から、名札と一言の濃さを決める。形3は、払いの真ん中を過ぎたらすぐ次の店の一言を出し、主役が分からない所を残さない */
+/** 主役の度合い k から、名札（形1・2だけ）と一言の濃さを決める。形3は、払いの真ん中を過ぎたらすぐ次の店の一言を出し、主役が分からない所を残さない */
 const capFade = (omise: Omise, k: number) => (omise === 3 ? clamp01((k - 0.5) / 0.05) : clamp01((k - 0.55) / 0.3));
-const plateFade = (omise: Omise, k: number) => 1 - (omise === 3 ? clamp01((k - 0.5) / 0.15) : clamp01((k - 0.55) / 0.3));
+const plateFade = (k: number) => 1 - clamp01((k - 0.55) / 0.3);
 const ph = (text: string) =>
   (OMISE.breaks[text] ?? text).split("|").map((p, i) => (
     <Fragment key={i}>
@@ -83,11 +83,13 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
       el.style.height = `${h.toFixed(1)}px`;
       if (z !== undefined) el.style.zIndex = String(z);
     };
+    const big = Math.max(...L.items.map((q) => q.w));
     L.items.forEach((q, i) => {
-      const z = 2 + Math.round(q.k * 10);
+      // 形3 は店どうしが重なるので、手前（大きい）の店を上にする
+      const z = 2 + Math.round((omise === 3 ? q.w / big : q.k) * 10);
       box(root.querySelector(`[data-ms="${i}"]`), q.cx - q.w / 2, q.feet - q.h, q.w, q.h, z);
       const p = root.querySelector<HTMLElement>(`[data-ms-plate="${i}"]`);
-      const small = plateFade(omise, q.k);
+      const small = plateFade(q.k);
       if (p) {
         p.style.transform = `translate(${q.plate.l.toFixed(1)}px, ${q.plate.t.toFixed(1)}px)`;
         p.style.opacity = small.toFixed(2);
@@ -276,18 +278,20 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reduced, quiet]);
 
-  /** 形3: 脇の店は間が狭く、横44pxまで広げた押せる所が隣の店の絵にかかる。押した所の絵の店を選ぶ（絵の外なら一番近い店） */
+  /** 形3: 脇の店は重なって並び、横44pxまで広げた押せる所が隣の店の絵にかかる。押した所の絵の店を選ぶ（絵の外なら一番近い店） */
   const aim = (i: number, e: MouseEvent) => {
     const hit = e.currentTarget;
     const root = rootRef.current;
     if (omise !== 3 || e.detail === 0 || !root || i === pos.current || !hit.classList.contains("ms-hit")) return i;
     let best = i;
     let near = Infinity;
+    let wide = 0;
     root.querySelectorAll<HTMLElement>("[data-ms]").forEach((el, j) => {
       if (j === pos.current) return;
       const r = el.getBoundingClientRect();
       const d = Math.max(r.left - e.clientX, e.clientX - r.right, 0);
-      if (d < near) [best, near] = [j, d];
+      // 重なった所は、手前（大きい）の店
+      if (d < near || (d === near && r.width > wide)) [best, near, wide] = [j, d, r.width];
     });
     return best;
   };
@@ -369,18 +373,22 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
         return (
           <Fragment key={i}>
             {s ? (
-              <a className={`ms-hit${main ? " is-main" : ""}`} data-ms={i} href={s.to} aria-label={aria} aria-describedby={main ? `ms-line-${i}` : undefined} onClick={press(i)} draggable={false} />
+              <a className={`ms-hit${main ? " is-main" : ""}`} data-ms={i} href={s.to} tabIndex={omise === 3 && Math.abs(i - center) > 2 ? -1 : undefined} aria-label={aria} aria-describedby={main ? `ms-line-${i}` : undefined} onClick={press(i)} draggable={false} />
             ) : (
               <button type="button" className={`ms-hit ms-board is-stand${main ? " is-main" : ""}`} data-ms={i} aria-label={aria} onClick={press(i)}>
                 {paper}
               </button>
             )}
-            <span className="ms-line" data-ms-line={i} aria-hidden="true" />
-            <span className="st-plate ms-plate" data-ms-plate={i} aria-hidden="true" onClick={press(i)}>
-              {/* 形3 は、主役でない店の札に字を出さない（2026-12-25 Hop の決定）。名前は、押せる所の読み上げの名前に残す */}
-              {omise === 3 ? <span className="ms-off" /> : <span>{parts(i)}</span>}
-              {!s && newsMark && <i className="ms-dot" />}
-            </span>
+            {/* 形3 は、脇の店に札を付けない（2026-12-26 Hop の決定）。名前は、押せる所の読み上げの名前に残す */}
+            {omise !== 3 && (
+              <>
+                <span className="ms-line" data-ms-line={i} aria-hidden="true" />
+                <span className="st-plate ms-plate" data-ms-plate={i} aria-hidden="true" onClick={press(i)}>
+                  <span>{parts(i)}</span>
+                  {!s && newsMark && <i className="ms-dot" />}
+                </span>
+              </>
+            )}
           </Fragment>
         );
       })}
