@@ -9,6 +9,9 @@ interface Paint {
   colors: string[];
   lit: boolean[];
 }
+/** 1両の長さと、次の車両までの間隔（m。three/train.ts の模型 × 1.3） */
+const CAR = 7.28;
+const CAR_STEP = 7.735;
 const shade = (hex: string, k: number) => {
   const n = parseInt(hex.replace("#", ""), 16);
   const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(k < 1 ? v * k : v + (255 - v) * (k - 1)));
@@ -78,7 +81,7 @@ function draw(g: CanvasRenderingContext2D, W: number, H: number, L: Layout, nara
     for (const d of [5, 9, 14, 20, 28, 40, 60]) for (const o of [0, 0.5]) quad([[-60, 0.03, d + o], [60, 0.03, d + o], [60, 0.03, d + o + 0.1], [-60, 0.03, d + o + 0.1]], "#4d5468");
   }
   // 灯柱と電車を、奥から順に描く。線路に載ったままの並び（1）は、横に遠い物から描く
-  // （同じ側では、横に近い線路の車体が必ず手前に来る。先頭の奥行きで並べると、脇の先頭が隣の客車に塗りつぶされる）
+  // （同じ側では、横に近い線路の車体が必ず手前に来る。先頭の奥行きで並べると、脇の先頭が隣の後ろの車両に塗りつぶされる）
   const things: { x: number; d: number; f: () => void }[] = [];
   if (narabe === 1)
     for (const [x] of PLATS)
@@ -117,74 +120,70 @@ function draw(g: CanvasRenderingContext2D, W: number, H: number, L: Layout, nara
       quad([[x - 1.15, 0.08, d - 1.2], [x + 1.15, 0.08, d - 1.2], [x + 1.15, -0.02, d - 1.2], [x - 1.15, -0.02, d - 1.2]], "#c9a45c");
       for (const r of [-0.82, 0.82]) quad([[x + r - 0.06, 0.14, d - 1.2], [x + r + 0.06, 0.14, d - 1.2], [x + r + 0.06, 0.14, d + len], [x + r - 0.06, 0.14, d + len]], "#9aa1b0");
     }
-    // 客車（先頭の後ろの箱。横の面と屋根）
-    const c0 = d + 5.8;
-    const c1 = d + len;
-    const hw = BODY.COACH_HALF;
+    const hw = BODY.HALF;
     const side = cam.x > x ? hw : -hw;
-    quad([[x + side, 0.7, c0], [x + side, 3.1, c0], [x + side, 3.1, c1], [x + side, 0.7, c1]], shade(color, 0.62));
-    quad([[x + side, 2.0, c0 + 0.6], [x + side, 2.6, c0 + 0.6], [x + side, 2.6, c1], [x + side, 2.0, c1]], "#ffd9a0");
-    quad([[x - hw, 0.7, c0], [x + hw, 0.7, c0], [x + hw, 3.1, c0], [x - hw, 3.1, c0]], shade(color, 0.72));
-    // 客車の下の黒い帯（床下の機械と車輪）。前の面は、線路との間が空いて見えないように下まで黒く
-    quad([[x + side, 0.18, c0], [x + side, 0.7, c0], [x + side, 0.7, c1], [x + side, 0.18, c1]], "#0c0f16");
-    quad([[x - hw, 0.18, c0], [x + hw, 0.18, c0], [x + hw, 0.7, c0], [x - hw, 0.7, c0]], "#0c0f16");
-    // 機関車の胴: 先頭の丸から客車まで続く筒（横の面・上の面・下の黒い台車・運転台）
-    const bw = 0.78;
-    const bs = cam.x > x ? bw : -bw;
-    quad([[x + bs, 0.18, d], [x + bs, 1.15, d], [x + bs, 1.15, c0], [x + bs, 0.18, c0]], "#0c0f16");
-    quad([[x - bw, 0.18, d], [x + bw, 0.18, d], [x + bw, 1.15, d], [x - bw, 1.15, d]], "#0c0f16");
-    quad([[x + bs, 1.15, d], [x + bs, 2.45, d], [x + bs, 2.45, c0], [x + bs, 1.15, c0]], shade(color, 0.55));
-    quad([[x + bs * 0.55, 2.68, d], [x + bs, 2.35, d], [x + bs, 2.35, c0], [x + bs * 0.55, 2.68, c0]], shade(color, 0.8));
-    quad([[x + side, 1.1, c0 - 1.7], [x + side, 3.05, c0 - 1.7], [x + side, 3.05, c0 - 0.2], [x + side, 1.1, c0 - 0.2]], shade(color, 0.66));
-    quad([[x - hw, 1.1, c0 - 1.7], [x + hw, 1.1, c0 - 1.7], [x + hw, 3.05, c0 - 1.7], [x - hw, 3.05, c0 - 1.7]], shade(color, 0.76));
-    // 先頭（正面から）
-    const cx = X(x, d);
-    const y = (m: number) => Y(m, d);
-    const R = 0.78 * s;
-    const cy = y(1.92);
-    g.fillStyle = "#12151d";
-    g.fillRect(cx - 0.85 * s, y(1.25), 1.7 * s, 1.0 * s);
-    g.fillStyle = "#1a1e29";
-    g.beginPath();
-    g.moveTo(cx - 0.24 * s, y(2.6));
-    g.lineTo(cx - 0.3 * s, y(BODY.TOP));
-    g.lineTo(cx + 0.3 * s, y(BODY.TOP));
-    g.lineTo(cx + 0.24 * s, y(2.6));
-    g.fill();
-    g.fillStyle = "#c9a45c";
-    g.fillRect(cx - 0.33 * s, y(BODY.TOP), 0.66 * s, Math.max(1, 0.08 * s));
-    g.beginPath();
-    g.arc(cx, cy, R, 0, Math.PI * 2);
-    g.fillStyle = shade(color, 1.12);
-    g.fill();
-    g.lineWidth = Math.max(1, 0.07 * s);
-    g.strokeStyle = "#c9a45c";
-    g.stroke();
-    g.beginPath();
-    g.arc(cx, cy, R * 0.74, 0, Math.PI * 2);
-    g.fillStyle = "#1d2230";
-    g.fill();
-    g.fillStyle = shade(color, 1);
-    g.fillRect(cx - s, y(1.28), 2 * s, 0.62 * s);
-    g.fillStyle = "#c9a45c";
-    for (const o of [-0.68, 0.68]) {
-      g.beginPath();
-      g.arc(cx + o * s, y(1.0), 0.17 * s, 0, Math.PI * 2);
-      g.fill();
+    const wall = (y0: number, y1: number, d0: number, d1: number, fill: string) => quad([[x + side, y0, d0], [x + side, y1, d0], [x + side, y1, d1], [x + side, y0, d1]], fill);
+    // 車両を奥から1両ずつ（横の面・屋根の縁・床下・扉・窓・帯）。長さと間は立体の模型と同じ
+    for (let i = Math.round((len - CAR) / CAR_STEP); i >= 0; i--) {
+      const a = d + (i ? CAR_STEP * i + 0.065 : 0);
+      const b = a + CAR;
+      if (i) {
+        // 車両と車両のつなぎと、手前の車両の陰から見える前の面
+        quad([[x - hw, 0.8, a], [x + hw, 0.8, a], [x + hw, 2.36, a], [x + hw * 0.88, 2.6, a], [x - hw * 0.88, 2.6, a], [x - hw, 2.36, a]], shade(color, 0.4));
+        quad([[x + side * 0.6, 0.5, a - 0.5], [x + side * 0.6, 2.4, a - 0.5], [x + side * 0.6, 2.4, a], [x + side * 0.6, 0.5, a]], "#0c0f16");
+      }
+      const slope = (u0: number, y0: number, u1: number, y1: number, fill: string) => quad([[x + side * u0, y0, a], [x + side * u1, y1, a], [x + side * u1, y1, b], [x + side * u0, y0, b]], fill);
+      slope(0.8, BODY.BOTTOM, 0.92, 0.85, "#0c0f16");
+      wall(0.8, 2.36, a, b, shade(color, 0.62));
+      slope(1, 2.36, 0.88, 2.6, shade(color, 0.75));
+      slope(0.88, 2.6, 0.74, 2.68, "#1d2029");
+      const at = (m: number, half: number, y0: number, y1: number, fill: string) => wall(y0, y1, a + CAR / 2 + (m - half) * 1.3, a + CAR / 2 + (m + half) * 1.3, fill);
+      for (const m of [-1.4, 1.4]) at(m, 0.38, 0.96, 2.36, shade(color, 0.4));
+      for (const m of [-0.48, 0.48]) at(m, 0.39, 1.71, 2.31, "#ffd9a0");
+      for (const m of [-2.25, 2.25]) at(m, 0.33, 1.71, 2.31, "#ffd9a0");
+      for (const m of [-1.57, -1.23, 1.23, 1.57]) at(m, 0.12, 1.71, 2.26, "#ffd9a0");
+      wall(1.53, 1.58, a, b, "#c9a45c");
     }
-    // 前照灯
-    const hy = y(2.75);
-    if (lit) {
-      const h = g.createRadialGradient(cx, hy, 0, cx, hy, 1.5 * s);
-      h.addColorStop(0, "rgba(255, 226, 170, 0.9)");
+    // 先頭（正面から）
+    const px = (m: number) => X(x + m, d);
+    const y = (m: number) => Y(m, d);
+    const shape = (pts: [number, number][], fill: string) => {
+      g.beginPath();
+      pts.forEach(([u, v], i) => (i ? g.lineTo(px(u), y(v)) : g.moveTo(px(u), y(v))));
+      g.closePath();
+      g.fillStyle = fill;
+      g.fill();
+    };
+    const both = (half: [number, number][]) => [...half, ...half.map(([u, v]): [number, number] => [-u, v]).reverse()];
+    // 下の覆いと連結器
+    shape(both([[0.8, BODY.BOTTOM], [0.92, 0.85]]), "#0c0f16");
+    shape(both([[0.14, 0.54], [0.14, 0.75]]), "#3a3f4a");
+    // 車体の面と屋根の縁
+    shape(both([[0.92, 0.8], [0.98, 0.84], [1, 0.92], [1, 2.36], [0.96, 2.49], [0.88, 2.6]]), shade(color, 1.08));
+    shape(both([[0.88, 2.6], [0.74, 2.68], [0.53, 2.74], [0.22, 2.78]]), "#1d2029");
+    // 前の窓（真ん中の柱で2枚）と、窓の下の真鍮の帯
+    for (const m of [-1, 1]) shape([[0.04, 1.71], [0.75, 1.71], [0.81, 1.77], [0.81, 2.28], [0.75, 2.34], [0.04, 2.34]].map(([u, v]): [number, number] => [u * m, v]), "#0b1018");
+    shape(both([[1, 1.53], [1, 1.58]]), "#c9a45c");
+    // 前照灯（新着の時だけ灯る。無い時はガラスが暗い灰色）
+    const hy = y(1.24);
+    const halo = (cx: number, r: number, a: number) => {
+      const h = g.createRadialGradient(cx, hy, 0, cx, hy, r);
+      h.addColorStop(0, `rgba(255, 226, 170, ${a})`);
+      h.addColorStop(0.35, `rgba(255, 207, 138, ${a * 0.35})`);
       h.addColorStop(1, "rgba(255, 207, 138, 0)");
       g.fillStyle = h;
-      g.fillRect(cx - 1.5 * s, hy - 1.5 * s, 3 * s, 3 * s);
+      g.fillRect(cx - r, hy - r, r * 2, r * 2);
+    };
+    if (lit) halo(px(0), 2.2 * s, 0.45);
+    for (const m of [-0.6, 0.6]) {
+      for (const [r, fill] of [[0.195, "#c9a45c"], [0.156, lit ? "#fff2d2" : "#343942"]] as [number, string][]) {
+        g.beginPath();
+        g.arc(px(m), hy, r * s, 0, Math.PI * 2);
+        g.fillStyle = fill;
+        g.fill();
+      }
+      if (lit) halo(px(m), 0.75 * s, 0.9);
     }
-    g.beginPath();
-    g.arc(cx, hy, 0.15 * s, 0, Math.PI * 2);
-    g.fillStyle = lit ? "#fff2d2" : "#8a6f45";
-    g.fill();
   }
 }
 

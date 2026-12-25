@@ -1,6 +1,6 @@
-// 列車：蒸気機関車＋客車1両（車体色は data-color）
+// 電車：先頭の1両＋後ろの車両（車体色は data-color）
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
   Bag,
   addElementRig,
@@ -24,6 +24,53 @@ const GAUGE = 0.63; // レールの中心（車輪は ±0.6〜0.66）
 const TRACK_L = 90;
 const SLEEPER_GAP = 0.62;
 
+const HALF_L = 2.8; // 1両の長さの半分
+const HALF_W = 0.77; // 車体の幅の半分
+const LEAD_X = -0.4; // 先頭の1両の真ん中（先頭の面は x = -3.2）
+export const LAMP_Y = 0.84; // 前照灯の高さ（模型の単位）
+const LAMP_Z = 0.46; // 前照灯の左右の位置
+
+/** 丸い角の四角を、高さごとに少しずつ縮めて積んだ形（steps は [高さ, 内側へ縮める量]）。車体・屋根・帯・前の覆いに使う */
+function hull(x0: number, x1: number, w: number, r: number, steps: [number, number][], cap = false): THREE.BufferGeometry {
+  const SEG = 5;
+  const n = (SEG + 1) * 4;
+  const pos: number[] = [];
+  for (const [y, d] of steps)
+    for (let q = 0; q < 4; q++)
+      for (let i = 0; i <= SEG; i++) {
+        const a = ((q + i / SEG) * Math.PI) / 2;
+        const cx = q === 0 || q === 3 ? x1 - d - r : x0 + d + r;
+        const cz = q < 2 ? w - d - r : -(w - d - r);
+        pos.push(cx + Math.cos(a) * r, y, cz + Math.sin(a) * r);
+      }
+  const idx: number[] = [];
+  for (let k = 0; k + 1 < steps.length; k++)
+    for (let i = 0; i < n; i++) {
+      const a = k * n + i;
+      const b = k * n + ((i + 1) % n);
+      idx.push(a, a + n, b, b, a + n, b + n);
+    }
+  if (cap) {
+    const t = (steps.length - 1) * n;
+    for (let i = 1; i + 1 < n; i++) idx.push(t, t + i + 1, t + i);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  const out = toCreasedNormals(g, 0.6);
+  g.dispose();
+  return out;
+}
+const boxAt = (x: number, y: number, z: number, sx: number, sy: number, sz: number) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z);
+/** 同じ材料の部品を1つにまとめる（uv は模様を貼る窓だけ残す） */
+function join(list: THREE.BufferGeometry[], uv = false): THREE.BufferGeometry {
+  const flat = list.map((g) => (g.index ? g.toNonIndexed() : g));
+  if (!uv) for (const g of flat) g.deleteAttribute("uv");
+  const out = mergeGeometries(flat);
+  for (const g of [...list, ...flat]) g.dispose();
+  return out;
+}
+
 export interface TrainType extends ElementType {
   buildModel(
     ibag: Bag,
@@ -32,11 +79,9 @@ export interface TrainType extends ElementType {
     coaches?: number,
   ): {
     train: THREE.Group;
-    wheels: { g: THREE.Group; r: number }[];
-    rod: THREE.Mesh;
+    /** 前照灯のガラス（左右で1つ）と、左右の光の輪。作った時は消えている */
     headMat: THREE.MeshStandardMaterial;
-    headHalo: THREE.Sprite;
-    cabHalo: THREE.Sprite;
+    headHalos: THREE.Sprite[];
   };
 }
 
@@ -47,80 +92,75 @@ export function createTrainType(shared: Shared): TrainType {
   const windowMat = bag.add(
     new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: kit.window, emissiveIntensity: 1.5 }),
   );
-  const roofMat = bag.add(new THREE.MeshStandardMaterial({ color: 0x15181f, roughness: 0.55, metalness: 0.3 }));
-  const steamMat = bag.add(
-    new THREE.SpriteMaterial({ map: kit.smoke, color: 0xc9cfdc, transparent: true, opacity: 0, depthWrite: false }),
-  );
+  const roofMat = bag.add(new THREE.MeshStandardMaterial({ color: 0x343b4a, roughness: 0.6, metalness: 0.2 }));
+  // 前の窓：模様の絵は貼らない（平らな面に細かい模様を貼ると、端末によって粒が見えるため）
+  const glassMat = bag.add(new THREE.MeshStandardMaterial({ color: 0x0b1018, roughness: 0.22, metalness: 0.1, envMapIntensity: 0.6 }));
 
-  // ---- 共有ジオメトリ ----
+  // ---- 1両ぶんの形（真ん中が x = 0。4両で同じ物を使う） ----
+  const wheel = (x: number, z: number) => new THREE.CylinderGeometry(0.3, 0.3, 0.1, 20).rotateX(Math.PI / 2).translate(x, 0.3, z);
+  const pane = (z0: number, z1: number, y0: number, y1: number, r: number) => {
+    const p = new THREE.Shape();
+    p.moveTo(z0 + r, y0);
+    p.lineTo(z1 - r, y0);
+    p.quadraticCurveTo(z1, y0, z1, y0 + r);
+    p.lineTo(z1, y1 - r);
+    p.quadraticCurveTo(z1, y1, z1 - r, y1);
+    p.lineTo(z0 + r, y1);
+    p.quadraticCurveTo(z0, y1, z0, y1 - r);
+    p.lineTo(z0, y0 + r);
+    p.quadraticCurveTo(z0, y0, z0 + r, y0);
+    return new THREE.ShapeGeometry(p, 4).rotateY(-Math.PI / 2);
+  };
+  const lamps = (r: number, x: number) =>
+    join([-LAMP_Z, LAMP_Z].map((z) => new THREE.CylinderGeometry(r, r, 0.04, 28).rotateZ(Math.PI / 2).translate(x, LAMP_Y, z)));
+  const DOORS = [-1.4, 1.4];
   const G = {
-    box: bag.add(new THREE.BoxGeometry(1, 1, 1)),
-    boiler: bag.add(new THREE.CylinderGeometry(0.56, 0.56, 3.1, 32, 1).rotateZ(Math.PI / 2)),
-    smokebox: bag.add(new THREE.CylinderGeometry(0.6, 0.6, 0.62, 32, 1).rotateZ(Math.PI / 2)),
-    band: bag.add(new THREE.TorusGeometry(0.575, 0.03, 6, 40).rotateY(Math.PI / 2)),
-    door: bag.add(new THREE.CylinderGeometry(0.5, 0.52, 0.06, 32).rotateZ(Math.PI / 2)),
-    chimney: bag.add(
-      new THREE.LatheGeometry(
-        [[0, 0], [0.2, 0], [0.16, 0.1], [0.15, 0.45], [0.2, 0.62], [0.27, 0.72], [0.27, 0.8], [0.0, 0.8]].map(
-          ([x, y]) => new THREE.Vector2(x, y),
-        ),
-        20,
+    body: bag.add(hull(-HALF_L, HALF_L, HALF_W, 0.16, [[0.5, 0.05], [0.58, 0], [1.7, 0], [1.8, 0.035], [1.88, 0.1]])),
+    // 屋根と、その上の室外機2つ
+    roof: bag.add(
+      join([
+        hull(-HALF_L, HALF_L, HALF_W, 0.16, [[1.88, 0.1], [1.94, 0.2], [1.99, 0.36], [2.02, 0.6]], true),
+        ...[-1.3, 1.3].map((x) => boxAt(x, 2.03, 0, 1.1, 0.14, 0.8)),
+      ]),
+    ),
+    // 扉・窓・帯は車体を貫く形にして、左右の両側に同時に出す
+    doors: bag.add(join(DOORS.map((x) => boxAt(x, 1.16, 0, 0.76, 1.08, HALF_W * 2 + 0.012)))),
+    windows: bag.add(
+      join(
+        [
+          ...[-0.48, 0.48].map((x) => boxAt(x, 1.43, 0, 0.78, 0.46, HALF_W * 2 + 0.024)),
+          ...[-2.25, 2.25].map((x) => boxAt(x, 1.43, 0, 0.66, 0.46, HALF_W * 2 + 0.024)),
+          ...DOORS.flatMap((x) => [-0.17, 0.17].map((o) => boxAt(x + o, 1.41, 0, 0.24, 0.42, HALF_W * 2 + 0.024))),
+        ],
+        true,
       ),
     ),
-    chimneyRim: bag.add(new THREE.TorusGeometry(0.26, 0.035, 6, 24).rotateX(Math.PI / 2)),
-    dome: bag.add(
-      new THREE.LatheGeometry(
-        [[0, 0.42], [0.12, 0.41], [0.22, 0.34], [0.26, 0.22], [0.27, 0], [0.34, -0.1], [0, -0.1]].map(
-          ([x, y]) => new THREE.Vector2(x, y),
-        ),
-        24,
-      ),
+    band: bag.add(hull(-HALF_L - 0.015, HALF_L + 0.015, HALF_W + 0.015, 0.17, [[1.06, 0], [1.1, 0]])),
+    // 床下：台枠・機械の箱・台車・小さい車輪
+    under: bag.add(
+      join([
+        boxAt(0, 0.5, 0, 5.3, 0.2, 1.36),
+        boxAt(0, 0.34, 0, 1.7, 0.3, 1.24),
+        ...[-1.9, 1.9].flatMap((x) => [
+          ...[-0.68, 0.68].map((z) => boxAt(x, 0.34, z, 1.3, 0.14, 0.06)),
+          ...[-0.42, 0.42].flatMap((o) => [-0.6, 0.6].map((z) => wheel(x + o, z))),
+        ]),
+      ]),
     ),
-    buffer: bag.add(new THREE.CylinderGeometry(0.09, 0.09, 0.3, 12).rotateZ(Math.PI / 2)),
-    bufferHead: bag.add(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 16).rotateZ(Math.PI / 2)),
-    lamp: bag.add(new THREE.CylinderGeometry(0.11, 0.11, 0.2, 10).rotateZ(Math.PI / 2)),
-    rod: bag.add(new THREE.BoxGeometry(2.45, 0.07, 0.05)),
+    // 後ろの車両の前に付く、車両と車両のつなぎ
+    joint: bag.add(boxAt(-HALF_L - 0.18, 1.15, 0, 0.44, 1.2, 0.9)),
+    // 先頭の下の覆いと連結器
+    skirt: bag.add(
+      join([
+        hull(-HALF_L + 0.05, -1.9, 0.71, 0.14, [[0.1, 0.07], [0.52, 0]]),
+        boxAt(-HALF_L + 0.12, 0.38, 0, 0.24, 0.16, 0.22),
+      ]),
+    ),
+    // 先頭の面に付く物（x = 0 が先頭の面。前は -x）
+    glass: bag.add(join([pane(-0.62, -0.03, 1.2, 1.68, 0.06), pane(0.03, 0.62, 1.2, 1.68, 0.06)])),
+    lampRim: bag.add(lamps(0.15, 0)),
+    lampGlass: bag.add(lamps(0.12, -0.012)),
   };
-  // 車輪（円盤＋真鍮の縁＋スポーク＋カウンターウェイト）
-  const makeWheelGeo = (r: number) => {
-    const disc = new THREE.CylinderGeometry(r * 0.86, r * 0.86, 0.06, 28).rotateX(Math.PI / 2);
-    const tire = new THREE.TorusGeometry(r * 0.92, r * 0.09, 8, 36);
-    const hub = new THREE.CylinderGeometry(r * 0.18, r * 0.18, 0.16, 12).rotateX(Math.PI / 2);
-    const spokes: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < 10; i++) {
-      const sp = new THREE.BoxGeometry(r * 0.08, r * 0.82, 0.05);
-      sp.translate(0, r * 0.42, 0.04);
-      sp.rotateZ((i / 10) * Math.PI * 2);
-      spokes.push(sp);
-    }
-    const cw = new THREE.CylinderGeometry(r * 0.52, r * 0.52, 0.05, 16, 1, false, -0.7, 1.4).rotateX(Math.PI / 2);
-    cw.translate(0, 0, 0.06);
-    const iron = mergeGeometries([disc, ...spokes, hub, cw]);
-    const brass = tire;
-    disc.dispose();
-    hub.dispose();
-    cw.dispose();
-    spokes.forEach((s) => s.dispose());
-    return { iron: bag.add(iron), brass: bag.add(brass) };
-  };
-  const bigWheel = makeWheelGeo(0.55);
-  const smallWheel = makeWheelGeo(0.32);
-  // 客車の丸屋根
-  const roofShape = new THREE.Shape();
-  roofShape.moveTo(-0.95, 0);
-  roofShape.quadraticCurveTo(-0.95, 0.32, 0, 0.38);
-  roofShape.quadraticCurveTo(0.95, 0.32, 0.95, 0);
-  roofShape.lineTo(-0.95, 0);
-  const coachRoofGeo = bag.add(
-    new THREE.ExtrudeGeometry(roofShape, { depth: 5.6, bevelEnabled: false, curveSegments: 10 }).rotateY(Math.PI / 2),
-  );
-  const cabRoofShape = new THREE.Shape();
-  cabRoofShape.moveTo(-0.85, 0);
-  cabRoofShape.quadraticCurveTo(0, 0.28, 0.85, 0);
-  cabRoofShape.lineTo(-0.85, 0);
-  const cabRoofGeo = bag.add(
-    new THREE.ExtrudeGeometry(cabRoofShape, { depth: 1.6, bevelEnabled: false, curveSegments: 8 }).rotateY(Math.PI / 2),
-  );
   const shadowProto = { w: 12.5, d: 1.7 };
 
   // ---- 線路（ホームの枠いっぱいに伸び、電車と一緒には動かない） ----
@@ -157,103 +197,50 @@ export function createTrainType(shared: Shared): TrainType {
   const plateGeo = bag.add(new THREE.BoxGeometry(0.2, 0.015, 0.2));
   const nSleepers = Math.floor(TRACK_L / SLEEPER_GAP);
 
-  // 機関車＋客車の形だけを作る（線路・影・湯気は含まない）。前は -x
+  // 電車の形だけを作る（線路・影は含まない）。前は -x。部品は車両ごとに1つの物にし、位置の x を車両の真ん中にする
   function buildModel(ibag: Bag, paint: THREE.Material, paintDark: THREE.Material, coaches = 1) {
     const train = new THREE.Group();
-    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) => {
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number) => {
       const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z);
-      m.scale.set(sx, sy, sz);
+      m.position.x = x;
       train.add(m);
-      return m;
+    };
+    const car = (x: number) => {
+      add(G.body, paint, x);
+      add(G.roof, roofMat, x);
+      add(G.doors, paintDark, x);
+      add(G.windows, windowMat, x);
+      add(G.band, M.brass, x);
+      add(G.under, M.ironDark, x);
     };
 
-    // ---- 機関車（前は -x） ----
-    add(G.box, M.ironDark, -0.1, 0.62, 0, 5.4, 0.3, 1.25); // 台枠
-    add(G.box, paintDark, -2.85, 0.62, 0, 0.12, 0.5, 1.5); // 前の緩衝梁
-    for (const z of [-0.5, 0.5]) {
-      add(G.buffer, M.iron, -3.05, 0.66, z);
-      add(G.bufferHead, M.brass, -3.2, 0.66, z);
-    }
-    add(G.boiler, paint, -0.95, 1.36, 0);
-    for (const x of [-2.0, -0.95, 0.1]) add(G.band, M.brass, x, 1.36, 0);
-    add(G.smokebox, M.iron, -2.75 + 0.31, 1.36, 0);
-    add(G.door, M.ironDark, -2.76, 1.36, 0);
-    add(G.band, M.brass, -2.74, 1.36, 0, 0.6, 0.92, 0.92);
-    add(G.chimney, M.iron, -2.35, 1.82, 0);
-    add(G.chimneyRim, M.brass, -2.35, 2.6, 0);
-    add(G.dome, M.brass, -0.95, 1.92, 0, 1, 0.9, 1);
-    add(G.dome, M.brass, 0.25, 1.88, 0, 0.55, 0.7, 0.55); // 安全弁
-    add(G.lamp, M.iron, -2.95, 2.0, 0.0);
+    // ---- 先頭の1両 ----
+    car(LEAD_X);
+    add(G.skirt, M.ironDark, LEAD_X);
+    const face = LEAD_X - HALF_L;
+    add(G.glass, glassMat, face - 0.012);
+    add(G.lampRim, M.brass, face);
+    // 前照灯：消えている時はガラスが暗い灰色に見える（光らせるのは使う側）
     const headMat = ibag.add(M.lampGlass.clone());
-    add(G.door, headMat, -3.06, 2.0, 0, 1, 0.18, 0.18);
-    const headHalo = makeHalo(kit, ibag, 0xffcf8a, 0.9, 0.7);
-    headHalo.position.set(-3.15, 2.0, 0);
-    train.add(headHalo);
-    // 走り板（ランボード）と真鍮の縁
-    add(G.box, M.ironDark, -0.95, 0.86, 0, 4.0, 0.05, 1.45);
-    add(G.box, M.brass, -0.95, 0.86, 0.73, 4.0, 0.05, 0.02);
-    add(G.box, M.brass, -0.95, 0.86, -0.73, 4.0, 0.05, 0.02);
-    // 運転室
-    add(G.box, paint, 1.45, 1.55, 0, 1.5, 1.5, 1.5);
-    add(G.box, paintDark, 1.45, 0.92, 0, 1.52, 0.24, 1.52);
-    add(G.box, M.brass, 1.45, 1.06, 0.765, 1.5, 0.03, 0.02);
-    add(cabRoofGeo, roofMat, 0.6, 2.3, 0, 1, 1, 1.15).position.set(0.6, 2.3, 0);
-    add(G.box, windowMat, 1.45, 1.85, 0.762, 0.62, 0.5, 0.004); // 側窓
-    add(G.box, M.brass, 1.45, 1.85, 0.756, 0.7, 0.58, 0.006);
-    add(G.box, windowMat, 0.69, 1.9, 0.35, 0.02, 0.36, 0.34); // 前窓
-    add(G.box, windowMat, 0.69, 1.9, -0.35, 0.02, 0.36, 0.34);
-    const cabHalo = makeHalo(kit, ibag, 0xffb870, 1.3, 0.35);
-    cabHalo.position.set(1.45, 1.85, 0.9);
-    train.add(cabHalo);
+    headMat.color.set(0x39455a);
+    headMat.emissiveIntensity = 0;
+    add(G.lampGlass, headMat, face);
+    const headHalos = [-LAMP_Z, LAMP_Z].map((z) => {
+      const h = makeHalo(kit, ibag, 0xffcf8a, 1.3, 0.95);
+      h.position.set(face - 0.1, LAMP_Y, z);
+      h.visible = false;
+      train.add(h);
+      return h;
+    });
 
-    // 車輪
-    interface Wheel { g: THREE.Group; r: number }
-    const wheels: Wheel[] = [];
-    const addWheel = (wg: { iron: THREE.BufferGeometry; brass: THREE.BufferGeometry }, r: number, x: number, z: number) => {
-      const g = new THREE.Group();
-      g.position.set(x, r, z);
-      g.add(new THREE.Mesh(wg.iron, M.iron), new THREE.Mesh(wg.brass, M.brass));
-      if (z < 0) g.rotation.y = Math.PI;
-      train.add(g);
-      wheels.push({ g, r });
-    };
-    for (const z of [0.66, -0.66]) {
-      addWheel(smallWheel, 0.32, -2.45, z);
-      for (const x of [-1.45, -0.25, 0.95]) addWheel(bigWheel, 0.55, x, z);
-    }
-    // 連結棒（車輪の回転に合わせて動く）
-    const rod = add(G.rod, M.brassLight, -0.25, 0.55, 0.78);
-
-    // ---- 客車（coaches 両） ----
+    // ---- 後ろの車両（coaches 両） ----
     for (let ci = 0; ci < coaches; ci++) {
       const cx = 5.6 + ci * 5.95;
-      add(G.box, M.ironDark, cx, 0.58, 0, 5.6, 0.26, 1.3);
-      add(G.box, paint, cx, 1.55, 0, 5.6, 1.6, 1.9);
-      add(G.box, paintDark, cx, 0.92, 0, 5.62, 0.34, 1.92);
-      add(G.box, M.brass, cx, 1.12, 0.962, 5.6, 0.035, 0.02); // 腰の真鍮線
-      add(G.box, M.brass, cx, 2.3, 0.962, 5.6, 0.03, 0.02);
-      add(coachRoofGeo, roofMat, cx - 2.9, 2.35, 0, 1, 1, 1.06).position.set(cx - 2.9, 2.35, 0);
-      const winXs = [-2.1, -1.26, -0.42, 0.42, 1.26, 2.1];
-      for (const wx of winXs) {
-        add(G.box, windowMat, cx + wx, 1.72, 0.962, 0.56, 0.62, 0.004);
-        add(G.box, M.brass, cx + wx, 1.72, 0.956, 0.64, 0.7, 0.006);
-      }
-      for (const wx of [-1.7, 0, 1.7]) {
-        const h = makeHalo(kit, ibag, 0xffb870, 1.5, 0.28);
-        h.position.set(cx + wx, 1.72, 1.1);
-        train.add(h);
-      }
-      for (const z of [-0.5, 0.5]) {
-        add(G.buffer, M.iron, cx - 2.95, 0.66, z);
-        add(G.bufferHead, M.brass, cx - 3.1, 0.66, z);
-      }
-      for (const z of [0.6, -0.6]) for (const x of [cx - 2.0, cx - 1.2, cx + 1.2, cx + 2.0]) addWheel(smallWheel, 0.32, x, z);
-      // 台車の側枠
-      for (const bx of [cx - 1.6, cx + 1.6]) add(G.box, M.ironDark, bx, 0.38, 0.72, 1.4, 0.16, 0.06);
+      car(cx);
+      add(G.joint, M.ironDark, cx);
     }
 
-    return { train, wheels, rod, headMat, headHalo, cabHalo };
+    return { train, headMat, headHalos };
   }
 
   function create(el: HTMLElement): ElementInstance {
@@ -279,7 +266,7 @@ export function createTrainType(shared: Shared): TrainType {
     };
     applyColor();
 
-    const { train, wheels, rod } = buildModel(ibag, paint, paintDark, 1);
+    const { train } = buildModel(ibag, paint, paintDark, 1);
     scene.add(train);
 
     // 線路は別の場面に置き、ホームの枠に対して止めて描く（電車の場面より先に描く）
@@ -321,32 +308,6 @@ export function createTrainType(shared: Shared): TrainType {
     shadow.position.set(2.7, 0.0, 0);
     scene.add(shadow);
 
-    // ---- 煙突からの湯気 ----
-    interface Puff { s: THREE.Sprite; age: number; life: number; vx: number; vy: number; size: number; alive: boolean }
-    const puffs: Puff[] = [];
-    for (let i = 0; i < 18; i++) {
-      const s = new THREE.Sprite(ibag.add(steamMat.clone()));
-      s.visible = false;
-      train.add(s);
-      puffs.push({ s, age: 0, life: 1, vx: 0, vy: 0, size: 1, alive: false });
-    }
-    let spawnAcc = 0;
-    const spawn = (moving: boolean, dirX: number) => {
-      const p = puffs.find((q) => !q.alive);
-      if (!p) return;
-      p.alive = true;
-      p.age = 0;
-      p.life = moving ? 1.6 : 2.6;
-      p.vx = moving ? -dirX * 1.4 : 0.15;
-      p.vy = moving ? 1.3 : 0.45;
-      p.size = moving ? 0.7 : 0.45;
-      p.s.position.set(-2.35, 2.7, 0);
-      p.s.visible = true;
-    };
-
-    let lastX: number | null = null;
-    let speed = 0; // px/s（滑らかにした値）
-    let angle = 0;
     const dir = new THREE.Vector3();
 
     const inst: ElementInstance = {
@@ -373,47 +334,6 @@ export function createTrainType(shared: Shared): TrainType {
         } else {
           inst.under = null;
         }
-
-        // 動きの検出（前フレームとの位置の差）
-        const raw = lastX === null || f.dt <= 0 ? 0 : (f.x - lastX) / f.dt;
-        lastX = f.x;
-        speed += (raw - speed) * Math.min(1, f.dt * 10);
-        const moving = Math.abs(speed) > 8;
-        if (!f.reduced) {
-          const v = (speed * FRAME_W) / Math.max(1, f.w); // world/s
-          const steamOn = !f.lite;
-          angle -= (v / 0.55) * f.dt;
-          for (const w of wheels) w.g.rotation.z = (w.g.rotation.y ? -1 : 1) * angle * (0.55 / w.r);
-          // 湯気
-          spawnAcc += steamOn ? f.dt * (moving ? 9 : 1.4) : 0;
-          while (spawnAcc > 1) {
-            spawnAcc -= 1;
-            spawn(moving, Math.sign(speed) || 1);
-          }
-          for (const p of puffs) {
-            if (!p.alive) continue;
-            p.age += f.dt;
-            const k = p.age / p.life;
-            if (k >= 1) {
-              p.alive = false;
-              p.s.visible = false;
-              continue;
-            }
-            p.s.position.x += p.vx * f.dt;
-            p.s.position.y += p.vy * f.dt * (1 - k * 0.6);
-            const sc = p.size * (1 + k * 2.4);
-            p.s.scale.set(sc, sc, 1);
-            (p.s.material as THREE.SpriteMaterial).opacity = 0.75 * Math.sin(Math.PI * Math.min(1, k * 1.4)) * (1 - k);
-          }
-        } else {
-          for (const p of puffs) {
-            p.alive = false;
-            p.s.visible = false;
-          }
-        }
-        // 連結棒は先頭の動輪のクランクに追従
-        const cr = 0.22;
-        rod.position.set(-0.25 + Math.cos(angle) * cr, 0.55 + Math.sin(angle) * cr, 0.78);
       },
       dispose() {
         ibag.dispose();

@@ -82,7 +82,7 @@ export function MiageLayer({
     const v = miageView(W, H, f, { ...MIAGE_TUNE, focusY: fy });
     const boxes = {} as Record<Line4, Box | null>;
     for (const l of LINES4) boxes[l] = trainBox(v, W, H, l);
-    // 電車の機関車の範囲の、見えない押せる所（画面の外へ出る分は切る）
+    // 電車の先頭の車両の範囲の、見えない押せる所（画面の外へ出る分は切る）
     for (const el of root.querySelectorAll<HTMLElement>("[data-loco]")) {
       const b = boxes[el.dataset.loco as Line4];
       if (!b) continue;

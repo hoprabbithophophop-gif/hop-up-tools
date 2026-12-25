@@ -257,7 +257,7 @@ export function boxOnScreen(v: MiageView, W: number, H: number, lo: V3m, hi: V3m
   return Number.isFinite(l) ? { l, t, r, b } : null;
 }
 
-/** 電車の機関車の範囲の箱（先頭の面から機関車の長さ LOCO_LEN m 奥まで。脇の電車は奥へ続く横腹も入る） */
+/** 電車の先頭の車両の範囲の箱（先頭の面から先頭の車両の長さ LOCO_LEN m 奥まで。脇の電車は奥へ続く横腹も入る） */
 export const LOCO_LEN = 8;
 export function trainBox(v: MiageView, W: number, H: number, line: Line4): Box | null {
   const x = MIAGE.TRAIN_X[line];

@@ -1,6 +1,6 @@
 // 計算と 2D canvas で作る手続きテクスチャ（外部素材なし）。
-// 光の輪・湯気のように淡く重ねる物と、画素を1つずつ計算する物は、2D canvas を通さず数字の列のまま立体へ渡す。
-// iPhone で電車の先頭の丸い面に砂のような粒が見えた。光の輪の絵に粒が混ざると同じ見え方になる事は手元で確かめたが、iPhone で混ざる原因は未確認
+// 光の輪のように淡く重ねる物と、画素を1つずつ計算する物は、2D canvas を通さず数字の列のまま立体へ渡す。
+// iPhone で電車の先頭の面に砂のような粒が見えた。光の輪の絵に粒が混ざると同じ見え方になる事は手元で確かめたが、iPhone で混ざる原因は未確認
 import * as THREE from "three";
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -25,7 +25,6 @@ export function rng(seed: number): () => number {
 
 export interface TextureKit {
   glow: THREE.Texture; // 柔らかい丸い光
-  smoke: THREE.Texture; // 湯気・煙
   stone: THREE.Texture; // 石畳の色
   stoneRough: THREE.Texture;
   wood: THREE.Texture; // 木目
@@ -112,24 +111,6 @@ function glowTex(): THREE.Texture {
   const stops: [number, number][] = [[0, 1], [0.12, 0.75], [0.35, 0.22], [0.7, 0.05], [1, 0]];
   const a = new Float32Array(128 * 128);
   for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) a[y * 128 + x] = ramp(stops, Math.sqrt((x - 63.5) ** 2 + (y - 63.5) ** 2) / 64);
-  return alphaTex(128, a);
-}
-
-function smokeTex(): THREE.Texture {
-  const r = rng(7);
-  const a = new Float32Array(128 * 128).fill(1);
-  // 淡い丸を40個重ねる（丸の中の画素だけ計算する）
-  for (let i = 0; i < 40; i++) {
-    const px = 63.5 + (r() - 0.5) * 50;
-    const py = 63.5 + (r() - 0.5) * 50;
-    const rad = 14 + r() * 30;
-    for (let y = Math.max(0, Math.ceil(py - rad)); y <= Math.min(127, py + rad); y++) {
-      const w = Math.sqrt(Math.max(0, rad * rad - (y - py) ** 2));
-      for (let x = Math.max(0, Math.ceil(px - w)); x <= Math.min(127, px + w); x++) a[y * 128 + x] *= 0.9 + (0.1 * Math.sqrt((x - px) ** 2 + (y - py) ** 2)) / rad;
-    }
-  }
-  // 縁を必ず透明に
-  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) a[y * 128 + x] = (1 - a[y * 128 + x]) * Math.max(0, 1 - ((x - 64) ** 2 + (y - 64) ** 2) / 4096);
   return alphaTex(128, a);
 }
 
@@ -508,7 +489,6 @@ export async function createTextureKitSliced(breathe: () => Promise<boolean>): P
   const [stone, stoneRough] = st;
   const parts: Partial<Record<keyof Omit<TextureKit, "dispose" | "stone" | "stoneRough">, () => THREE.Texture>> = {
     glow: glowTex,
-    smoke: smokeTex,
     wood: woodTex,
     gravel: gravelTex,
     stripes: stripesTex,
@@ -543,7 +523,6 @@ export function createTextureKit(): TextureKit {
   const [stone, stoneRough] = stoneTex();
   const kit = {
     glow: glowTex(),
-    smoke: smokeTex(),
     stone,
     stoneRough,
     wood: woodTex(),

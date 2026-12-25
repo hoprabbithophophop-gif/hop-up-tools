@@ -561,7 +561,7 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 /* ─── ?an=3 第4段 ─── */
 /* 予備の高さ: svh の分からない端末は vh */
 .st-hero.is-boards, .st-hero.is-mise { height: 100vh; height: 100svh; }
-/* 電車の機関車の範囲の、見えない押せる所（掲示板より下に重なる） */
+/* 電車の先頭の車両の範囲の、見えない押せる所（掲示板より下に重なる） */
 .ly-loco { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; margin: 0; border: 0; background: transparent; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* めくる・流すは、指やマウスが乗っている間とキーボードで選んでいる間は止める */
 .ly-board.is-hold .ly-flow.is-on { animation-play-state: paused; }

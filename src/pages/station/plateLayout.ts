@@ -204,11 +204,11 @@ export function shopPlateStack(root: HTMLElement): number {
 
 // ─── 試作 ?an=3: 電車ごとの隣に立つ電光掲示板（立体の three/hero.ts と平面の絵の art/HeroFront.tsx で同じ置き方にする） ───
 // 電車は止める深さ（dz。奥へ負）だけを変え、線路（TRACK_X）とカメラは変えない。
-// 置き方は2つ（住所の &tonari=）。1 頭上: 掲示板は自分の電車の機関車の真上。2 脇: 掲示板は自分の電車の機関車の横（停める深さを段にずらす）
+// 置き方は2つ（住所の &tonari=）。1 頭上: 掲示板は自分の電車の先頭の車両の真上。2 脇: 掲示板は自分の電車の先頭の車両の横（停める深さを段にずらす）
 export type Box = { l: number; t: number; r: number; b: number };
 export type V3 = [number, number, number];
 export const TRAIN_WORLD = { TS: 1.3, RAIL_TOP: 0.15, Z0: -10.5 - 3.2 * 1.3 };
-/** 機関車（先頭の1両）と、客車まで含めた全体の、模型の範囲（模型の単位。mx は長さの向きで先頭が負、my は高さ、mz は幅） */
+/** 先頭の1両と、後ろの車両まで含めた全体の、模型の範囲（模型の単位。mx は長さの向きで先頭が負、my は高さ、mz は幅） */
 const LOCO = { mx: [-3.3, 2.8], my: [0, 2.95], mz: [-1.0, 1.0] } as const;
 const WHOLE = { mx: [-3.3, 20.4], my: [0, 2.95], mz: [-1.0, 1.0] } as const;
 function trainCorners(tx: number, dz: number, part: typeof LOCO | typeof WHOLE): V3[] {
@@ -246,16 +246,16 @@ const BGAP16 = 16;
 /** 掲示板の並びと、上（サイトの名前と一言）・下（吹き出し）との最低の隙間 */
 const VGAP = 8;
 const EDGE12 = 12;
-/** 脇の置き方で、掲示板を機関車の横に立てるのに要る幅（短い日時と題名の頭4文字と新着の札が入る幅） */
+/** 脇の置き方で、掲示板を先頭の車両の横に立てるのに要る幅（短い日時と題名の頭4文字と新着の札が入る幅） */
 const BOARD_MINW = 160;
 /** 脇の置き方で、広い画面でも掲示板をこれより広げない（3行の題名が画面の端から端まで伸びないように） */
 const BOARD_MAXW = 360;
 /**
  * 掲示板の置き方を決める。下（吹き出しの上）から段を積む。
- * 1 頭上: 下の段にチケット・YouTube、上の段にメディア・SNS。掲示板は機関車の真上（横は2台で画面の幅を分ける）
- * 2 脇:   下の段にチケット（掲示板は右）、その上に YouTube（掲示板は左）、一番上にメディアと SNS（掲示板は機関車の横の広い方）
+ * 1 頭上: 下の段にチケット・YouTube、上の段にメディア・SNS。掲示板は先頭の車両の真上（横は2台で画面の幅を分ける）
+ * 2 脇:   下の段にチケット（掲示板は右）、その上に YouTube（掲示板は左）、一番上にメディアと SNS（掲示板は先頭の車両の横の広い方）
  * 3 足元: 4本を同じ深さに横一列に停め、掲示板は電車の手前（画面では下）に並べる
- * 上の段の電車は、機関車の下の端が下の段の上の端より上に来るまで奥に停める
+ * 上の段の電車は、先頭の車両の下の端が下の段の上の端より上に来るまで奥に停める
  */
 type PlanIn = { variant: 1 | 2 | 3; W: number; band: { top: number; bottom: number }; heights: Record<BoardLine, number>; project: (p: V3) => [number, number]; edge?: { l: number; r: number } };
 export function planBoards(o: PlanIn): BoardPlan {
@@ -278,10 +278,10 @@ function planBoardsAt(o: PlanIn, base: number): BoardPlan {
   const loco = {} as Record<BoardLine, Box>;
   const whole = {} as Record<BoardLine, Box>;
   const bodies = (l: BoardLine, z: number) => trainBodyBoxes(project, BOARD_TRACK[l], z);
-  // 機関車の下の端が floor より上に来る、一番手前の深さ（start より手前には停めない）
+  // 先頭の車両の下の端が floor より上に来る、一番手前の深さ（start より手前には停めない）
   const seat = (l: BoardLine, floor: number, start = base) => {
     let z = start;
-    // 機関車が画面の横の外に出ない深さまで奥へ
+    // 先頭の車両が画面の横の外に出ない深さまで奥へ
     for (let i = 0; i < 240; i++) {
       const lb = bodies(l, z).loco;
       if (lb.l >= 0 && lb.r <= W) break;
@@ -314,7 +314,7 @@ function planBoardsAt(o: PlanIn, base: number): BoardPlan {
       });
       rowBottom -= h + BGAP16;
     }
-    // 電車は、機関車の下の端が一番上の段の掲示板より上に来る深さ。外側の2本は画面の端で切れない深さまで奥へ
+    // 電車は、先頭の車両の下の端が一番上の段の掲示板より上に来る深さ。外側の2本は画面の端で切れない深さまで奥へ
     const z0 = (() => {
       let z = base;
       for (let i = 0; i < 240 && bodies("fc", z).loco.b > rowBottom + BGAP16 - BGAP; i++) z -= 0.25;
@@ -360,7 +360,7 @@ function planBoardsAt(o: PlanIn, base: number): BoardPlan {
       floor = tierTop - BGAP16;
     }
   } else {
-    // 下の段: チケット（掲示板は機関車の右）。その上: YouTube（掲示板は機関車の左）。
+    // 下の段: チケット（掲示板は先頭の車両の右）。その上: YouTube（掲示板は先頭の車両の左）。
     // YouTube の掲示板の下の端は、チケットの電車の屋根より BGAP16 上（チケットの電車の物に見えないように）。
     // 本物の2台の掲示板の幅はそろえる（2台のうち狭い方に合わせる）
     const lf = seat("fc", floor);
@@ -369,8 +369,8 @@ function planBoardsAt(o: PlanIn, base: number): BoardPlan {
     boards.fc = { l: lf.r + BGAP, r: lf.r + BGAP + wReal, t: lf.b - heights.fc, b: lf.b };
     boards.youtube = { l: ly.l - BGAP - wReal, r: ly.l - BGAP, t: ly.b - heights.youtube, b: ly.b };
     floor = Math.min(ly.t, boards.youtube.t) - BGAP16;
-    // 一番上: メディアと SNS。掲示板は、機関車の内側と外側のうち広い方（奥の電車は真ん中へ寄って見えるため）。2台の幅はそろえる。
-    // 横に BOARD_MINW の幅が取れない時は、機関車の真上に立てる（頭上と同じ。2台で画面の幅を分ける）
+    // 一番上: メディアと SNS。掲示板は、先頭の車両の内側と外側のうち広い方（奥の電車は真ん中へ寄って見えるため）。2台の幅はそろえる。
+    // 横に BOARD_MINW の幅が取れない時は、先頭の車両の真上に立てる（頭上と同じ。2台で画面の幅を分ける）
     {
       const lm = seat("media", floor);
       const ls = seat("sns", floor);
@@ -408,7 +408,7 @@ export function writeBoards(root: HTMLElement, plan: BoardPlan) {
     el.style.width = `${Math.round(b.r - b.l)}px`;
     el.dataset.visible = "true";
   }
-  // 機関車の範囲の、見えない押せる所（画面の外へ出る分は切る）
+  // 先頭の車両の範囲の、見えない押せる所（画面の外へ出る分は切る）
   const W = root.clientWidth;
   for (const el of root.querySelectorAll<HTMLElement>("[data-loco]")) {
     const b = plan.loco[el.dataset.loco as BoardLine];

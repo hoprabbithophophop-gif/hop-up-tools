@@ -396,7 +396,8 @@ export default function StationPage() {
         ? { count: (l === "fc" ? groupItems.fc : l === "youtube" ? groupItems.videos : l === "media" ? groupItems.media : groupItems.sns).length, fresh: freshOf(groupItems, l, sinceFor(groupTab.key, l)), near: nearOf(groupItems, l, now) }
         : undefined,
   );
-  const lit4 = (l: Line4) => states4[l].status === "ok" && (states4[l].fresh > 0 || states4[l].near > 0);
+  // 電車のライト。?an=5 は新着の時だけ点く（2026-12-25 Hop の決定。間近は発車案内の印で伝える）。見比べ用の古い形は前のまま
+  const lit4 = (l: Line4) => states4[l].status === "ok" && (states4[l].fresh > 0 || (!nara && states4[l].near > 0));
   // 推しで絞っている時の印: 今見ているタブの色の丸（メンバーの色か、グループの色）
   const filter: FilterMark | null =
     layered && oshi
@@ -1395,7 +1396,7 @@ export default function StationPage() {
             <div className="st-plates ly-boards">
               {/* 読み上げで見出しを飛ぶ人が、掲示板の並びへ一気に行けるように（見えない見出し） */}
               <h2 className="st-visually-hidden">{LAYER.linesLabel}</h2>
-              {/* 電車の機関車の範囲の、見えない押せる所。押すとその電車の一覧が開く（キーボードと読み上げは隣の掲示板で同じ働き） */}
+              {/* 電車の先頭の車両の範囲の、見えない押せる所。押すとその電車の一覧が開く（キーボードと読み上げは隣の掲示板で同じ働き） */}
               {LINES4.map((l) => (
                 <button key={`loco-${l}`} type="button" className="ly-loco" data-loco={l} tabIndex={-1} aria-hidden="true" onClick={() => setSheet({ type: "list", line: l })} />
               ))}

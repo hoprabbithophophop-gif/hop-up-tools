@@ -18,7 +18,7 @@ export interface Backdrop {
   /** 線路とホームと灯柱を、横の間隔だけ替えて並べ直す（?an=5 の縦に持ったスマホ。呼ばなければ元の並びのまま） */
   layGround(g: { tracks: number[]; plats: number[]; widths: number[] }): void;
   update(o: { dt: number; t: number; scrollY: number; yaw: number; aspect: number; reduced: boolean; lite: boolean }): void;
-  // カメラは動かさず、塵・湯気・灯のちらつきだけ進める（玄関の場面が自分のカメラで使う）
+  // カメラは動かさず、塵・灯のちらつきだけ進める（玄関の場面が自分のカメラで使う）
   animate(o: { dt: number; reduced: boolean; lite: boolean; fov: number }): void;
   dispose(): void;
 }
@@ -617,18 +617,6 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
   dust.frustumCulled = false;
   scene.add(dust);
 
-  // ---- 湯気（下の線路からゆっくり昇る） ----
-  const steamMat = bag.add(new THREE.SpriteMaterial({ map: kit.smoke, color: 0x8a96b8, transparent: true, opacity: 0.3, depthWrite: false }));
-  interface Puff { s: THREE.Sprite; base: THREE.Vector3; ph: number; sp: number }
-  const puffs: Puff[] = [];
-  for (let i = 0; i < 18; i++) {
-    const s = new THREE.Sprite(bag.add(steamMat.clone()));
-    const base = new THREE.Vector3(TRACK_X[i % TRACK_X.length] + (r() - 0.5) * 2, 0.5, -14 - r() * 90);
-    s.position.copy(base);
-    scene.add(s);
-    puffs.push({ s, base, ph: r(), sp: 0.015 + r() * 0.02 });
-  }
-
   // ---- カメラ ----
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
   let time = 0;
@@ -655,19 +643,11 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
   }
 
   function animate(o: { dt: number; reduced: boolean; lite: boolean; fov: number }) {
-    // 軽い段では塵と湯気を描かない。動きを減らす設定では止める
+    // 軽い段では塵を描かない。動きを減らす設定では止める
     dust.visible = !o.lite;
-    for (const p of puffs) p.s.visible = !o.lite && !o.reduced;
     if (!o.reduced) time += o.dt;
     dustMat.uniforms.uTime.value = time;
     dustMat.uniforms.uScale.value = 300 / Math.tan(THREE.MathUtils.degToRad(o.fov / 2));
-    for (const p of puffs) {
-      const ph = (p.ph + time * p.sp) % 1;
-      p.s.position.set(p.base.x + Math.sin(ph * 6 + p.ph * 9) * 0.8, p.base.y + ph * 7, p.base.z);
-      (p.s.material as THREE.SpriteMaterial).opacity = 0.26 * Math.sin(ph * Math.PI);
-      const sc = 5 + ph * 7;
-      p.s.scale.set(sc, sc, 1);
-    }
     if (!o.reduced) {
       for (const t of trains) {
         if (!t.speed) continue;

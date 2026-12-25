@@ -10,6 +10,10 @@
   font-size: 12px; line-height: 14px; font-weight: 800; text-align: center; white-space: normal; word-break: keep-all; overflow-wrap: normal; pointer-events: auto; cursor: pointer;
 }
 .st-plate.ms-plate::after { content: ""; position: absolute; inset: -7px 0 -7px; }
+/* 形3 の脇の札: 字は出さず、札がある事だけが見える（電車側の脇の掲示板と同じ、消えた表示の線） */
+.is-o3 .st-plate.ms-plate { width: 28px; min-width: 0; height: 12px; padding: 0; }
+.is-o3 .st-plate.ms-plate::after { inset: -4px -6px -14px; }
+.ms-off { width: 16px; height: 2px; background: #5a5344; }
 .ms-line { position: absolute; left: 0; top: 0; width: 1px; z-index: 1; background: var(--st-brass); pointer-events: none; }
 .ms-dot { position: absolute; right: -4px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: #ffcf8a; }
 .ms-cap { position: absolute; left: 0; top: 0; z-index: 20; }

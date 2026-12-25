@@ -189,7 +189,7 @@ const TRACK_X = [-13.4, -10.2, -3.4, 3.4, 10.2, 13.4];
 const PLAT_X = [-17, -6.8, 0, 6.8, 17];
 const PLAT_W = [3, 3, 3.6, 3, 3];
 const PLAT_H = 1;
-const TS = 1.3; // 列車の倍率
+const TS = 1.3; // 電車の模型の倍率
 const RAIL_TOP = 0.15;
 const NOSE_Z_BASE = -10.5;
 const TRAIN_Z0_BASE = NOSE_Z_BASE - 3.2 * TS;
@@ -204,7 +204,6 @@ const Z_END = -200;
 const IRON = "#1b1f28";
 const IRON_D = "#101319";
 const BRASS = "#c9a45c";
-const BRASS_L = "#e4c88a";
 const ROOF = "#1d2029";
 
 const add3 = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -262,7 +261,7 @@ const ringZ = (x: number, y: number, z: number, r: number, n: number): V3[] =>
 const ringY = (x: number, y: number, z: number, r: number, n: number, rz = r): V3[] =>
   Array.from({ length: n }, (_, i) => [x + Math.cos((2 * Math.PI * i) / n) * r, y, z + Math.sin((2 * Math.PI * i) / n) * rz] as V3);
 
-type FaceOpt = { flat?: boolean; noCaps?: boolean; top?: string; stroke?: string; sw?: number; className?: string; opacity?: number };
+type FaceOpt = { flat?: boolean; top?: string; stroke?: string; sw?: number; className?: string; opacity?: number };
 
 /** 図形をためる道具（1つの物＝1つの g） */
 class Draw {
@@ -305,7 +304,7 @@ class Draw {
   prism(base: V3[], ext: V3, col: string, o: FaceOpt = {}) {
     const top = base.map((p) => add3(p, ext));
     const C = mean3([...base, ...top]);
-    const faces: V3[][] = o.noCaps ? [] : [base, top];
+    const faces: V3[][] = [base, top];
     for (let i = 0; i < base.length; i++) {
       const j = (i + 1) % base.length;
       faces.push([base[i], base[j], top[j], top[i]]);
@@ -321,9 +320,6 @@ class Draw {
   }
   box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, col: string, o?: FaceOpt) {
     this.prism([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, y1 - y0, 0], col, o);
-  }
-  cylZ(x: number, y: number, r: number, z0: number, z1: number, col: string, n = 14, o?: FaceOpt) {
-    this.prism(ringZ(x, y, z0, r, n), [0, 0, z1 - z0], col, o);
   }
   cylY(x: number, z: number, r: number, y0: number, y1: number, col: string, n = 10, o?: FaceOpt) {
     this.prism(ringY(x, y0, z, r, n), [0, y1 - y0, 0], col, o);
@@ -345,10 +341,6 @@ function buildTrain(c: Cam, key: string, tx: number, paint: string, lit: boolean
   const W = (mx: number, my: number, mz: number): V3 => [tx + mz * TS, RAIL_TOP + my * TS, TRAIN_Z0 - mx * TS];
   const mbox = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, col: string, o?: FaceOpt) =>
     d.box(tx + (cz - sz / 2) * TS, tx + (cz + sz / 2) * TS, RAIL_TOP + (cy - sy / 2) * TS, RAIL_TOP + (cy + sy / 2) * TS, TRAIN_Z0 - (cx + sx / 2) * TS, TRAIN_Z0 - (cx - sx / 2) * TS, col, o);
-  const mcylX = (x0: number, x1: number, my: number, mz: number, r: number, col: string, n = 16, o?: FaceOpt) =>
-    d.cylZ(tx + mz * TS, RAIL_TOP + my * TS, r * TS, TRAIN_Z0 - x0 * TS, TRAIN_Z0 - x1 * TS, col, n, o);
-  const mcylY = (mx: number, mz: number, r: number, y0: number, y1: number, col: string, n = 10, o?: FaceOpt) =>
-    d.cylY(tx + mz * TS, TRAIN_Z0 - mx * TS, r * TS, RAIL_TOP + y0 * TS, RAIL_TOP + y1 * TS, col, n, o);
   const disc = (mx: number, my: number, mz: number, r: number, fill: string, o?: FaceOpt, n = 18) => d.poly(ringZ(tx + mz * TS, RAIL_TOP + my * TS, TRAIN_Z0 - mx * TS, r * TS, n), fill, o);
   // 町の中心（x=0）を向いた横腹
   const vis = tx < 0 ? 1 : -1;
@@ -362,84 +354,50 @@ function buildTrain(c: Cam, key: string, tx: number, paint: string, lit: boolean
     d.poly(ringY(tx, RAIL_TOP + 0.02, NOSE_Z + 0.6, 2.6, 18, 2.2), `url(#${id.headGlow})`, { opacity: 0.85, className: "st-hero-glow" });
   }
 
-  // 客車（奥から）
+  // 車両を1両描く（cx は車両の真ん中）。床下 → 車体 → 屋根 → 室外機 → こちらを向いた横の面の扉・窓・帯
+  const section = (half: [number, number][], cx: number, col: string) => {
+    const side = half.map(([u, v]) => [tx + u * TS, RAIL_TOP + v * TS, TRAIN_Z0 - (cx - 2.8) * TS] as V3);
+    const other = half.map(([u, v]) => [tx - u * TS, RAIL_TOP + v * TS, TRAIN_Z0 - (cx - 2.8) * TS] as V3).reverse();
+    d.prism([...side, ...other], [0, 0, -5.6 * TS], col);
+  };
+  const car = (cx: number) => {
+    mbox(cx, 0.35, 0, 5.3, 0.5, 1.36, IRON_D);
+    section([[0.72, 0.5], [0.77, 0.58], [0.77, 1.7], [0.735, 1.8], [0.67, 1.88]], cx, paint);
+    section([[0.67, 1.88], [0.57, 1.94], [0.41, 1.99], [0.17, 2.02]], cx, ROOF);
+    for (const ax of [1.3, -1.3]) mbox(cx + ax, 2.03, 0, 1.1, 0.14, 0.8, "#2a2e3a");
+    const sx = tx + vis * (0.77 * TS + 0.006);
+    for (const dx of [-1.4, 1.4]) sideQuad(sx, cx + dx - 0.38, cx + dx + 0.38, 0.62, 1.7, paintD);
+    for (const wx of [-0.48, 0.48]) sideQuad(sx, cx + wx - 0.39, cx + wx + 0.39, 1.2, 1.66, win);
+    for (const wx of [-2.25, 2.25]) sideQuad(sx, cx + wx - 0.33, cx + wx + 0.33, 1.2, 1.66, win);
+    for (const wx of [-1.57, -1.23, 1.23, 1.57]) sideQuad(sx, cx + wx - 0.12, cx + wx + 0.12, 1.2, 1.62, win);
+    sideQuad(sx, cx - 2.8, cx + 2.8, 1.06, 1.1, BRASS);
+  };
+  // 後ろの車両（奥から）と、車両と車両のつなぎ
   for (let ci = 2; ci >= 0; ci--) {
     const cx = 5.6 + ci * 5.95;
-    mbox(cx, 0.58, 0, 5.6, 0.26, 1.3, IRON_D);
-    mbox(cx, 1.55, 0, 5.6, 1.6, 1.9, paint);
-    mbox(cx, 0.92, 0, 5.62, 0.34, 1.92, paintD);
-    const zN = TRAIN_Z0 - (cx - 2.95) * TS;
-    const zF = TRAIN_Z0 - (cx + 2.95) * TS;
-    const sec = [[-1.02, 0], [-0.9, 0.13], [-0.5, 0.24], [0, 0.28], [0.5, 0.24], [0.9, 0.13], [1.02, 0]].map(([u, v]) => [tx + u * TS, RAIL_TOP + (2.35 + v) * TS, zN] as V3);
-    d.prism(sec, [0, 0, zF - zN], ROOF);
-    // 屋根の上の明かり取り（細い暖色の線）
-    d.line(W(cx - 2.4, 2.64, 0), W(cx + 2.4, 2.64, 0), "#e6b56e", d.px(0.06, W(cx, 2.64, 0)), 0.35);
-    const sx = tx + vis * (0.962 * TS + 0.006);
-    for (const wx of [-2.1, -1.26, -0.42, 0.42, 1.26, 2.1]) sideQuad(sx, cx + wx - 0.28, cx + wx + 0.28, 1.41, 2.03, win);
-    for (const ly of [1.12, 2.3]) d.line([sx, RAIL_TOP + ly * TS, TRAIN_Z0 - (cx - 2.8) * TS], [sx, RAIL_TOP + ly * TS, TRAIN_Z0 - (cx + 2.8) * TS], BRASS, 0.8, 0.6);
+    car(cx);
+    mbox(cx - 2.98, 1.15, 0, 0.36, 1.2, 0.9, IRON_D);
   }
 
-  // 機関車
-  mbox(-0.1, 0.62, 0, 5.4, 0.3, 1.25, IRON_D);
-  mbox(1.45, 1.55, 0, 1.5, 1.5, 1.5, paint);
-  mbox(1.45, 0.92, 0, 1.52, 0.24, 1.52, paintD);
-  {
-    // 運転室の前窓・横窓
-    const zf = TRAIN_Z0 - 0.695 * TS;
-    for (const wz of [-0.35, 0.35])
-      d.poly([[tx + (wz - 0.17) * TS, RAIL_TOP + 1.72 * TS, zf], [tx + (wz + 0.17) * TS, RAIL_TOP + 1.72 * TS, zf], [tx + (wz + 0.17) * TS, RAIL_TOP + 2.08 * TS, zf], [tx + (wz - 0.17) * TS, RAIL_TOP + 2.08 * TS, zf]], win, { stroke: BRASS, sw: 0.7 });
-    sideQuad(tx + vis * (0.755 * TS + 0.006), 1.14, 1.76, 1.6, 2.1, win);
-  }
-  mbox(1.4, 2.34, 0, 1.75, 0.08, 1.8, ROOF);
-  mbox(-0.95, 0.86, 0, 4.0, 0.05, 1.45, IRON_D);
-  d.line(W(-2.95, 0.89, vis * 0.73), W(1.05, 0.89, vis * 0.73), BRASS, 0.9, 0.7);
-  // ボイラーと真鍮の帯
-  mcylX(-2.5, 0.6, 1.36, 0, 0.56, paint);
-  for (const bx of [-2.0, -0.95, 0.1]) mcylX(bx - 0.035, bx + 0.035, 1.36, 0, 0.575, BRASS, 16, { noCaps: true });
-  mcylY(0.25, 0, 0.14, 1.85, 2.02, BRASS, 8, { top: BRASS_L });
-  mcylY(-0.95, 0, 0.27, 1.8, 2.1, BRASS, 10, { top: BRASS_L });
-  // 煙室と扉
-  mcylX(-2.75, -2.13, 1.36, 0, 0.6, IRON);
-  disc(-2.76, 1.36, 0, 0.5, IRON_D);
-  disc(-2.765, 1.36, 0, 0.55, "none", { stroke: BRASS, sw: d.px(0.035, W(-2.76, 1.36, 0), 0.7) });
-  {
-    const cC = W(-2.77, 1.36, 0);
-    const h = 0.18 * TS;
-    const sw = d.px(0.03, cC, 0.6);
-    d.line([cC[0] - h, cC[1], cC[2]], [cC[0] + h, cC[1], cC[2]], "#8a7448", sw);
-    d.line([cC[0], cC[1] - h, cC[2]], [cC[0], cC[1] + h, cC[2]], "#8a7448", sw);
-    const py = cC[1] + 0.32 * TS;
-    d.poly([[cC[0] - 0.18 * TS, py - 0.05 * TS, cC[2]], [cC[0] + 0.18 * TS, py - 0.05 * TS, cC[2]], [cC[0] + 0.18 * TS, py + 0.05 * TS, cC[2]], [cC[0] - 0.18 * TS, py + 0.05 * TS, cC[2]]], BRASS);
-  }
-  // 煙突
-  mcylY(-2.35, 0, 0.17, 1.85, 2.55, IRON);
-  mcylY(-2.35, 0, 0.23, 2.55, 2.66, BRASS, 10, { top: BRASS });
-  d.poly(ringY(tx, RAIL_TOP + 2.665 * TS, TRAIN_Z0 + 2.35 * TS, 0.15 * TS, 10), "#06080c");
-  // 緩衝梁と緩衝器
-  mbox(-2.85, 0.62, 0, 0.12, 0.5, 1.5, paintD);
-  d.line(W(-2.915, 0.85, -0.72), W(-2.915, 0.85, 0.72), BRASS, d.px(0.02, W(-2.9, 0.85, 0), 0.6), 0.6);
-  for (const bz of [-0.5, 0.5]) {
-    mcylX(-3.2, -2.91, 0.66, bz, 0.09, IRON, 8);
-    disc(-3.22, 0.66, bz, 0.14, "#8a6a34", { stroke: BRASS, sw: 0.6 }, 12);
-  }
-  // 前照灯（新しい情報がある時は灯る）
-  const lamps: [number, number, number, number][] = [
-    [-2.95, 2.0, 0, 0.09],
-    [-2.92, 0.99, -0.5, 0.065],
-    [-2.92, 0.99, 0.5, 0.065],
-  ];
-  for (const [lx, ly, lz, lr] of lamps) {
-    mbox(lx, ly, lz, 0.2, lr * 2.4, lr * 2.4, IRON_D);
-    disc(lx - 0.105, ly, lz, lr, lit ? "#fff0c8" : "#4a4030", { className: lit ? "st-hero-lamp" : undefined }, 12);
+  // 先頭の1両
+  car(-0.4);
+  const face = (list: [number, number][], fill: string) => d.poly(list.map(([u, v]) => [tx + u * TS, RAIL_TOP + v * TS, NOSE_Z + 0.01] as V3), fill);
+  // 下の覆いと連結器
+  face([[-0.71, 0.52], [0.71, 0.52], [0.64, 0.1], [-0.64, 0.1]], IRON_D);
+  face([[-0.11, 0.46], [0.11, 0.46], [0.11, 0.3], [-0.11, 0.3]], "#3a3f4a");
+  // 前の窓（真ん中の柱で2枚）と、窓の下の真鍮の帯
+  for (const m of [-1, 1]) face([[0.03, 1.2], [0.58, 1.2], [0.62, 1.24], [0.62, 1.64], [0.58, 1.68], [0.03, 1.68]].map(([u, v]) => [u * m, v] as [number, number]), "#0b1018");
+  face([[-0.77, 1.06], [0.77, 1.06], [0.77, 1.1], [-0.77, 1.1]], BRASS);
+  // 前照灯（新しい情報がある時は灯る。無い時はガラスが暗い灰色）
+  for (const lz of [-0.46, 0.46]) {
+    disc(-3.21, 0.84, lz, 0.15, BRASS);
+    disc(-3.215, 0.84, lz, 0.12, lit ? "#fff0c8" : "#343942", { className: lit ? "st-hero-lamp" : undefined });
   }
   if (lit) {
-    // 灯った時は、先頭全体が暖かい光に包まれ、前照灯の光の輪が大きく広がる
-    d.glow(W(-3.4, 1.3, 0), 2.1, `url(#${id.headGlow})`, "st-hero-glow", 0.5);
-    for (const [lx, ly, lz, lr] of lamps) d.glow(W(lx - 0.2, ly, lz), lr * 14, `url(#${id.headGlow})`, "st-hero-glow");
+    // 灯った時は、左右の灯それぞれと、先頭の前へ光が広がる
+    // （光の中心は左右の灯に合わせる。真ん中に置くと、3つ目の灯があるように見える）
+    for (const lz of [-0.46, 0.46]) for (const [r, o] of [[1.9, 0.35], [0.75, 1]]) d.glow(W(-3.3, 0.84, lz), r, `url(#${id.headGlow})`, "st-hero-glow", o);
   }
-  // 蒸気（煙突から上と奥へ）
-  const ch = W(-2.35, 2.75, 0);
-  for (let i = 0; i < 6; i++) d.glow([ch[0] + 0.12 * i * -vis, ch[1] + 0.3 + 0.62 * i, ch[2] - 0.5 * i], 0.32 + 0.24 * i, `url(#${id.steam})`, undefined, 0.5 - 0.06 * i);
 
   return { el: d.g(key), anchor: prj(c, W(-2.1, 3.55, 0)), d: depthOf(c, W(-3.2, 1, 0)) };
 }
@@ -710,7 +668,7 @@ export function HeroFrontArt({ fcNew, ytNew, fcColor, ytColor, outer, boards }: 
   const vbW = heroVbWidth(size.w, size.h);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const id = useMemo(() => {
-    const names = ["night", "sky", "cityGlow", "wall", "winGlow", "ballast", "rail", "pool", "lampGlow", "redGlow", "headGlow", "window", "steam", "glass", "deck", "haze", "vignette"];
+    const names = ["night", "sky", "cityGlow", "wall", "winGlow", "ballast", "rail", "pool", "lampGlow", "redGlow", "headGlow", "window", "glass", "deck", "haze", "vignette"];
     const o: Ids = { base: `sthd${uid}` };
     names.forEach((n) => (o[n] = `sthd${uid}-${n}`));
     return o;
@@ -792,11 +750,6 @@ export function HeroFrontArt({ fcNew, ytNew, fcColor, ytColor, outer, boards }: 
           <stop offset="0" stopColor="#ffe2a8" />
           <stop offset="1" stopColor="#c97a34" />
         </linearGradient>
-        <radialGradient id={id.steam}>
-          <stop offset="0" stopColor="#ddd8ce" stopOpacity="0.7" />
-          <stop offset="0.6" stopColor="#bfb9ae" stopOpacity="0.24" />
-          <stop offset="1" stopColor="#bfb9ae" stopOpacity="0" />
-        </radialGradient>
         <linearGradient id={id.glass} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#c9d6e2" stopOpacity="0.1" />
           <stop offset="0.15" stopColor="#0a0d12" stopOpacity="0.12" />

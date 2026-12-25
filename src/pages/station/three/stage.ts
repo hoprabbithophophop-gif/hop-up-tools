@@ -20,7 +20,7 @@ export type Quality = "high" | "low";
 export interface StageApi {
   setSide(side: Side, opts: { animate: boolean; dir: "left" | "right" }): void;
   setReduced(r: boolean): void;
-  // 画質の段：low は画素を1倍にし、塵・湯気・スクロールの回り込みを止め、背景は変化した時だけ描き直す
+  // 画質の段：low は画素を1倍にし、塵・スクロールの回り込みを止め、背景は変化した時だけ描き直す
   setQuality(q: Quality): void;
   // true の間だけ、札（HTML）の置き場所をこの舞台が書く。平面の絵を出している間は false（札は平面の絵が置く）
   setPresent(on: boolean): void;
@@ -953,7 +953,7 @@ export interface LadderHost {
   log?(tier: number, medianMs: number): void;
 }
 
-/** 段0（そのまま）→ 段1（画素1倍・塵と湯気と回り込みなし）→ 段2（段1＋antialiasなし）→ 平面。
+/** 段0（そのまま）→ 段1（画素1倍・塵と回り込みなし）→ 段2（段1＋antialiasなし）→ 平面。
  *  各段で40コマの真ん中の値を測り、limit を超えた時だけ次へ進む。動きを減らす設定の時は測らない */
 export async function runQualityLadder(h: LadderHost, o = { settle: 2000, frames: 40, limit: 50 }): Promise<number> {
   await wait(o.settle);

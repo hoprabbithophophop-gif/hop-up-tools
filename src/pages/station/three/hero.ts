@@ -7,7 +7,7 @@ import { aspectK, avoidPlateOverlaps, spreadTrainPlates, bubbleBox, plateBand, f
 import { createBackdrop, HERO, type Backdrop } from "./backdrop";
 import { Bag, KEY_COLOR, PAL, makeHalo, setColorSafe, type ElementInstance, type ElementType, type FrameInfo, type Shared } from "./common";
 import { GATES_DEPTH, GATES_TOTAL_W, type GatesType } from "./gates";
-import type { TrainType } from "./train";
+import { LAMP_Y, type TrainType } from "./train";
 import type { BarrierType } from "./barrier";
 import { SHOP_H, SHOP_W, type ShopType } from "./shop";
 import { BODY, BODY_LEN, CAM_Z, GAP, groundFor, postThin, type Layout, type Narabe } from "../narabe";
@@ -21,10 +21,6 @@ const SHOP_GAP = 0.12; // 店と店の間（店の幅に対して）
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
-interface Puff {
-  s: THREE.Sprite;
-  ph: number;
-}
 interface HeroTrain {
   key: string;
   newKey: string;
@@ -33,18 +29,16 @@ interface HeroTrain {
   paint: THREE.MeshPhysicalMaterial;
   paintDark: THREE.MeshPhysicalMaterial;
   headMat: THREE.MeshStandardMaterial;
-  headHalo: THREE.Sprite;
+  headHalos: THREE.Sprite[];
   glow: THREE.Sprite;
   lamp: THREE.PointLight;
-  puffs: Puff[];
-  chimney: THREE.Vector3;
   anchor: THREE.Vector3;
   isNew: boolean | null;
   color: string;
   /** 外側の2本（メディア・SNS）。電車4本の形（data-layout="four"）の時だけ出し、少し奥に停める */
   outer: boolean;
   model: THREE.Object3D;
-  /** 奥へずらす（外側の2本だけ）。先頭・灯・湯気・札の点を一緒に動かす。?an=5 は横（dx）にも動かす */
+  /** 奥へずらす（外側の2本だけ）。先頭・灯・札の点を一緒に動かす。?an=5 は横（dx）にも動かす */
   shift(dz: number, dx?: number): void;
   /** 元の横の位置（自分の線路） */
   x0: number;
@@ -107,7 +101,6 @@ function buildWorld(shared: Shared): HeroWorld {
 
   // ---- 列車（中央の2本。先頭がこちら向き。電車4本の形では、その外側の2本も少し奥に停める） ----
   const trainT = get<TrainType>("train");
-  const steamMat = bag.add(new THREE.SpriteMaterial({ map: kit.smoke, color: 0xe6e2da, transparent: true, opacity: 0, depthWrite: false }));
   type TrainDef = { key: string; x: number; newKey: string; colorKey: string; fallback: number; outer?: boolean };
   const trainDefs: TrainDef[] = [
     { key: "train-fc", x: HERO.TRACK_X[2], newKey: "fcNew", colorKey: "fcColor", fallback: 0x1f4d3a },
@@ -132,24 +125,17 @@ function buildWorld(shared: Shared): HeroWorld {
     const front = (lx: number, ly: number) =>
       new THREE.Vector3(d.x, HERO.RAIL_TOP + ly * TRAIN_SCALE, TRAIN_NOSE_Z - (3.2 + lx) * TRAIN_SCALE);
     // 新着の時だけ灯る前照灯の広がり
-    const glow = makeHalo(kit, bag, 0xffcf8a, 6, 0);
-    glow.position.copy(front(-3.4, 1.9));
+    const glow = makeHalo(kit, bag, 0xffcf8a, 4.4, 0);
+    glow.position.copy(front(-3.4, LAMP_Y));
     scene.add(glow);
-    // 前照灯が線路とホームの端を照らす（新着の時だけ）
+    // 前照灯が線路とホームの端を照らす（新着の時だけ）。先頭の面のすぐ内側に置き、面には当てない
+    // （前に置くと面に照り返しが映り、左右の灯の間に3つ目の灯があるように見える）
     const lamp = new THREE.PointLight(0xffc27a, 0, 9, 1.6);
-    lamp.position.copy(front(-4.2, 1.5));
+    lamp.position.copy(front(-3.1, LAMP_Y));
     scene.add(lamp);
-    const puffs: Puff[] = [];
-    for (let i = 0; i < 10; i++) {
-      const s = new THREE.Sprite(bag.add(steamMat.clone()));
-      s.visible = false;
-      scene.add(s);
-      puffs.push({ s, ph: i / 10 });
-    }
-    const chimney = front(-2.35, 2.75);
     const anchor = front(-2.1, 3.55);
-    const base = { train: m.train.position.z, glow: glow.position.z, lamp: lamp.position.z, chimney: chimney.z, anchor: anchor.z };
-    const baseX = { train: m.train.position.x, glow: glow.position.x, lamp: lamp.position.x, chimney: chimney.x, anchor: anchor.x };
+    const base = { train: m.train.position.z, glow: glow.position.z, lamp: lamp.position.z, anchor: anchor.z };
+    const baseX = { train: m.train.position.x, glow: glow.position.x, lamp: lamp.position.x, anchor: anchor.x };
     const outer = !!d.outer;
     if (outer) {
       m.train.visible = false;
@@ -164,12 +150,10 @@ function buildWorld(shared: Shared): HeroWorld {
       paint,
       paintDark,
       headMat: m.headMat,
-      headHalo: m.headHalo,
+      headHalos: m.headHalos,
       glow,
       lamp,
-      puffs,
-      chimney,
-      // 行き先札は煙突の少し上（先頭の屋根の上）
+      // 行き先札は先頭の屋根の上
       anchor,
       isNew: null,
       color: "",
@@ -180,12 +164,10 @@ function buildWorld(shared: Shared): HeroWorld {
         m.train.position.x = baseX.train + dx;
         glow.position.x = baseX.glow + dx;
         lamp.position.x = baseX.lamp + dx;
-        chimney.x = baseX.chimney + dx;
         anchor.x = baseX.anchor + dx;
         m.train.position.z = base.train + dz;
         glow.position.z = base.glow + dz;
         lamp.position.z = base.lamp + dz;
-        chimney.z = base.chimney + dz;
         anchor.z = base.anchor + dz;
       },
     };
@@ -605,7 +587,7 @@ function ensureNaraRig(w: HeroWorld, n: Narabe): NaraRig {
   for (const o of w.backdrop.platforms) o.visible = n === 1;
   if (n === 1) w.backdrop.hideNearPosts(true);
   for (const t of w.trains)
-    for (const c of t.model.children) if (c.position.x > 8.4) c.visible = n === 1; // 2・3 の客車は1両だけ
+    for (const c of t.model.children) if (c.position.x > 8.4) c.visible = n === 1; // 2・3 の後ろの車両は1両だけ
   if (n !== 1) {
     const steel = bag.add(new THREE.MeshStandardMaterial({ color: 0x3a4154, roughness: 0.6, metalness: 0.4 }));
     const rail = bag.add(new THREE.MeshStandardMaterial({ color: 0x9aa1b0, roughness: 0.3, metalness: 0.9 }));
@@ -868,7 +850,6 @@ export function createHeroFrontType(shared: Shared): ElementType {
           w.gateLights.forEach((s, i) => ((s.material as THREE.SpriteMaterial).opacity = 0.65 + 0.12 * Math.sin(time * 1.3 + i * 1.7)));
           for (const b of w.barriers) b.animate(time);
         }
-        const steamOn = !f.reduced && !f.lite;
         for (const tr of w.trains) {
           const c = el.dataset[tr.colorKey] ?? "";
           if (c !== tr.color) {
@@ -879,25 +860,13 @@ export function createHeroFrontType(shared: Shared): ElementType {
           const isNew = el.dataset[tr.newKey] === "true";
           if (isNew !== tr.isNew) {
             tr.isNew = isNew;
-            // 新着は前照灯を灯し、ほのかに広がる光。無い時も灯は消しきらず、そこに居るのが分かるように
-            tr.headMat.emissiveIntensity = isNew ? 2.8 : 0.35;
-            (tr.headHalo.material as THREE.SpriteMaterial).opacity = isNew ? 0.95 : 0.15;
-            tr.headHalo.scale.setScalar(isNew ? 1.6 : 0.7);
+            // 新着は前照灯を灯し、前へ広がる光を足す。無い時は灯を消す（ガラスは暗い灰色）
+            tr.headMat.emissiveIntensity = isNew ? 2 : 0;
+            for (const h of tr.headHalos) h.visible = isNew;
           }
           const pulse = isNew && !f.reduced && !f.lite ? 0.85 + 0.15 * Math.sin(time * 1.6) : 1;
           (tr.glow.material as THREE.SpriteMaterial).opacity = isNew ? 0.5 * pulse : 0;
-          tr.lamp.intensity = isNew ? 9 * pulse : 0;
-          // 新着の列車だけ、煙突からゆっくり湯気
-          for (const p of tr.puffs) {
-            p.s.visible = isNew && steamOn && tr.model.visible;
-            if (!p.s.visible) continue;
-            const ph = (p.ph + time * 0.22) % 1;
-            // 札の後ろに隠れきらないよう、高く上げて奥へ流す
-            p.s.position.set(tr.chimney.x + Math.sin(ph * 5 + p.ph * 9) * 0.5 + ph * 0.8, tr.chimney.y + ph * 5.5, tr.chimney.z - ph * 4);
-            const sc = 0.8 + ph * 3.6;
-            p.s.scale.set(sc, sc, 1);
-            (p.s.material as THREE.SpriteMaterial).opacity = 0.7 * Math.sin(Math.PI * Math.min(1, ph * 1.3)) * (1 - ph);
-          }
+          tr.lamp.intensity = isNew ? 36 * pulse : 0;
         }
         // 札は、振り向きの途中でも着いた時の位置に置く（文字の層は振り向きの間は薄く消えている）
         if (f.place !== false) place();

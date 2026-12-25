@@ -8,12 +8,12 @@ import { isTate, tatePlan } from "./narabeTate";
 
 export type Narabe = 1 | 2 | 3;
 
-/** 電車の寸法（m。模型の倍率 1.3 を掛けた値）。先頭の幅の半分・先頭の下と屋根の高さ・客車の幅の半分 */
-export const BODY = { HALF: 1.0, BOTTOM: 0.15, TOP: 3.55, COACH_HALF: 1.24 };
-/** 車体の長さ（m）。narabe=1 は客車3両、2・3 は横へ動く時にほかの電車へ刺さらないよう機関車と客車1両 */
+/** 電車の寸法（m。模型の倍率 1.3 を掛けた値）。先頭の幅の半分・先頭の下と屋根の高さ・後ろの車両の幅の半分 */
+export const BODY = { HALF: 1.0, BOTTOM: 0.15, TOP: 2.9, COACH_HALF: 1.0 };
+/** 車体の長さ（m）。narabe=1 は4両、2・3 は横へ動く時にほかの電車へ刺さらないよう2両 */
 export const BODY_LEN: Record<Narabe, number> = { 1: 31, 2: 15, 3: 15 };
-/** 機関車の長さ（m。この後ろから客車） */
-export const LOCO_LEN = 5.8;
+/** 先頭の1両の長さ（m） */
+export const LOCO_LEN = 7.3;
 export const TRACKS = [-10.2, -3.4, 3.4, 10.2];
 /** 線路の間隔（m）。縦に持ったスマホの並び（narabeTate.ts）だけ、画面に合わせて替える */
 export const GAP = 6.8;
@@ -86,6 +86,8 @@ export interface BoardPose extends Rect {
   k: number;
   /** 濃さ（奥を回る1本だけ、陰に入る間は消える） */
   a: number;
+  /** 字の濃さ: 主役の板だけ字が出る。入れ替わる真ん中で、出ていく板から入る板へ渡す（字の出ている板はいつも1枚まで） */
+  show: number;
 }
 export interface Layout {
   f: number;
@@ -181,6 +183,10 @@ export interface Plan {
   orbit: { lb: number[]; br: number[]; gone: { at: number; half: number }[] } | null;
   /** 線路の間隔（m）。無ければ GAP */
   gap?: number;
+  /** 主役の板の題名の行数（0 = 時刻と題名を1行に）。無ければ 0 */
+  lines?: 0 | 1 | 2;
+  /** 主役から離れた割合 → 板の広がり（narabeTate.ts の並びだけ。無ければ boardK） */
+  kAt?: (v: number) => number;
 }
 
 /** 途中を割る数（この間は直線でつなぐ） */
@@ -721,12 +727,14 @@ const orbitA = (P: Plan, k: number) => (P.orbit ? Math.min(1, ...P.orbit.gone.ma
 const hopIn = (P: Plan, t: number) => P.orbit?.gone.find((g) => g.at > (t - 1) / FB && g.at <= t / FB)?.at;
 
 /** 中央の電車からの離れで、発車案内の大きさを決める（1 = 3行、0 = 見出しだけ） */
+const distOf = (P: Plan, f: number, i: number): number => {
+  if (P.in.narabe === 1) return Math.abs(f - i);
+  const d = mod(f - i, N);
+  return Math.min(d, N - d);
+};
 function boardK(P: Plan, f: number, i: number): number {
-  let d = Math.abs(f - i);
-  if (P.in.narabe !== 1) {
-    d = mod(f - i, N);
-    d = Math.min(d, N - d);
-  }
+  const d = distOf(P, f, i);
+  if (P.kAt) return P.kAt(Math.min(1, d));
   // 入れ替わる2枚の幅の合計は、途中ずっと同じ（真ん中では両方に1行ずつ入る）
   return Math.max(0, 1 - d) ** (P.in.W < 360 ? 1.15 : 1);
 }
@@ -1329,7 +1337,7 @@ export function makePlan(inp: PlanInput): Plan {
 }
 /** makePlan を少しずつ進める形（画面の大きさが変わった時に、画面を止めずに探すため） */
 export function* findPlan(inp: PlanInput): Generator<void, Plan> {
-  // 縦に持ったスマホの並べ方1は、探さずに式で決める（高さや札の折れで別の並びに切り替わらない）
+  // 並べ方1は、探さずに式で決める（高さや札の折れで別の並びに切り替わらない）。式で入らない低い画面だけ、下の探し方を使う
   if (isTate(inp)) {
     const T = tatePlan(inp);
     if (T) return T;
@@ -1639,7 +1647,7 @@ export function layoutAt(P: Plan, f: number): Layout {
       t.nose = { ...t.nose, l: t.nose.l + d, r: t.nose.r + d };
     }
   }
-  const boards = rects.map((r, i) => ({ ...r, k: boardK(P, g, i), a: i === orb && u > 1e-6 && u < 1 - 1e-6 ? orbitA(P, u) : 1 }));
+  const boards = rects.map((r, i) => ({ ...r, k: boardK(P, g, i), show: clamp((0.53 - distOf(P, g, i)) / 0.06, 0, 1), a: i === orb && u > 1e-6 && u < 1 - 1e-6 ? orbitA(P, u) : 1 }));
   return { f, cam: { x: camX - dx / near, y: P.eye }, p, yh: P.yh, F: P.F, W: P.in.W, H: P.in.H, trains, boards, gap: P.gap ?? GAP };
 }
 /** 途中の道筋を先に作っておく（手の空いた時に少しずつ）。全部できていたら false */
@@ -1666,10 +1674,10 @@ export function warmPlan(P: Plan): boolean {
 }
 /** 途中の案内に1行目を入れ始める幅（脇の札の幅に足す分。名前と印が横に並び終わる所） */
 export const ROW_FROM = (W: number) => (W >= 900 ? 70 : 52);
-/** 札の見た目の寸法（発車案内の額・余白・行の高さ。narabe.css と同じ値） */
+/** 札の見た目の寸法（脇の小さい板の幅 side と高さ label、主役の板。narabe.css と同じ値） */
 export const boardDims = (W: number) => {
-  if (W >= 900) return { label: 54, center: 100, centerW: 340, minW: 320, ownMinW: 320 };
-  if (W >= 360) return { label: 44, center: 78, centerW: 244, minW: 236, ownMinW: 188 };
+  if (W >= 900) return { side: 24, label: 42, center: 120, centerW: 340, minW: 320, ownMinW: 320 };
+  if (W >= 360) return { side: 16, label: 28, center: 96, centerW: 244, minW: 236, ownMinW: 188 };
   const minW = W >= 310 ? 204 : Math.max(110, W - 112);
-  return { label: 44, center: 78, centerW: W >= 310 ? 220 : minW, minW, ownMinW: W >= 310 ? 172 : 0 };
+  return { side: 16, label: 28, center: 96, centerW: W >= 310 ? 220 : minW, minW, ownMinW: W >= 310 ? 172 : 0 };
 };

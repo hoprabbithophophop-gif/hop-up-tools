@@ -70,7 +70,7 @@ export interface FrameInfo {
   orbitPitch: number;
   // 描画域が親の枠に広がっている時の、要素の枠から親の枠までの距離（CSS px。左・右・上・下）
   ext: { l: number; r: number; t: number; b: number } | null;
-  lite: boolean; // 軽い段（湯気などを止める）
+  lite: boolean; // 軽い段（塵などを止める）
   // 振り向きの途中だけ：今の向き（0=前、±π=後ろ。回る向きで符号が変わる）
   turn?: { yaw: number } | null;
   // false の間は、札（HTML）の置き場所を書かない（平面の絵が置いている）

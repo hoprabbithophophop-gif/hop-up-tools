@@ -102,12 +102,12 @@ export function miseLayout(inp: MiseInput, f: number): MiseLayout {
     // 隣の店も一番奥の店も、上の端が top より下に来る高さ
     const yhOf = (w: number) => (top + 2 + w * asp - (w / mw) * mainFeet) / (1 - w / mw);
     yh = Math.max(yhOf(W * S.side[0]), yhOf(W * S.side[2]));
-    const f1 = yh + (mainFeet - yh) * q;
     side = (_, r) => {
       const w = sideW(r);
       return { feet: yh + ((mainFeet - yh) * w) / mw, h: w * asp };
     };
-    plateT = (j) => f1 + 3 + (j % 3) * step;
+    // 脇の札は字の無い小さい板（2026-12-25 Hop の決定）なので、段に分けず、自分の店の真下に置く
+    plateT = (_, feet) => feet + 3;
   }
   const items: Item[] = Array.from({ length: N }, (_, j) => {
     const r = j - f;
@@ -124,7 +124,7 @@ export function miseLayout(inp: MiseInput, f: number): MiseLayout {
     return { cx, feet, w, h, k, plate: { l: cx - pw / 2, t: pt, r: cx + pw / 2, b: pt + PLATE_H } };
   });
   // 名札は、主役の箱にも、同じ段の隣にもかからない所まで横へ寄せる
-  const levels = omise === 2 ? 2 : 3;
+  const levels = omise === 1 ? 3 : omise === 2 ? 2 : 1;
   for (let v = 0; v < levels; v++) {
     const js = items.map((_, j) => j).filter((j) => j % levels === v);
     const lim = js.map((j) => {

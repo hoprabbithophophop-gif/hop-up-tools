@@ -377,7 +377,8 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
             )}
             <span className="ms-line" data-ms-line={i} aria-hidden="true" />
             <span className="st-plate ms-plate" data-ms-plate={i} aria-hidden="true" onClick={press(i)}>
-              <span>{parts(i)}</span>
+              {/* 形3 は、主役でない店の札に字を出さない（2026-12-25 Hop の決定）。名前は、押せる所の読み上げの名前に残す */}
+              {omise === 3 ? <span className="ms-off" /> : <span>{parts(i)}</span>}
               {!s && newsMark && <i className="ms-dot" />}
             </span>
           </Fragment>

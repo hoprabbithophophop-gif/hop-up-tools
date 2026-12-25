@@ -1,8 +1,11 @@
-// ?an=5 並べ方1 の、縦に持ったスマホの並び。探さずに1つの式で決める（2026-12-23 Hop の決定「切り替わらない作りに直す」）。
+// ?an=5 並べ方1 の並び。探さずに1つの式で決める（2026-12-23 Hop の決定「切り替わらない作りに直す」）。
+// - 発車案内は、電車と電車の間（ホームの上）に吊る。どの電車の先頭とも横に重ならない（2026-12-25 Hop の決定）。
+//   メディア・チケットの板は自分の電車の右のホーム、YouTube・SNS の板は左のホーム（いつも電車と電車の間になる側）。
+// - 主役の板は縦に長い3行の板。脇の板は字の無い小さい板で、印だけ。
 // - 4本の横の位置は画面の幅だけで決まる。高さ・台詞の行数・下の札の折れでは動かないので、電車が指と逆へ動く並びにはならない。
-// - 使える高さが減った分は、目の高さ → 電車の大きさの順に、続けて小さくする。線路の間隔も電車の大きさから決め、脇の電車と途中の主役の割合を保つ。
+// - 使える高さが減った分は、板の題名の行数 → 目の高さ → 電車の大きさの順に小さくする。
 // - 途中の道も式で決める: 2本の大きさ・視点・2本の真ん中を続けて動かし、そこから線路の集まる所を出す。
-import { BODY, D0, DOTS_W, N, btnSize, sizeAt, tracksFor, type Plan, type PlanInput, type Rect } from "./narabe";
+import { BODY, D0, DOTS_W, N, btnSize, tracksFor, type Plan, type PlanInput, type Rect } from "./narabe";
 
 interface Rail {
   p: number;
@@ -12,27 +15,28 @@ interface Rail {
 /** 途中を割る数（電車・案内。narabe.ts の FR・FB と同じ） */
 const FR = 24;
 const FB = 16;
-const M = 5;
+/** 画面の端・板と物との隙間 */
+const M = 4;
 const G = 4;
 /** 幅375の時の4本の横の位置（中央がメディア・チケット）と、線路の集まる所。YouTube・SNS が中央の時は左右を裏返す */
-const X0 = [72, 210, 282, 352];
-const X1 = [35, 150, 280, 345];
-const P0 = 128;
-const P1 = 168;
-/** 線路の間隔（m）× 中央の先頭の幅の半分（px）。小さくすると、脇と途中の主役が大きくなる */
-const SPACING = 285;
-/** 脇の先頭の大きさの上限（中央に対して。上の表から決まる値） */
-const SIDE = 0.44;
-
-/** 中央の発車案内の幅（画面の幅に対して）と、入る1枚が上の段へ上がる間 */
-const CENTER = 0.535;
-const RISE = [0.3, 0.46];
-/** 途中の案内の幅: ここまでに1行の幅まで縮み、真ん中まで保ち、過ぎたらすぐ見出しだけになる（どのコマでも、行の出た案内が1枚。2枚とも出ると主役が2つに見える） */
-const HOLD = [0.24, 0.5, 0.54];
-/** 1行だけ出る幅（見出しの札に足す分。px） */
-const ONE_ROW = 66;
+const X0 = [43, 236.5, 312.5, 356];
+const X1 = [20, 102, 300, 356];
+const P0 = 118;
+const P1 = 160;
+/** 線路の間隔（m）× 中央の先頭の幅の半分（px） */
+const SPACING = 300;
+/** 中央の先頭の幅の半分と、主役の板の幅（画面の幅に対して） */
+const HERO = 0.104;
+const CENTER = 0.3413;
+/** 止まった形で、脇の先頭の一番大きい物（中央に対して。上の表から決まる値） */
+const SIDE = 0.59;
+/** ホームの端は、線路の真ん中からこれだけ（m）離れている（narabe.ts の groundFor） */
+const EDGE = 1.6;
 /** 2本の大小が真ん中で入れ替わる速さ（0 = 一定） */
 const CROSS = 0.4;
+/** 主役から離れた割合に対する板の広がり: ここまでに HALF まで縮み、真ん中まで保ち、過ぎたら小さい板になる */
+const HOLD = [0.36, 0.5, 0.78];
+const HALF = 0.45;
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -42,24 +46,32 @@ const sm = (v: number, a = 0, b = 1) => {
 };
 const mirror = (g: Rail, W: number): Rail => ({ p: W - g.p, camX: -g.camX, s: [...g.s].reverse() });
 
-/** この並びを使う画面: 縦に持ったスマホ */
-export const isTate = (inp: PlanInput) => inp.narabe === 1 && inp.W < 480 && inp.H > inp.W * 1.05;
+/** 主役の板の中身の高さ（題名の行数ごと。0 = 時刻と題名を1行に）と、字の倍率。narabe.css の .nb-full と同じ値 */
+export const boardZoom = (W: number) => (W >= 900 ? 1.25 : 1);
+export const boardH = (lines: 0 | 1 | 2, W: number) => ({ 0: 98, 1: 144, 2: 189 })[lines] * boardZoom(W);
+
+/** 主役から離れた割合 v の時の、板の広がり（1 = 主役の板、0 = 脇の小さい板） */
+export const wideAt = (v: number) => (v < HOLD[1] ? lerp(1, HALF, sm(v, 0, HOLD[0])) : lerp(HALF, 0, sm(v, HOLD[1], HOLD[2])));
+
+/** この並びを使う画面: 並べ方1 の全部。高さの無い画面（横に持ったスマホなど）は tatePlan が null を返し、前からの探し方に替わる */
+export const isTate = (inp: PlanInput) => inp.narabe === 1;
 
 export function tatePlan(inp: PlanInput): Plan | null {
-  const { W, labelW, labelH, centerH, top, bottom } = inp;
+  const { W, labelW, labelH, top, bottom } = inp;
   const V = bottom - top;
   const k = W / 375;
   const btn = btnSize(W, V);
   const lift = btn - 1;
-  // 高さの割り振り: 上から、梁 → 中央の3行 → 脇の案内 → 脇の先頭 → 目の高さ → 中央の先頭の下 → 「‹ ›」の帯
-  const room = V - (10 + centerH + G + labelH + G + lift + 6);
-  const cap = W * 0.1255;
-  const need = (eye: number) => eye - BODY.BOTTOM + SIDE * (BODY.TOP - eye);
-  // 目を下げ過ぎると、中央の先頭が背伸びして3行の箱にかかるので、かからない高さで止める
-  const eyeMin = clamp(BODY.TOP - (labelH + G) / ((1 - SIDE) * cap), 1.5, 2.1);
-  const eye = clamp((room / cap - need(0)) / (1 - SIDE), eyeMin, 2.1);
+  const cap = W * HERO;
+  // 高さの割り振り: 上から、梁 → 主役の板 → 隣の脇の板 → 脇の先頭 → 目の高さ → 中央の先頭の下 → 「‹ ›」の帯
+  const need = (eye: number) => (BODY.TOP - eye) * SIDE + eye - BODY.BOTTOM;
+  const roomFor = (h: number) => V - (9 + h + G + labelH + G + lift + 6);
+  const lines = ([2, 1, 0] as const).find((n) => roomFor(boardH(n, W)) >= need(1.6) * Math.min(cap, W >= 480 ? 60 : cap) * 0.92) ?? 0;
+  const centerH = boardH(lines, W);
+  const room = roomFor(centerH);
+  const eye = clamp((room / cap - (BODY.TOP * SIDE - BODY.BOTTOM)) / (1 - SIDE), 1.6, 2.1);
   const s0 = Math.min(cap, room / need(eye));
-  if (!(s0 >= 13)) return null;
+  if (!(s0 >= 16)) return null;
   const gap = (SPACING * k) / s0;
   const T = tracksFor(gap);
   const yh = bottom - 6 - lift - (eye - BODY.BOTTOM) * s0;
@@ -108,82 +120,46 @@ export function tatePlan(inp: PlanInput): Plan | null {
   const glide = [g0, glideOf(1), g0.map((g) => mirror(g, W)).reverse()];
 
   // ---- 発車案内 ----
-  /** 脇の1枚の下の端: 自分の先頭のすぐ上 */
-  const low = (s: number) => yh - (BODY.TOP - eye) * s - G;
-  const mainB = low(SIDE * s0) - labelH - G;
-  const centerW = clamp(W * CENTER, 150, 236);
+  const roof = (s: number) => yh - (BODY.TOP - eye) * s;
+  /** 主役の板の下の端: 一番大きい脇の先頭と、その板のすぐ上 */
+  const mainB = roof(SIDE * s0) - labelH - G;
+  const centerW = clamp(W * CENTER, 100, 340);
   const prev: Rect = { l: (W - (btn * 2 + DOTS_W + 10)) / 2, t: bottom - 3 - btn, r: 0, b: bottom - 3 };
   prev.r = prev.l + btn;
   const next: Rect = { ...prev, l: W - prev.r, r: W - prev.l };
   const dots: Rect = { l: prev.r + 5, t: prev.t + btn / 2 - 4, r: next.l - 5, b: prev.t + btn / 2 + 4 };
-  const at = (l: number, b: number, w: number, h: number): Rect => ({ l, t: b - h, r: l + w, b });
-  /** 脇の3枚は自分の電車の真上に、端と隣に当たらない所まで寄せて並べる。中央の1枚は、その上の段で自分の電車の上から外れない所に置く */
-  const restBoards = (c: number): Rect[] => {
-    const x = xs(rail[c]);
-    const l = x.map((q, j) => q - labelW[j] / 2);
-    const side = [0, 1, 2, 3].filter((j) => j !== c);
-    let lo = M;
-    for (const j of side) lo = (l[j] = Math.max(l[j], lo)) + labelW[j] + G;
-    let hi = W - M;
-    for (const j of [...side].reverse()) hi = (l[j] = Math.min(l[j], hi - labelW[j])) - G;
-    // 中央の1枚は、次に替わる側の脇の案内に、なるべくかからない所へ
-    let cl = x[c] - centerW / 2;
-    if (c < 2) cl = Math.min(cl, l[c + 1] - G - centerW);
-    else cl = Math.max(cl, l[c - 1] + labelW[c - 1] + G);
-    cl = clamp(cl, M, W - M - centerW);
-    return [0, 1, 2, 3].map((j) => (j === c ? at(cl, mainB, centerW, centerH) : at(l[j], low(rail[c].s[j]), labelW[j], labelH)));
+  /** 1枚の置き場所: 自分の電車の横のホームの上。w・h は広がり q から、下の端は屋根の高さから主役の高さまで */
+  const place = (j: number, x: number, s: number, q: number): Rect => {
+    const w = lerp(labelW[j], centerW, q);
+    const h = lerp(labelH, centerH, q);
+    const side = j < N / 2 ? 1 : -1;
+    const off = Math.max(s + lerp(2, G, q) + w / 2, EDGE * s);
+    const l = clamp(x + side * off - w / 2, M, W - M - w);
+    const b = lerp(roof(s), mainB, clamp(q / HALF, 0, 1) * lerp(0.6, 1, sm(q, HALF, 1)));
+    return { l, t: b - h, r: l + w, b };
   };
-  const restB = [0, 1, 2, 3].map(restBoards);
+  const boardsAt = (g: Rail, f: number): Rect[] => {
+    const x = xs(g);
+    return x.map((v, j) => place(j, v, g.s[j], wideAt(Math.min(1, Math.abs(f - j)))));
+  };
   const beamTop = mainB - centerH;
   const P: Plan = {
-    in: inp, level: 0, mark: "under", eye, yh, F: D0 * s0, s0, centerW, labelW, labelH, centerH, prev, next, dots,
-    beam: Math.max(top + 4, beamTop - clamp(V * 0.12, 18, 64)), rail, flow: true, slots: [], p: W / 2, rest: restB, bad: 0,
-    moves: [], tries: [], glide, orbit: null, gap,
+    in: inp, level: 0, mark: "none", eye, yh, F: D0 * s0, s0, centerW, labelW, labelH, centerH, lines, prev, next, dots,
+    beam: Math.max(top + 3, beamTop - clamp(V * 0.12, 18, 64)), rail, flow: true, slots: [], p: W / 2, rest: rail.map((g, c) => boardsAt(g, c)), bad: 0,
+    moves: [], tries: [], glide, orbit: null, gap, kAt: wideAt,
   };
-  if (beamTop - (P.beam as number) < 9) P.beam = beamTop - 5;
-
-  const mid = (r: Rect) => (r.l + r.r) / 2;
-  /** 主役から離れた割合 v の時の、案内の広がり（1 = 3行、0 = 見出しだけ） */
-  const wide = (j: number, v: number) => {
-    const one = clamp(ONE_ROW / (centerW - labelW[j]), 0, 1);
-    return v < HOLD[1] ? lerp(1, one, sm(v, 0, HOLD[0])) : lerp(one, 0, sm(v, HOLD[1], HOLD[2]));
-  };
-  const moveOf = (c: number): Rect[][] => {
-    const n = c + 1;
-    const A = restB[c];
-    const B = restB[n];
-    return Array.from({ length: FB + 1 }, (_, t) => {
-      if (t === 0) return A;
-      if (t === FB) return B;
+  if (beamTop - (P.beam as number) < 7) P.beam = beamTop - 5;
+  P.moves = [0, 1, 2].map((c) =>
+    Array.from({ length: FB + 1 }, (_, t) => {
+      if (t === 0) return P.rest[c];
+      if (t === FB) return P.rest[c + 1];
       const u = t / FB;
       const h = (u * FR) % 1;
       const i = Math.floor(u * FR);
-      const s = glide[c][i].s.map((v, j) => lerp(v, glide[c][Math.min(FR, i + 1)].s[j], h));
-      const zo = sizeAt(P, c, wide(c, u));
-      const zn = sizeAt(P, n, wide(n, 1 - u));
-      const down = sm(u, 1 - RISE[1], 1 - RISE[0]);
-      const rise = sm(u, RISE[0], RISE[1]);
-      const bo = lerp(mainB, low(s[c]), down);
-      const bn = lerp(low(s[n]), mainB, rise);
-      const out: Rect[] = [];
-      for (let j = 0; j < N; j++) if (j !== c && j !== n) out[j] = at(lerp(A[j].l, B[j].l, u), low(s[j]), labelW[j], labelH);
-      // 出ていく1枚は左へ、入る1枚はその右へ。下の段にいる間は、端の脇の案内にもかからない
-      const left = lerp(M, c > 0 ? out[c - 1].r + G : M, sm(down, 0, 0.2));
-      const right = lerp(n < N - 1 ? out[n + 1].l - G : W - M, W - M, sm(rise, 0.8, 1));
-      let lo = Math.max(left, lerp(mid(A[c]), mid(B[c]), u) - zo.w / 2);
-      let ln = Math.min(right - zn.w, lerp(mid(A[n]), mid(B[n]), u) - zn.w / 2);
-      // 2枚は上下ですれ違うので、すれ違う前に横へ離しておく（始めと終わりは、上下に分かれているので離さなくてよい）
-      const over = Math.max(0, lo + zo.w + G - ln) * Math.min(sm(u, 0, RISE[0]), sm(1 - u, 0, RISE[0]));
-      const canL = Math.max(0, lo - left);
-      const canR = Math.max(0, right - zn.w - ln);
-      const toL = clamp(over / 2, Math.min(over - canR, canL), canL);
-      lo -= Math.max(0, toL);
-      ln += Math.max(0, over - Math.max(0, toL));
-      out[c] = at(lo, bo, zo.w, zo.h);
-      out[n] = at(ln, bn, zn.w, zn.h);
-      return out;
-    });
-  };
-  P.moves = [0, 1, 2].map(moveOf);
+      const a = glide[c][i];
+      const b = glide[c][Math.min(FR, i + 1)];
+      return boardsAt({ p: lerp(a.p, b.p, h), camX: lerp(a.camX, b.camX, h), s: a.s.map((v, j) => lerp(v, b.s[j], h)) }, c + u);
+    }),
+  );
   return P;
 }
