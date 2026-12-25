@@ -38,8 +38,8 @@ const EDGE = 1.6;
 /** 2本の大小が真ん中で入れ替わる速さ（0 = 一定） */
 const CROSS = 0.4;
 /** 主役から離れた割合に対する板の広がり: ここまでに HALF まで縮み、真ん中まで保ち、過ぎたら小さい板になる */
-const HOLD = [0.36, 0.5, 0.78];
-const HALF = 0.16;
+const HOLD = [0.36, 0.5, 0.64];
+const HALF = 0.42;
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -158,20 +158,24 @@ export function tatePlan(inp: PlanInput): Plan | null {
   const next: Rect = { ...prev, l: W - prev.r, r: W - prev.l };
   const dots: Rect = { l: prev.r + 5, t: prev.t + btn / 2 - 4, r: next.l - 5, b: prev.t + btn / 2 + 4 };
   /** 1枚の置き場所: 自分の電車の横のホームの上。w・h は広がり q から、下の端は屋根の高さから主役の高さまで */
-  const place = (j: number, x: number, s: number, q: number): Rect => {
+  const place = (j: number, x: number, s: number, q: number, f: number): Rect => {
     const w = lerp(labelW[j], centerW, q);
     const h = lerp(labelH, centerH, q);
     const side = j < N / 2 ? 1 : -1;
     const off = Math.max(s + lerp(2, G, q) + w / 2, EDGE * s);
-    // 小さい間は自分の電車のすぐ横、広がるほど電車と電車の間の真ん中へ寄せる
-    const l = lerp(clamp(x + side * off - w / 2, M, W - M - w), clamp(midX[j] - w / 2, EDGE_GAP, W - EDGE_GAP - w), sm(q, HALF, 1));
-    const b = lerp(roof(s), mainB, clamp(q / HALF, 0, 1) * lerp(0.6, 1, sm(q, HALF, 1)));
+    // 小さい間は自分の電車のすぐ横、主役では電車と電車の間の真ん中。その途中は、入れ替わる2枚を画面の左右に並べる。
+    // 半分の大きさまでは主役の高さに置き、脇の印の上を通す
+    const beside = clamp(x + side * off - w / 2, M, W - M - w);
+    const pair = f > j ? W / 2 - G / 2 - w : W / 2 + G / 2;
+    const rest = clamp(midX[j] - w / 2, EDGE_GAP, W - EDGE_GAP - w);
+    const l = q < HALF ? lerp(beside, pair, sm(q, 0, HALF)) : lerp(pair, rest, sm(q, HALF, 1));
+    const b = lerp(roof(s), mainB, sm(q, 0, HALF));
     return { l, t: b - h, r: l + w, b };
   };
   const boardsAt = (g: Rail, f: number): Rect[] => {
     const x = xs(g);
     const q = x.map((_, j) => wideAt(Math.min(1, Math.abs(f - j))));
-    const r = x.map((v, j) => place(j, v, g.s[j], q[j]));
+    const r = x.map((v, j) => place(j, v, g.s[j], q[j], f));
     // 真ん中の2本の脇の印は、同じホームの上で向かい合う。近すぎる時は半分ずつ離す
     const near = Math.max(0, r[1].r + 4 - r[2].l) * (1 - clamp(Math.max(q[1], q[2]) / HALF, 0, 1));
     r[1].l -= near / 2;

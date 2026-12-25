@@ -395,8 +395,8 @@ export const overlayHandoff = { pending: false };
 const AFTER_CLOSE_MS = 700;
 /** 「同じ所をもう1度押した」と見る近さ（px。指の太さで少しずれる分） */
 const SAME_SPOT = 48;
-/** 端末の「戻る」で閉じた時は、指が画面に無いので短く */
-const AFTER_BACK_MS = 350;
+/** 端末の「戻る」で閉じた時は、指が画面に無いので短く。横長の掲示板が窓の「閉じる」の真下に来るので、窓が下がり切ってすぐの分までは見る */
+const AFTER_BACK_MS = 500;
 let blockUntil = -Infinity;
 let blockAt: { x: number; y: number } | null = null;
 /** 開いた直後は、開くのに押した所をもう1度押しても、上がってきた窓の中のリンクに当たらないようにする（窓が上がり切るまでと、続けて押す間） */

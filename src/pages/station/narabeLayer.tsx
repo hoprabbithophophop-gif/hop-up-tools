@@ -237,10 +237,8 @@ export function NarabeLayer({
     const full = `${(P.centerW / z - 4).toFixed(1)}px`;
     if (q.full.style.width !== full) q.full.style.width = full;
     q.full.style.transform = `scale(${((w - 4) / (P.centerW / z - 4)).toFixed(4)})`;
-    // 横に長い板を縮めた字は読めないので、板が半分より狭くなったら字を引っ込め、印に替える
-    const a = show * clamp01((w / P.centerW - 0.4) / 0.25);
-    q.full.style.opacity = a.toFixed(2);
-    q.mini.style.opacity = (1 - a).toFixed(2);
+    q.full.style.opacity = show.toFixed(2);
+    q.mini.style.opacity = (1 - show).toFixed(2);
   };
 
   const paint = () => {
