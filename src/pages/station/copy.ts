@@ -189,7 +189,6 @@ export const LAYER = {
   /** ?an=5 の発車案内の、中身の無い行（言葉は Hop の指示 2026-12-26） */
   boardNone: "何もありません",
   boardBarTime: "--:--",
-  boardBar: "- - - - - - - - - -",
   /** ?an=3 の読み上げ: 「後ろ」の札（6 は貼り紙の数） */
   turnChipAria3: (shops: number, papers: number) => `後ろを向く（店${shops}軒・貼り紙${papers}枚）`,
   /** ?an=3 の読み上げ: うさぎのボタン（札と同じ名前が2つ並ばないよう、役が分かる名前） */

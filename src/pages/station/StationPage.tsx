@@ -16,6 +16,7 @@ import { NarabeArt } from "./art/NarabeArt";
 import { MiseLayer } from "./miseLayer";
 import { shopReturnAt } from "./shopReturnAt";
 import { MiseArt } from "./art/MiseArt";
+import { WaterArt } from "./art/WaterArt";
 import { KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, type FilterMark, type Line4, type LineState } from "./layers";
 import "./layers.css";
 import {
@@ -1510,6 +1511,7 @@ export default function StationPage() {
           {/* 振り向いた最初の1画面は、店が横一列に並ぶ駅の視界 */}
           <div ref={backHeroRef} className={`st-hero is-back${omise ? ` is-mise is-omise is-omise-${omise}` : an34 ? ` is-mise is-mise-${mise}` : ""}`} data-3d={omise ? "mise-back" : "hero-back"} data-shop-colors={SHOPS.map((s) => s.paint).join(",")} data-mise={an34 && !omise ? mise : undefined} data-omise={omise || undefined}>
             {omise !== 0 && flat && (showBack || backArtIdle) && <MiseArt shots={backSeen} omise={omise} />}
+            {omise === 3 && flat && (showBack || backArtIdle) && <WaterArt />}
             {omise !== 0 && (
               <MiseLayer ref={omiseLayer} omise={omise} reduced={reduced} quiet={overlayOpenNow || !!turning || side !== "back"} newsMark={newsMark} newsAria={newsAria} onBoard={() => setSheet({ type: "back", tab: "bulletin" })} />
             )}

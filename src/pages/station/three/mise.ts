@@ -2,6 +2,7 @@
 // 文字の層（../miseLayer.tsx）が ../miseLayout.ts の式で決めた箱に合わせて書き直す
 import * as THREE from "three";
 import { readMise, type MiseLayout } from "../miseLayout";
+import { readWater, seenPower } from "../water";
 import { HERO } from "./backdrop";
 import { Bag, type ElementInstance, type ElementType, type FrameInfo, type Shared } from "./common";
 import { createHeroBackType } from "./hero";
@@ -106,7 +107,9 @@ export function createMiseBackType(shared: Shared): ElementType {
       ...inner,
       update(f: FrameInfo) {
         if (pillars) (el.dataset.shopColors ?? "").split(",").forEach((x, i) => pillars[i]?.applyColor(x.trim()));
+        const w = readWater(el);
         const L = readMise(el);
+        pillars?.forEach((p, i) => p.water(w && w.i === i ? w : null, w && L ? seenPower(w, L.f) : 0));
         if (!L) return inner.update(f);
         // お店側の決まったカメラの奥行きだけ借りる（時計は進めない）
         inner.update({ ...f, dt: 0, turn: null });

@@ -22,26 +22,24 @@
 }
 /* 1行だけの低い札でも、押せる高さは 44px */
 .nb-board::after { content: ""; position: absolute; inset: calc(var(--pt, 0px) * -1) calc(var(--pr, 0px) * -1) calc(var(--pb, 0px) * -1) calc(var(--pl, 0px) * -1); }
-/* 電光掲示板の筐体: 黒い鉄の枠に細い真鍮の縁。画面には、消えている電球の粒を薄く見せる（字は粒にせず、読みやすさを優先） */
-.nb-face { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; border: 2px solid #2b303c; border-radius: 1px; background: radial-gradient(circle at 1.5px 1.5px, rgba(255, 190, 100, 0.13) 0.6px, transparent 1px) 0 0 / 3px 3px #07080b; box-shadow: 0 0 0 1px var(--st-brass), 0 3px 10px rgba(0, 0, 0, 0.6); }
-.nb-board.is-lit .nb-face { box-shadow: 0 0 0 1px #ffcf8a, 0 3px 10px rgba(0, 0, 0, 0.6); }
+/* 本物の駅の発車案内の筐体: 黒い鉄の枠の、横に長い板。上に細い見出しの帯、下に3段 */
+.nb-face { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; border: 2px solid #343a47; border-radius: 2px; background: #050608; box-shadow: 0 0 0 1px #0b0d12, 0 0 0 2px var(--st-brass), 0 4px 14px rgba(0, 0, 0, 0.65); }
+.nb-board.is-lit .nb-face { box-shadow: 0 0 0 1px #0b0d12, 0 0 0 2px #ffcf8a, 0 4px 14px rgba(0, 0, 0, 0.65); }
 .nb-board:focus-visible { outline: 0; }
 /* 選んでいる枠は、明るい床の上でも見えるように外側に暗い縁を付ける */
 .nb-board:focus-visible .nb-face { outline: 3px solid var(--st-focus); outline-offset: 2px; box-shadow: 0 0 0 1px var(--st-brass), 0 0 0 8px #0b0d12; }
 /* 主役の時の中身。どの行もいつも同じ高さで、件数や状態で動かない。板の高さは narabeTate.ts の FORMS と同じ */
-.nb-full { position: absolute; left: 0; top: 0; box-sizing: border-box; padding: 3px 5px 4px; overflow: hidden; transform-origin: 0 0; }
-.nb-head { display: flex; align-items: center; justify-content: space-between; gap: 3px; height: 18px; }
-.nb-name { flex: none; box-sizing: border-box; height: 18px; font-size: 13px; font-weight: 800; line-height: 16px; color: var(--st-brass-l); white-space: nowrap; border-bottom: 2px solid var(--line); }
-.nb-count { display: flex; align-items: center; gap: 4px; height: 16px; white-space: nowrap; }
-.nb-count .ly-count { flex: none; min-width: 0; padding: 0 4px; line-height: 16px; }
-.nb-markrow { display: block; margin-top: 2px; height: 16px; }
-.nb-marks { display: flex; gap: 3px; height: 16px; white-space: nowrap; }
-/* 新着と間近が並ぶ時は、2枚を同じ幅にする。1枚だけの時は、数字の桁が増えても切れないよう中身の幅にする */
-.nb-marks .ly-mark { box-sizing: border-box; flex: none; min-width: 0; justify-content: center; align-items: center; gap: 2px; padding: 0 4px; line-height: 16px; }
-.nb-marks.is-both .ly-mark { flex: 0 0 calc(50% - 1.5px); padding: 0 1px; }
-.nb-marks .ly-mark.is-all { flex: none; padding: 0 3px; }
-.nb-marks.is-mid .ly-mark, .nb-marks.is-long .ly-mark { gap: 1px; }
-.nb-marks.is-long .is-near .nb-w, .nb-marks.is-huge .nb-w { display: none; }
+.nb-full { position: absolute; left: 0; top: 0; box-sizing: border-box; overflow: hidden; transform-origin: 0 0; }
+/* 見出しの帯: 左から 電車の名前・新着・間近・件数 */
+.nb-head { box-sizing: border-box; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 7px; background: #1a1f2b; border-bottom: 1px solid #3a4152; white-space: nowrap; }
+.nb-name { flex: none; font-size: 14px; font-weight: 800; line-height: 22px; color: #f7f1e3; }
+.nb-name::before { content: ""; display: inline-block; width: 5px; height: 14px; margin-right: 6px; vertical-align: -2px; background: var(--line); }
+.nb-count { display: flex; align-items: center; gap: 4px; height: 17px; margin-left: auto; }
+.nb-count .ly-count { flex: none; min-width: 0; padding: 0 6px; line-height: 17px; }
+.nb-marks { display: flex; gap: 4px; height: 17px; }
+/* 新着と間近が並ぶ時は、2枚を同じ幅にする */
+.nb-marks .ly-mark { box-sizing: border-box; flex: none; min-width: 0; justify-content: center; align-items: center; gap: 2px; padding: 0 5px; line-height: 17px; }
+.nb-marks.is-both { display: grid; grid-template-columns: 1fr 1fr; }
 /* 印の絵 */
 .nb-sign { flex: none; display: block; width: 11px; height: 11px; fill: currentColor; stroke: none; }
 .nb-sign .nb-hands { fill: none; stroke: #0b0d12; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -55,27 +53,40 @@
 .nb-mini .is-near { color: #ff9f84; }
 .nb-mini .is-error { color: #ff9f84; }
 .nb-off { width: 8px; height: 14px; background: repeating-linear-gradient(#5a5344 0 2px, transparent 2px 6px); }
-.nb-rows { display: block; margin-top: 2px; }
-/* 時刻と印は必ず同じ段。字を大きくして足りなくなっても、印を次の段へ落とさない（落ちると題名が板の下へ隠れる） */
-.nb-rows .ly-hang-row { box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; min-height: 0; height: 38px; padding: 2px 0 0; gap: 0 2px; border-top: 1px solid rgba(201, 164, 92, 0.28); }
+.nb-rows { position: relative; display: block; padding: 0 7px; }
+/* 光る点の目: 3段の上に、点と点の間の細い暗い格子をかぶせる（字は欠けさせず、読みやすさを残す）。画素の粗い画面では格子がむらになるので出さない */
+@media (min-resolution: 2dppx) {
+  .nb-rows::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.3) 0 0.5px, transparent 0.5px 2px), repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.3) 0 0.5px, transparent 0.5px 2px); }
+}
+/* 1件が1段。左から 日時・題名・印。日時の幅をそろえ、3段の題名の頭を縦に並べる */
+.nb-rows .ly-hang-row { box-sizing: border-box; display: flex; flex-wrap: nowrap; align-items: center; min-height: 0; height: 28px; padding: 0; gap: 0 7px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
 .nb-rows .ly-hang-row:first-child { border-top-color: transparent; }
-.nb-rows .ly-hang-time { flex: 1 1 0; min-width: 0; font-size: 13px; font-weight: 700; color: #ffc46b; line-height: 15px; white-space: nowrap; }
-.nb-rows .ly-hang-time.is-soon { color: #ff9f84; }
-.nb-rows .st-new, .nb-rows .st-soon-mark { order: 1; flex: none; font-size: 12px; padding: 0 3px; line-height: 14px; }
+/* 光る点の色: 日時は緑、題名は橙、締切間近は赤 */
+.nb-rows .ly-hang-time { flex: none; box-sizing: border-box; min-width: 76px; font-size: 15px; font-weight: 700; line-height: 26px; color: #8dff9a; text-shadow: 0 0 5px rgba(110, 255, 130, 0.45); white-space: nowrap; }
+.nb-rows .ly-hang-time.is-soon { color: #ff8b78; text-shadow: 0 0 5px rgba(255, 90, 70, 0.55); }
+.nb-rows .st-new, .nb-rows .st-soon-mark { position: relative; z-index: 1; flex: none; font-size: 12px; padding: 0 4px; line-height: 16px; text-shadow: none; }
 /* 題名は1行。入りきらない物は ticker.ts が横へ流す（動きを減らす設定では、滑らせずに続きへ差し替える。まだ続く時は末尾に「…」） */
-.nb-rows .ly-hang-text { position: relative; order: 2; flex: 0 0 100%; height: 20px; overflow: hidden; font-size: 14px; line-height: 20px; color: #ffe2b4; white-space: nowrap; text-overflow: ellipsis; }
-.nb-rows .ly-hang-text.is-flowing { text-overflow: clip; }
+.nb-rows .ly-hang-text { position: relative; flex: 1 1 0; min-width: 0; height: 26px; overflow: hidden; font-size: 15px; font-weight: 700; line-height: 26px; color: #ffbe5c; text-shadow: 0 0 5px rgba(255, 160, 50, 0.45); white-space: nowrap; text-overflow: clip; }
 .nb-rows .ly-hang-text.is-flowing > .ly-flow { display: inline-block; will-change: transform; }
 .nb-rows .ly-hang-text.has-more::after { content: "…"; content: "…" / ""; position: absolute; left: var(--cut); top: 0; }
-/* 中身の無い行: 横棒 */
-.nb-blank .ly-hang-time, .nb-blank .ly-hang-text { color: #a08a5f; text-overflow: clip; }
-.nb-none { margin-right: 6px; color: #ffe2b4; }
-/* 高さの無い画面: 時刻と題名を1行に。行の印は外し、題名に幅を回す（新着と間近の数は、見出しの下に出ている） */
-.nb-layer[data-lines="0"] .nb-rows .ly-hang-row { flex-wrap: nowrap; height: 16px; padding: 0; gap: 0 6px; }
-.nb-layer[data-lines="0"] .nb-rows .ly-hang-time { flex: none; font-size: 12px; }
-.nb-layer[data-lines="0"] .nb-rows .ly-hang-row .ly-hang-text.ly-hang-text { flex: 1; min-width: 0; height: 16px; font-size: 12px; line-height: 16px; }
-.nb-layer[data-lines="0"] .nb-rows .st-new, .nb-layer[data-lines="0"] .nb-rows .st-soon-mark { display: none; }
-.nb-msg { display: block; overflow: hidden; font-size: 12px; line-height: 16px; color: #efe6d2; }
+/* 中身の無い行: 横棒。棒は途中で切れない数だけ並べる */
+.nb-blank .ly-hang-time { color: #6fb878; text-shadow: none; }
+.nb-rows .nb-blank .ly-hang-text { display: flex; align-items: center; gap: 10px; }
+.nb-none { flex: none; }
+.nb-bar { flex: 1; height: 2px; background: linear-gradient(90deg, transparent 0 25%, #b98a45 25% 75%, transparent 75%) 0 0 / 14px 2px round; }
+/* 高さの無い画面: 字と行を小さくする */
+.nb-layer[data-lines="0"] .nb-head { height: 17px; }
+.nb-layer[data-lines="0"] .nb-name { font-size: 12px; line-height: 16px; }
+.nb-layer[data-lines="0"] .nb-name::before { height: 11px; vertical-align: -1px; }
+.nb-layer[data-lines="0"] .nb-marks, .nb-layer[data-lines="0"] .nb-count { height: 15px; }
+.nb-layer[data-lines="0"] .nb-marks .ly-mark, .nb-layer[data-lines="0"] .nb-count .ly-count { height: 15px; line-height: 15px; }
+.nb-layer[data-lines="0"] .nb-rows .ly-hang-row { height: 19px; }
+.nb-layer[data-lines="0"] .nb-rows .ly-hang-time { min-width: 62px; font-size: 12px; line-height: 18px; }
+.nb-layer[data-lines="0"] .nb-rows .ly-hang-text { height: 18px; font-size: 13px; line-height: 18px; }
+.nb-layer[data-lines="0"] .nb-rows .st-new, .nb-layer[data-lines="0"] .nb-rows .st-soon-mark { height: 15px; line-height: 15px; }
+.nb-msg { display: block; overflow: hidden; padding-top: 6px; font-size: 14px; font-weight: 700; line-height: 22px; color: #ffbe5c; }
+.nb-msg.is-error { color: #ff8b78; }
+.nb-layer[data-lines="0"] .nb-msg { padding-top: 2px; font-size: 12px; line-height: 17px; }
 .nb-word { display: inline-block; }
 .st-bubble-text.is-words { word-break: keep-all; overflow-wrap: anywhere; }
 /* 狭い画面: 「仮」の印は「▶」の上の空きに置く（字の行に入れると吹き出しが1行高くなり、駅が低くなる） */
@@ -131,7 +142,6 @@
 /* 幅360 前後では「推しメンを選ぶ」が切れるので、うさぎとの間の空きへ少しはみ出させる */
 @media (max-width: 374px) {
   .st-hero.is-boards.is-nara .ly-aside { margin-right: -14px; }
-  .nb-marks.is-both.is-mid .nb-sign, .nb-marks.is-both.is-long .nb-sign { width: 9px; height: 9px; }
 }
 /* 上の吹き出しも、下の2枚と右の端をそろえる（お店側も同じ幅）。広げた分、うさぎの歩く床を右へ寄せて、押す所に重ならないようにする */
 @media (min-width: 360px) and (max-width: 374px) {
@@ -153,9 +163,7 @@
 .st-face.is-in.from-right .st-hero > .nb-art { animation: st-strip-from-right 640ms cubic-bezier(0.65, 0, 0.35, 1) both; }
 .st-face.is-in.from-left .st-hero > .nb-art { animation: st-strip-from-left 640ms cubic-bezier(0.65, 0, 0.35, 1) both; }
 @media (max-width: 359px) {
-  .nb-name { font-size: 12px; }
-  .nb-count .ly-filter-dot { display: none; }
-  .nb-marks.is-both .is-near .nb-w { display: none; }
+  .nb-rows .ly-hang-time { min-width: 72px; font-size: 14px; }
 }
 /* 1行だけの一言になる横長の画面でも、押せる高さを44pxにする */
 @media (min-width: 600px) and (max-width: 699px) {

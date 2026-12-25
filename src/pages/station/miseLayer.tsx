@@ -1,7 +1,7 @@
 // ?an=5&omise=1〜3（お店側の試作）の文字の層: 店の押せる所と名札・主役の名前と一言・掲示板・「‹ ›」。
 // 置き場所は ./miseLayout.ts の1つの式から取り、同じ値を立体（three/mise.ts）と平面の絵（art/MiseArt.tsx）へ渡す。
 // 払いの手触り（替わる距離・速い払い・戻る動き）は narabeLayer.tsx と同じ値にそろえる
-import { Fragment, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
+import { Fragment, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type Ref } from "react";
 import { useNavigate } from "react-router-dom";
 import { LAYER, OMISE, SHOPS, UI, type Copy } from "./copy";
 import type { Omise } from "./anPrototype";
@@ -9,6 +9,8 @@ import type { NaraHandle } from "./narabeLayer";
 import { bubbleCeil } from "./plateLayout";
 import { countOf, miseLayout, writeMise, type MiseLayout } from "./miseLayout";
 import { shopReturnAt } from "./shopReturnAt";
+import { panelMid, panelScale, PILLAR } from "./pillarShape";
+import { calm, drip, still, SWIPE_DROPS } from "./water";
 import "./mise.css";
 
 // narabeLayer.tsx・narabe.ts と同じ値
@@ -20,6 +22,9 @@ const PULL = 0.16;
 const NEAR = 0.475;
 const HINT = { wait: 2600, ms: 1200, by: 0.2, key: "hut-station-omisehint" };
 const PAPERS = 6;
+/** 店が替わる動きの、この割合まで来たら波紋を出す（手前に着くのと同時に広がる）。お店側を開いた時は、少し置いて1滴だけ */
+const WAVE_AT = 0.55;
+const FIRST_DROP = 450;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 /** 形3: 脇の店を押して主役にした直後、同じ所（48px 以内）をもう1度押しても、その店や隣の店を押した事にしない（parts.tsx の窓の2度押しと同じ値） */
 const AGAIN = { ms: 500, px: 48 };
@@ -158,6 +163,28 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     for (const k of ["prev", "next"] as const) place(root.querySelector(`[data-ms-go="${k}"]`), L[k].l, L[k].t, L[k].r - L[k].l, L[k].b - L[k].t);
     writeMise(hero, L);
   };
+  const heroOf = () => rootRef.current?.closest<HTMLElement>(".st-hero") ?? null;
+  /** まだ波紋を出していない、新しい主役（形3だけ） */
+  const wave = useRef(-1);
+  const ripple = () => {
+    const i = wave.current;
+    const hero = heroOf();
+    wave.current = -1;
+    if (i < 0 || !hero) return;
+    if (reduced) still(hero, i);
+    else drip(hero, i, SWIPE_DROPS(i));
+  };
+  /** 触った所から波紋を広げる */
+  const touch = (i: number, e: PointerEvent<HTMLElement>) => {
+    const hero = heroOf();
+    if (omise !== 3 || reduced || i !== pos.current || !hero) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const u = r.width / PILLAR.W;
+    const k = panelScale(r.height / u) * u;
+    const x = (e.clientX - (r.left + r.right) / 2) / (PILLAR.PW * k) + 0.5;
+    const y = (e.clientY - (r.bottom - panelMid(r.height / u) * u)) / (PILLAR.PH * k) + 0.5;
+    if (x > 0 && x < 1 && y > 0 && y < 1) drip(hero, i, [{ at: 0, x, y, a: 0.85 }], 2);
+  };
   const animateTo = (to: number) => {
     cancelAnimationFrame(anim.current);
     const from = f.current;
@@ -165,6 +192,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
       moved.current = false;
       f.current = to;
       paint();
+      ripple();
       return;
     }
     const t0 = performance.now();
@@ -172,6 +200,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
       const k = clamp01((t - t0) / SETTLE_MS);
       f.current = from + (to - from) * (1 - Math.pow(1 - k, 3));
       paint();
+      if (k >= WAVE_AT) ripple();
       if (k < 1) anim.current = requestAnimationFrame(step);
       else moved.current = false;
     };
@@ -179,6 +208,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
   };
   const goTo = (to: number) => {
     const t = Math.max(0, Math.min(N - 1, to));
+    if (omise === 3 && t !== pos.current) wave.current = t;
     pos.current = t;
     moved.current = true;
     // 形3: 店を選んでいる時は、選んでいる所も新しい主役へ移る（見えない店に選んでいる枠を残さない。電車側の発車案内と同じ）
@@ -266,6 +296,30 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
       cancelAnimationFrame(anim.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // お店側を開いた時・読み直した時・店から戻った時に、1滴だけ落とす（払う前の人にも、触れる物だと伝わるように）。
+  // 窓を閉じただけの時は出さない。動きを減らす設定では、広がりかけの波紋を止めた絵で置いておく
+  const opened = useRef(false);
+  useEffect(() => {
+    const hero = heroOf();
+    if (omise !== 3 || !hero) return;
+    if (reduced) {
+      still(hero, pos.current);
+      return () => calm(hero);
+    }
+    if (quiet || opened.current) return;
+    const t = window.setTimeout(() => {
+      opened.current = true;
+      if (!dragging.current) drip(hero, pos.current, SWIPE_DROPS(pos.current).slice(0, 1));
+    }, FIRST_DROP);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduced, quiet, omise]);
+  useEffect(() => {
+    const hero = heroOf();
+    return () => {
+      if (hero) calm(hero);
+    };
   }, []);
   // 見えている間だけ、今の主役を履歴の1件に書く（窓が開いている間の履歴には書かない）
   useEffect(() => {
@@ -435,7 +489,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
         return (
           <Fragment key={i}>
             {s ? (
-              <a className={`ms-hit${main ? " is-main" : ""}`} data-ms={i} href={s.to} tabIndex={omise === 3 && Math.abs(i - center) > 2 ? -1 : undefined} aria-label={aria} aria-describedby={main ? `ms-line-${i}` : undefined} onClick={press(i)} onFocus={showRing} onBlur={showRing} draggable={false} />
+              <a className={`ms-hit${main ? " is-main" : ""}`} data-ms={i} href={s.to} tabIndex={omise === 3 && Math.abs(i - center) > 2 ? -1 : undefined} aria-label={aria} aria-describedby={main ? `ms-line-${i}` : undefined} onClick={press(i)} onPointerDown={(e) => touch(i, e)} onFocus={showRing} onBlur={showRing} draggable={false} />
             ) : (
               <button type="button" className={`ms-hit ms-board is-stand${main ? " is-main" : ""}`} data-ms={i} aria-label={aria} onClick={press(i)}>
                 {papers()}

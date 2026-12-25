@@ -55,3 +55,6 @@
 .ms-board.is-stand .ms-papers > span { flex: 1 1 0; min-height: 0; font-size: 0; }
 .ms-board.is-stand.is-main .ms-papers > span { font-size: 13px; line-height: 16px; }
 .st-hero > .ms-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+/* 手前の広告の水面（平面の絵の時だけ。立体では three/pillar.ts が描く） */
+.st-hero > .ms-water { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
+.st-hero > .ms-water[hidden] { display: none; }

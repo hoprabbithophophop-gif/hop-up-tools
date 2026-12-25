@@ -4,18 +4,66 @@ import { PANEL_H, PANEL_W, PILLAR, panelMid, panelScale } from "../pillarShape";
 import { SHOP_SHOT_BY_PAINT } from "../shopShots";
 import { Bag, makeContactShadow, makeHalo, setColorSafe, type Shared } from "./common";
 import { loadShot } from "./shop";
+import { CH, GH, GW, LOOK, type Water } from "../water";
 
 export interface Pillar {
   group: THREE.Group;
   applyColor(c: string): void;
   /** 写真の明るさ。k は主役の割合（1 = 主役）。脇の白い広告が、暗い絵の主役より目立たないようにする */
   light(k: number): void;
+  /** 広告の水面（2026-12-26 Hop の決定）。波の無い時は null。power は見せる強さ */
+  water(w: Water | null, power: number): void;
   /** 箱の高さ（柱の幅 1.6 に対して） */
   fit(h: number): void;
 }
 
 const HERO_LIGHT = 0.86;
 const SIDE_LIGHT = 0.15;
+
+/** 写真の描き方に足す、水面: 波の傾きのとおりに絵をずらし、盛り上がりで光を集め、斜めの面に灯りを照り返す */
+const WATER_HEAD = `
+uniform sampler2D waterMap;
+uniform float waterPower;
+// 升目の角が見えないよう、なめらかにつないで読む
+vec4 waterAt( vec2 uv ) {
+  vec2 size = vec2( ${GW}.0, ${GH}.0 );
+  vec2 p = uv * size - 0.5;
+  vec2 f = fract( p );
+  p -= f;
+  vec2 w0 = ( 1.0 - f ) * ( 1.0 - f ) * ( 1.0 - f ) / 6.0;
+  vec2 w1 = ( 4.0 - 6.0 * f * f + 3.0 * f * f * f ) / 6.0;
+  vec2 w2 = ( 1.0 + 3.0 * f + 3.0 * f * f - 3.0 * f * f * f ) / 6.0;
+  vec2 w3 = f * f * f / 6.0;
+  vec2 g0 = w0 + w1;
+  vec2 g1 = w2 + w3;
+  vec2 a = ( p - 0.5 + w1 / g0 ) / size;
+  vec2 b = ( p + 1.5 + w3 / g1 ) / size;
+  return g0.y * ( g0.x * texture2D( waterMap, a ) + g1.x * texture2D( waterMap, vec2( b.x, a.y ) ) )
+       + g1.y * ( g0.x * texture2D( waterMap, vec2( a.x, b.y ) ) + g1.x * texture2D( waterMap, b ) );
+}
+`;
+const WATER_BODY = `
+#ifdef USE_EMISSIVEMAP
+  if ( waterPower > 0.0 ) {
+    // 波の升目は上から数えるので、上下を返して読む
+    vec4 wave = waterAt( vec2( vEmissiveMapUv.x, 1.0 - vEmissiveMapUv.y ) ) * waterPower;
+    vec2 shift = vec2( wave.x, - wave.y * ${(PILLAR.PW / PILLAR.PH).toFixed(4)} ) * ${LOOK.bend.toFixed(3)};
+    // 色ごとに曲がり方が少し違うので、輪のふちに淡い虹がにじむ
+    vec3 seen = vec3(
+      texture2D( emissiveMap, clamp( vEmissiveMapUv - shift * 0.92, 0.0, 1.0 ) ).r,
+      texture2D( emissiveMap, clamp( vEmissiveMapUv - shift, 0.0, 1.0 ) ).g,
+      texture2D( emissiveMap, clamp( vEmissiveMapUv - shift * 1.08, 0.0, 1.0 ) ).b );
+    totalEmissiveRadiance *= seen * clamp( 1.0 + wave.z * ${LOOK.gather.toFixed(2)}, 0.4, 1.9 );
+    vec3 face = normalize( vec3( - wave.x, wave.y, ${(1 / LOOK.slope).toFixed(4)} ) );
+    float slant = min( 1.0, dot( wave.xy, wave.xy ) * ${(LOOK.slope * LOOK.slope * 6).toFixed(1)} );
+    float shine = pow( max( dot( face, vec3( -0.34, 0.42, 0.84 ) ), 0.0 ), 48.0 ) * slant;
+    float rim = pow( max( dot( face, vec3( 0.42, -0.3, 0.857 ) ), 0.0 ), 30.0 ) * slant;
+    totalEmissiveRadiance += shine * vec3( 1.5, 1.36, 1.12 ) + rim * vec3( 0.16, 0.24, 0.4 );
+  } else {
+    totalEmissiveRadiance *= texture2D( emissiveMap, vEmissiveMapUv ).rgb;
+  }
+#endif
+`;
 
 /** 6軒で同じ石・枠を使い回す */
 export function createPillars(shared: Shared, bag: Bag, n: number): Pillar[] {
@@ -28,6 +76,13 @@ export function createPillars(shared: Shared, bag: Bag, n: number): Pillar[] {
   const joint = bag.add(new THREE.MeshStandardMaterial({ color: 0x2b2c31, roughness: 1 }));
   const frame = bag.add(new THREE.MeshStandardMaterial({ color: 0x1b1f29, roughness: 0.45, metalness: 0.6 }));
   const brass = bag.add(new THREE.MeshStandardMaterial({ color: 0xc9a45c, metalness: 1, roughness: 0.36, envMapIntensity: 1.2, emissive: 0x3a2608 }));
+
+  // 波は1軒ずつしか出ないので、波の升目は1枚を使い回す
+  const half = new Uint16Array(GW * GH * CH);
+  const waterMap = bag.add(new THREE.DataTexture(half, GW, GH, THREE.RGBAFormat, THREE.HalfFloatType));
+  waterMap.minFilter = waterMap.magFilter = THREE.LinearFilter;
+  waterMap.needsUpdate = true;
+  let wrote = -1;
 
   return Array.from({ length: n }, () => {
     const group = new THREE.Group();
@@ -62,6 +117,13 @@ export function createPillars(shared: Shared, bag: Bag, n: number): Pillar[] {
     back.scale.set(PW + MAT * 2, PH + MAT * 2, 1);
     ad.add(back);
     const shot = bag.add(new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveIntensity: HERO_LIGHT, roughness: 0.6 }));
+    const waterPower = { value: 0 };
+    shot.onBeforeCompile = (sh) => {
+      sh.uniforms.waterMap = { value: waterMap };
+      sh.uniforms.waterPower = waterPower;
+      sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_pars_fragment>", `#include <emissivemap_pars_fragment>\n${WATER_HEAD}`).replace("#include <emissivemap_fragment>", WATER_BODY);
+    };
+    shot.customProgramCacheKey = () => "station-water";
     const pic = new THREE.Mesh(plane, shot);
     pic.position.z = 0.073;
     pic.scale.set(PW, PH, 1);
@@ -103,6 +165,13 @@ export function createPillars(shared: Shared, bag: Bag, n: number): Pillar[] {
         if (k === lit) return;
         lit = k;
         shot.emissiveIntensity = SIDE_LIGHT + (HERO_LIGHT - SIDE_LIGHT) * k;
+      },
+      water(w, power) {
+        waterPower.value = w ? power : 0;
+        if (!w || !power || w.n === wrote) return;
+        wrote = w.n;
+        for (let k = 0; k < half.length; k++) half[k] = THREE.DataUtils.toHalfFloat(w.field[k]);
+        waterMap.needsUpdate = true;
       },
       fit(h) {
         if (Math.abs(h - tall) < 1e-3) return;

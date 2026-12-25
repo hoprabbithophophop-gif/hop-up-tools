@@ -1,9 +1,10 @@
 // ?an=5 並べ方1 の並び。探さずに1つの式で決める（2026-12-23 Hop の決定「切り替わらない作りに直す」）。
-// - 発車案内は、電車と電車の間（ホームの上）に、柱も線も無しで浮かせる（2026-12-26 Hop の決定）。どの電車の先頭とも横に重ならない（2026-12-25 Hop の決定）。
+// - 発車案内は、電車と電車の間（ホームの上）に、柱も線も無しで浮かせる（2026-12-26 Hop の決定）。
 //   メディア・チケットの板は自分の電車の右のホーム、YouTube・SNS の板は左のホーム（いつも電車と電車の間になる側）。
-// - 主役の板は3行。大きさは固定で、件数・台詞・推しメンでは変えない（2026-12-26 Hop の決定）。脇の板は字の無い小さい板で、印だけ。
+// - 主役の板は、本物の駅の発車案内と同じ横長で3段（2026-12-26 Hop の決定）。板の真ん中を電車と電車の間に置き、端は電車の上の空へはみ出してよい。
+//   主役の電車の屋根より上に置き、顔を隠さない。大きさは固定で、件数・台詞・推しメンでは変えない。脇の板は字の無い小さい板で、印だけ。
 // - 4本の横の位置は画面の幅だけで決まる。高さ・台詞の行数・下の札の折れでは動かないので、電車が指と逆へ動く並びにはならない。
-// - 使える高さが減った分は、目の高さ → 電車の大きさ → 低い板（時刻と題名を1行に）の順に小さくする。
+// - 使える高さが減った分は、目の高さ → 電車の大きさ → 低い板（字と行を小さく）の順に小さくする。
 // - 途中の道も式で決める: 2本の大きさ・視点・2本の真ん中を続けて動かし、そこから線路の集まる所を出す。
 import { BODY, D0, DOTS_W, N, btnSize, tracksFor, type Plan, type PlanInput, type Rect } from "./narabe";
 
@@ -25,9 +26,11 @@ const P0 = 118;
 const P1 = 160;
 /** 線路の間隔（m）× 中央の先頭の幅の半分（px） */
 const SPACING = 300;
-/** 中央の先頭の幅の半分と、主役の板の幅（画面の幅に対して） */
+/** 中央の先頭の幅の半分（画面の幅に対して） */
 const HERO = 0.104;
-const CENTER = 0.3413;
+/** 主役の板の、画面の端との空きと、一番広い幅 */
+const EDGE_GAP = 8;
+const WIDE = 480;
 /** 止まった形で、脇の先頭の一番大きい物（中央に対して。上の表から決まる値） */
 const SIDE = 0.59;
 /** ホームの端は、線路の真ん中からこれだけ（m）離れている（narabe.ts の groundFor） */
@@ -36,7 +39,7 @@ const EDGE = 1.6;
 const CROSS = 0.4;
 /** 主役から離れた割合に対する板の広がり: ここまでに HALF まで縮み、真ん中まで保ち、過ぎたら小さい板になる */
 const HOLD = [0.36, 0.5, 0.78];
-const HALF = 0.45;
+const HALF = 0.16;
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -48,15 +51,14 @@ const mirror = (g: Rail, W: number): Rail => ({ p: W - g.p, camX: -g.camX, s: [.
 
 /** 字の倍率 */
 export const boardZoom = (W: number) => (W >= 900 ? 1.25 : 1);
-/** 主役の板の高さ h（lines 1 = 時刻の下に題名、0 = 高さの無い画面で時刻と題名を1行に。narabe.css の .nb-full と同じ値）と、
+/** 主役の板の高さ h（lines 1 = ふつうの字、0 = 高さの無い画面の小さい字。narabe.css の .nb-full と同じ値）と、
  *  電車の並びを決める時に板のために見込む高さ room。h は変えずに、使える高さに合わせて上から順に試す */
 const FORMS = [
-  { lines: 1, h: 160, room: 189 },
-  { lines: 1, h: 160, room: 144 },
-  { lines: 1, h: 160, room: 160 },
+  { lines: 1, h: 114, room: 150 },
+  { lines: 1, h: 114, room: 114 },
   // 端末の字を大きくしている時など、少しだけ足りない縦の画面: 電車を小さくして、板の大きさと3行を残す
-  { lines: 1, h: 160, room: 160, small: 0.72 },
-  { lines: 0, h: 98, room: 98 },
+  { lines: 1, h: 114, room: 114, small: 0.72 },
+  { lines: 0, h: 78, room: 78 },
 ] as { lines: 0 | 1; h: number; room: number; small?: number }[];
 
 /** 主役から離れた割合 v の時の、板の広がり（1 = 主役の板、0 = 脇の小さい板） */
@@ -81,8 +83,8 @@ export function tatePlan(inp: PlanInput): Plan | null {
     const eye = clamp((room / cap - (BODY.TOP * SIDE - BODY.BOTTOM)) / (1 - SIDE), 1.6, 2.1);
     const s0 = Math.min(cap, room / need(eye));
     const yh = bottom - 6 - lift - (eye - BODY.BOTTOM) * s0;
-    // 主役の板の下の端: 一番大きい脇の先頭と、その板のすぐ上
-    return { room, eye, s0, yh, mainB: yh - (BODY.TOP - eye) * SIDE * s0 - labelH - G };
+    // 主役の板の下の端: 主役の先頭の屋根と、一番大きい脇の先頭の板の、どちらよりも上
+    return { room, eye, s0, yh, mainB: yh - Math.max((BODY.TOP - eye) * s0, (BODY.TOP - eye) * SIDE * s0 + labelH) - G };
   };
   const fits = (q: (typeof FORMS)[number]) => {
     const { room, mainB } = poseFor(q.room);
@@ -142,7 +144,15 @@ export function tatePlan(inp: PlanInput): Plan | null {
 
   // ---- 発車案内 ----
   const roof = (s: number) => yh - (BODY.TOP - eye) * s;
-  const centerW = clamp(W * CENTER, 100, 340);
+  /** 主役の時の板の真ん中: 自分の電車の先頭と、隣の先頭の間 */
+  const midX = rail.map((g, j) => {
+    const x = xs(g);
+    const n = j < N / 2 ? j + 1 : j - 1;
+    return (x[j] + x[n] + Math.sign(x[n] - x[j]) * (g.s[j] - g.s[n])) / 2;
+  });
+  // 板の幅: 真ん中の2本では、板の真ん中が電車と電車の間のちょうど真ん中に来る、一番広い幅（2026-12-26 Hop の決定）。
+  // 端の2本も同じ幅にするので、画面の端との空きの分だけ真ん中から寄るが、板の真ん中は電車と電車の間の中にある
+  const centerW = Math.round(Math.min(2 * (Math.min(midX[1], W - midX[1]) - EDGE_GAP), WIDE * z));
   const prev: Rect = { l: (W - (btn * 2 + DOTS_W + 10)) / 2, t: bottom - 3 - btn, r: 0, b: bottom - 3 };
   prev.r = prev.l + btn;
   const next: Rect = { ...prev, l: W - prev.r, r: W - prev.l };
@@ -153,13 +163,22 @@ export function tatePlan(inp: PlanInput): Plan | null {
     const h = lerp(labelH, centerH, q);
     const side = j < N / 2 ? 1 : -1;
     const off = Math.max(s + lerp(2, G, q) + w / 2, EDGE * s);
-    const l = clamp(x + side * off - w / 2, M, W - M - w);
+    // 小さい間は自分の電車のすぐ横、広がるほど電車と電車の間の真ん中へ寄せる
+    const l = lerp(clamp(x + side * off - w / 2, M, W - M - w), clamp(midX[j] - w / 2, EDGE_GAP, W - EDGE_GAP - w), sm(q, HALF, 1));
     const b = lerp(roof(s), mainB, clamp(q / HALF, 0, 1) * lerp(0.6, 1, sm(q, HALF, 1)));
     return { l, t: b - h, r: l + w, b };
   };
   const boardsAt = (g: Rail, f: number): Rect[] => {
     const x = xs(g);
-    return x.map((v, j) => place(j, v, g.s[j], wideAt(Math.min(1, Math.abs(f - j)))));
+    const q = x.map((_, j) => wideAt(Math.min(1, Math.abs(f - j))));
+    const r = x.map((v, j) => place(j, v, g.s[j], q[j]));
+    // 真ん中の2本の脇の印は、同じホームの上で向かい合う。近すぎる時は半分ずつ離す
+    const near = Math.max(0, r[1].r + 4 - r[2].l) * (1 - clamp(Math.max(q[1], q[2]) / HALF, 0, 1));
+    r[1].l -= near / 2;
+    r[1].r -= near / 2;
+    r[2].l += near / 2;
+    r[2].r += near / 2;
+    return r;
   };
   const P: Plan = {
     in: inp, level: 0, mark: "none", eye, yh, F: D0 * s0, s0, centerW, labelW, labelH, centerH, lines, prev, next, dots,

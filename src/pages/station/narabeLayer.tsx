@@ -237,8 +237,10 @@ export function NarabeLayer({
     const full = `${(P.centerW / z - 4).toFixed(1)}px`;
     if (q.full.style.width !== full) q.full.style.width = full;
     q.full.style.transform = `scale(${((w - 4) / (P.centerW / z - 4)).toFixed(4)})`;
-    q.full.style.opacity = show.toFixed(2);
-    q.mini.style.opacity = (1 - show).toFixed(2);
+    // 横に長い板を縮めた字は読めないので、板が半分より狭くなったら字を引っ込め、印に替える
+    const a = show * clamp01((w / P.centerW - 0.4) / 0.25);
+    q.full.style.opacity = a.toFixed(2);
+    q.mini.style.opacity = (1 - a).toFixed(2);
   };
 
   const paint = () => {
@@ -666,15 +668,12 @@ function NaraMini({ s, zentai }: { s: LineState; zentai: Zentai }) {
   );
 }
 
-/** 主役の見出しの下の印。脇の板と同じ絵に言葉と数を添える（脇の印の意味が、主役を見れば分かる） */
+/** 主役の見出しの帯の印。脇の板と同じ絵に言葉と数を添える（脇の印の意味が、主役を見れば分かる） */
 function NaraMarks({ s, zentai }: { s: LineState; zentai: Zentai }) {
   if (s.status !== "ok") return null;
-  const digits = `${s.fresh}${s.near}`.length;
-  // 2枚並んで片方が3桁になると、言葉まで入れると数字が欠けるので、絵と数だけにする
-  const huge = s.fresh > 0 && s.near > 0 && Math.max(s.fresh, s.near) > 99;
   if (s.fresh > 0 || s.near > 0)
     return (
-      <span className={`nb-marks${s.fresh > 0 && s.near > 0 ? " is-both" : ""}${huge ? " is-huge" : digits > 3 ? " is-long" : digits > 2 ? " is-mid" : ""}`}>
+      <span className={`nb-marks${s.fresh > 0 && s.near > 0 ? " is-both" : ""}`}>
         {s.fresh > 0 && (
           <span className="ly-mark is-new">
             <Sign kind="new" />
@@ -713,7 +712,7 @@ const blankRow = (i: number, word: boolean) => (
     </span>
     <span className="ly-hang-text">
       {word && <span className="nb-none">{LAYER.boardNone}</span>}
-      <span aria-hidden="true">{LAYER.boardBar}</span>
+      <span className="nb-bar" aria-hidden="true" />
     </span>
   </span>
 );
@@ -742,10 +741,8 @@ function NaraBoard({ line, s, cur, now, newSince, filter, zentai, run, wait, pag
         <span className="nb-full">
           <span className="nb-head" aria-hidden="true">
             <span className="nb-name">{name}</span>
-            {s.status === "ok" && <span className="nb-count">{sample ? <span className="ly-sample">{LAYER.sampleTag}</span> : <Count s={s} filter={filter} zentai={zentai} />}</span>}
-          </span>
-          <span className="nb-markrow" aria-hidden="true">
             <NaraMarks s={s} zentai={zentai} />
+            {s.status === "ok" && <span className="nb-count">{sample ? <span className="ly-sample">{LAYER.sampleTag}</span> : <Count s={s} filter={filter} zentai={zentai} />}</span>}
           </span>
           <span className="nb-rows" id={`nb-rows-${line}`} ref={rowsRef}>
             {s.status === "ok" ? (

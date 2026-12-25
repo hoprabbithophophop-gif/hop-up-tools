@@ -1640,8 +1640,8 @@ export function warmPlan(P: Plan): boolean {
 export const ROW_FROM = (W: number) => (W >= 900 ? 70 : 52);
 /** 札の見た目の寸法（脇の小さい板の幅 side と高さ label、主役の板。narabe.css と同じ値） */
 export const boardDims = (W: number) => {
-  if (W >= 900) return { side: 24, label: 42, center: 120, centerW: 340, minW: 320, ownMinW: 320 };
-  if (W >= 360) return { side: 16, label: 28, center: 96, centerW: 244, minW: 236, ownMinW: 188 };
+  if (W >= 900) return { side: 24, label: 42, center: 98, centerW: 340, minW: 320, ownMinW: 320 };
+  if (W >= 360) return { side: 16, label: 28, center: 78, centerW: 244, minW: 236, ownMinW: 188 };
   const minW = W >= 310 ? 204 : Math.max(110, W - 112);
-  return { side: 16, label: 28, center: 96, centerW: W >= 310 ? 220 : minW, minW, ownMinW: W >= 310 ? 172 : 0 };
+  return { side: 16, label: 28, center: 78, centerW: W >= 310 ? 220 : minW, minW, ownMinW: W >= 310 ? 172 : 0 };
 };
