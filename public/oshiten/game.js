@@ -1374,7 +1374,7 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
  const shut=()=>{if(busy)return;sd.hidden=true;tn.inert=false;ask=null;share();sb.focus({preventScroll:true})};
  sb.onclick=()=>{const t=lnClean(i.value);if(!t){i.focus();return}if(!cur){first().focus();return}if(sent.has(t+'|'+cur))return;
   ask={t,v:cur,l:LANG};sq.textContent=t;if(sq.firstChild)sq.firstChild.__tr=t;/* 本人の文は訳さない */se.textContent='';asleep(false);sd.hidden=false;tn.inert=true;$('#lsm').scrollTop=0;sn.focus({preventScroll:true})};
- const LSE={contact:'URL・連絡先・アカウント名のような文字があると 送れません。「やめる」を押して ひとことを直してください',long:'絵文字などが多すぎて 送れません。「やめる」を押して 減らしてください',many:'続けて送れる数をこえました。1時間ほどたってから もう一度送ってください',full:'今日 受け取れる数をこえました。明日 もう一度送ってください',preview:'ここは確認用のページなので 送っていません'};
+ const LSE={contact:'URL・連絡先・アカウント名のような文字があると 送れません。「やめる」を押して ひとことを直してください',long:'絵文字などが多すぎて 送れません。「やめる」を押して 減らしてください',many:'続けて送れる数をこえました。1時間ほどたってから もう一度送ってください',full:'今日 受け取れる数をこえました。明日 もう一度送ってください',closed:'いまは ひとことの受け取りを お休みしています',preview:'ここは確認用のページなので 送っていません'};
  sy.onclick=async()=>{if(busy||!ask)return;asleep(true);se.textContent='';let r=null;const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),10000);
   try{const x=await fetch('/api/oshiten-line',{method:'POST',headers:{'Content-Type':'application/json'},signal:ac.signal,body:JSON.stringify(ask)});r=await x.json()}catch(_){}clearTimeout(tm);asleep(false);
   if(r&&r.ok===true){sent.add(ask.t+'|'+ask.v);shut()}else se.textContent=!r?'届いたか確かめられませんでした。もう一度送っても 1つにまとまります':LSE[r.reason]||'送れませんでした。時間をおいて もう一度送ってください'};

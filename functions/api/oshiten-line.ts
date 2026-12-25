@@ -5,7 +5,7 @@
  * 届いた物はすぐにはゲームに出ない。人が選んだ物だけを、後からゲームに足す。
  *
  * 本文: { t: ひとこと, v: 合う返し方 s|k|n|l, l: 言葉 ja|en|ko|th|tw }
- * 返事: { ok: true } か { ok: false, reason }。reason は preview・bad_request・long・contact・many・full・server
+ * 返事: { ok: true } か { ok: false, reason }。reason は preview・bad_request・long・contact・many・full・closed・server
  *
  * 文は直さない。決まりに合わなければ断る（許可をもらった文と、残る文を同じにするため）。
  * ひとことの棚に残すのは 文・返し方・言葉・日付 だけ。接続元を元に戻せない形にした印は、連投よけのために別の棚（rate_limit_log）へ約1時間だけ置く。
@@ -96,7 +96,7 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     });
     const answer = res.ok ? await res.json() : null;
     if (answer === "ok") return json({ ok: true });
-    if (answer === "many" || answer === "full") return refuse(answer, 429);
+    if (answer === "many" || answer === "full" || answer === "closed") return refuse(answer, 429);
     console.error("oshiten-line: save failed", res.status);
   } catch (e) {
     console.error("oshiten-line: threw", String(e));

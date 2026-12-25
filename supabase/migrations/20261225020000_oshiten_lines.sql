@@ -15,7 +15,7 @@ revoke all on table public.oshiten_lines from public, anon, authenticated;
 grant select, insert, update, delete on table public.oshiten_lines to service_role;
 
 -- 窓口：「数える・残す・連投よけの印を付ける」を、1件ずつ順番に行う（別々にすると、同時に送られた時に全員が「まだ0回」に見えて上限が効かない）。
--- 返事は ok（預かった。同じ文がもうある時も）・many（同じ接続元から1時間に5件をこえた）・full（1日300件か、全部で2万件をこえた）。
+-- 返事は ok（預かった。同じ文がもうある時も）・many（同じ接続元から1時間に5件をこえた）・full（1日300件をこえた）・closed（全部で2万件をこえた）。
 -- 連投よけの印（接続元を元に戻せない形にした値）は別の棚 rate_limit_log に置き、約1時間で消す。
 create function public.oshiten_line_add(p_line text, p_reply text, p_lang text, p_ip_hash text) returns text
 language plpgsql security invoker set search_path = '' as $$
@@ -25,8 +25,10 @@ begin
   if (select count(*) from public.rate_limit_log where endpoint = 'oshiten-line' and ip_hash = p_ip_hash) >= 5 then
     return 'many';
   end if;
-  if (select count(*) from public.oshiten_lines where day = (now() at time zone 'Asia/Tokyo')::date) >= 300
-     or (select count(*) from public.oshiten_lines) >= 20000 then
+  if (select count(*) from public.oshiten_lines) >= 20000 then
+    return 'closed';
+  end if;
+  if (select count(*) from public.oshiten_lines where day = (now() at time zone 'Asia/Tokyo')::date) >= 300 then
     return 'full';
   end if;
   insert into public.oshiten_lines (line, reply, lang) values (p_line, p_reply, p_lang) on conflict do nothing;
