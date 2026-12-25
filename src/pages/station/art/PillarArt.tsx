@@ -2,6 +2,8 @@
 import { PANEL_H, PANEL_W, PILLAR } from "../pillarShape";
 
 const U = 100;
+/** 写真の濃さ（下に店の色が少し透ける） */
+export const SHOT_ALPHA = 0.92;
 const { W, TALL, FOOT, OUT, JOINT, PW, PH, MAT } = PILLAR;
 
 /** 広告だけは、高さに合わせて縮める（MiseArt が data-ad に書く） */
@@ -18,7 +20,7 @@ export function PillarArt({ paint, stone, shot }: { paint: string; stone: string
       <g data-ad>
         <rect {...rect(PANEL_W, PANEL_H)} fill="#1b1f29" stroke="#c9a45c" strokeWidth={1.4} />
         <rect {...rect(PW + MAT * 2, PH + MAT * 2)} style={{ fill: paint }} />
-        {shot && <image href={shot} {...rect(PW, PH)} preserveAspectRatio="xMidYMid meet" opacity={0.92} />}
+        {shot && <image href={shot} {...rect(PW, PH)} preserveAspectRatio="xMidYMid meet" opacity={SHOT_ALPHA} />}
       </g>
     </>
   );

@@ -1,7 +1,8 @@
 // お店側（形3）の水面の、平面の絵。立体の無い端末と、立体の準備が済むまでの間に、手前の広告の写真を波の傾きのとおりにゆがめて描く
 import { useEffect, useRef } from "react";
 import { SHOPS } from "../copy";
-import { readMise } from "../miseLayout";
+import { SHOT_ALPHA } from "./PillarArt";
+import { onMise, readMise, type MiseLayout } from "../miseLayout";
 import { PILLAR, panelMid, panelScale } from "../pillarShape";
 import { SHOP_SHOTS } from "../shopShots";
 import { CH, GH, GW, LOOK, onWater, readWater, seenPower } from "../water";
@@ -26,6 +27,21 @@ export function WaterArt() {
       }
       return im?.complete && im.naturalWidth ? im : null;
     };
+    /** 置き場所と大きさ。動く間も画面の大きさが替わった時も、柱の絵（MiseArt）と同じ知らせで動かす */
+    const place = (b: MiseLayout["items"][number]) => {
+      const u = b.w / PILLAR.W;
+      const k = panelScale(b.h / u) * u;
+      const cw = PILLAR.PW * k;
+      const ch = PILLAR.PH * k;
+      cv.style.transform = `translate(${(b.cx - cw / 2).toFixed(1)}px, ${(b.feet - panelMid(b.h / u) * u - ch / 2).toFixed(1)}px)`;
+      cv.style.width = `${cw.toFixed(1)}px`;
+      cv.style.height = `${ch.toFixed(1)}px`;
+      return cw;
+    };
+    const follow = () => {
+      const b = readMise(hero)?.items[readWater(hero)?.i ?? -1];
+      if (b && !cv.hidden) place(b);
+    };
     const draw = () => {
       const w = readWater(hero);
       const L = readMise(hero);
@@ -35,13 +51,7 @@ export function WaterArt() {
       const im = w && P > 0 && b ? imageOf(w.i) : null;
       cv.hidden = !im;
       if (!im || !w || !b) return;
-      const u = b.w / PILLAR.W;
-      const k = panelScale(b.h / u) * u;
-      const cw = PILLAR.PW * k;
-      const ch = PILLAR.PH * k;
-      cv.style.transform = `translate(${(b.cx - cw / 2).toFixed(1)}px, ${(b.feet - panelMid(b.h / u) * u - ch / 2).toFixed(1)}px)`;
-      cv.style.width = `${cw.toFixed(1)}px`;
-      cv.style.height = `${ch.toFixed(1)}px`;
+      const cw = place(b);
       const z = Math.min(1.5, window.devicePixelRatio || 1);
       const W = Math.max(8, Math.round((cw * z) / 8) * 8);
       const H = Math.round((W * PILLAR.PH) / PILLAR.PW);
@@ -51,7 +61,13 @@ export function WaterArt() {
       }
       const key = `${w.i}|${W}`;
       if (src?.key !== key) {
+        // 柱の絵（PillarArt）と同じく、店の色の上に同じ濃さで重ねる。波の始まりと終わりに明るさが跳ばないように
+        const paper = hero.querySelector(`.ms-art [data-shop="${w.i}"] [data-ad] rect:nth-of-type(2)`);
+        g.fillStyle = paper ? getComputedStyle(paper).fill : "#000";
+        g.fillRect(0, 0, W, H);
+        g.globalAlpha = SHOT_ALPHA;
         g.drawImage(im, 0, 0, W, H);
+        g.globalAlpha = 1;
         src = { key, px: g.getImageData(0, 0, W, H).data };
       }
       const out = g.createImageData(W, H);
@@ -95,7 +111,8 @@ export function WaterArt() {
       g.putImageData(out, 0, 0);
     };
     draw();
-    return onWater(hero, draw);
+    const off = [onWater(hero, draw), onMise(hero, follow)];
+    return () => off.forEach((f) => f());
   }, []);
   return <canvas ref={ref} className="ms-water" aria-hidden="true" hidden />;
 }

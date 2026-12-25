@@ -19,9 +19,17 @@ const SOAK = Float32Array.from({ length: GW * GH }, (_, k) => {
   const e = Math.max(0, 1 - Math.min(x, y, GW - 1 - x, GH - 1 - y) / 7);
   return DAMP * (1 - 0.13 * e * e);
 });
-/** 輪の間隔を決める、しずくの上下の速さ（回/秒）と、続く長さ（秒） */
-const BEAT = 5.4;
-const BOB = 0.42;
+/** しずくの上下の速さ（beat。回/秒。輪の間隔が決まる）と続く長さ（bob。秒）、波の強さ（gain）。
+ *  1秒に3回を超えて明滅する所の広さを、WCAG 2.3.1 の線（341×256px の4分の1）より小さく保つ（2026-12-26 に6軒の絵で実測）。
+ *  スマホの幅375までの広告は、細かい輪のままで線の内側。それより大きい広告は、ゆったりした大きめの波にして、大きいほど弱める */
+const FLASH = 21824;
+const SMALL_AD = 22800;
+interface Wave {
+  beat: number;
+  bob: number;
+  gain: number;
+}
+const waveFor = (area: number): Wave => (area <= SMALL_AD ? { beat: 3.8, bob: 0.5, gain: 1 } : { beat: 2.7, bob: 0.6, gain: Math.min(1, Math.max(0.4, (1.3 * FLASH) / area)) });
 /** 止まる前に、なめらかに平らへ戻す長さ（秒） */
 const CALM = 0.7;
 
@@ -44,6 +52,7 @@ interface Pool extends Water {
   h: Float32Array;
   v: Float32Array;
   drops: Drop[];
+  wave: Wave;
   steps: number;
   t0: number;
   end: number;
@@ -55,7 +64,7 @@ const poolOf = (el: HTMLElement): Pool => {
   let p = pools.get(el);
   if (!p) {
     const n = GW * GH;
-    pools.set(el, (p = { i: -1, n: 0, power: 0, field: new Float32Array(n * CH), h: new Float32Array(n), v: new Float32Array(n), drops: [], steps: 0, t0: 0, end: 0, raf: 0, subs: new Set() }));
+    pools.set(el, (p = { i: -1, n: 0, power: 0, field: new Float32Array(n * CH), h: new Float32Array(n), v: new Float32Array(n), drops: [], wave: waveFor(0), steps: 0, t0: 0, end: 0, raf: 0, subs: new Set() }));
   }
   return p;
 };
@@ -71,9 +80,9 @@ function step(p: Pool) {
   const t = p.steps / RATE;
   for (const d of p.drops) {
     const u = t - d.at;
-    if (u < 0 || u > BOB) continue;
+    if (u < 0 || u > p.wave.bob) continue;
     // しずくの当たった所が、数回上下して輪を送り出す
-    const f = d.a * Math.sin(2 * Math.PI * BEAT * u) * (1 - u / BOB) * 0.16;
+    const f = d.a * Math.sin(2 * Math.PI * p.wave.beat * u) * (1 - u / p.wave.bob) * 0.16;
     const cx = d.x * GW;
     const cy = d.y * GH;
     for (let y = Math.max(0, Math.floor(cy - 4)); y <= Math.min(GH - 1, cy + 4); y++)
@@ -131,7 +140,7 @@ function run(el: HTMLElement, p: Pool) {
     if (due - p.steps > 10) p.t0 += ((due - p.steps - 10) / RATE) * 1000;
     for (let n = Math.min(10, due - p.steps); n > 0; n--) step(p);
     const c = Math.min(1, left / CALM);
-    p.power = c * c * (3 - 2 * c);
+    p.power = c * c * (3 - 2 * c) * p.wave.gain;
     shape(p);
     tell(el, p);
     p.raf = requestAnimationFrame(tick);
@@ -139,30 +148,23 @@ function run(el: HTMLElement, p: Pool) {
   p.raf = requestAnimationFrame(tick);
 }
 
-/** 店 i の広告にしずくを落とす。at は今からの秒、x・y は絵の中の割合、a は強さ */
-export function drip(el: HTMLElement, i: number, drops: Drop[], life = 2.4) {
+/** 店 i の広告にしずくを落とす。at は今からの秒、x・y は絵の中の割合、a は強さ。area は広告の広さ（px²） */
+export function drip(el: HTMLElement, i: number, drops: Drop[], area: number, life = 2.4) {
   const p = poolOf(el);
+  p.wave = waveFor(area);
   if (p.i !== i || !p.raf) {
     clear(p, i);
     p.t0 = performance.now();
   }
   const now = p.steps / RATE;
-  p.drops = [...p.drops.filter((d) => now - d.at < BOB), ...drops.map((d) => ({ ...d, at: now + d.at }))].slice(-6);
+  p.drops = [...p.drops.filter((d) => now - d.at < p.wave.bob), ...drops.map((d) => ({ ...d, at: now + d.at }))].slice(-6);
   p.end = Math.max(p.end * (p.steps ? 1 : 0), now + Math.max(...drops.map((d) => d.at)) + life);
   run(el, p);
 }
-/** 動きを減らす設定: 広がりかけの波紋を、止めた絵として置く */
-export function still(el: HTMLElement, i: number) {
-  const p = poolOf(el);
-  cancelAnimationFrame(p.raf);
-  p.raf = 0;
-  clear(p, i);
-  p.drops = [{ at: 0, x: 0.5, y: 0.5, a: 1 }];
-  for (let k = 0; k < RATE * 0.8; k++) step(p);
-  // 止まったまま残る絵なので、中身が読める弱さにする
-  p.power = 0.45;
-  shape(p);
-  tell(el, p);
+/** 出ている波を、続きを待たずになめらかに収める（触った後に払い始めた時） */
+export function soothe(el: HTMLElement) {
+  const p = pools.get(el);
+  if (p?.raf) p.end = Math.min(p.end, p.steps / RATE + CALM);
 }
 export function calm(el: HTMLElement) {
   const p = pools.get(el);

@@ -37,8 +37,9 @@ const SIDE = 0.59;
 const EDGE = 1.6;
 /** 2本の大小が真ん中で入れ替わる速さ（0 = 一定） */
 const CROSS = 0.4;
-/** 主役から離れた割合に対する板の広がり: ここまでに HALF まで縮み、真ん中まで保ち、過ぎたら小さい板になる */
-const HOLD = [0.36, 0.5, 0.64];
+/** 主役から離れた割合に対する板の広がり: ここまでに HALF まで縮み、真ん中まで保ち、過ぎたら小さい板になる。
+ *  次の主役の板は、字の出る真ん中までの間に少しずつ広げる（急に広げると、中身の無い板が飛び出して見える） */
+const HOLD = [0.36, 0.5, 0.8];
 const HALF = 0.42;
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -168,7 +169,8 @@ export function tatePlan(inp: PlanInput): Plan | null {
     const beside = clamp(x + side * off - w / 2, M, W - M - w);
     const pair = f > j ? W / 2 - G / 2 - w : W / 2 + G / 2;
     const rest = clamp(midX[j] - w / 2, EDGE_GAP, W - EDGE_GAP - w);
-    const l = q < HALF ? lerp(beside, pair, sm(q, 0, HALF)) : lerp(pair, rest, sm(q, HALF, 1));
+    // 画面の端とは、途中でもいつも空きを残す
+    const l = clamp(q < HALF ? lerp(beside, pair, sm(q, 0, HALF)) : lerp(pair, rest, sm(q, HALF, 1)), M, W - M - w);
     const b = lerp(roof(s), mainB, sm(q, 0, HALF));
     return { l, t: b - h, r: l + w, b };
   };
@@ -182,6 +184,19 @@ export function tatePlan(inp: PlanInput): Plan | null {
     r[1].r -= near / 2;
     r[2].l += near / 2;
     r[2].r += near / 2;
+    // 途中で隣どうしの高さが重なる間は、2枚の間に空きを残す（足りない分だけ、左右へ半分ずつ離す）
+    for (let j = 0; j < N - 1; j++) {
+      const A = r[j];
+      const B = r[j + 1];
+      const tall = clamp((Math.min(A.b, B.b) - Math.max(A.t, B.t)) / 5, 0, 1);
+      const d = Math.max(0, A.r + G - B.l) * tall;
+      const dl = Math.min(d / 2, Math.max(0, A.l - M));
+      const dr = Math.min(d - dl, Math.max(0, W - M - B.r));
+      A.l -= dl;
+      A.r -= dl;
+      B.l += dr;
+      B.r += dr;
+    }
     return r;
   };
   const P: Plan = {

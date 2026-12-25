@@ -395,8 +395,12 @@ export const overlayHandoff = { pending: false };
 const AFTER_CLOSE_MS = 700;
 /** 「同じ所をもう1度押した」と見る近さ（px。指の太さで少しずれる分） */
 const SAME_SPOT = 48;
-/** 端末の「戻る」で閉じた時は、指が画面に無いので短く。横長の掲示板が窓の「閉じる」の真下に来るので、窓が下がり切ってすぐの分までは見る */
-const AFTER_BACK_MS = 500;
+/** 端末の「戻る」で閉じた時は、指が画面に無いので短く */
+const AFTER_BACK_MS = 350;
+/** 横長の掲示板が窓の「閉じる」の真下に来るので、「閉じる」のあった所だけは、窓が下がり切ってすぐの分まで見る */
+const CLOSER_SPOT_MS = 500;
+let spotUntil = -Infinity;
+let spotAt: { x: number; y: number } | null = null;
 let blockUntil = -Infinity;
 let blockAt: { x: number; y: number } | null = null;
 /** 開いた直後は、開くのに押した所をもう1度押しても、上がってきた窓の中のリンクに当たらないようにする（窓が上がり切るまでと、続けて押す間） */
@@ -407,8 +411,10 @@ const notePress = (e: PointerEvent) => void (lastPress = { x: e.clientX, y: e.cl
 if (typeof window !== "undefined") window.addEventListener("pointerdown", notePress, true);
 let guarding = false;
 function swallowClick(e: MouseEvent) {
-  if (performance.now() >= blockUntil) return;
-  if (blockAt && e.detail > 0 && Math.hypot(e.clientX - blockAt.x, e.clientY - blockAt.y) > SAME_SPOT) return;
+  const now = performance.now();
+  const near = (p: { x: number; y: number }) => Math.hypot(e.clientX - p.x, e.clientY - p.y) <= SAME_SPOT;
+  const closer = now < spotUntil && spotAt && e.detail > 0 && near(spotAt);
+  if (!closer && (now >= blockUntil || (blockAt && e.detail > 0 && !near(blockAt)))) return;
   e.preventDefault();
   e.stopPropagation();
 }
@@ -447,12 +453,17 @@ export function useStationBackClose(onClose: () => void, layered: boolean): () =
     }
     const onPop = () => {
       // 端末の「戻る」で閉じ始めた時も、下がっている間の「閉じる」や Esc を数えない
-      if (!closing.current) guardAfterClose(AFTER_BACK_MS, null);
+      if (!closing.current) {
+        const r = document.querySelector(".st-sheet-close")?.getBoundingClientRect();
+        spotAt = r ? { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 } : null;
+        spotUntil = performance.now() + CLOSER_SPOT_MS;
+        guardAfterClose(AFTER_BACK_MS, null);
+      }
       closing.current = true;
       cb.current();
     };
     // 次の窓が開いたら、前の窓の押し止めは終わり（同じ所にある、次の窓の「閉じる」を1回で効かせる）
-    blockUntil = -Infinity;
+    blockUntil = spotUntil = -Infinity;
     if (layered && lastPress && performance.now() - lastPress.at < 1000) guardAfterClose(AFTER_OPEN_MS, lastPress);
     lastPress = null;
     window.addEventListener("popstate", onPop);

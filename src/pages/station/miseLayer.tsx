@@ -10,7 +10,7 @@ import { bubbleCeil } from "./plateLayout";
 import { countOf, miseLayout, writeMise, type MiseLayout } from "./miseLayout";
 import { shopReturnAt } from "./shopReturnAt";
 import { panelMid, panelScale, PILLAR } from "./pillarShape";
-import { calm, drip, still, SWIPE_DROPS } from "./water";
+import { calm, drip, soothe, SWIPE_DROPS } from "./water";
 import "./mise.css";
 
 // narabeLayer.tsx・narabe.ts と同じ値
@@ -25,6 +25,8 @@ const PAPERS = 6;
 /** 店が替わる動きの、この割合まで来たら波紋を出す（手前に着くのと同時に広がる）。お店側を開いた時は、少し置いて1滴だけ */
 const WAVE_AT = 0.55;
 const FIRST_DROP = 450;
+/** 指が触れてから波紋を出すまで。すぐに払い始めた時は、触った波紋を出さない */
+const TOUCH_WAIT = 110;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 /** 形3: 脇の店を押して主役にした直後、同じ所（48px 以内）をもう1度押しても、その店や隣の店を押した事にしない（parts.tsx の窓の2度押しと同じ値） */
 const AGAIN = { ms: 500, px: 48 };
@@ -166,13 +168,29 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
   const heroOf = () => rootRef.current?.closest<HTMLElement>(".st-hero") ?? null;
   /** まだ波紋を出していない、新しい主役（形3だけ） */
   const wave = useRef(-1);
+  const still = useRef(reduced);
+  still.current = reduced;
+  /** 今の並びでの、店 i の広告の絵の広さ */
+  const adArea = (i: number) => {
+    const q = last.current?.items[i];
+    if (!q) return 0;
+    const u = q.w / PILLAR.W;
+    return PILLAR.PW * PILLAR.PH * (panelScale(q.h / u) * u) ** 2;
+  };
+  const touching = useRef(0);
+  /** 払い始めたら、触った波紋はまだ出さず、出ていれば静かに収める */
+  const untouch = () => {
+    window.clearTimeout(touching.current);
+    const hero = heroOf();
+    if (hero) soothe(hero);
+  };
   const ripple = () => {
     const i = wave.current;
     const hero = heroOf();
     wave.current = -1;
-    if (i < 0 || !hero) return;
-    if (reduced) still(hero, i);
-    else drip(hero, i, SWIPE_DROPS(i));
+    // 動きを減らす設定では波紋を出さず、いつもの絵だけにする
+    if (i < 0 || !hero || still.current) return;
+    drip(hero, i, SWIPE_DROPS(i), adArea(i));
   };
   /** 触った所から波紋を広げる */
   const touch = (i: number, e: PointerEvent<HTMLElement>) => {
@@ -183,7 +201,11 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     const k = panelScale(r.height / u) * u;
     const x = (e.clientX - (r.left + r.right) / 2) / (PILLAR.PW * k) + 0.5;
     const y = (e.clientY - (r.bottom - panelMid(r.height / u) * u)) / (PILLAR.PH * k) + 0.5;
-    if (x > 0 && x < 1 && y > 0 && y < 1) drip(hero, i, [{ at: 0, x, y, a: 0.85 }], 2);
+    window.clearTimeout(touching.current);
+    if (x > 0 && x < 1 && y > 0 && y < 1)
+      touching.current = window.setTimeout(() => {
+        if (!still.current && i === pos.current) drip(hero, i, [{ at: 0, x, y, a: 0.85 }], adArea(i), 2);
+      }, TOUCH_WAIT);
   };
   const animateTo = (to: number) => {
     cancelAnimationFrame(anim.current);
@@ -223,6 +245,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
       if (reduced) return;
       dragging.current = true;
       moved.current = true;
+      untouch();
       cancelAnimationFrame(anim.current);
       base.current = f.current;
     },
@@ -298,19 +321,16 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // お店側を開いた時・読み直した時・店から戻った時に、1滴だけ落とす（払う前の人にも、触れる物だと伝わるように）。
-  // 窓を閉じただけの時は出さない。動きを減らす設定では、広がりかけの波紋を止めた絵で置いておく
+  // 窓を閉じただけの時は出さない。動きを減らす設定では出さない
   const opened = useRef(false);
   useEffect(() => {
     const hero = heroOf();
     if (omise !== 3 || !hero) return;
-    if (reduced) {
-      still(hero, pos.current);
-      return () => calm(hero);
-    }
+    if (reduced) return calm(hero);
     if (quiet || opened.current) return;
     const t = window.setTimeout(() => {
       opened.current = true;
-      if (!dragging.current) drip(hero, pos.current, SWIPE_DROPS(pos.current).slice(0, 1));
+      if (!dragging.current) drip(hero, pos.current, SWIPE_DROPS(pos.current).slice(0, 1), adArea(pos.current));
     }, FIRST_DROP);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -318,6 +338,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
   useEffect(() => {
     const hero = heroOf();
     return () => {
+      window.clearTimeout(touching.current);
       if (hero) calm(hero);
     };
   }, []);
