@@ -1366,18 +1366,18 @@ $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if
 // 自分のひとこと：設定の画面の「人数とひとこと」のタブの中で入れる。返し方のボタンは 遊びの中のボタンと同じ絵と名前を使う。
 // 一言と返し方の両方を入れるまでは決められない（Hop 決定 2026-11-28）。一言が空なら「ひとこと無し」で決められる
 const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
- // ほかの人のゲームでも使ってよいか聞く（Hop 決定 2026-12-25）：確認の窓で「いいよ 送る」を押した時だけ、窓に見せた文・返し方・言葉を受付係（/api/oshiten-line）へ送る。
- // 「送りました」は、預かれたという返事を見た時だけ出す。送った印は この画面を開いている間だけ覚える（同じ文がもう一度届いても 倉庫では1行にまとまる）
+ // ほかの人のゲームでも使ってよいか聞く（Hop 決定 2026-12-25）：確認の窓で「同意して送信する」を押した時だけ、窓に見せた文・返し方・言葉を受付係（/api/oshiten-line）へ送る。
+ // 「送信しました」は、預かれたという返事を見た時だけ出す。送った印は この画面を開いている間だけ覚える（同じ文がもう一度届いても 倉庫では1行にまとまる）
  const sb=$('#lsbtn'),sd=$('#lsdlg'),sq=$('#lsq'),se=$('#lse'),sy=$('#lsok'),sn=$('#lsno'),tn=$('#tndlg'),sent=new Set();let ask=null,busy=false;
- const share=()=>{const t=lnClean(i.value),done=!!t&&sent.has(t+'|'+cur);sb.textContent=done?'送りました ありがとう！':'ほかの人のゲームでも使ってもらう';sb.classList.toggle('done',done);sb.setAttribute('aria-disabled',done||!t||!cur?'true':'false')};
- const asleep=b=>{busy=b;[sy,sn].forEach(x=>x.setAttribute('aria-disabled',b?'true':'false'));sy.textContent=b?'送っています':'いいよ 送る'};
+ const share=()=>{const t=lnClean(i.value),done=!!t&&sent.has(t+'|'+cur);sb.textContent=done?'送信しました ありがとうございます':'ほかの人のゲームでも使ってもらう';sb.classList.toggle('done',done);sb.setAttribute('aria-disabled',done||!t||!cur?'true':'false')};
+ const asleep=b=>{busy=b;[sy,sn].forEach(x=>x.setAttribute('aria-disabled',b?'true':'false'));sy.textContent=b?'送信しています':'同意して送信する'};
  const shut=()=>{if(busy)return;sd.hidden=true;tn.inert=false;ask=null;share();sb.focus({preventScroll:true})};
  sb.onclick=()=>{const t=lnClean(i.value);if(!t){i.focus();return}if(!cur){first().focus();return}if(sent.has(t+'|'+cur))return;
   ask={t,v:cur,l:LANG};sq.textContent=t;if(sq.firstChild)sq.firstChild.__tr=t;/* 本人の文は訳さない */se.textContent='';asleep(false);sd.hidden=false;tn.inert=true;$('#lsm').scrollTop=0;sn.focus({preventScroll:true})};
- const LSE={contact:'URL・連絡先・アカウント名のような文字があると 送れません。「やめる」を押して ひとことを直してください',long:'絵文字などが多すぎて 送れません。「やめる」を押して 減らしてください',many:'続けて送れる数をこえました。1時間ほどたってから もう一度送ってください',full:'今日 受け取れる数をこえました。明日 もう一度送ってください',closed:'いまは ひとことの受け取りを お休みしています',preview:'ここは確認用のページなので 送っていません'};
+ const LSE={contact:'URL・連絡先・アカウント名と思われる文字が含まれるため 送信できません。「やめる」を押して ひとことを修正してください',long:'絵文字などが多すぎるため 送信できません。「やめる」を押して 数を減らしてください',many:'続けて送信できる件数を超えました。1時間ほど経ってから もう一度送信してください',full:'本日の受付件数を超えました。明日 もう一度送信してください',closed:'現在 ひとことの受け付けを休止しています',preview:'確認用のページのため 送信していません'};
  sy.onclick=async()=>{if(busy||!ask)return;asleep(true);se.textContent='';let r=null;const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),10000);
   try{const x=await fetch('/api/oshiten-line',{method:'POST',headers:{'Content-Type':'application/json'},signal:ac.signal,body:JSON.stringify(ask)});r=await x.json()}catch(_){}clearTimeout(tm);asleep(false);
-  if(r&&r.ok===true){sent.add(ask.t+'|'+ask.v);shut()}else se.textContent=!r?'届いたか確かめられませんでした。もう一度送っても 1つにまとまります':LSE[r.reason]||'送れませんでした。時間をおいて もう一度送ってください'};
+  if(r&&r.ok===true){sent.add(ask.t+'|'+ask.v);shut()}else se.textContent=!r?'送信の完了を確認できませんでした。もう一度送信しても 1件として扱われます':LSE[r.reason]||'送信できませんでした。時間をおいて もう一度送信してください'};
  if(DICT){sn.textContent=tr('送るのをやめる');sn.firstChild.__tr=sn.textContent}/* 遊びの「やめる」（終える）と訳が違うので分ける */sn.onclick=shut;sd.onclick=e=>{if(e.target===sd)shut()};
  sd.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();shut()}else if(e.key==='Tab'){const f=[$('#lst a'),sn,sy],k=f.indexOf(document.activeElement);if(e.shiftKey?k<=0:k===2){e.preventDefault();f[e.shiftKey?2:0].focus()}}});
  ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>sd.addEventListener(t,e=>e.stopPropagation()));
