@@ -137,6 +137,8 @@
 @media (min-width: 360px) and (max-width: 374px) {
   .st-hero.is-boards.is-nara .st-bubble-wrap, .st-hero.is-omise-3 .st-bubble-wrap { margin-right: -14px; }
   .st-hero.is-boards.is-nara .st-floor, .st-hero.is-omise-3 .st-floor { margin: 0 -6px 0 14px; }
+  /* 広げて2行に収まっても、高さは3行分のまま（低くなると「仮」の印が「▶」に重なる） */
+  .st-hero.is-omise-3 .st-bubble { box-sizing: border-box; min-height: 73px; }
 }
 /* 幅700以上でも、2つの札は同じ幅 */
 @media (min-width: 700px) {
