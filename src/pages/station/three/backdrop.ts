@@ -690,7 +690,8 @@ export function createBackdrop(kit: TextureKit, env: THREE.Texture, opts: Backdr
         const z = m.elements[14];
         if (z > -10) return;
         const k = of(m.elements[12], z);
-        if (!postMoved && Math.abs(k - (postK[i] ?? 1)) < 0.004) return;
+        // 初めの1回は、割合が1のままでも棒を消す所まで行く
+        if (!postMoved && postK[i] !== undefined && Math.abs(k - postK[i]) < 0.004) return;
         postK[i] = k;
         any = true;
         colMesh!.setMatrixAt(i, m4.makeScale(0, 0, 0));

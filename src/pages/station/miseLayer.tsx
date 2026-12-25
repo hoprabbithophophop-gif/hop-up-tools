@@ -283,6 +283,10 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     const hit = e.currentTarget;
     const root = rootRef.current;
     if (omise !== 3 || e.detail === 0 || !root || i === pos.current || !hit.classList.contains("ms-hit")) return i;
+    // 押した点の一番上がこの店でない時と、ちょうど真ん中の時は、指ではなく名前で選ばれた物（読み上げなど）。選ばれた店のままにする
+    const q = hit.getBoundingClientRect();
+    const middle = Math.hypot(e.clientX - (q.left + q.right) / 2, e.clientY - (q.top + q.bottom) / 2) < 0.8;
+    if (middle || document.elementFromPoint(e.clientX, e.clientY)?.closest(".ms-hit") !== hit) return i;
     let best = i;
     let near = Infinity;
     let wide = 0;
