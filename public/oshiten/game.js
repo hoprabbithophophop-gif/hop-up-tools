@@ -406,7 +406,9 @@ const LNMAX=100,LNSHORT=20;
 // 字を1つずつに分ける（絵文字や濁点つきの字を半分に割らない）。見えない字と 字の向きを変える印は、行を逆さまにしたり 空なのに入っている扱いになったりするので取り除く
 const chars=s=>{try{return [...new Intl.Segmenter('ja',{granularity:'grapheme'}).segment(s)].map(x=>x.segment)}catch(_){return Array.from(s)}};
 // 絵文字をつなぐ印（U+200D）は残す（消すと 家族や旗の絵文字がばらばらになる）。見えない字だけでできたかたまりは捨てる
-const lnClean=s=>chars(String(s||'').replace(/[\u0000-\u001F\u007F\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g,' ').replace(/\s+/g,' ').trim()).filter(c=>!/^[\u200D\uFE0E\uFE0F\u115F\u1160\u3164\uFFA0\u2800]+$/.test(c)).slice(0,LNMAX).join('').trim();
+// 正しい形の絵文字（中に見えない印を含む）は残し、それ以外の見えない字と、重ねすぎた記号を取り除く。受付係（functions/api/oshiten-line.ts）の EMOJI・HIDDEN と同じ並び
+const LNHID=/(\u{1F3F4}\u{E0067}\u{E0062}(?:\u{E0065}\u{E006E}\u{E0067}|\u{E0073}\u{E0063}\u{E0074}|\u{E0077}\u{E006C}\u{E0073})\u{E007F}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}[\uFE0E\uFE0F\u{1F3FB}-\u{1F3FF}]?(?:\u200D\p{Extended_Pictographic}[\uFE0E\uFE0F\u{1F3FB}-\u{1F3FF}]?)*)|[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}\p{Variation_Selector}\u034F\u115F\u1160\u3164\uFFA0\u2800]|(\p{M}{4})\p{M}+/gu;
+const lnClean=s=>chars(String(s||'').replace(/[\u0000-\u001F\u007F\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g,' ').replace(LNHID,(m,e,k)=>e||k||'').replace(/\s+/g,' ').trim()).filter(c=>!/^[\u200D\uFE0E\uFE0F\u115F\u1160\u3164\uFFA0\u2800]+$/.test(c)).slice(0,LNMAX).join('').trim();
 const myLine=()=>{const t=lnClean(store.get('oshiten_line')),v=store.get('oshiten_linev');return t&&['s','k','n','l'].includes(v)?{t,v}:null};
 async function awake(on){try{if(on){if(!WL&&navigator.wakeLock)WL=await navigator.wakeLock.request('screen')}else if(WL){await WL.release();WL=null}}catch(e){WL=null}}
 function setPause(p){if(p===PAUSED)return;if(p&&(!window.__G||$('#main').hidden))return;PAUSED=p;
@@ -1371,13 +1373,13 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
  const asleep=b=>{busy=b;[sy,sn].forEach(x=>x.setAttribute('aria-disabled',b?'true':'false'));sy.textContent=b?'送っています':'いいよ 送る'};
  const shut=()=>{if(busy)return;sd.hidden=true;tn.inert=false;ask=null;share();sb.focus({preventScroll:true})};
  sb.onclick=()=>{const t=lnClean(i.value);if(!t){i.focus();return}if(!cur){first().focus();return}if(sent.has(t+'|'+cur))return;
-  ask={t,v:cur,l:LANG};sq.textContent=t;if(sq.firstChild)sq.firstChild.__tr=t;/* 本人の文は訳さない */se.textContent='';asleep(false);sd.hidden=false;tn.inert=true;sd.querySelector('.bx').scrollTop=0;sn.focus({preventScroll:true})};
- const LSE={contact:'URLや連絡先のような文字が入っているので 送れません',too_many:'いまは たくさん届いています。時間をおいて もう一度送ってください',preview:'ここは確認用のページなので 送っていません'};
+  ask={t,v:cur,l:LANG};sq.textContent=t;if(sq.firstChild)sq.firstChild.__tr=t;/* 本人の文は訳さない */se.textContent='';asleep(false);sd.hidden=false;tn.inert=true;$('#lsm').scrollTop=0;sn.focus({preventScroll:true})};
+ const LSE={contact:'URL・連絡先・アカウント名のような文字があると 送れません。「やめる」を押して ひとことを直してください',long:'絵文字などが多すぎて 送れません。「やめる」を押して 減らしてください',many:'続けて送れる数をこえました。1時間ほどたってから もう一度送ってください',full:'今日 受け取れる数をこえました。明日 もう一度送ってください',preview:'ここは確認用のページなので 送っていません'};
  sy.onclick=async()=>{if(busy||!ask)return;asleep(true);se.textContent='';let r=null;const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),10000);
   try{const x=await fetch('/api/oshiten-line',{method:'POST',headers:{'Content-Type':'application/json'},signal:ac.signal,body:JSON.stringify(ask)});r=await x.json()}catch(_){}clearTimeout(tm);asleep(false);
-  if(r&&r.ok===true){sent.add(ask.t+'|'+ask.v);shut()}else se.textContent=(r&&LSE[r.reason])||'送れませんでした。時間をおいて もう一度送ってください'};
+  if(r&&r.ok===true){sent.add(ask.t+'|'+ask.v);shut()}else se.textContent=!r?'届いたか確かめられませんでした。もう一度送っても 1つにまとまります':LSE[r.reason]||'送れませんでした。時間をおいて もう一度送ってください'};
  if(DICT){sn.textContent=tr('送るのをやめる');sn.firstChild.__tr=sn.textContent}/* 遊びの「やめる」（終える）と訳が違うので分ける */sn.onclick=shut;sd.onclick=e=>{if(e.target===sd)shut()};
- sd.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();shut()}else if(e.key==='Tab'){e.preventDefault();(document.activeElement===sn?sy:sn).focus()}});
+ sd.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();shut()}else if(e.key==='Tab'){const f=[$('#lst a'),sn,sy],k=f.indexOf(document.activeElement);if(e.shiftKey?k<=0:k===2){e.preventDefault();f[e.shiftKey?2:0].focus()}}});
  ['click','pointerdown','pointerup','touchstart','touchend','keydown'].forEach(t=>sd.addEventListener(t,e=>e.stopPropagation()));
  const sync=()=>{pk.querySelectorAll('button').forEach(n=>{const s=n.dataset.v===cur;n.classList.toggle('on',s);n.setAttribute('aria-checked',s?'true':'false')});share();on()};
  document.querySelectorAll('#cards button').forEach(b=>{const n=document.createElement('button');n.type='button';n.dataset.v=b.dataset.v;n.setAttribute('role','radio');n.innerHTML=b.querySelector('.ci').outerHTML;n.appendChild(document.createTextNode(b.childNodes[1].textContent));n.onclick=()=>{cur=n.dataset.v;sync()};pk.appendChild(n)});
