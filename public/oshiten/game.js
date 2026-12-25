@@ -561,15 +561,15 @@ async function story(lines,o={}){show('story');if(!Q.on||Q.cv!==$('#sq'))$('#sq'
   return id===runId}
 // ---- タイトル
 function prep(){try{const s=(Date.now()^Math.floor(Math.random()*1e9))>>>0,r=buildRun(TUNE.n,s);Q.ppl.clear();Q.spr.clear();setLine(r,-1);PRE={total:TUNE.n,run:r,ready:Promise.all(r.seq.map(x=>sprite(x.per)))};$('#scat').innerHTML=r.feat.map((x,k)=>`<i style="--hh:${[16,11,20,13,18][k]}px;animation-duration:${[.58,.71,.52,.66,.61][k]}s;animation-delay:${[-.1,-.45,-.27,-.62,-.38][k]}s"><svg viewBox="37 ${(4+Math.max(0,172-x.p.h)*.95).toFixed(1)} 126 136" aria-hidden="true">${person(x.p)}</svg></i>`).join('');window.__placeScat&&window.__placeScat()}catch(e){PRE=null}}
-let stTok=0,stLate=0;function stShow(on){const b=$('#stbtn'),k=++stTok;if(!on){b.classList.remove('show');b.inert=true;return}const w=stLate?1200:600;stLate=0;setTimeout(()=>{if(k===stTok){b.inert=false;b.classList.add('show')}},w)}  // 「とばす」を押して出た時は 長めに待つ（同じ場所を続けて押した指で開かないように）
+let stTok=0,stLate=0;function stShow(on){const b=$('#stbtn'),k=++stTok;if(!on){b.classList.remove('show');b.inert=true;return}const w=stLate?1200:600;stLate=0;setTimeout(()=>{if(k===stTok&&window.__tnWarm)window.__tnWarm()},120);setTimeout(()=>{if(k===stTok){b.inert=false;b.classList.add('show')}},w)}  // 「とばす」を押して出た時は 長めに待つ（同じ場所を続けて押した指で開かないように）
 // 遊びを止める時の片付け（題名へ戻る時・途中でやめて「ここまでのお見送り」を出す時）
 function leaveRun(){++runId;CLIP.tok++;clkStop();$("#hands").classList.remove("look");Q.cheerOK=false;$("#main").classList.remove("open");queueOff();awake(false);PAUSED=false;$('#pause').classList.remove('show');$('#over').className='';
   guideOff();bubbleOff();inner('');memo('');{const b=$('#quit');delete b.dataset.arm;b.textContent='やめる'}$('#mgr').classList.remove('glare');$('#ochoices').innerHTML='';document.querySelectorAll('.qfing').forEach(x=>x.remove());/* 【2026-12-03】やめた回の声や札を 次の回に残さない */}
-// 「はじめる」は ムービーの途中から押せる（初めての人も。2026-12-22）。「とばす」は 長い版の時だけ出す
+// 「はじめる」と「設定」は ムービーの途中から押せる（初めての人も。設定は 2026-12-25 から。前は 演出が終わるまで3秒ほど出なかった）。「とばす」は 長い版の時だけ出す
 function title(){leaveRun();show('title');$('#sq').hidden=true;prep();$('#scat').classList.remove('show');$('#tbtn').classList.add('show');stShow(false);
   const full=!!title.force,seen=!!store.get('oshiten_seen');title.force=false;$('#skip').hidden=!full;
   const done=()=>{$('#scat').classList.add('show');$('#tbtn').classList.add('show');if(window.__RELANG==='k'){const b=$('#lgbtn');if(b)b.focus()}window.__RELANG=0;stShow(true);$('#skip').hidden=true;store.set('oshiten_seen','1')};
-  TM.play(done,!full);if(seen&&!full)TM.skip();$('#skip').onclick=e=>{e.stopPropagation();stLate=1;TM.skip()}}
+  if(!full)stShow(true);TM.play(done,!full);if(seen&&!full)TM.skip();$('#skip').onclick=e=>{e.stopPropagation();stLate=1;TM.skip()}}
 // ---- 台本
 let PRE=null;
 const VOICE=['（拍手 鳴り止まない …え 目線が高い）','（手が細い 衣装の袖 …これ 推しのあの子の手だ）','（何て言えばいい 「中身ヲタクです」って？ 言えるわけない）','（何が起きてるのか分からないけど ここで騒いで中止にでもなったら 売上に影響が出てしまう！？）','（………やるしかない）'];
@@ -1460,7 +1460,11 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
  const save=()=>{if(!LN.ok()){fix();return}const chg=curN!==TUNE.n;store.set('oshiten_sp',String(sp.value/100));store.set('oshiten_mv',String(mv.value/100));store.set('oshiten_n',String(curN));LN.save();close();if(chg)prep()};  // 人数を変えたら 題名の画面の下ごしらえを作り直す
  // 続けて押している指（「とばす」の連打など）では開かない：直前の押しから0.45秒たっていない押しは無視する。キーボードで開く時は関係ない
  let pdA=0,pdB=0;addEventListener('pointerdown',()=>{pdA=pdB;pdB=performance.now()},true);
- tb.onclick=ev=>{if(ev&&ev.detail&&pdB-pdA<450)return;tuneLoad();sp.value=Math.round(TUNE.sp*10)*10;mv.value=Math.round(TUNE.mv*10)*10;nr.value=TUNE.n;syncN();LN.load();tab(0);$('#title').inert=true;d.hidden=false;bx.scrollTop=0;live();snap=state();mark();pause(matchMedia('(prefers-reduced-motion: reduce)').matches);pvStart();tabs[0].focus()};
+ tb.onclick=ev=>{if(ev&&ev.detail&&pdB-pdA<450)return;tuneLoad();sp.value=Math.round(TUNE.sp*10)*10;mv.value=Math.round(TUNE.mv*10)*10;nr.value=TUNE.n;syncN();LN.load();tab(0);d.hidden=false;bx.scrollTop=0;live();snap=state();mark();pause(matchMedia('(prefers-reduced-motion: reduce)').matches);pvSize();tabs[0].focus();
+  // 窓を先に画面へ出し、重い準備（後ろを触れなくする・見本の列を並べる）はその次に回す。閉じた後や開き直した後は、前の分を始めない
+  const k=++pvTok;requestAnimationFrame(()=>setTimeout(()=>{if(d.hidden||k!==pvTok)return;$('#title').inert=true;pvStart()},0))};
+ // 窓の組み立ては1回目だけ重い（遅い端末で0.2秒ほど）。設定ボタンが出る前に、見えない形で1回だけ組み立てておく
+ window.__tnWarm=()=>{window.__tnWarm=null;if(!d.hidden)return;d.classList.add('warm');void d.offsetWidth;d.classList.remove('warm')};
  sp.oninput=live;mv.oninput=live;ok.onclick=save;can.onclick=close;
  $('#tnclr').onclick=()=>{sp.value=100;mv.value=100;live()};  // 剥がしと動きを ふつうに戻す（閉じない。保存は「保存する」で）
  addEventListener('resize',()=>{if(!d.hidden)pvSize()});addEventListener('storage',()=>{if(d.hidden)tuneLoad()});
