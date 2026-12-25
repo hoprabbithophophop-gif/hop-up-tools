@@ -106,7 +106,7 @@ button:focus-visible{outline:3px solid #6B5BD6;outline-offset:2px}
 #stars{position:absolute;right:8%;top:22%;z-index:6;font-size:30px;opacity:0;pointer-events:none;color:var(--mce,var(--mc))}
 #stars.go{animation:st .7s ease-out}
 @keyframes st{0%{opacity:0;transform:scale(.4)}30%{opacity:1;transform:scale(1.2) rotate(12deg)}100%{opacity:0;transform:scale(1.5) rotate(30deg)}}
-#quit{position:absolute;left:8px;top:8px;z-index:7;background:rgba(255,255,255,.7);border-radius:999px;font-size:12px;padding:6px 10px;min-height:32px;opacity:.7}
+#tools{position:absolute;left:8px;top:8px;z-index:7;display:flex;gap:6px}#quit{background:rgba(255,255,255,.7);border-radius:999px;font-size:12px;padding:6px 10px;min-height:32px;opacity:.7}
 #over{position:absolute;inset:0;z-index:8;display:none;flex-direction:column;justify-content:flex-end;background:rgba(30,24,44,.28)}
 #over.show{display:flex}
 #over.soft{background:rgba(255,246,236,.24)}
@@ -155,7 +155,7 @@ html,body{-webkit-text-size-adjust:100%;touch-action:manipulation}
 #ctl{padding-bottom:env(safe-area-inset-bottom)}
 #quit{transition:background .2s}#quit[data-arm]{background:#E84C7A;color:#fff}
 /* 【2026-12-03 Hop 決定】休憩・子連れの場面の話の枠が出ている間も「やめる」を押せるようにする（枠より手前に出す） */
-#main:has(#over.show) #quit{z-index:9}
+#main:has(#over.show) #tools{z-index:9}
 #wave .rip{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid rgba(232,76,122,.75);pointer-events:none;animation:rip .5s ease-out forwards}
 @keyframes rip{to{transform:scale(4.2);opacity:0}}
 #wave .hint{position:relative}
@@ -490,6 +490,9 @@ svg#fx{position:absolute;inset:0;overflow:visible;pointer-events:none}
 #rheard li{background:#F4EEF6;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700;line-height:1.45;overflow-wrap:anywhere}
 #rheard details{margin-top:6px}#rheard summary{min-height:44px;display:flex;align-items:center;font-size:13px;font-weight:800;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 #rheard .hc{display:flex;justify-content:space-between;gap:10px;margin:10px 0 0;font-size:13px;font-weight:700}#rheard h3+.hc{margin-top:0}
+/* 音を出す・消す。やめるの隣に置く。やめるの字が長くなっている間は隠す。見た目は32px、押せる範囲は44px */
+#snd{position:relative;display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border-radius:50%;background:rgba(255,255,255,.7);opacity:.7}#snd::after{content:'';position:absolute;inset:-6px -9px -6px -3px}
+#snd[hidden],#snd .x,#snd.off .w{display:none}#snd.off .x{display:inline}#quit[data-arm]+#snd{visibility:hidden}
 </style><!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "013ac87a69a54324a2e5dfe3449fbfac"}'></script><!-- End Cloudflare Web Analytics --></head><body>
 <div id="app">
 <section id="title" class="scr">
@@ -527,7 +530,7 @@ svg#fx{position:absolute;inset:0;overflow:visible;pointer-events:none}
   <div class="dlg" id="sdlg"><span class="who"></span><div class="tx"></div><span class="nx">タップで進む</span></div>
 </section>
 <section id="main" class="scr" hidden>
-  <div id="stage"><div class="bg mall"></div><div id="clock" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#fff" stroke="#4A4460" stroke-width="5"/><g id="cticks"></g><line id="chh" x1="50" y1="54" x2="50" y2="28" stroke="#2B2540" stroke-width="6" stroke-linecap="round"/><line id="cmh" x1="50" y1="56" x2="50" y2="15" stroke="#2B2540" stroke-width="4" stroke-linecap="round"/><line id="csh" x1="50" y1="60" x2="50" y2="11" stroke="#E0353B" stroke-width="2" stroke-linecap="round"/><circle cx="50" cy="50" r="3.5" fill="#E0353B"/></svg></div><canvas id="qcv"></canvas><div id="mgr"></div><div id="guide"><small>聞き覚えのある声</small><span class="tx"></span></div><div id="stars">✦</div><div id="table"></div><button id="quit" type="button">やめる</button></div>
+  <div id="stage"><div class="bg mall"></div><div id="clock" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#fff" stroke="#4A4460" stroke-width="5"/><g id="cticks"></g><line id="chh" x1="50" y1="54" x2="50" y2="28" stroke="#2B2540" stroke-width="6" stroke-linecap="round"/><line id="cmh" x1="50" y1="56" x2="50" y2="15" stroke="#2B2540" stroke-width="4" stroke-linecap="round"/><line id="csh" x1="50" y1="60" x2="50" y2="11" stroke="#E0353B" stroke-width="2" stroke-linecap="round"/><circle cx="50" cy="50" r="3.5" fill="#E0353B"/></svg></div><canvas id="qcv"></canvas><div id="mgr"></div><div id="guide"><small>聞き覚えのある声</small><span class="tx"></span></div><div id="stars">✦</div><div id="table"></div><div id="tools"><button id="quit" type="button">やめる</button><button id="snd" type="button" aria-label="音を消す"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9.500h3.500L12.500 5.500v13L7.500 14.500H4z" fill="currentColor" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round"/><path class="w" d="M15.500 9q2.200 3 0 6M18.300 6.500q4 5.500 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="x" d="M16 9.500l5 5M21 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg></button></div></div>
   <div id="ctl"><div id="inner"></div><div id="memo"></div>
     <div id="wave"><span class="hint">来た人をタップで手を振る</span>
       <div id="cards"><button type="button" data-v="s"><i class="ci"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="11.5" cy="13" r="2" fill="currentColor"/><circle cx="20.5" cy="13" r="2" fill="currentColor"/><path d="M10 19q6 6 12 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></i>笑顔<small>にっこり返す</small></button><button type="button" data-v="k"><i class="ci"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 6h20a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H14l-6 5v-5H6a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="11" cy="14.5" r="1.8" fill="currentColor"/><circle cx="16" cy="14.5" r="1.8" fill="currentColor"/><circle cx="21" cy="14.5" r="1.8" fill="currentColor"/></svg></i>個別<small>その人だけへの言葉</small></button><button type="button" data-v="n"><i class="ci"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 24V7l14-3v17" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><ellipse cx="8.5" cy="24" rx="4.5" ry="3.5" fill="currentColor"/><ellipse cx="22.5" cy="21" rx="4.5" ry="3.5" fill="currentColor"/></svg></i>ノリ<small>明るくノリよく返す</small></button><button type="button" data-v="l"><i class="ci"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 13a7 7 0 1 1 14 0c0 4-3 5-4.5 7.5S18 27 14.5 27 10 25 10 23" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M14 13a3 3 0 1 1 6 0c0 2-2 2.5-2 4.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></i>聞く<small>最後までうなずく</small></button></div>

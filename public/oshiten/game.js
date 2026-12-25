@@ -414,6 +414,7 @@ async function awake(on){try{if(on){if(!WL&&navigator.wakeLock)WL=await navigato
 function setPause(p){if(p===PAUSED)return;if(p&&(!window.__G||$('#main').hidden))return;PAUSED=p;
   if(p){PLIST=document.getAnimations().filter(a=>a.playState==='running');PLIST.forEach(a=>{try{a.pause()}catch(e){}})}
   else{PLIST.forEach(a=>{try{a.play()}catch(e){}});PLIST=[];awake(true)}
+  p?OTO.rest():OTO.wake();
   $('#pause').classList.toggle('show',p)}
 const MCS=[['ピンク','#E84C7A'],['赤','#E0353B'],['オレンジ','#F0862C'],['黄','#EBBE22'],['緑','#2BAE66'],['水色','#35B4E6'],['青','#3A6BDD'],['紫','#9457E0']];
 // 最初の画面に並べる15色と、「＋」の窓の24色（Hop 決定 2026-12-24 見本C。中身は CC が選んだ）。MCS の8色は 周りの客の服の色と、初めて開いた時のくじ引きに使う
@@ -563,13 +564,46 @@ async function story(lines,o={}){show('story');if(!Q.on||Q.cv!==$('#sq'))$('#sq'
 function prep(){try{const s=(Date.now()^Math.floor(Math.random()*1e9))>>>0,r=buildRun(TUNE.n,s);Q.ppl.clear();Q.spr.clear();setLine(r,-1);PRE={total:TUNE.n,run:r,ready:Promise.all(r.seq.map(x=>sprite(x.per)))};$('#scat').innerHTML=r.feat.map((x,k)=>`<i style="--hh:${[16,11,20,13,18][k]}px;animation-duration:${[.58,.71,.52,.66,.61][k]}s;animation-delay:${[-.1,-.45,-.27,-.62,-.38][k]}s"><svg viewBox="37 ${(4+Math.max(0,172-x.p.h)*.95).toFixed(1)} 126 136" aria-hidden="true">${person(x.p)}</svg></i>`).join('');window.__placeScat&&window.__placeScat()}catch(e){PRE=null}}
 let stTok=0,stLate=0;function stShow(on){const b=$('#stbtn'),k=++stTok;if(!on){b.classList.remove('show');b.inert=true;return}const w=stLate?1200:600;stLate=0;setTimeout(()=>{if(k===stTok&&window.__tnWarm)window.__tnWarm()},120);setTimeout(()=>{if(k===stTok){b.inert=!$('#tndlg').hidden;b.classList.add('show')}},w)}  // 「とばす」を押して出た時は 長めに待つ（同じ場所を続けて押した指で開かないように）
 // 遊びを止める時の片付け（題名へ戻る時・途中でやめて「ここまでのお見送り」を出す時）
-function leaveRun(){++runId;CLIP.tok++;clkStop();$("#hands").classList.remove("look");Q.cheerOK=false;$("#main").classList.remove("open");queueOff();awake(false);PAUSED=false;$('#pause').classList.remove('show');$('#over').className='';
+function leaveRun(){++runId;CLIP.tok++;clkStop();$("#hands").classList.remove("look");Q.cheerOK=false;$("#main").classList.remove("open");queueOff();awake(false);OTO.rest();PAUSED=false;$('#pause').classList.remove('show');$('#over').className='';
   guideOff();bubbleOff();inner('');memo('');{const b=$('#quit');delete b.dataset.arm;b.textContent='やめる'}$('#mgr').classList.remove('glare');$('#ochoices').innerHTML='';document.querySelectorAll('.qfing').forEach(x=>x.remove());/* 【2026-12-03】やめた回の声や札を 次の回に残さない */}
 // 「はじめる」と「設定」は ムービーの途中から押せる（初めての人も。設定は 2026-12-25 から。前は 演出が終わるまで3秒ほど出なかった）。「とばす」は 長い版の時だけ出す
 function title(){leaveRun();show('title');$('#sq').hidden=true;prep();$('#scat').classList.remove('show');$('#tbtn').classList.add('show');stShow(false);
   const full=!!title.force,seen=!!store.get('oshiten_seen');title.force=false;$('#skip').hidden=!full;
   const done=()=>{$('#scat').classList.add('show');$('#tbtn').classList.add('show');if(window.__RELANG==='k'){const b=$('#lgbtn');if(b)b.focus()}window.__RELANG=0;stShow(true);$('#skip').hidden=true;store.set('oshiten_seen','1')};
   if(!full)stShow(true);TM.play(done,!full);if(seen&&!full)TM.skip();$('#skip').onclick=e=>{e.stopPropagation();stLate=1;TM.skip()}}
+// ---- 効果音（Hop 決定 2026-12-26）：音のファイルは使わず、はじめて「はじめる」を押した時に5つの音を合成しておき、鳴らす時はそれを再生するだけにする。
+// 音の式は 聞き比べのページで Hop が選んだ物と同じ。1つでも数字を変えると 選んだ音ではなくなる。音を出せない端末では 何も出さずに遊びを続ける
+const OTO=(()=>{
+  const nz=c=>{const b=c.createBuffer(1,c.sampleRate,c.sampleRate),d=b.getChannelData(0);let s=7;for(let i=0;i<d.length;i++){s=(s*16807)%2147483647;d[i]=s/1073741823.5-1}return b};
+  const env=(c,o,t,g,a,d)=>{const e=c.createGain();e.gain.setValueAtTime(.0001,t);e.gain.exponentialRampToValueAtTime(g,t+a);e.gain.exponentialRampToValueAtTime(.0001,t+a+d);e.connect(o);return e};
+  const tone=(c,o,t,f,d,g=.5,{type='sine',a=.004,to,by}={})=>{const s=c.createOscillator();s.type=type;s.frequency.setValueAtTime(f,t);if(to)s.frequency.exponentialRampToValueAtTime(to,t+(by||d));s.connect(env(c,o,t,g,a,d));s.start(t);s.stop(t+a+d+.02)};
+  const air=(c,o,t,f,d,g=.5,{type='bandpass',q=1,a=.004}={})=>{const s=c.createBufferSource(),b=c.createBiquadFilter();s.buffer=nz(c);s.loop=true;b.type=type;b.Q.value=q;b.frequency.setValueAtTime(f,t);s.connect(b);b.connect(env(c,o,t,g,a,d));s.start(t);s.stop(t+a+d+.02)};
+  const wood=(c,o,t,f,d,g)=>{tone(c,o,t,f,d,g);tone(c,o,t,f*3.95,d*.25,g*.35);air(c,o,t,2600,.02,g*.3)};
+  const spring=(c,o,t,f,d,g)=>{const s=c.createOscillator(),w=c.createOscillator(),k=c.createGain();s.type='triangle';s.frequency.setValueAtTime(f,t);s.frequency.exponentialRampToValueAtTime(f*.55,t+d);w.frequency.value=13;k.gain.setValueAtTime(f*.16,t);k.gain.linearRampToValueAtTime(f*.03,t+d);w.connect(k);k.connect(s.frequency);s.connect(env(c,o,t,g,.006,d));s.start(t);w.start(t);s.stop(t+d+.05);w.stop(t+d+.05)};
+  const C5=523.25,E5=659.25,G5=783.99,A5=880,C6=1046.5,E6=1318.5,G6=1568;
+  const big=(c,o,t,g)=>{[C5,E5,G5,C6].forEach((f,i)=>{tone(c,o,t+i*.012,f,1.1,g*.5,{type:'triangle'});tone(c,o,t+i*.012,f*2,.5,g*.14)});air(c,o,t,5000,.5,g*.22,{type:'highpass'})};
+  // [長さ（秒）, 大きさをそろえる倍率, 音の式]。end は 14回の「タタ」の後に「ドン」が来る。DON＝鳴り始めから「ドン」までの秒数
+  let DON=0;for(let i=0;i<14;i++)DON+=.04+.004*i;DON+=.1;
+  const V={good:[.6,1.13,(c,o,t)=>{[C6,E6,G6,2093,2637].forEach((f,i)=>tone(c,o,t+i*.04,f,.3,.3-i*.03));air(c,o,t+.05,7000,.3,.08,{type:'highpass'})}],
+    mid:[.4,1.16,(c,o,t)=>{wood(c,o,t,E5,.12,.5);wood(c,o,t+.09,E5,.14,.45)}],
+    bad:[.55,1.21,(c,o,t)=>spring(c,o,t,640,.42,.5)],
+    btn:[.2,.98,(c,o,t)=>wood(c,o,t,A5,.08,.5)],
+    end:[2.3,1.09,(c,o,t)=>{let x=0;for(let i=0;i<14;i++){tone(c,o,t+x,C5*Math.pow(2,i/14),.04,.22,{type:'triangle'});x+=.04+.004*i}x+=.1;big(c,o,t+x,.5);tone(c,o,t+x,330,.35,.45,{to:110});air(c,o,t+x,900,.12,.3)}]};
+  let on=store.get('oshiten_oto')!=='0',ac=null,out=null,ends=[];const buf={},n={};
+  const make=async()=>{const O=window.OfflineAudioContext||window.webkitOfflineAudioContext,r=ac.sampleRate;for(const k in V){const [sec,g,f]=V[k],c=new O(1,Math.ceil(sec*r),r),m=c.createGain();m.gain.value=g;m.connect(c.destination);f(c,m,0);buf[k]=await c.startRendering()}};
+  const wake=()=>{if(!on||document.hidden||PAUSED)return;try{
+    if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(_){}/* 聞いている音楽を止めない */
+      ac=new A();out=ac.createDynamicsCompressor();out.threshold.value=-6;out.ratio.value=12;out.attack.value=.002;out.release.value=.12;out.connect(ac.destination);make().catch(()=>{})}
+    if(ac.state!=='running')ac.resume().catch(()=>{})}catch(_){}};
+  const rest=()=>{try{if(ac&&ac.state==='running')ac.suspend().catch(()=>{})}catch(_){}};
+  // 鳴らせた時は true。返しの結果の音は ボタンの音の0.12秒後に鳴らす（聞き比べのページと同じ間）。まだ鳴っている音が5つある時は 足さない
+  const play=(k,d=0)=>{try{if(!on||!ac||ac.state!=='running'||!buf[k])return false;const t=ac.currentTime+d;ends=ends.filter(x=>x>ac.currentTime);if(ends.length>=5&&k!=='end')return false;const s=ac.createBufferSource();s.buffer=buf[k];s.connect(out);s.start(t);ends.push(t+V[k][0]);n[k]=(n[k]||0)+1;return true}catch(_){return false}};
+  const b=$('#snd');b.hidden=!(window.AudioContext||window.webkitAudioContext);const show=()=>{b.classList.toggle('off',!on);b.setAttribute('aria-label',on?'音を消す':'音を出す')};show();
+  b.onclick=()=>{on=!on;store.set('oshiten_oto',on?'1':'0');show();on?wake():rest()};
+  // スマホは 指を離した時でないと音の装置が動き出さない。電話などで止まった後も、次に触った時に動かし直す（題名の画面では動かさない）
+  ['pointerup','touchend','click'].forEach(e=>addEventListener(e,()=>{if(ac&&ac.state!=='running'&&$('#title').hidden)wake()},true));
+  return{wake,rest,play,DON,n,V,buf,get ac(){return ac}}})();
+window.__OTO=OTO;
 // ---- 台本
 let PRE=null;
 const VOICE=['（拍手 鳴り止まない …え 目線が高い）','（手が細い 衣装の袖 …これ 推しのあの子の手だ）','（何て言えばいい 「中身ヲタクです」って？ 言えるわけない）','（何が起きてるのか分からないけど ここで騒いで中止にでもなったら 売上に影響が出てしまう！？）','（………やるしかない）'];
@@ -817,13 +851,13 @@ function stars(){const s=$('#stars');s.classList.remove('go');void s.offsetWidth
 // 心の声と客の様子は 出してから数秒で薄れて消える（ずっと残さない）
 const lineOf=(sel,ms)=>{let tok=0;return t=>{const el=$(sel),k=++tok;el.classList.remove('fade');phr(el,t||'');if(t)sleep(ms/SPEED).then(()=>{if(k!==tok)return;el.classList.add('fade');sleep(520).then(()=>{if(k===tok){phr(el,'');el.classList.remove('fade')}})})}};
 const inner=lineOf('#inner',4200),memo=lineOf('#memo',3200);
-// 吹き出しは 話しかけてきた人ごとに1つ。1つ目は頭の上に付いて行く。先の吹き出しが頭の上に残っている間に次の人が話し始めたら、胸より下の空いている所に出す（顔を隠さない）。やめるボタンには重ねない
+// 吹き出しは 話しかけてきた人ごとに1つ。1つ目は頭の上に付いて行く。先の吹き出しが頭の上に残っている間に次の人が話し始めたら、胸より下の空いている所に出す（顔を隠さない）。やめると音のボタンには重ねない
 const BUB_OVER=10;
 function headXY(el,S){const k=S?S.k:1,st=(S?S.st:stage()).getBoundingClientRect(),svg=el.querySelector('svg');if(!svg)return null;
   if(el._headY==null){try{const bb=svg.getBBox();el._headY=bb.y;el._headX=bb.x+bb.width/2}catch(e){return null}}
   const m=svg.getScreenCTM();return m?{x:(m.a*el._headX+m.c*el._headY+m.e-st.left)/k,y:(m.b*el._headX+m.d*el._headY+m.f-st.top)/k,W:st.width/k,st,k}:null}
 function bubPlace(b,el,S){const h0=headXY(el,S);if(!h0)return;const {x:hx,y:hy,W,st,k}=h0;
-  const w=b.offsetWidth,h=b.offsetHeight,qe=S?S.q:$('#quit'),q=qe&&qe.getBoundingClientRect();
+  const w=b.offsetWidth,h=b.offsetHeight,qe=S?S.q:$($('#quit').dataset.arm||$('#snd').hidden?'#quit':'#snd'),q=qe&&qe.getBoundingClientRect();
   let top=Math.max(8,hy+BUB_OVER-h),left=Math.min(Math.max(12,hx-w/2),W-12-w);
   if(q&&top<(q.bottom-st.top)/k+4)left=Math.max(left,Math.min((q.right-st.left)/k+8,W-12-w));
   b.style.left=left.toFixed(1)+'px';b.style.top=top.toFixed(1)+'px'}
@@ -999,7 +1033,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,_w=walkIn(el,
     if(out==='good'){G.streak++;if(G.streak%3===0)addSus(-2*R.sk,'good-streak')}else G.streak=0;
     if(g.per.tl&&choice==='k'&&!e.repeat&&!e.q){txt='（「え なんで知って…」と固まった）'}}
   // 表情と動きは 結果が決まった後に ここだけで付ける。返せなかった人の顔は変えない
-  if(choice!==null){if(g.per.tl&&choice==='k'&&!e.repeat&&!e.q)react(el,'oh');else react(el,out==='good'?'good':out==='neutral'?'mid':'bad',out==='good')}
+  if(choice!==null){OTO.play(out==='good'?'good':out==='neutral'?'mid':'bad',.12);if(g.per.tl&&choice==='k'&&!e.repeat&&!e.q)react(el,'oh');else react(el,out==='good'?'good':out==='neutral'?'mid':'bad',out==='good')}
   // 点に使う数え：[合った, まあまあ, 合わない, 返せなかった] を、とっさの返し（聞いてくる人・口がすべった人）と ふつうの返し、最後の区間かどうかで分けて数える
   S.cn[(quick?'q':'t')+(kp?'':'l')][out==='good'?0:out==='neutral'?1:out==='bad'?2:3]++;
   // 種類ごとの返しの結果（練習と自分のひとことは入れない）。最後の区間で返せなかった人は h に分ける（わざと間に合わなくなる所なので）
@@ -1168,7 +1202,7 @@ async function askScore(g){const s=g.st,c=s.cn,ac=new AbortController(),t=setTim
     const v=x.ok?(await x.json()).score:null;return Number.isInteger(v)&&v>=0&&v<=100?v:null}catch(e){return null}finally{clearTimeout(t)}}
 // 点の所だけを書き替える。取れなければ1回だけ自動で聞き直し、それでもだめなら「もう一度」を出す。電波が戻った時も自動で聞き直す。次の回が始まっていたら 遅れて来た返事は捨てる
 async function showScore(g){if(g.asking||g.pt!=null)return;g.asking=1;const b=$('#rscore'),here=()=>G===g&&!$('#result').hidden;b.classList.add('wt');b.textContent='点を計算しています';
-  let v=await askScore(g);if(v===null&&here()){await sleep(1200);if(here())v=await askScore(g)}g.asking=0;if(!here())return;if(v!==null){g.pt=v;cnt('p_'+Math.floor(v/10)*10);b.classList.remove('wt');b.innerHTML=`${v}<small>点</small>`;if(CLIP.P&&CLIP.P.g===g&&CLIP.P.miss)makeClip();/* 点なしで動画を作り終えていたら 点を入れて作り直す */return}
+  let v=await askScore(g);if(v===null&&here()){await sleep(1200);if(here())v=await askScore(g)}g.asking=0;if(!here())return;if(v!==null){g.pt=v;cnt('p_'+Math.floor(v/10)*10);if(OTO.play('end')){await sleep(OTO.DON*1000);if(!here())return}/* 「ドン」と同時に点を出す */b.classList.remove('wt');b.innerHTML=`${v}<small>点</small>`;if(CLIP.P&&CLIP.P.g===g&&CLIP.P.miss)makeClip();/* 点なしで動画を作り終えていたら 点を入れて作り直す */return}
   const re=document.createElement('button');re.type='button';re.className='sub';re.textContent='もう一度 点を出す';re.onclick=()=>showScore(g);b.textContent='点を出せませんでした';b.appendChild(re)}
 addEventListener('online',()=>{if(G&&!G.quit&&$('#rscore').querySelector('button')&&!$('#result').hidden)showScore(G)});
 // ---- 聞けたひと言：この端末の中にだけ残す（文ではなく 行の印だけ。サーバーには送らない）
@@ -1339,8 +1373,8 @@ bindTap($('#story'));bindTap($('#over'));
   addEventListener('pointerup',e=>{if(!pd||pd.id!==e.pointerId)return;const x=pd.x,t0=performance.now();pd=null;const u=document.elementFromPoint(e.clientX,e.clientY);if(!u||!(x===u||x.contains(u)))return;
     setTimeout(()=>{if(clicked>=t0-5||!x.isConnected||x.disabled)return;eat={x,t:performance.now()};x.click()},90)},true);
   addEventListener('pointercancel',()=>{pd=null},true)}
-$('#cards').addEventListener('pointerdown',e=>{const b=e.target.closest('button');const c=b&&G&&!PAUSED&&!$('#cards').classList.contains('arm')&&talkCur();if(c){try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}c.res(b.dataset.v);if(!c.e.staller){c.done=true;if(talkSel===c)talkSel=null;talkSync()}}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true)});addEventListener('pagehide',()=>setPause(true));
+$('#cards').addEventListener('pointerdown',e=>{const b=e.target.closest('button');const c=b&&G&&!PAUSED&&!$('#cards').classList.contains('arm')&&talkCur();if(c){try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}OTO.play('btn');c.res(b.dataset.v);if(!c.e.staller){c.done=true;if(talkSel===c)talkSel=null;talkSync()}}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){setPause(true);OTO.rest()}else OTO.wake()});addEventListener('pagehide',()=>setPause(true));
 $('#pause').onclick=()=>setPause(false);
 document.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('gesturestart',e=>e.preventDefault());
 // iPhone で素早く続けて押すと画面が拡大されるのを止める（ボタンと入力欄はそのまま押せるようにする）
@@ -1349,7 +1383,7 @@ $('#quit').onclick=e=>{const b=e.currentTarget;if(b.dataset.arm){clearTimeout(b.
 // 遊んでいる間に「戻る」をされても サイトを出ずに題名の画面へ戻る（履歴に目印を1つだけ置く。題名の画面でもう一度戻れば 前のページへ出られる）
 let HIST=false;function histPush(){if(HIST)return;try{history.pushState({oshiten:1},'');HIST=true}catch(e){}}
 addEventListener('popstate',()=>{HIST=false;if($('#title').hidden)title()});
-$('#start').onclick=()=>runGame(TUNE.n);  // 【設定 2026-11-29】人数は設定で選ぶ（「短いほうで遊ぶ」のボタンは設定の中へ移した）
+$('#start').onclick=()=>{OTO.wake();runGame(TUNE.n)};  // 【設定 2026-11-29】人数は設定で選ぶ（「短いほうで遊ぶ」のボタンは設定の中へ移した）
 {const m=gen(777,'bony');Object.assign(m,{female:1,old:0,bags:0,stubble:0,glasses:1,grx:1.6,gsw:1.7,top:'blazer',cloth:'#33383F',collarIn:1,inn:'#F4F0EA',short:0,print:0,h:166,exp:'neutral',grin:0,cA:.4,cB:.4,browTail:-.9,browAr:.5,hairT:'gen',hl:'chin',fr:'center',hv:9.2,hs:3,flip:0});
  $('#mgr').innerHTML=`<svg viewBox="37 4 126 180" aria-hidden="true">${person(m)}</svg>`}
 $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if(TM.playing())TM.skip()});

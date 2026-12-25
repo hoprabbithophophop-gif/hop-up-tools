@@ -14,6 +14,8 @@ window.__DICT = {
   '剥がしと動き': 'Line speed & motion',
   '人数とひとこと': 'People & message',
   '人数とひとこと（返し方を選んでいません）': 'People & message (no reply chosen)',
+  '音を消す': 'Mute sound',
+  '音を出す': 'Turn sound on',
   '見本を止める': 'Pause preview',
   '見本を動かす': 'Play preview',
   '剥がし': 'Line speed',
