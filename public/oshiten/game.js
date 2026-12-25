@@ -561,7 +561,7 @@ async function story(lines,o={}){show('story');if(!Q.on||Q.cv!==$('#sq'))$('#sq'
   for(const L of lines){if(id!==runId)return false;if(L.bg)$('#sbg').className='bg '+L.bg;if(L.demo)$('#demo').classList.add('show');if(L.chip)$('#mcchip').classList.add('show');await say(host,dlg,L.who||'',L.t)}
   return id===runId}
 // ---- タイトル
-function prep(){try{const s=(Date.now()^Math.floor(Math.random()*1e9))>>>0,r=buildRun(TUNE.n,s);Q.ppl.clear();Q.spr.clear();setLine(r,-1);PRE={total:TUNE.n,run:r,ready:Promise.all(r.seq.map(x=>sprite(x.per)))};$('#scat').innerHTML=r.feat.map((x,k)=>`<i style="--hh:${[16,11,20,13,18][k]}px;animation-duration:${[.58,.71,.52,.66,.61][k]}s;animation-delay:${[-.1,-.45,-.27,-.62,-.38][k]}s"><svg viewBox="37 ${(4+Math.max(0,172-x.p.h)*.95).toFixed(1)} 126 136" aria-hidden="true">${person(x.p)}</svg></i>`).join('');window.__placeScat&&window.__placeScat()}catch(e){PRE=null}}
+function prep(){try{const s=(Date.now()^Math.floor(Math.random()*1e9))>>>0,r=buildRun(TUNE.n,s);Q.ppl.clear();Q.spr.clear();setLine(r,-1);PRE={total:TUNE.n,run:r,ready:Promise.all(r.seq.map(x=>sprite(x.per)))};$('#scat').innerHTML=r.feat.map((x,k)=>`<i style="--hh:${[16,11,20,13,18][k]}px;animation-duration:${[.58,.71,.52,.66,.61][k]}s;animation-delay:${[-.1,-.45,-.27,-.62,-.38][k]}s"><svg viewBox="37 ${(4+Math.max(0,172-x.p.h)*.95).toFixed(1)} 126 136" aria-hidden="true">${person(x.p,1)}</svg></i>`).join('');window.__placeScat&&window.__placeScat()}catch(e){PRE=null}}
 let stTok=0,stLate=0;function stShow(on){const b=$('#stbtn'),k=++stTok;if(!on){b.classList.remove('show');b.inert=true;return}const w=stLate?1200:600;stLate=0;setTimeout(()=>{if(k===stTok&&window.__tnWarm)window.__tnWarm()},120);setTimeout(()=>{if(k===stTok){b.inert=!$('#tndlg').hidden;b.classList.add('show')}},w)}  // 「とばす」を押して出た時は 長めに待つ（同じ場所を続けて押した指で開かないように）
 // 遊びを止める時の片付け（題名へ戻る時・途中でやめて「ここまでのお見送り」を出す時）
 function leaveRun(){++runId;CLIP.tok++;clkStop();$("#hands").classList.remove("look");Q.cheerOK=false;$("#main").classList.remove("open");queueOff();awake(false);OTO.rest();PAUSED=false;$('#pause').classList.remove('show');$('#over').className='';
@@ -1387,6 +1387,14 @@ $('#start').onclick=()=>{OTO.wake();runGame(TUNE.n)};  // 【設定 2026-11-29�
 {const m=gen(777,'bony');Object.assign(m,{female:1,old:0,bags:0,stubble:0,glasses:1,grx:1.6,gsw:1.7,top:'blazer',cloth:'#33383F',collarIn:1,inn:'#F4F0EA',short:0,print:0,h:166,exp:'neutral',grin:0,cA:.4,cB:.4,browTail:-.9,browAr:.5,hairT:'gen',hl:'chin',fr:'center',hv:9.2,hs:3,flip:0});
  $('#mgr').innerHTML=`<svg viewBox="37 4 126 180" aria-hidden="true">${person(m)}</svg>`}
 $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if(TM.playing())TM.skip()});
+// タイトルの5人は 押すと口角が上がり、たまに 目を見開いて 頬を染めて 飛び上がる（Hop 2026-12-26）。4回に1回くらい。3回続けて出なかったら 次は必ず出す
+// 5人は題名の字の後ろに居るので、押した場所と体の場所を比べて当てる。click ではなく pointerdown で受けるのは、続けて押した時の click には 押した場所が入っていない事があるため
+{let miss=0;$('#title').addEventListener('pointerdown',e=>{if(e.button>0||TM.playing()||!$('#scat').classList.contains('show')||e.target.closest('button,a,select,input,label'))return;
+ let el=null,near=1,up=26;for(const i of document.querySelectorAll('#scat i')){const b=i.getBoundingClientRect(),d=Math.max(Math.abs(e.clientX-b.left-b.width/2)/(b.width/2),Math.abs(e.clientY-b.top-b.height/2)/(b.height/2));if(d<=near){near=d;el=i;up=clamp(b.top/b.height*100+11,8,26)}}
+ if(!el||el.classList.contains('r-good'))return;const joy=miss>=3||Math.random()<.25;miss=joy?0:miss+1;react(el,joy?'good':'mid');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('r-good','r-mid'),joy?1500:1200);
+ const m=TUNE.mv;if(!joy||!m||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ // 跳ねるのは体の箱ごと。中の絵だけを動かすと 頭が箱の上で切れる。画面の上の端に近い人は 頭が切れない高さまでにする（up）
+ const f=(y,x,s,o)=>({translate:`0 ${(y*m).toFixed(1)}%`,scale:`${1+x*m} ${1+s*m}`,offset:o});el.animate([f(0,0,0,0),f(3,.05,-.08,.1),f(-up,-.03,.05,.34),f(0,.05,-.06,.58),f(-up*.42,0,.02,.78),f(0,0,0,1)],{duration:640,easing:'ease-out'})})}
 {const box=$('#mcpick'),d=$('#mcdlg'),all=$('#mcall'),inp=$('#mcin'),mk=(n,c,f)=>{const b=document.createElement('button');b.type='button';b.dataset.c=c;b.style.background=c;b.setAttribute('aria-label',n);b.onclick=e=>{e.stopPropagation();f(c)};return b};
  const put=c=>{store.set('oshiten_mcp','1');/* 自分で色を選んだ印 */if(MC!==c.toUpperCase()){setMC(c);prep()}};let was='',own=0;
  MCP.forEach(([n,c])=>box.appendChild(mk(n,c,put)));

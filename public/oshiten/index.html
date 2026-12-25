@@ -476,6 +476,8 @@ svg#fx{position:absolute;inset:0;overflow:visible;pointer-events:none}
 .fan.r-bad .bw{transform:translateY(1px) rotate(calc(var(--s)*17deg))}.fan.r-bad .ir{animation:none;transform:translate(.5px,1.5px)}
 .fan.r-bad .head{animation:none;transform:translateY(2.5px) rotate(calc(var(--t,0deg) + 5deg))}
 .fan.r-bad:not(.sad) .stp{animation:none;transform:translateY(8px)}
+/* タイトルの5人を押した時の表情（目の前に来る客の合った時・まあまあの時と同じ） */
+#scat .r-good .e0,#scat .r-good .ms,#scat .r-mid .ms{display:none}#scat .r-good .e1,#scat .r-good .bl,#scat .r-good .mg,#scat .r-mid .mm{display:inline}#scat .r-good .bw{transform:translateY(-2.2px)}
 /* 聞いてくる人への答えの札：3つ。3つ目は横いっぱい */
 #cards.ask button[data-v=l]{display:none}#cards.ask button[data-v=n]{grid-column:1/3}#cards.ask button{display:flex}
 #cards .an{font-size:17px;line-height:1.3;text-align:center;overflow-wrap:anywhere}
