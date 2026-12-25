@@ -720,10 +720,10 @@ window.__buildRun=buildRun;
 // ---- 列（背景）: いま実際に並んでいる人を、蛇腹の列として奥まで描く
 const Q={spr:new Map(),ppl:new Map(),order:[],cv:null,on:false,t0:0};
 // 列に並ぶ人の絵は 1人ずつ順番に作る。まとめて作ると 遅い端末で画面が何十秒も固まり はじめるボタンが効かなくなる
-const SPQ=[];let spBusy=false;
+const SPQ=[];let spBusy=false,spGap=16;  // spGap＝1人作ってから次を作るまでの間（ミリ秒）。設定の見本を出した直後だけ広げて、見本の動きを先に通す
 function spNext(){if(spBusy)return;const j=SPQ.shift();if(!j)return;spBusy=true;j()}
 function sprite(per){let o=Q.spr.get(per);if(o)return o.ready;o={img:null};Q.spr.set(per,o);
-  o.ready=new Promise(res=>{SPQ.push(()=>{const fin=()=>{res();spBusy=false;setTimeout(spNext,16)};if(Q.spr.get(per)!==o){res();spBusy=false;spNext();return}
+  o.ready=new Promise(res=>{SPQ.push(()=>{const fin=()=>{res();spBusy=false;setTimeout(spNext,spGap)};if(Q.spr.get(per)!==o){res();spBusy=false;spNext();return}
     const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="37 4 126 180" width="200" height="286"><style>${$('#pcss').textContent}</style>${person(per.p)}</svg>`;
     const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=200;c.height=286;c.getContext('2d').drawImage(im,0,0,200,286);o.img=c}catch(e){}fin()};im.onerror=fin;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})});
   spNext();return o.ready}
@@ -1428,14 +1428,17 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
  const pvSize=()=>{const app=$('#app'),W=app.clientWidth,H=app.clientHeight*.6;pv.style.height='0px';const k=pvK=pv.clientWidth/W,hh=p=>{const c=p.children;return c.length?c[c.length-1].getBoundingClientRect().bottom-p.getBoundingClientRect().top:0},h1=hh(pans[0]),h2=hh(pans[1]),room=d.clientHeight-parseFloat(getComputedStyle(d).paddingTop)-18-(bx.scrollHeight-Math.max(h1,h2))-h1;
   st.style.width=W+'px';st.style.height=H+'px';st.style.transform='scale('+k+')';pv.style.height=Math.round(Math.max(120,Math.min(H*k,room,280)))+'px'};
  const pvStart=()=>{const tok=++pvTok;pvSize();
-  const run=(PRE&&PRE.run)||(pvRun=pvRun||buildRun(100,20261129));setLine(run,-1);queueOn(cv);
+  const run=(PRE&&PRE.run)||(pvRun=pvRun||buildRun(100,20261129));setLine(run,-1);queueOn(cv);spGap=180;setTimeout(()=>{if(tok===pvTok)spGap=16},1500);
   if(pvP){const ge=run.seq.find(x=>isEng(x)&&!String(x.eng.say).startsWith('（')),gf=run.seq.find(x=>!x.eng);
    if(gf){const el=spawn(gf);el.classList.remove('mcp','acc');el.classList.add('seed');el.style.left='14%';st.insertBefore(el,st.querySelector('.tb'))}
    if(ge){const el=spawn(ge);el.classList.remove('mcp','acc');el.classList.add('cling','seed','on');el.style.left='58%';st.insertBefore(el,st.querySelector('.tb'));bubOn(el,ge.eng.say)}}
   const engs=run.seq.filter(x=>isEng(x)&&!x.eng.staller&&!x.eng.first);let ek=0;
   // 列を最初から並べ直す時は 滑らせずに その場に置く（全員が両端から流れ込む動きを見せない）
   const again=()=>{setLine(run,-1);for(const o of Q.ppl.values())o.x=null;Q.fresh=true};
-  (async()=>{let i=0,since=9;const gap=gapMaker(7);await sleep(250);
+  (async()=>{let i=0,since=9,first=true;const gap=gapMaker(7);await idle(tok);if(tok!==pvTok)return;
+   // 開いた時に お客さんがもう歩いている途中の形で始める（右の外から入ってくるのを待たせない）。1人目は左寄りを通り過ぎる所、話しかけてくる人は右寄りから
+   {const g=run.seq[i++],el=spawn(g);el.classList.remove('mcp','acc');st.insertBefore(el,st.querySelector('.tb'));cad(el);
+    const a=el.animate([{left:'112%'},{left:'-42%'}],{duration:1900/TUNE.sp,easing:'linear',fill:'forwards'});a.currentTime=1900/TUNE.sp*.56;a._sp0=TUNE.sp;walks.add(a);a.finished.then(()=>{walks.delete(a);el.remove()},()=>{walks.delete(a)})}
    while(tok===pvTok){await idle(tok);if(tok!==pvTok)break;
     // 見本では 話しかけてくる人を 3人に1人の割合で出す（本番は 始めの3分の1が3割、そのあと5割、最後は全員。セリフを読む参考になるように）。
     // 列は必ず1人ずつ進める（まとめて飛ばすと 後ろの列が数人ぶん一度に詰まって 大きく滑る）。話さない人が2人続いたら、次に列から出てきた人に 話しかけてくる人のセリフと歩き方を借りて言わせる
@@ -1444,7 +1447,7 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
     if(te){if(PAUSED||document.hidden){await sleep(400);continue}since=0;
      const e=te,el=spawn(g);el.classList.remove('mcp','acc');el.classList.add('cling');st.insertBefore(el,st.querySelector('.tb'));cad(el);
      const a=el.animate([{left:'112%'},{left:'-6%'}],{duration:(e.approach+e.windowMs)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);
-     await sleep(230/TUNE.sp);await idle(tok);phr(bub,e.say);const bw=bub.offsetWidth;while(tok===pvTok&&el.isConnected&&!headIn(el,bw))await frame();if(tok!==pvTok)break;
+     if(first){first=false;a.currentTime=(e.approach+e.windowMs)/TUNE.sp*.24}else await sleep(230/TUNE.sp);await idle(tok);phr(bub,e.say);const bw=bub.offsetWidth;while(tok===pvTok&&el.isConnected&&!headIn(el,bw))await frame();if(tok!==pvTok)break;
      if(!String(e.say).startsWith('（'))el.classList.add('on');bubOn(el,e.say);
      // セリフは 頭が吹き出しの真下にいる間（窓の右端の内側42px から 左端の内側42px まで）出しておく。読む時間の参考になるように。左端まで来たら 返したことにして消す
      await Promise.race([played(600,tok).then(async()=>{while(tok===pvTok&&el.isConnected&&!headOut(el,bw))await frame()}),a.finished.catch(()=>{})]);if(tok!==pvTok)break;
@@ -1454,7 +1457,7 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
     since++;if(!PAUSED&&!document.hidden&&walks.size<6){const el=spawn(g);el.classList.remove('mcp','acc');st.insertBefore(el,st.querySelector('.tb'));cad(el);
      const a=el.animate([{left:'112%'},{left:'-42%'}],{duration:(g.walk||1900)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);a.finished.then(()=>{walks.delete(a);el.remove()},()=>{walks.delete(a)})}
     await sleep((g.tight?1300:gap(false))/TUNE.sp);if(++i>=run.N-1){i=0;again()}}})()};
- const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();st.querySelectorAll('.fan').forEach(e=>e.remove());bubOff();Q.hold=0;st.classList.remove('held');queueOff()};
+ const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();st.querySelectorAll('.fan').forEach(e=>e.remove());bubOff();Q.hold=0;st.classList.remove('held');queueOff();spGap=16};
  // 開いている間は 後ろの題名の画面を 触れない・読まれない状態にする（キーボードで後ろへ出て、設定が開いたまま遊びが始まるのを防ぐ）
  const close=()=>{d.hidden=true;$('#title').inert=false;pvStop();tuneLoad();tb.focus()};
  const save=()=>{if(!LN.ok()){fix();return}const chg=curN!==TUNE.n;store.set('oshiten_sp',String(sp.value/100));store.set('oshiten_mv',String(mv.value/100));store.set('oshiten_n',String(curN));LN.save();close();if(chg)prep()};  // 人数を変えたら 題名の画面の下ごしらえを作り直す
