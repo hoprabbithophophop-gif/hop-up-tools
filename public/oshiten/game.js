@@ -725,9 +725,9 @@ function spNext(){if(spBusy||spWait)return;const j=SPQ.shift();if(!j)return;spBu
 function sprite(per){let o=Q.spr.get(per);if(o)return o.ready;o={img:null};Q.spr.set(per,o);
   o.ready=new Promise(res=>{SPQ.push(()=>{const fin=()=>{res();spBusy=false;setTimeout(spNext,16)};if(Q.spr.get(per)!==o){res();spBusy=false;spNext();return}
     const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="37 4 126 180" width="200" height="286"><style>${$('#pcss').textContent}</style>${person(per.p)}</svg>`;
-    const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas'),k=Q.spr.size&&[...Q.spr.keys()].indexOf(per)<10?2:1;/* 先頭の10人は 設定の見本で大きく出すので 細かく作る */c.width=200*k;c.height=286*k;const a=performance.now(),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,200*k,286*k);
-      // その場で塗り終える。ふつうの作り方だと 塗るのが後回しになって約90人分がたまり、次に画面を描く時に まとめて止まる（Hop の Android で4〜6秒）
-      x.getImageData(0,0,1,1);Q.mk=(Q.mk||0)+performance.now()-a;Q.mkN=(Q.mkN||0)+1;o.img=c;if(window.createImageBitmap){createImageBitmap(c).then(b=>{o.img=b},()=>{}).then(fin);return}}catch(e){}fin()};im.onerror=fin;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})});
+    const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas'),k=Q.spr.size&&[...Q.spr.keys()].indexOf(per)<10?2:1;/* 先頭の10人は 設定の見本で大きく出すので 細かく作る */c.width=200*k;c.height=286*k;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,200*k,286*k);
+      // その場で塗り終える。ふつうの作り方だと 塗るのが後回しになって約90人分がたまり、次に画面を描く時に まとめて止まる（実機の Android で4〜6秒）
+      x.getImageData(0,0,1,1);o.img=c;if(window.createImageBitmap){createImageBitmap(c).then(b=>{o.img=b},()=>{}).then(fin);return}}catch(e){}fin()};im.onerror=fin;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})});
   spNext();return o.ready}
 function lineAt(run,i){const out=[],seen=new Set(),cur=i>=0?run.seq[i].per:null,lastP=run.seq[run.N-1].per;let dup=false;
   for(let j=i+1;j<run.N;j++){const p=run.seq[j].per;if(seen.has(p)){dup=true;continue}seen.add(p);if(p!==cur)out.push(p)}
@@ -1397,11 +1397,6 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
 // 見本は、遊びの画面の舞台（人の大きさ・歩く道のり・後ろの列・やめるボタン・吹き出し）を そのままの寸法と部品で作り、窓の幅に合わせて丸ごと縮めて見せている。
 // 吹き出しの位置は 遊びの画面と同じ関数（bubPlace）で決めるので、頭への付き方・端での止まり方が本番と同じになる。窓が低い時は舞台の下の方が切れる。
 // 見本だけの違い（Hop 2026-11-29）: 「やめる」ボタンは出さない（何をやめるのか分からないため）。セリフは 顔が全部入って 吹き出しを頭のほぼ真上に置ける所まで来てから出す（本番は寄り始めて0.23秒後。顔は半分入った所で、吹き出しは右端に寄せられて頭の左にずれる）。
-// 確かめ用：住所に ?hakaru を付けて開いた時だけ、設定を押してからの時間の内訳を画面の下に出す。外には送らない
-const METER=/[?&]hakaru\b/.test(location.search)?(()=>{let t0=0,L=[],no=0,lt=[];try{new PerformanceObserver(l=>{for(const e of l.getEntries())lt.push([e.startTime,e.duration])}).observe({type:'longtask',buffered:true})}catch(_){}
- const box=document.createElement('pre');box.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99;margin:0;padding:8px 10px;background:#fff;color:#222;font:12px/1.5 sans-serif;white-space:pre-wrap;pointer-events:none';const s=x=>(x/1000).toFixed(2)+'秒',done=()=>[...Q.spr.values()].filter(o=>o.img).length+'/'+Q.spr.size;
- return{mark(n){L.push(n+' '+s(performance.now()-t0))},go(){t0=performance.now();const my=++no,sp0=done();L=['ページを開いて '+s(t0)+' で押した'];lt=lt.filter(x=>x[0]>t0-50);requestAnimationFrame(()=>requestAnimationFrame(()=>my===no&&this.mark('窓が描かれた')));let n=0,mx=0,p=t0;const f=()=>{if(my!==no)return;const w=performance.now();n++;mx=Math.max(mx,w-p);p=w;if(w-t0<5000){requestAnimationFrame(f);return}
-  const h=lt.filter(x=>x[0]>=t0-50).sort((a,b)=>b[1]-a[1]);box.textContent=my+'回目　'+L.join('／')+'\n5秒で描けた枚数 '+n+'／一番長い止まり '+s(mx)+'／重い仕事 '+h.length+'個 合計 '+s(h.reduce((a,b)=>a+b[1],0))+'\n重い順 '+h.slice(0,4).map(x=>s(x[0]-t0)+'から'+s(x[1])).join('、')+'\n列の絵 '+sp0+' → '+done()+' 1人 '+Math.round((Q.mk||0)/(Q.mkN||1))+'ミリ秒'+'／細かい動き '+($('#tnst').classList.contains('lite')?'なし':'あり')+'／画面 '+innerWidth+'×'+innerHeight+'×'+devicePixelRatio;document.body.appendChild(box)};requestAnimationFrame(f)}}})():null;
 // 話しかけてきた人には 見本の中では 返したことにして、返した後の去り方（吹き出しが消えて 0.85秒で出ていく）を見せる。返すのは セリフを頭の真上に置けなくなる左端の手前（最短でもセリフが出て1.2秒後）。返さないまま左端まで流れる形だと セリフが置き去りに見えるため
 // 見本は押すと止まり、もう一度押すと動く。スマホ本体が「動きを減らす」の時は 止めた状態で開く
 {const d=$('#tndlg'),bx=d.querySelector('.bx'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tb=$('#stbtn'),nr=$('#tnnr'),no=$('#tnno'),pv=$('#tnpv'),pp=pv.querySelector('.pp'),st=$('#tnst'),cv=$('#tnq'),bub=$('#tnbub'),ok=$('#tnok'),hint=$('#tnhint'),why1=$('#tnwhy1'),why2=$('#tnwhy2'),why2w=$('#tnwhy2w'),clr=$('#lnclr'),tabs=[...d.querySelectorAll('[role=tab]')],pans=[...d.querySelectorAll('[role=tabpanel]')];
@@ -1489,9 +1484,9 @@ const METER=/[?&]hakaru\b/.test(location.search)?(()=>{let t0=0,L=[],no=0,lt=[];
  const save=()=>{if(!LN.ok()){fix();return}const chg=curN!==TUNE.n;store.set('oshiten_sp',String(sp.value/100));store.set('oshiten_mv',String(mv.value/100));store.set('oshiten_n',String(curN));LN.save();close();if(chg)prep()};  // 人数を変えたら 題名の画面の下ごしらえを作り直す
  // 続けて押している指（「とばす」の連打など）では開かない：直前の押しから0.45秒たっていない押しは無視する。キーボードで開く時は関係ない
  let pdA=0,pdB=0;addEventListener('pointerdown',()=>{pdA=pdB;pdB=performance.now()},true);
- tb.onclick=ev=>{if(ev&&ev.detail&&pdB-pdA<450)return;tuneLoad();sp.value=Math.round(TUNE.sp*10)*10;mv.value=Math.round(TUNE.mv*10)*10;nr.value=TUNE.n;syncN();LN.load();tab(0);d.hidden=false;bx.scrollTop=0;live();snap=state();mark();pause(matchMedia('(prefers-reduced-motion: reduce)').matches);pvSize();quietBack(true);quiet(true);if(TM.playing())TM.skip();tabs[0].focus();METER&&METER.go();
+ tb.onclick=ev=>{if(ev&&ev.detail&&pdB-pdA<450)return;tuneLoad();sp.value=Math.round(TUNE.sp*10)*10;mv.value=Math.round(TUNE.mv*10)*10;nr.value=TUNE.n;syncN();LN.load();tab(0);d.hidden=false;bx.scrollTop=0;live();snap=state();mark();pause(matchMedia('(prefers-reduced-motion: reduce)').matches);pvSize();quietBack(true);quiet(true);if(TM.playing())TM.skip();tabs[0].focus();
   // 窓を先に画面へ出し、重い準備（見本の人と列を並べる）はその次に回す。閉じた後や開き直した後は、前の分を始めない
-  const k=++pvTok;requestAnimationFrame(()=>setTimeout(()=>{if(d.hidden||k!==pvTok)return;st.classList.add('lite');pvStart();METER&&METER.mark('人を置いた');const t=pvTok;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(t!==pvTok)return;METER&&METER.mark('人が描かれた');wake(false);
+  const k=++pvTok;requestAnimationFrame(()=>setTimeout(()=>{if(d.hidden||k!==pvTok)return;st.classList.add('lite');pvStart();const t=pvTok;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(t!==pvTok)return;wake(false);
     // 1秒に描けた枚数を数え、軽く動く端末でだけ まばたき・口・体の細かい動きを出す
     let n=0;const a=performance.now(),c=()=>{if(t!==pvTok)return;n++;if(performance.now()-a<1000)requestAnimationFrame(c);else if(n>=45)st.classList.remove('lite')};requestAnimationFrame(c)}))},0))};
  // 窓の組み立ては1回目だけ重い（遅い端末で0.2秒ほど）。設定ボタンが出る前に、見えない形で1回だけ組み立てておく
