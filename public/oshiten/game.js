@@ -561,7 +561,7 @@ async function story(lines,o={}){show('story');if(!Q.on||Q.cv!==$('#sq'))$('#sq'
   return id===runId}
 // ---- タイトル
 function prep(){try{const s=(Date.now()^Math.floor(Math.random()*1e9))>>>0,r=buildRun(TUNE.n,s);Q.ppl.clear();Q.spr.clear();setLine(r,-1);PRE={total:TUNE.n,run:r,ready:Promise.all(r.seq.map(x=>sprite(x.per)))};$('#scat').innerHTML=r.feat.map((x,k)=>`<i style="--hh:${[16,11,20,13,18][k]}px;animation-duration:${[.58,.71,.52,.66,.61][k]}s;animation-delay:${[-.1,-.45,-.27,-.62,-.38][k]}s"><svg viewBox="37 ${(4+Math.max(0,172-x.p.h)*.95).toFixed(1)} 126 136" aria-hidden="true">${person(x.p)}</svg></i>`).join('');window.__placeScat&&window.__placeScat()}catch(e){PRE=null}}
-let stTok=0,stLate=0;function stShow(on){const b=$('#stbtn'),k=++stTok;if(!on){b.classList.remove('show');b.inert=true;return}const w=stLate?1200:600;stLate=0;setTimeout(()=>{if(k===stTok&&window.__tnWarm)window.__tnWarm()},120);setTimeout(()=>{if(k===stTok){b.inert=false;b.classList.add('show')}},w)}  // 「とばす」を押して出た時は 長めに待つ（同じ場所を続けて押した指で開かないように）
+let stTok=0,stLate=0;function stShow(on){const b=$('#stbtn'),k=++stTok;if(!on){b.classList.remove('show');b.inert=true;return}const w=stLate?1200:600;stLate=0;setTimeout(()=>{if(k===stTok&&window.__tnWarm)window.__tnWarm()},120);setTimeout(()=>{if(k===stTok){b.inert=!$('#tndlg').hidden;b.classList.add('show')}},w)}  // 「とばす」を押して出た時は 長めに待つ（同じ場所を続けて押した指で開かないように）
 // 遊びを止める時の片付け（題名へ戻る時・途中でやめて「ここまでのお見送り」を出す時）
 function leaveRun(){++runId;CLIP.tok++;clkStop();$("#hands").classList.remove("look");Q.cheerOK=false;$("#main").classList.remove("open");queueOff();awake(false);PAUSED=false;$('#pause').classList.remove('show');$('#over').className='';
   guideOff();bubbleOff();inner('');memo('');{const b=$('#quit');delete b.dataset.arm;b.textContent='やめる'}$('#mgr').classList.remove('glare');$('#ochoices').innerHTML='';document.querySelectorAll('.qfing').forEach(x=>x.remove());/* 【2026-12-03】やめた回の声や札を 次の回に残さない */}
@@ -720,12 +720,12 @@ window.__buildRun=buildRun;
 // ---- 列（背景）: いま実際に並んでいる人を、蛇腹の列として奥まで描く
 const Q={spr:new Map(),ppl:new Map(),order:[],cv:null,on:false,t0:0};
 // 列に並ぶ人の絵は 1人ずつ順番に作る。まとめて作ると 遅い端末で画面が何十秒も固まり はじめるボタンが効かなくなる
-const SPQ=[];let spBusy=false,spGap=16;  // spGap＝1人作ってから次を作るまでの間（ミリ秒）。設定の見本を出した直後だけ広げて、見本の動きを先に通す
-function spNext(){if(spBusy)return;const j=SPQ.shift();if(!j)return;spBusy=true;j()}
+const SPQ=[];let spBusy=false,spWait=false;  // spWait＝次の人の絵を作るのを待つ（設定を開いてから 見本の人が描かれるまで）
+function spNext(){if(spBusy||spWait)return;const j=SPQ.shift();if(!j)return;spBusy=true;j()}
 function sprite(per){let o=Q.spr.get(per);if(o)return o.ready;o={img:null};Q.spr.set(per,o);
-  o.ready=new Promise(res=>{SPQ.push(()=>{const fin=()=>{res();spBusy=false;setTimeout(spNext,spGap)};if(Q.spr.get(per)!==o){res();spBusy=false;spNext();return}
+  o.ready=new Promise(res=>{SPQ.push(()=>{const fin=()=>{res();spBusy=false;setTimeout(spNext,16)};if(Q.spr.get(per)!==o){res();spBusy=false;spNext();return}
     const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="37 4 126 180" width="200" height="286"><style>${$('#pcss').textContent}</style>${person(per.p)}</svg>`;
-    const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=200;c.height=286;c.getContext('2d').drawImage(im,0,0,200,286);o.img=c}catch(e){}fin()};im.onerror=fin;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})});
+    const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas'),k=Q.spr.size&&[...Q.spr.keys()].indexOf(per)<10?2:1;/* 先頭の10人は 設定の見本で大きく出すので 細かく作る */c.width=200*k;c.height=286*k;c.getContext('2d').drawImage(im,0,0,200*k,286*k);o.img=c}catch(e){}fin()};im.onerror=fin;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})});
   spNext();return o.ready}
 function lineAt(run,i){const out=[],seen=new Set(),cur=i>=0?run.seq[i].per:null,lastP=run.seq[run.N-1].per;let dup=false;
   for(let j=i+1;j<run.N;j++){const p=run.seq[j].per;if(seen.has(p)){dup=true;continue}seen.add(p);if(p!==cur)out.push(p)}
@@ -1395,6 +1395,11 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
 // 見本は、遊びの画面の舞台（人の大きさ・歩く道のり・後ろの列・やめるボタン・吹き出し）を そのままの寸法と部品で作り、窓の幅に合わせて丸ごと縮めて見せている。
 // 吹き出しの位置は 遊びの画面と同じ関数（bubPlace）で決めるので、頭への付き方・端での止まり方が本番と同じになる。窓が低い時は舞台の下の方が切れる。
 // 見本だけの違い（Hop 2026-11-29）: 「やめる」ボタンは出さない（何をやめるのか分からないため）。セリフは 顔が全部入って 吹き出しを頭のほぼ真上に置ける所まで来てから出す（本番は寄り始めて0.23秒後。顔は半分入った所で、吹き出しは右端に寄せられて頭の左にずれる）。
+// 確かめ用：住所に ?hakaru を付けて開いた時だけ、設定を押してからの時間の内訳を画面の下に出す。外には送らない
+const METER=/[?&]hakaru\b/.test(location.search)?(()=>{let t0=0,L=[],no=0,lt=[];try{new PerformanceObserver(l=>{for(const e of l.getEntries())lt.push([e.startTime,e.duration])}).observe({type:'longtask',buffered:true})}catch(_){}
+ const box=document.createElement('pre');box.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99;margin:0;padding:8px 10px;background:#fff;color:#222;font:12px/1.5 sans-serif;white-space:pre-wrap;pointer-events:none';const s=x=>(x/1000).toFixed(2)+'秒',done=()=>[...Q.spr.values()].filter(o=>o.img).length+'/'+Q.spr.size;
+ return{mark(n){L.push(n+' '+s(performance.now()-t0))},go(){t0=performance.now();const my=++no,sp0=done();L=['ページを開いて '+s(t0)+' で押した'];lt=lt.filter(x=>x[0]>t0-50);requestAnimationFrame(()=>requestAnimationFrame(()=>my===no&&this.mark('窓が描かれた')));let n=0,mx=0,p=t0;const f=()=>{if(my!==no)return;const w=performance.now();n++;mx=Math.max(mx,w-p);p=w;if(w-t0<5000){requestAnimationFrame(f);return}
+  const h=lt.filter(x=>x[0]>=t0-50).sort((a,b)=>b[1]-a[1]);box.textContent=my+'回目　'+L.join('／')+'\n5秒で描けた枚数 '+n+'／一番長い止まり '+s(mx)+'／重い仕事 '+h.length+'個 合計 '+s(h.reduce((a,b)=>a+b[1],0))+'\n重い順 '+h.slice(0,4).map(x=>s(x[0]-t0)+'から'+s(x[1])).join('、')+'\n列の絵 '+sp0+' → '+done()+'／細かい動き '+($('#tnst').classList.contains('lite')?'なし':'あり')+'／画面 '+innerWidth+'×'+innerHeight+'×'+devicePixelRatio;document.body.appendChild(box)};requestAnimationFrame(f)}}})():null;
 // 話しかけてきた人には 見本の中では 返したことにして、返した後の去り方（吹き出しが消えて 0.85秒で出ていく）を見せる。返すのは セリフを頭の真上に置けなくなる左端の手前（最短でもセリフが出て1.2秒後）。返さないまま左端まで流れる形だと セリフが置き去りに見えるため
 // 見本は押すと止まり、もう一度押すと動く。スマホ本体が「動きを減らす」の時は 止めた状態で開く
 {const d=$('#tndlg'),bx=d.querySelector('.bx'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tb=$('#stbtn'),nr=$('#tnnr'),no=$('#tnno'),pv=$('#tnpv'),pp=pv.querySelector('.pp'),st=$('#tnst'),cv=$('#tnq'),bub=$('#tnbub'),ok=$('#tnok'),hint=$('#tnhint'),why1=$('#tnwhy1'),why2=$('#tnwhy2'),why2w=$('#tnwhy2w'),clr=$('#lnclr'),tabs=[...d.querySelectorAll('[role=tab]')],pans=[...d.querySelectorAll('[role=tabpanel]')];
@@ -1413,22 +1418,41 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
   TUNE.sp=sp.value/100;TUNE.mv=mv.value/100;document.documentElement.style.setProperty('--mv',String(TUNE.mv));
   for(const a of walks){try{a.playbackRate=TUNE.sp/a._sp0}catch(_){}}document.querySelectorAll('#tnst .stp').forEach(x=>x.style.setProperty('--sp',(x._sp0/TUNE.sp).toFixed(2)+'s'));mark()};
  const cad=el=>{const q=el.querySelector('.stp');if(q){q._sp0=parseFloat(q.style.getPropertyValue('--sp'))*TUNE.sp;q.style.setProperty('--sp',(q._sp0/TUNE.sp).toFixed(2)+'s')}};  // 足踏みの速さを 今の剥がしに合わせる
- const bubOn=(el,t)=>{const k=++bubT;phr(bub,t);bub.classList.remove('pop');void bub.offsetWidth;bub.classList.add('show','pop');const f=()=>{if(k!==bubT||!el.isConnected)return;bubPlace(bub,el,{st,q:null,k:pvK});requestAnimationFrame(f)};f()},bubOff=()=>{bubT++;bub.classList.remove('show')};
+ const bubOn=(el,t)=>{const k=++bubT;bubDrop();phr(bub,t);bub.classList.remove('pop');void bub.offsetWidth;bub.classList.add('show','pop');const f=()=>{if(k!==bubT||!el.isConnected)return;bubPlace(bub,el,{st,q:null,k:pvK});requestAnimationFrame(f)};f()},bubOff=()=>{bubT++;bub.classList.remove('show')};
  // 見本を止める／動かす：歩いている人・足踏み・列の揺れを その場で止める
  const pause=p=>{pvP=p;pv.setAttribute('aria-label',p?'見本を動かす':'見本を止める');pp.textContent=p?'見本を動かす':'見本を止める';st.classList.toggle('held',p);Q.hold=p?performance.now()/1000:0;for(const a of walks){try{p?a.pause():a.play()}catch(_){}}};
  pv.onclick=()=>pause(!pvP);pv.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pause(!pvP)}};
  const idle=async tok=>{while(pvP&&tok===pvTok)await sleep(150);const sd=st.querySelectorAll('.fan.seed');if(sd.length&&tok===pvTok){bubOff();sd.forEach(e=>e.remove())}},frame=()=>new Promise(r=>requestAnimationFrame(r));
- // 吹き出し（幅 w）を 頭のほぼ真上に置ける所まで 人が入ってきたか（頭が吹き出しの真下に入るまでは まだ出さない）
- const headIn=(el,w)=>{const svg=el.querySelector('svg');if(!svg)return true;let bb;try{bb=svg.getBBox()}catch(_){return true}const m=svg.getScreenCTM();if(!m)return true;const r=st.getBoundingClientRect(),hx=(m.a*(bb.x+bb.width/2)+m.c*bb.y+m.e-r.left)/pvK;return hx<=st.offsetWidth-42};  /* 吹き出しは窓の端から12px内側に寄せられる。頭が端から42pxより内側にいれば、どんな長さのセリフでも 頭は吹き出しの真下（端から30px以上内側）にある */
- // 人が左へ進んで、頭が吹き出しの真下から左へ出る所まで来たか（ここでセリフを消す）
- const headOut=(el,w)=>{const svg=el.querySelector('svg');if(!svg)return true;let bb;try{bb=svg.getBBox()}catch(_){return true}const m=svg.getScreenCTM();if(!m)return true;const r=st.getBoundingClientRect(),hx=(m.a*(bb.x+bb.width/2)+m.c*bb.y+m.e-r.left)/pvK;return hx<42};
+ // 頭の位置（舞台の左端から px）。吹き出しは窓の端から12px内側に寄せられる。頭が端から42pxより内側にいれば、どんな長さのセリフでも 頭は吹き出しの真下にある。その間だけセリフを出す
+ const headX=(a,hd)=>at(a)/100*st.offsetWidth+hd.dx;
  // 止めている間は数えない待ち方（返すまでの間合い）
+ // 歩く動きは translate で動かす（left だと1コマごとに画面の計算し直しが要り、裏が忙しいと止まって見える）。位置は 舞台の幅に対する割合（%）で持つ
+ const go=(el,from,to,ms,ease)=>{const W=st.offsetWidth;el.style.left='0';el.style.translate='';const a=el.animate([{translate:(from/100*W).toFixed(1)+'px 0'},{translate:(to/100*W).toFixed(1)+'px 0'}],{duration:ms,easing:ease||'linear',fill:'both'});a._f=from;a._t=to;a._sp0=TUNE.sp;walks.add(a);return a};
+ const at=a=>{const p=a.effect.getComputedTiming().progress;return a._f+(a._t-a._f)*(p==null?1:p)};
+ // 見本の人を出す。軽く動くと分かるまでは、先に作ってある列の人の絵を写して使う（部品から組み立てると 遅い端末で1人に0.5秒ほどかかる）。絵がまだ無い人と 服が替わった人は 部品から組み立てる
+ const man=g=>{const o=Q.spr.get(g.per);let el;if(st.classList.contains('lite')&&o&&o.img&&!g.alt){el=document.createElement('div');el.className='fan pic';const b=document.createElement('div');b.className='stp';b.style.cssText=`--sp:${((.46+Math.random()*.16)/TUNE.sp).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s`;const c=document.createElement('canvas');c.width=o.img.width;c.height=o.img.height;c.getContext('2d').drawImage(o.img,0,0);b.appendChild(c);el.appendChild(b);el._pic=1}else{el=spawn(g);el.classList.remove('mcp','acc')}
+  st.insertBefore(el,st.querySelector('.tb'));cad(el);return el};
+ // 頭が 体の置き場所からどれだけずれているか（px）と 頭のてっぺんの高さ。1回だけ測る。絵を写した人は、小さく縮めた絵の一番上の点から出す
+ const topOf=c=>{const W=25,H=60,q=document.createElement('canvas');q.width=W;q.height=H;const x=q.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0,W,H);const d=x.getImageData(0,0,W,H).data;for(let i=3;i<d.length;i+=4)if(d[i]>90)return Math.floor((i>>2)/W)/H;return .2};
+ const headOf=(el,a)=>{if(el._pic){const c=el.querySelector('canvas');let y=0,e=c;while(e&&e!==st){y+=e.offsetTop;e=e.offsetParent}return{dx:0,y:y+c.offsetHeight*topOf(c)}}
+  const h=headXY(el,{st,q:null,k:pvK});return h?{dx:h.x-at(a)/100*st.offsetWidth,y:h.y}:null};
+ // 歩いている人の吹き出し：頭に付いて行く道のりを先に決めて、人と同じ時計で動かす
+ let bubA=null;const bubDrop=()=>{if(bubA){walks.delete(bubA);bubA.cancel();bubA=null}};
+ const bubRide=(a,hd,t)=>{++bubT;bubDrop();phr(bub,t);const W=st.offsetWidth,w=bub.offsetWidth,h=bub.offsetHeight,hi=W-12-w,x0=at(a)/100*W+hd.dx-w/2,x1=a._t/100*W+hd.dx-w/2,cl=x=>Math.min(Math.max(12,x),hi),ks=[0,1];
+  for(const e of [hi,12]){const o=(x0-e)/(x0-x1);if(o>0&&o<1)ks.push(o)}ks.sort((x,y)=>x-y);
+  bub.style.left='0';bub.style.top=Math.max(8,hd.y+BUB_OVER-h).toFixed(1)+'px';const tm=a.effect.getComputedTiming();
+  bubA=bub.animate(ks.map(o=>({translate:cl(x0+(x1-x0)*o).toFixed(1)+'px 0',offset:o})),{duration:Math.max(1,tm.duration*(1-(tm.progress||0))),fill:'both'});bubA._sp0=a._sp0;bubA.playbackRate=a.playbackRate;walks.add(bubA);
+  bub.classList.remove('pop');void bub.offsetWidth;bub.classList.add('show','pop')};
  const played=async(ms,tok)=>{let t=0,p=performance.now();while(t<ms&&tok===pvTok){await frame();const n=performance.now();if(!pvP)t+=Math.min(100,n-p);p=n}};
+ // 設定を開いている間、後ろの題名の画面を触れなくする（quietBack）。画面ごと inert にすると 顔の絵の千個ほどの部品まで計算し直しになって遅いので、押せる物の塊にだけ掛ける
+ const quietBack=on=>{for(const e of $('#title').children){if(e.id==='fitbox'){if(on)e.setAttribute('aria-hidden','true');else e.removeAttribute('aria-hidden')}else e.inert=on}};
+ // 後ろの絵の動きと 列の人の絵づくりを休ませる。絵づくりは 見本の人が描かれたら すぐ再開する
+ const quiet=on=>{$('#scat').getAnimations({subtree:true}).forEach(a=>{try{if(!a.effect.target.matches('#scat i'))return;on?a.pause():a.play()}catch(_){}});wake(on)},wake=on=>{spWait=on;if(!on)spNext()};
  // 見本の窓の大きさ：幅はタブの幅いっぱい。高さは 画面に収まる分だけ（足りない時は舞台の下が切れる）。2つのタブは同じ高さにそろえるので、もう片方のタブが高い分は見本に使える
  const pvSize=()=>{const app=$('#app'),W=app.clientWidth,H=app.clientHeight*.6;pv.style.height='0px';const k=pvK=pv.clientWidth/W,hh=p=>{const c=p.children;return c.length?c[c.length-1].getBoundingClientRect().bottom-p.getBoundingClientRect().top:0},h1=hh(pans[0]),h2=hh(pans[1]),room=d.clientHeight-parseFloat(getComputedStyle(d).paddingTop)-18-(bx.scrollHeight-Math.max(h1,h2))-h1;
   st.style.width=W+'px';st.style.height=H+'px';st.style.transform='scale('+k+')';pv.style.height=Math.round(Math.max(120,Math.min(H*k,room,280)))+'px'};
- const pvStart=()=>{const tok=++pvTok;pvSize();
-  const run=(PRE&&PRE.run)||(pvRun=pvRun||buildRun(100,20261129));setLine(run,-1);queueOn(cv);spGap=180;setTimeout(()=>{if(tok===pvTok)spGap=16},1500);
+ const pvStart=()=>{const tok=++pvTok;
+  const run=(PRE&&PRE.run)||(pvRun=pvRun||buildRun(100,20261129));setLine(run,-1);queueOn(cv);
   if(pvP){const ge=run.seq.find(x=>isEng(x)&&!String(x.eng.say).startsWith('（')),gf=run.seq.find(x=>!x.eng);
    if(gf){const el=spawn(gf);el.classList.remove('mcp','acc');el.classList.add('seed');el.style.left='14%';st.insertBefore(el,st.querySelector('.tb'))}
    if(ge){const el=spawn(ge);el.classList.remove('mcp','acc');el.classList.add('cling','seed','on');el.style.left='58%';st.insertBefore(el,st.querySelector('.tb'));bubOn(el,ge.eng.say)}}
@@ -1437,35 +1461,37 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
   const again=()=>{setLine(run,-1);for(const o of Q.ppl.values())o.x=null;Q.fresh=true};
   (async()=>{let i=0,since=9,first=true;const gap=gapMaker(7);await idle(tok);if(tok!==pvTok)return;
    // 開いた時に お客さんがもう歩いている途中の形で始める（右の外から入ってくるのを待たせない）。1人目は左寄りを通り過ぎる所、話しかけてくる人は右寄りから
-   {const g=run.seq[i++],el=spawn(g);el.classList.remove('mcp','acc');st.insertBefore(el,st.querySelector('.tb'));cad(el);
-    const a=el.animate([{left:'112%'},{left:'-42%'}],{duration:1900/TUNE.sp,easing:'linear',fill:'forwards'});a.currentTime=1900/TUNE.sp*.56;a._sp0=TUNE.sp;walks.add(a);a.finished.then(()=>{walks.delete(a);el.remove()},()=>{walks.delete(a)})}
+   {const g=run.seq[i++],el=man(g);
+    const a=go(el,112,-42,1900/TUNE.sp);a.currentTime=1900/TUNE.sp*.56;a.finished.then(()=>{walks.delete(a);el.remove()},()=>{walks.delete(a)})}
    while(tok===pvTok){await idle(tok);if(tok!==pvTok)break;
     // 見本では 話しかけてくる人を 3人に1人の割合で出す（本番は 始めの3分の1が3割、そのあと5割、最後は全員。セリフを読む参考になるように）。
     // 列は必ず1人ずつ進める（まとめて飛ばすと 後ろの列が数人ぶん一度に詰まって 大きく滑る）。話さない人が2人続いたら、次に列から出てきた人に 話しかけてくる人のセリフと歩き方を借りて言わせる
     const g=run.seq[i];setLine(run,i);
     const te=isEng(g)?g.eng:since>=2&&engs.length?engs[ek++%engs.length].eng:null;
     if(te){if(PAUSED||document.hidden){await sleep(400);continue}since=0;
-     const e=te,el=spawn(g);el.classList.remove('mcp','acc');el.classList.add('cling');st.insertBefore(el,st.querySelector('.tb'));cad(el);
-     const a=el.animate([{left:'112%'},{left:'-6%'}],{duration:(e.approach+e.windowMs)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);
-     if(first){first=false;a.currentTime=(e.approach+e.windowMs)/TUNE.sp*.24}else await sleep(230/TUNE.sp);await idle(tok);phr(bub,e.say);const bw=bub.offsetWidth;while(tok===pvTok&&el.isConnected&&!headIn(el,bw))await frame();if(tok!==pvTok)break;
-     if(!String(e.say).startsWith('（'))el.classList.add('on');bubOn(el,e.say);
+     const e=te,el=man(g);el.classList.add('cling');
+     const a=go(el,112,-6,(e.approach+e.windowMs)/TUNE.sp);
+     if(first){first=false;a.currentTime=(e.approach+e.windowMs)/TUNE.sp*.24}else await sleep(230/TUNE.sp);await idle(tok);if(tok!==pvTok)break;const hd=headOf(el,a)||{dx:0,y:60};while(tok===pvTok&&el.isConnected&&headX(a,hd)>st.offsetWidth-42)await frame();if(tok!==pvTok)break;
+     if(!String(e.say).startsWith('（'))el.classList.add('on');bubRide(a,hd,e.say);
      // セリフは 頭が吹き出しの真下にいる間（窓の右端の内側42px から 左端の内側42px まで）出しておく。読む時間の参考になるように。左端まで来たら 返したことにして消す
-     await Promise.race([played(600,tok).then(async()=>{while(tok===pvTok&&el.isConnected&&!headOut(el,bw))await frame()}),a.finished.catch(()=>{})]);if(tok!==pvTok)break;
-     bubOff();el.classList.remove('on','cling');const x=parseFloat(getComputedStyle(el).left)/st.offsetWidth*100;walks.delete(a);try{a.cancel()}catch(_){}el.style.left=x+'%';
-     const b=el.animate([{left:x+'%'},{left:'-46%'}],{duration:(e.pace==='fast'?550:850)/TUNE.sp,easing:'ease-in',fill:'forwards'});b._sp0=TUNE.sp;walks.add(b);if(pvP)try{b.pause()}catch(_){}b.finished.then(()=>{walks.delete(b);el.remove()},()=>{walks.delete(b)});
+     await Promise.race([played(600,tok).then(async()=>{while(tok===pvTok&&el.isConnected&&headX(a,hd)>=42)await frame()}),a.finished.catch(()=>{})]);if(tok!==pvTok)break;
+     bubOff();el.classList.remove('on','cling');const b=go(el,at(a),-46,(e.pace==='fast'?550:850)/TUNE.sp,'ease-in');walks.delete(a);try{a.cancel()}catch(_){}
+     if(pvP)try{b.pause()}catch(_){}b.finished.then(()=>{walks.delete(b);el.remove()},()=>{walks.delete(b)});
      await sleep(350/TUNE.sp);if(++i>=run.N-1){i=0;again()}continue}
-    since++;if(!PAUSED&&!document.hidden&&walks.size<6){const el=spawn(g);el.classList.remove('mcp','acc');st.insertBefore(el,st.querySelector('.tb'));cad(el);
-     const a=el.animate([{left:'112%'},{left:'-42%'}],{duration:(g.walk||1900)/TUNE.sp,easing:'linear',fill:'forwards'});a._sp0=TUNE.sp;walks.add(a);a.finished.then(()=>{walks.delete(a);el.remove()},()=>{walks.delete(a)})}
+    since++;if(!PAUSED&&!document.hidden&&st.querySelectorAll('.fan').length<6){const el=man(g);
+     const a=go(el,112,-42,(g.walk||1900)/TUNE.sp);a.finished.then(()=>{walks.delete(a);el.remove()},()=>{walks.delete(a)})}
     await sleep((g.tight?1300:gap(false))/TUNE.sp);if(++i>=run.N-1){i=0;again()}}})()};
- const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();st.querySelectorAll('.fan').forEach(e=>e.remove());bubOff();Q.hold=0;st.classList.remove('held');queueOff();spGap=16};
+ const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();bubA=null;st.querySelectorAll('.fan').forEach(e=>e.remove());bubOff();Q.hold=0;st.classList.remove('held');queueOff();quiet(false)};
  // 開いている間は 後ろの題名の画面を 触れない・読まれない状態にする（キーボードで後ろへ出て、設定が開いたまま遊びが始まるのを防ぐ）
- const close=()=>{d.hidden=true;$('#title').inert=false;pvStop();tuneLoad();tb.focus()};
+ const close=()=>{d.hidden=true;quietBack(false);pvStop();tuneLoad();tb.focus()};
  const save=()=>{if(!LN.ok()){fix();return}const chg=curN!==TUNE.n;store.set('oshiten_sp',String(sp.value/100));store.set('oshiten_mv',String(mv.value/100));store.set('oshiten_n',String(curN));LN.save();close();if(chg)prep()};  // 人数を変えたら 題名の画面の下ごしらえを作り直す
  // 続けて押している指（「とばす」の連打など）では開かない：直前の押しから0.45秒たっていない押しは無視する。キーボードで開く時は関係ない
  let pdA=0,pdB=0;addEventListener('pointerdown',()=>{pdA=pdB;pdB=performance.now()},true);
- tb.onclick=ev=>{if(ev&&ev.detail&&pdB-pdA<450)return;tuneLoad();sp.value=Math.round(TUNE.sp*10)*10;mv.value=Math.round(TUNE.mv*10)*10;nr.value=TUNE.n;syncN();LN.load();tab(0);d.hidden=false;bx.scrollTop=0;live();snap=state();mark();pause(matchMedia('(prefers-reduced-motion: reduce)').matches);pvSize();tabs[0].focus();
-  // 窓を先に画面へ出し、重い準備（後ろを触れなくする・見本の列を並べる）はその次に回す。閉じた後や開き直した後は、前の分を始めない
-  const k=++pvTok;requestAnimationFrame(()=>setTimeout(()=>{if(d.hidden||k!==pvTok)return;$('#title').inert=true;pvStart()},0))};
+ tb.onclick=ev=>{if(ev&&ev.detail&&pdB-pdA<450)return;tuneLoad();sp.value=Math.round(TUNE.sp*10)*10;mv.value=Math.round(TUNE.mv*10)*10;nr.value=TUNE.n;syncN();LN.load();tab(0);d.hidden=false;bx.scrollTop=0;live();snap=state();mark();pause(matchMedia('(prefers-reduced-motion: reduce)').matches);pvSize();quietBack(true);quiet(true);if(TM.playing())TM.skip();tabs[0].focus();METER&&METER.go();
+  // 窓を先に画面へ出し、重い準備（見本の人と列を並べる）はその次に回す。閉じた後や開き直した後は、前の分を始めない
+  const k=++pvTok;requestAnimationFrame(()=>setTimeout(()=>{if(d.hidden||k!==pvTok)return;st.classList.add('lite');pvStart();METER&&METER.mark('人を置いた');const t=pvTok;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(t!==pvTok)return;METER&&METER.mark('人が描かれた');wake(false);
+    // 1秒に描けた枚数を数え、軽く動く端末でだけ まばたき・口・体の細かい動きを出す
+    let n=0;const a=performance.now(),c=()=>{if(t!==pvTok)return;n++;if(performance.now()-a<1000)requestAnimationFrame(c);else if(n>=45)st.classList.remove('lite')};requestAnimationFrame(c)}))},0))};
  // 窓の組み立ては1回目だけ重い（遅い端末で0.2秒ほど）。設定ボタンが出る前に、見えない形で1回だけ組み立てておく
  window.__tnWarm=()=>{window.__tnWarm=null;if(!d.hidden)return;d.classList.add('warm');void d.offsetWidth;d.classList.remove('warm')};
  sp.oninput=live;mv.oninput=live;ok.onclick=save;can.onclick=close;

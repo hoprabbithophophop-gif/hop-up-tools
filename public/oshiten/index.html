@@ -386,6 +386,8 @@ svg#fx{position:absolute;inset:0;overflow:visible;pointer-events:none}
 /* 見本の窓：中身（#tnst）は遊びの画面の舞台と同じ寸法・同じ部品で作り、窓の幅に合わせて丸ごと縮める。窓が低い時は下が切れる。窓を押すと止まる／動く */
 #tnpv{position:relative;align-self:stretch;flex:none;overflow:hidden;border-radius:12px;background:#E9E6E2;box-shadow:inset 0 0 0 1.5px rgba(40,30,60,.14);cursor:pointer;-webkit-tap-highlight-color:transparent}
 #tnst{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;pointer-events:none}
+/* 重い端末では 歩く人の細かい動き（まばたき・口・体）を止める。歩きと足踏みは残す */
+#tnst .fan canvas{display:block;width:100%;height:auto;aspect-ratio:126/180}#tnst.lite .fan svg *{animation:none!important}#tnst.lite .fan.on .mo{transform:scaleY(.5)}
 #tnst.held *:not(#tnbub),#tnst.held *::before,#tnst.held *::after{animation-play-state:paused!important}  /* 吹き出しの出る動きは止めない（止めた状態で開いた時に、出かけの透明のまま固まらないように） */
 #tnpv .pp{position:absolute;left:6px;top:6px;z-index:9;min-width:44px;box-sizing:border-box;text-align:center;padding:5px 10px;border-radius:999px;background:rgba(43,37,64,.78);color:#fff;font-size:12px;font-weight:800;line-height:1.3;pointer-events:none}
 #tnq{position:absolute;inset:0;width:100%;height:100%;z-index:1}
