@@ -260,7 +260,7 @@ export function RabbitLane({
   };
 
   useEffect(() => {
-    if (reduced || !active || paused || w <= RABBIT_W + 40) {
+    if (reduced || !active || paused || w <= RABBIT_W + 30) {
       setWalking(false);
       return;
     }

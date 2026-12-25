@@ -45,6 +45,8 @@ function pagesOf(el: HTMLElement, w: number, vw: number): Page[] {
     }
   }
   const dots = parseFloat(getComputedStyle(el).fontSize) || 14;
+  // 字4つ分も入らないほど狭い時（字をとても大きくしている端末）は、差し替えても読めないので、頭だけを見せる
+  if (vw < dots * 4) return [{ l: 0, r: Math.min(w, Math.max(ends[0] ?? 0, ...ends.filter((x) => x <= vw - dots))), more: true }];
   const out: Page[] = [];
   for (let l = 0; w - l > 1; ) {
     if (w - l <= vw + 1) {
@@ -52,7 +54,8 @@ function pagesOf(el: HTMLElement, w: number, vw: number): Page[] {
       break;
     }
     const fit = ends.filter((x) => x > l + 1 && x <= l + vw - dots);
-    const r = fit.length ? Math.max(...fit) : l + vw - dots;
+    // 入る字が無くても、必ず次の字の切れ目まで進む（進まないと、ここから出られずに画面が固まる）
+    const r = fit.length ? Math.max(...fit) : Math.min(w, ...ends.filter((x) => x > l + 1));
     out.push({ l, r, more: true });
     l = r;
   }

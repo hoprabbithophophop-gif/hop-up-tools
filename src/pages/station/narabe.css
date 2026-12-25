@@ -56,9 +56,10 @@
 .nb-mini .is-error { color: #ff9f84; }
 .nb-off { width: 8px; height: 14px; background: repeating-linear-gradient(#5a5344 0 2px, transparent 2px 6px); }
 .nb-rows { display: block; margin-top: 2px; }
-.nb-rows .ly-hang-row { box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; min-height: 0; height: 38px; padding: 2px 0 0; gap: 0 4px; border-top: 1px solid rgba(201, 164, 92, 0.28); }
+/* 時刻と印は必ず同じ段。字を大きくして足りなくなっても、印を次の段へ落とさない（落ちると題名が板の下へ隠れる） */
+.nb-rows .ly-hang-row { box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; min-height: 0; height: 38px; padding: 2px 0 0; gap: 0 2px; border-top: 1px solid rgba(201, 164, 92, 0.28); }
 .nb-rows .ly-hang-row:first-child { border-top-color: transparent; }
-.nb-rows .ly-hang-time { flex: 1; font-size: 13px; font-weight: 700; color: #ffc46b; line-height: 15px; white-space: nowrap; }
+.nb-rows .ly-hang-time { flex: 1 1 0; min-width: 0; font-size: 13px; font-weight: 700; color: #ffc46b; line-height: 15px; white-space: nowrap; }
 .nb-rows .ly-hang-time.is-soon { color: #ff9f84; }
 .nb-rows .st-new, .nb-rows .st-soon-mark { order: 1; flex: none; font-size: 12px; padding: 0 3px; line-height: 14px; }
 /* 題名は1行。入りきらない物は ticker.ts が横へ流す（動きを減らす設定では、滑らせずに続きへ差し替える。まだ続く時は末尾に「…」） */
@@ -132,9 +133,10 @@
   .st-hero.is-boards.is-nara .ly-aside { margin-right: -14px; }
   .nb-marks.is-both.is-mid .nb-sign, .nb-marks.is-both.is-long .nb-sign { width: 9px; height: 9px; }
 }
-/* 上の吹き出しも、下の2枚と右の端をそろえる */
+/* 上の吹き出しも、下の2枚と右の端をそろえる（お店側も同じ幅）。広げた分、うさぎの歩く床を右へ寄せて、押す所に重ならないようにする */
 @media (min-width: 360px) and (max-width: 374px) {
-  .st-hero.is-boards.is-nara .st-bubble-wrap { margin-right: -14px; }
+  .st-hero.is-boards.is-nara .st-bubble-wrap, .st-hero.is-omise-3 .st-bubble-wrap { margin-right: -14px; }
+  .st-hero.is-boards.is-nara .st-floor, .st-hero.is-omise-3 .st-floor { margin: 0 -6px 0 14px; }
 }
 /* 幅700以上でも、2つの札は同じ幅 */
 @media (min-width: 700px) {
