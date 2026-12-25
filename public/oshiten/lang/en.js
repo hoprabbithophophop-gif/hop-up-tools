@@ -36,7 +36,7 @@ window.__DICT = {
   '100字まで。1人が このひとことで話しかけてきます': 'Up to 100 characters. One fan will say this to you',
   '合う返し方': 'Best reply',
   'ひとことに合う返し方を選ぶと 決められます': 'Choose the reply that fits the message to confirm',
-  'ほかの人のゲームでも使ってもらう': 'Let other players\' games use this message',
+  'ひとことを提供する': 'Contribute this message',
   'このひとことを': 'May we use',
   '使用してもよろしいですか？': 'this message?',
   '選ばれたひとことは、ほかの利用者のゲームに お客さんの言葉として表示されます。ゲームの動画や配信にも表示され、すでに公開されたものからは 削除できない場合があります。翻訳や、言い回しの調整を行うことがあります。': 'If selected, your line will appear as a fan\'s words in other players\' games. It will also appear in game videos and streams, and may not be removable once published. We may edit or translate it.',

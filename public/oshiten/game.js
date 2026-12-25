@@ -1369,7 +1369,7 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
  // ほかの人のゲームでも使ってよいか聞く（Hop 決定 2026-12-25）：確認の窓で「同意して送信する」を押した時だけ、窓に見せた文・返し方・言葉を受付係（/api/oshiten-line）へ送る。
  // 「送信しました」は、預かれたという返事を見た時だけ出す。送った印は この画面を開いている間だけ覚える（同じ文がもう一度届いても 倉庫では1行にまとまる）
  const sb=$('#lsbtn'),sd=$('#lsdlg'),sq=$('#lsq'),se=$('#lse'),sy=$('#lsok'),sn=$('#lsno'),tn=$('#tndlg'),sent=new Set();let ask=null,busy=false;
- const share=()=>{const t=lnClean(i.value),done=!!t&&sent.has(t+'|'+cur);sb.textContent=done?'送信しました ありがとうございます':'ほかの人のゲームでも使ってもらう';sb.classList.toggle('done',done);sb.setAttribute('aria-disabled',done||!t||!cur?'true':'false')};
+ const share=()=>{const t=lnClean(i.value),done=!!t&&sent.has(t+'|'+cur);sb.textContent=done?'送信しました ありがとうございます':'ひとことを提供する';sb.classList.toggle('done',done);sb.setAttribute('aria-disabled',done||!t||!cur?'true':'false')};
  const asleep=b=>{busy=b;[sy,sn].forEach(x=>x.setAttribute('aria-disabled',b?'true':'false'));sy.textContent=b?'送信しています':'同意して送信する'};
  const shut=()=>{if(busy)return;sd.hidden=true;tn.inert=false;ask=null;share();sb.focus({preventScroll:true})};
  sb.onclick=()=>{const t=lnClean(i.value);if(!t){i.focus();return}if(!cur){first().focus();return}if(sent.has(t+'|'+cur))return;
