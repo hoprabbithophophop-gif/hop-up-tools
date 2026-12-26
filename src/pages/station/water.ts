@@ -21,15 +21,45 @@ const SOAK = Float32Array.from({ length: GW * GH }, (_, k) => {
 });
 /** しずくの上下の速さ（beat。回/秒。輪の間隔が決まる）と続く長さ（bob。秒）、波の強さ（gain）。
  *  1秒に3回を超えて明滅する所の広さを、WCAG 2.3.1 の線（341×256px の4分の1）より小さく保つ（2026-12-26 に6軒の絵で実測）。
- *  スマホの幅375までの広告は、細かい輪のままで線の内側。それより大きい広告は、ゆったりした大きめの波にして、大きいほど弱める */
+ *  スマホの幅375までの広告は、細かい輪のままで線の内側。それより大きい広告は、ゆったりした大きめの波にして、大きいほど弱める。
+ *  それでも幅430あたりから上は線を超えるので、広告が広いほど波の時計をゆっくり進める（pace。Hop の決定「波をゆっくりに」）。
+ *  時計を半分まで落としても足りない広さでは、しずくから reach（升）より外へ広がる波を吸う。
+ *  画面の幅でなく広告の広さで決めるのは、同じ幅でも窓の高さで広告の大きさが3倍ほど変わるため */
 const FLASH = 21824;
 const SMALL_AD = 22800;
 interface Wave {
   beat: number;
   bob: number;
   gain: number;
+  pace: number;
+  reach: number;
 }
-const waveFor = (area: number): Wave => (area <= SMALL_AD ? { beat: 3.8, bob: 0.5, gain: 1 } : { beat: 2.7, bob: 0.6, gain: Math.min(1, Math.max(0.4, (1.3 * FLASH) / area)) });
+/** この広さまでは、波の時計は等倍（幅390のスマホの広告） */
+const EVEN_AD = 24600;
+/** ここから上は、速さだけでは線までの余りが薄いので、波を少しずつ弱める */
+const SOFT_AD = 120000;
+/** 1920×1080 の時の広告の広さ。ここから上は、波の届く所を px で同じにし、速さをもう少しずつ落とす */
+const WIDE_AD = 228000;
+const REACH = 75;
+/** しずくから離れるにつれて波が消えていく幅（px） */
+const FADE = 24;
+/** 1升の大きさ（px） */
+const cellPx = (area: number) => Math.sqrt((area * PILLAR.PW) / PILLAR.PH) / GW;
+const waveFor = (area: number): Wave => {
+  if (area <= SMALL_AD) return { beat: 3.8, bob: 0.5, gain: 1, pace: 1, reach: Infinity };
+  const over = Math.min(1, WIDE_AD / area);
+  return {
+    beat: 2.7,
+    bob: 0.6,
+    gain: Math.min(1, Math.max(0.4, (1.3 * FLASH) / area)) * (SOFT_AD / Math.min(WIDE_AD, Math.max(SOFT_AD, area))) ** 0.4 * over ** 0.1,
+    pace: Math.min(1, Math.max(0.5, (EVEN_AD / area) ** 0.374)) * over ** 0.3,
+    reach: (REACH * Math.max(1, WIDE_AD / area) ** 1.2) / cellPx(area),
+  };
+};
+/** ゆっくりにした波が動いてよい長さ（秒）。ひとりでに動く物は5秒まで（WCAG 2.2.2）なので、触って足した時も、動き出しからこの長さで止める */
+const MAX_LIFE = 4.7;
+/** 最後のしずくの後の長さ。ゆっくりの時も、本当の秒で等倍の時の TAIL 倍まで */
+const TAIL = 1.3;
 /** 止まる前に、なめらかに平らへ戻す長さ（秒） */
 const CALM = 0.7;
 
@@ -52,10 +82,17 @@ interface Pool extends Water {
   h: Float32Array;
   v: Float32Array;
   drops: Drop[];
+  /** 今の波でしずくの落ちた所。reach の外を吸う表（far）を作る元 */
+  spots: Drop[];
+  far: Float32Array | null;
   wave: Wave;
   steps: number;
   t0: number;
+  /** 動き出した時刻 */
+  born: number;
   end: number;
+  /** 平らへ戻す長さ（波の時計の秒） */
+  calm: number;
   raf: number;
   subs: Set<() => void>;
 }
@@ -64,7 +101,7 @@ const poolOf = (el: HTMLElement): Pool => {
   let p = pools.get(el);
   if (!p) {
     const n = GW * GH;
-    pools.set(el, (p = { i: -1, n: 0, power: 0, field: new Float32Array(n * CH), h: new Float32Array(n), v: new Float32Array(n), drops: [], wave: waveFor(0), steps: 0, t0: 0, end: 0, raf: 0, subs: new Set() }));
+    pools.set(el, (p = { i: -1, n: 0, power: 0, field: new Float32Array(n * CH), h: new Float32Array(n), v: new Float32Array(n), drops: [], spots: [], far: null, wave: waveFor(0), steps: 0, t0: 0, born: 0, end: 0, calm: CALM, raf: 0, subs: new Set() }));
   }
   return p;
 };
@@ -75,8 +112,20 @@ export function onWater(el: HTMLElement, f: () => void) {
   return () => void p.subs.delete(f);
 }
 
+/** どのしずくからも reach より離れた升ほど小さくなる表。1 は吸わない */
+function farOf(p: Pool, fade: number) {
+  const { reach } = p.wave;
+  if (reach > Math.hypot(GW, GH)) return null;
+  const far = new Float32Array(GW * GH);
+  for (let y = 0, k = 0; y < GH; y++)
+    for (let x = 0; x < GW; x++, k++) {
+      const d = Math.min(...p.spots.map((s) => Math.hypot(x + 0.5 - s.x * GW, y + 0.5 - s.y * GH)));
+      far[k] = 1 - 0.3 * Math.min(1, Math.max(0, (d - reach) / fade)) ** 2;
+    }
+  return far;
+}
 function step(p: Pool) {
-  const { h, v } = p;
+  const { h, v, far } = p;
   const t = p.steps / RATE;
   for (const d of p.drops) {
     const u = t - d.at;
@@ -93,7 +142,12 @@ function step(p: Pool) {
     const dn = y < GH - 1 ? GW : 0;
     for (let x = 0, k = y * GW; x < GW; x++, k++) v[k] = (v[k] + C2 * (h[k + up] + h[k + dn] + h[x ? k - 1 : k] + h[x < GW - 1 ? k + 1 : k] - 4 * h[k])) * SOAK[k];
   }
-  for (let k = 0; k < h.length; k++) h[k] += v[k];
+  if (far)
+    for (let k = 0; k < h.length; k++) {
+      v[k] *= far[k];
+      h[k] = (h[k] + v[k]) * (1 - (1 - far[k]) * 0.25);
+    }
+  else for (let k = 0; k < h.length; k++) h[k] += v[k];
   p.steps++;
 }
 function shape(p: Pool) {
@@ -122,14 +176,20 @@ function clear(p: Pool, i: number) {
   p.v.fill(0);
   p.field.fill(0);
   p.drops = [];
+  p.spots = [];
+  p.far = null;
   p.steps = 0;
   p.power = 0;
 }
 function run(el: HTMLElement, p: Pool) {
   if (p.raf) return;
   const tick = () => {
-    const t = (performance.now() - p.t0) / 1000;
-    const left = p.end - t;
+    const { pace } = p.wave;
+    const now = performance.now();
+    // t・end・しずくの時刻は波の時計の秒。ゆっくりの時は、本当の秒より少なく進む
+    const t = ((now - p.t0) / 1000) * pace;
+    let left = p.end - t;
+    if (pace < 1) left = Math.min(left, (MAX_LIFE - (now - p.born) / 1000) * pace);
     if (left <= 0) {
       p.raf = 0;
       clear(p, p.i);
@@ -137,9 +197,9 @@ function run(el: HTMLElement, p: Pool) {
     }
     // 画面が止まっていた間の分は、まとめて追いつかずに、波の時計の方を遅らせる
     const due = Math.floor(t * RATE);
-    if (due - p.steps > 10) p.t0 += ((due - p.steps - 10) / RATE) * 1000;
+    if (due - p.steps > 10) p.t0 += ((due - p.steps - 10) / RATE / pace) * 1000;
     for (let n = Math.min(10, due - p.steps); n > 0; n--) step(p);
-    const c = Math.min(1, left / CALM);
+    const c = Math.min(1, left / p.calm);
     p.power = c * c * (3 - 2 * c) * p.wave.gain;
     shape(p);
     tell(el, p);
@@ -148,23 +208,31 @@ function run(el: HTMLElement, p: Pool) {
   p.raf = requestAnimationFrame(tick);
 }
 
-/** 店 i の広告にしずくを落とす。at は今からの秒、x・y は絵の中の割合、a は強さ。area は広告の広さ（px²） */
+/** 店 i の広告にしずくを落とす。at は今からの秒（波の時計）、x・y は絵の中の割合、a は強さ。area は広告の広さ（px²） */
 export function drip(el: HTMLElement, i: number, drops: Drop[], area: number, life = 2.4) {
   const p = poolOf(el);
-  p.wave = waveFor(area);
   if (p.i !== i || !p.raf) {
     clear(p, i);
-    p.t0 = performance.now();
+    p.wave = waveFor(area);
+    p.t0 = p.born = performance.now();
   }
   const now = p.steps / RATE;
   p.drops = [...p.drops.filter((d) => now - d.at < p.wave.bob), ...drops.map((d) => ({ ...d, at: now + d.at }))].slice(-6);
-  p.end = Math.max(p.end * (p.steps ? 1 : 0), now + Math.max(...drops.map((d) => d.at)) + life);
+  p.calm = CALM;
+  p.spots = [...p.spots, ...drops].slice(-6);
+  p.far = farOf(p, FADE / cellPx(area));
+  p.end = Math.max(p.end * (p.steps ? 1 : 0), now + Math.max(...drops.map((d) => d.at)) + life * Math.min(1, TAIL * p.wave.pace));
   run(el, p);
 }
 /** 出ている波を、続きを待たずになめらかに収める（触った後に払い始めた時） */
 export function soothe(el: HTMLElement) {
   const p = pools.get(el);
-  if (p?.raf) p.end = Math.min(p.end, p.steps / RATE + CALM);
+  if (!p?.raf) return;
+  // ゆっくりの波も、本当の秒で CALM のうちに収める
+  const now = p.steps / RATE;
+  const c = Math.min(1, (p.end - now) / p.calm);
+  p.calm = CALM * p.wave.pace;
+  p.end = now + c * p.calm;
 }
 export function calm(el: HTMLElement) {
   const p = pools.get(el);
