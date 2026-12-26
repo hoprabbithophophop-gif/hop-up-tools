@@ -161,6 +161,7 @@ function person(p,rx){/* rx＝返しの後の表情の部品も描く（目の�
   if(rx){const w=Math.max(mw*1.22,7),v=Math.max(mw*.95,5.6);
     // 返しの後の口（うれしい・会釈・しょんぼり）と 染まった頬。話している間（on）は 話す口だけを出す
     o.push(`<g class="bl" clip-path="url(#${u}f)">${[-1,1].map(q=>`<ellipse cx="${cx+q*cw*.6}" cy="${yn+1}" rx="5.6" ry="3.4" fill="#F0606E" opacity=".72" filter="url(#${u}b2)"/>`).join('')}</g>`);
+    o.push(`<path class="as" d="M${cx-cw-2},${ye-25} q7.5,10 0,14.500 q-7.5,-4.500 0,-14.500z" fill="#5DB4EC" stroke="#fff" stroke-width="1.2"/>`);
     o.push(`<g class="mr mg"><path d="M${cx-w},${ym-1.9} Q${cx},${ym+.9} ${cx+w},${ym-1.9} Q${cx+w*.74},${ym+6.6} ${cx},${ym+6.9} Q${cx-w*.74},${ym+6.6} ${cx-w},${ym-1.9}Z" fill="#54202A" stroke="${lipU}" stroke-width="1.1" stroke-linejoin="round"/><path d="M${cx-w*.86},${ym-1.2} Q${cx},${ym+1.2} ${cx+w*.86},${ym-1.2} Q${cx+w*.6},${ym+2.5} ${cx},${ym+2.8} Q${cx-w*.6},${ym+2.5} ${cx-w*.86},${ym-1.2}Z" fill="#F6F1EA"/><ellipse cx="${cx}" cy="${ym+5.5}" rx="${w*.4}" ry="1.2" fill="#C8656F"/></g>`);
     o.push(`<g class="mr mm"><path d="M${cx-v},${ym-1.5} Q${cx},${ym+5.4} ${cx+v},${ym-1.5} Q${cx},${ym+2.4} ${cx-v},${ym-1.5}Z" fill="${lipU}"/><path d="M${cx-v-.5},${ym-1.8} Q${cx},${ym+3} ${cx+v+.5},${ym-1.8}" stroke="${lipD}" stroke-width=".8" fill="none" stroke-linecap="round"/></g>`);
     o.push(`<g class="mr mb"><path d="M${cx-v*.8},${ym+2.3} Q${cx},${ym-2.4} ${cx+v*.8},${ym+2.3} Q${cx},${ym+1.6} ${cx-v*.8},${ym+2.3}Z" fill="${lipU}"/><path d="M${cx-v*.86},${ym+2.6} Q${cx},${ym-1.2} ${cx+v*.86},${ym+2.6}" stroke="${lipD}" stroke-width=".8" fill="none" stroke-linecap="round"/></g>`)}
@@ -860,6 +861,8 @@ function react(el,k,hop){el.classList.remove('r-good','r-mid','r-bad','r-oh');el
   const sv=hop&&el.querySelector('svg'),m=TUNE.mv;if(!sv||!m||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const f=(y,x,s,o)=>({transform:`translateY(${(y*m).toFixed(1)}%) scale(${1+x*m},${1+s*m})`,offset:o});
   sv.style.transformOrigin='50% 100%';sv.animate([f(0,0,0,0),f(1,.03,-.05,.1),f(-13,-.02,.03,.34),f(0,.03,-.04,.58),f(-6,0,.01,.78),f(0,0,0,1)],{duration:640,easing:'ease-out'})}
+// 苦笑で返した時：困ったように笑う自分の顔を 手元に出す（笑顔の時の星と同じ役目）
+function wry(){const w=$('#wry');if(!w.firstChild)w.innerHTML=WRY.match(/<svg.*<\/svg>/)[0];w.classList.remove('go');void w.offsetWidth;w.classList.add('go')}
 function stars(){const s=$('#stars');s.classList.remove('go');void s.offsetWidth;s.classList.add('go')}
 // 心の声と客の様子は 出してから数秒で薄れて消える（ずっと残さない）
 const lineOf=(sel,ms)=>{let tok=0;return t=>{const el=$(sel),k=++tok;el.classList.remove('fade');phr(el,t||'');if(t)sleep(ms/SPEED).then(()=>{if(k!==tok)return;el.classList.add('fade');sleep(520).then(()=>{if(k===tok){phr(el,'');el.classList.remove('fade')}})})}};
@@ -877,9 +880,9 @@ function bubPlace(b,el,S){const h0=headXY(el,S);if(!h0)return;const {x:hx,y:hy,W
 // ---- いま話しかけてきている人たち。札は「一番先に来て まだ返していない人」に効く（その人の吹き出しに推し色の縁を付ける）。ほかの人を押すと その人に切り替わる
 const TALK=[];let talkSel=null;
 const CBTN=[...document.querySelectorAll('#cards button')],CBTN0=CBTN.map(b=>b.innerHTML);
-const WRY='<i class="ci"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8.500 12.500q3 -2.500 6 0M17.500 12.500q3 -2.500 6 0" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/><path d="M10.500 21q3 -2 5.500 0t5.500 -1" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round"/><path d="M25.500 5.500q2.500 3.500 0 5q-2.500 -1.500 0 -5z" fill="currentColor"/></svg></i>苦笑<small>困ったように笑う</small>';
+const WRY='<i class="ci"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8.500 12.500q3 -2.500 6 0M17.500 12.500q3 -2.500 6 0" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/><path d="M10.500 21q3 -2 5.500 0t5.500 -1" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round"/><path d="M26 1.500q5.500 7 0 10q-5.500 -3 0 -10z" fill="#3A9BDC" stroke="#fff" stroke-width="1"/></svg></i>苦笑<small>困ったように笑う</small>';
 // 札の中身：聞いてくる人の時は答えの3つ、口がすべった人の時は「笑顔」が「苦笑」に替わる
-function cardsFor(e){const q=e&&(e.q==='ask'||e.q==='slip')?e.q:'',key=q==='ask'?'ask:'+e.w.q:q,c=$('#cards');if((c.dataset.k||'')===key)return false;c.dataset.k=key;c.classList.toggle('ask',q==='ask');
+function cardsFor(e){const q=e&&(e.q==='ask'||e.q==='slip')?e.q:'',key=q==='ask'?'ask:'+e.w.q:q,c=$('#cards');if((c.dataset.k||'')===key)return false;c.dataset.k=key;c.classList.toggle('ask',q==='ask');c.classList.toggle('slip',q==='slip');
   CBTN.forEach((b,i)=>{if(q==='ask'){b.textContent='';if(i<3){const s=document.createElement('span');s.className='an';phr(s,e.w.a[i]);b.appendChild(s)}}else b.innerHTML=q==='slip'&&i===0?WRY:CBTN0[i]});return true}
 const talkOpen=()=>TALK.filter(t=>t.b&&!t.done),talkCur=()=>{const o=talkOpen();return o.includes(talkSel)?talkSel:o[0]||null};
 function talkSync(tap){const c=talkCur(),cd=$('#cards'),many=talkOpen().length>1;TALK.forEach(t=>t.b&&t.b.classList.toggle('cur',many&&t===c));
@@ -999,6 +1002,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,_w=walkIn(el,
   el._tap=()=>{const sw=!T.done&&talkCur()!==T;if(sw){talkSel=T;talkSync(1)}if(!e.hasMC||seenMC){if(!sw&&TALK.length<2)stray();return}seenMC=true;el._mcTap=false;el.classList.remove('tapme');G.mcSeen=1;hands('two');aim(el);stars();el.classList.add('glad');react(el,'good');evenOut(R,1,1);
     const sv=el.querySelector('svg');if(sv)sv.animate([{transform:'translateY(0)'},{transform:'translateY(-14px)'},{transform:'translateY(0)'},{transform:'translateY(-8px)'},{transform:'translateY(0)'}],{duration:520,easing:'ease-out'});
     memo(`（${mcThing(akOf(g))}を見たら 口を覆って喜んだ）`);const a=el._a;if(a&&mv){try{a.pause()}catch(_){}sleep(1000/SPEED).then(()=>{if(el._a===a&&a.playState==='paused'&&!PAUSED)try{a.play()}catch(_){}})}};
+  if(e.q==='slip'){react(el,'oh');el.classList.add('ase')}/* 口がすべった人は「しまった」の顔で汗をかく */
   let choice=null;
   // 自分のひとことが長い時：字は ほかの客の口の動きと同じ速さ（1字0.07秒）で出る。聞ける時間は 約3.8秒で、過ぎると途中でスタッフさんに流される。
   // 流される前に返せば その返し方で数える。話し終えた後は少し待ち、返さなければ ほかの客と同じ「返せなかった」。
@@ -1031,7 +1035,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,_w=walkIn(el,
   if(choice===null&&seenMC){S.good++;out='good';txt=`（${mcThing(akOf(g))}を見たら 口を覆って喜んだ）`}
   else if(choice===null){S.pass++;txt=e.q==='drift'?'（首だけこっちを向いたまま 流れていった）':'（目が合わないまま行っちゃった）';out='pass'}
   else{const v=valOf(e)[choice];
-    if(choice==='l')stage().animate([{transform:'translateY(0)'},{transform:'translateY(6px)'},{transform:'translateY(0)'},{transform:'translateY(4px)'},{transform:'translateY(0)'}],{duration:560,easing:'ease-in-out'});else if(choice==='n'){if(talkOpen().length)stars();else hands('one')}/* 次の人が待っている時は 手で札を隠さない */else if(choice==='s'&&e.q!=='slip')stars();
+    if(choice==='l')stage().animate([{transform:'translateY(0)'},{transform:'translateY(6px)'},{transform:'translateY(0)'},{transform:'translateY(4px)'},{transform:'translateY(0)'}],{duration:560,easing:'ease-in-out'});else if(choice==='n'){if(talkOpen().length)stars();else hands('one')}/* 次の人が待っている時は 手で札を隠さない */else if(choice==='s'){if(e.q==='slip')wry();else stars()}
     if(!e.q&&e.tone==='深'&&choice==='n'&&kp)addSus(6*R.sk,'deep-accident');/* 最後の区間は 返して外しても怪しまれ度を上げない（黙っている方が得、にならないように） */
     if(cast&&e.ann&&choice!=='k'&&!g.per.caught){g.per.caught=1;if(kp)addSus(12*R.sk,'cast-contradiction')}
     if(e.ann&&choice==='k'){out='good';S.good++;S.repeatHit++;txt=G.toldRep?'（ぱっと明るい顔で出ていった）':'（「覚えて…？」って顔で出ていった）';G.toldRep=1}
@@ -1053,6 +1057,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,_w=walkIn(el,
   if(!R.tut&&!e.mine){const k='k_'+talkKind(e,g)+'_'+(out==='good'?'g':out==='neutral'?'n':out==='bad'?'b':cntIt?'p':'h');G.kd=G.kd||{};G.kd[k]=(G.kd[k]||0)+1}
   if(!R.tut&&!e.mine&&G.sc.length<400)G.sc.push({oth:TALK.filter(t=>t!==T&&t.b&&!t.done&&!t.e.mine&&!t.e.staller).slice(0,2).map(t=>({p:fp(t.g),say:t.e.say})),k:choice===null&&!seenMC?'pass':seenMC?'mc':g.per.feat&&choice==='k'&&!e.q?'omai':e.ann&&choice==='k'?'rep':e.q||'n',p:fp(g),say:e.say,v:choice,lab,q:e.q||'',fol:fol||(e.q==='drift'?e.w.t:''),end:txt,ok:out});
   {const b=bestOf(seenMC?Object.assign({},e,{hasMC:false}):e,g);const miss=out==='bad'||out==='pass'||(e.hasMC&&!seenMC)||(e.ann&&choice!=='k'&&choice!==null);
+  if(out==='good')el.classList.remove('ase');
    if(miss&&cntIt&&!G.tut)G.rev.push({p:fp(g),seq:g.i+1,say:e.say,choice,q:e.q||'',best:b.best,why:b.why})}
   memo(txt);if(e.first&&!G.tutDone)inner('（今ので合ってた？ 顔を見るしかない）');
   if(e.q==='drift')fol=e.w.t;
