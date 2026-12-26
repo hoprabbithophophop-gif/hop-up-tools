@@ -565,7 +565,7 @@ async function story(lines,o={}){show('story');if(!Q.on||Q.cv!==$('#sq'))$('#sq'
 function prep(){try{const s=(Date.now()^Math.floor(Math.random()*1e9))>>>0,r=buildRun(TUNE.n,s);Q.ppl.clear();Q.spr.clear();setLine(r,-1);PRE={total:TUNE.n,run:r,ready:Promise.all(r.seq.map(x=>sprite(x.per)))};$('#scat').innerHTML=r.feat.map((x,k)=>`<i style="--hh:${[16,11,20,13,18][k]}px;animation-duration:${[.58,.71,.52,.66,.61][k]}s;animation-delay:${[-.1,-.45,-.27,-.62,-.38][k]}s"><svg viewBox="37 ${(4+Math.max(0,172-x.p.h)*.95).toFixed(1)} 126 136" aria-hidden="true">${person(x.p,1)}</svg></i>`).join('');window.__placeScat&&window.__placeScat()}catch(e){PRE=null}}
 let stTok=0,stLate=0;function stShow(on){const b=$('#stbtn'),k=++stTok;if(!on){b.classList.remove('show');b.inert=true;return}const w=stLate?1200:600;stLate=0;setTimeout(()=>{if(k===stTok&&window.__tnWarm)window.__tnWarm()},120);setTimeout(()=>{if(k===stTok){b.inert=!$('#tndlg').hidden;b.classList.add('show')}},w)}  // 「とばす」を押して出た時は 長めに待つ（同じ場所を続けて押した指で開かないように）
 // 遊びを止める時の片付け（題名へ戻る時・途中でやめて「ここまでのお見送り」を出す時）
-function leaveRun(){++runId;CLIP.tok++;clkStop();$("#hands").classList.remove("look");Q.cheerOK=false;$("#main").classList.remove("open");queueOff();awake(false);OTO.bgm('');OTO.rest();PAUSED=false;$('#pause').classList.remove('show');$('#over').className='';
+function leaveRun(){++runId;CLIP.tok++;clkStop();$("#hands").classList.remove("look");Q.cheerOK=false;$("#main").classList.remove("open");queueOff();awake(false);OTO.bgm('');OTO.rest();yoiOff();PAUSED=false;$('#pause').classList.remove('show');$('#over').className='';
   guideOff();bubbleOff();inner('');memo('');{const b=$('#quit');delete b.dataset.arm;b.textContent='やめる'}$('#mgr').classList.remove('glare');$('#ochoices').innerHTML='';document.querySelectorAll('.qfing').forEach(x=>x.remove());/* 【2026-12-03】やめた回の声や札を 次の回に残さない */}
 // 「はじめる」と「設定」は ムービーの途中から押せる（初めての人も。設定は 2026-12-25 から。前は 演出が終わるまで3秒ほど出なかった）。「とばす」は 長い版の時だけ出す
 function title(){leaveRun();show('title');$('#sq').hidden=true;prep();$('#scat').classList.remove('show');$('#tbtn').classList.add('show');stShow(false);
@@ -936,6 +936,13 @@ function guide(key,t,card,stick){if(!G||G.guided[key])return;const el=$('#guide'
   phr(el.querySelector('.tx'),t);el.classList.remove('show');void el.offsetWidth;el.classList.add('show');
   const cb=card&&document.querySelector(`#cards button[data-v="${card}"]`);if(cb)cb.classList.add('tip');if(card==='all')$('#cards').classList.add('tipall');
   if(!stick&&!gStick)sleep(Math.max(2600,t.length*150)/SPEED).then(()=>{if(tok!==gTok)return;el.classList.remove('show');if(cb)cb.classList.remove('tip');$('#cards').classList.remove('tipall');gCur=null})}
+// 聞き覚えのある声の人酔い【仮 2026-12-26】：列の3分の1から枠がゆっくり揺れ、6割からもっと揺れる。言葉は 誰とも話していない時に出し、操作の案内を押しのけない。結末の「人が多いと酔っちゃうの」につながる
+// 揺れは枠だけで、画面は揺らさない。設定の「動き」を半分より下げた人と 動きを減らす設定の人には、揺らさず言葉だけ出す
+const YOI=[[1/3,'人 増えてきたね …ちょっと ふわふわする'],[.6,'ごめんね …なんか 目が回ってきちゃった']];
+function yoiOff(){$('#guide').classList.remove('y1','y2')}
+function yoi(i,N){let l=0;YOI.forEach((y,k)=>{if(i>=N*y[0])l=k+1});if(!l||!G)return;const el=$('#guide');if(TUNE.mv>=.5){el.classList.toggle('y1',l===1);el.classList.toggle('y2',l===2)}
+  // 1つ目を言えないまま進んだ時も 必ず順に言う。2つの間は8秒あける
+  const q=(G.yoi||0)+1,t=performance.now();if(q>l||TALK.length||gCur||$('#over').classList.contains('show')||t-(G.yoiT||0)<8000/SPEED)return;G.yoi=q;G.yoiT=t;const R=G,key='yoi'+q;G.guided[key]=0;guide(key,YOI[q-1][1]);if(q===2)sleep(1500/SPEED).then(()=>{if(G===R&&R.id===runId)inner('（あの声 なんか ふらふらしてないか…？）')})}
 const guideOff=()=>{gTok++;gCur=null;$('#guide').classList.remove('show');document.querySelectorAll('#cards .tip').forEach(x=>x.classList.remove('tip'));$('#cards').classList.remove('tipall')};
 window.__wave=()=>waveTap();
 function waveTap(e){if(Q.cheerOK){const n=performance.now();if(e&&Q.cv){const r=Q.cv.getBoundingClientRect(),cx=e.clientX-r.left,cy=e.clientY-r.top,near=qNear(cx,cy);for(const [o,d] of near){if(!o.cj||n-o.cj>420)o.cj=n+d*90}if(near.length)qFocus(cx/r.width,n)}if(G&&(!G.lastCheer||n-G.lastCheer>180)){G.lastCheer=n;G.cheerN=(G.cheerN||0)+1}}const f=FLOW.find(x=>!x.tapped);hands('two');if(f)f.wave();else if(!Q.cheerOK)stray()}
@@ -1167,7 +1174,7 @@ async function tutorial(id){const ok=()=>id===runId,st0=JSON.stringify(G.st),r=m
   guideOff();if(!ok())return;
   G.st=JSON.parse(st0);G.streak=0;G.tut=0;G.sc=[];G.tutDone=1;setBtn(null);store.set('oshiten_tut','1');await sleep(900/SPEED)}
 // ---- 1回の流れ
-async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();OTO.bgm('');SPEED=(window.__speed||1)*TUNE.sp;
+async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();OTO.bgm('');yoiOff();SPEED=(window.__speed||1)*TUNE.sp;
   const seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0;
   let run0,ready;if(PRE&&PRE.total===total){run0=PRE.run;ready=PRE.ready;PRE=null}else{run0=buildRun(total,seed);Q.ppl.clear();Q.spr.clear();setLine(run0,-1);ready=Promise.all(run0.seq.map(x=>sprite(x.per)))}
   G={id,seed,total,sc:[],went:[],tw:[],heard:[],sk:Math.min(1,43*total/300/run0.nE),/* 話しかけてくる人が前より増えた分、返し方の外れ1回で上がる怪しまれ度を小さくして、1回の遊びの合計を前と同じくらいにする【仮】 */guided:o.skipIntro&&G&&G.guided?{...G.guided}:{},rev:[],run:run0,i:0,sus:0,susMax:0,log:[],recent:[],streak:0,mcSeen:0,st:{good:0,neutral:0,mismatch:0,pass:0,pushed:0,omai:0,omaiTotal:0,mcHit:0,mcTotal:0,acHit:0,acTotal:0,flowTap:0,flowMiss:0,flowTotal:0,repeatHit:0,repeatTotal:0,engTotal:0,cn:{t:[0,0,0,0],q:[0,0,0,0],tl:[0,0,0,0],ql:[0,0,0,0]}}};
@@ -1181,6 +1188,7 @@ async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();OTO.bgm
   if(id!==runId)return;
   if(G.tut){await tutorial(id);if(id!==runId)return;cnt('tut')}
   const run=G.run;const full=()=>TALK.length>=3,solow=async()=>{while(TALK.length&&id===runId)await sleep(60)};let lateSaid=false,hardSaid=false;const gap=gapMaker(seed),pend=new Set();const clear=()=>Promise.all([...pend]);
+  let flowing=true;(async()=>{while(flowing&&id===runId){yoi(G.i,run.N);await sleep(120)}})();// 人が途切れた時を待って言う
   for(let i=0;i<run.N;i++){if(id!==runId)return;const g=run.seq[i];if(i===(run.N>>1))cnt('half');
     if(i===run.breakAt){await clear();if(id!==runId)return;G.i=i;calmReseat();await doBreak();if(id!==runId)return}
     if(i===run.break2At){await clear();if(id!==runId)return;G.i=i;calmReseat();await doBreak2();if(id!==runId)return}
@@ -1196,7 +1204,7 @@ async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();OTO.bgm
       else await Promise.race([sleep((g.tight?1300:i<run.hardAt?1700+Math.random()*400:900+Math.random()*250)/SPEED),E.dp.then(()=>sleep((g.tight?450:380)/SPEED))]);
       if(id!==runId)return}
     else{G.i=i;setLine(run,i);g.per.passed=1;if(G.st.flowTotal===6)$('#wave .hint').classList.remove('show');const p=doFlow(g);pend.add(p);p.then(()=>pend.delete(p));const gp=gap(i>run.N*.8);await sleep((g.tight?330:i<3&&!o.skipIntro?1500:gp)/SPEED)}}
-  await clear();
+  await clear();flowing=false;
   if(id!==runId)return;
   // 終幕
   OTO.bgm('',1);await sleep(500);queueOff();const busted=G.sus>=75;G.busted=busted;
