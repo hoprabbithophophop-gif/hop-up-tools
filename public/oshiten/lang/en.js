@@ -57,6 +57,9 @@ window.__DICT = {
   '確認用のページのため 送信していません': 'This is a test page, so nothing was sent',
   '送信できませんでした。時間をおいて もう一度送信してください': 'It couldn\'t be sent. Please try again later',
   '閉じる': 'Close',
+  '音': 'Sound',
+  'BGM': 'Music',
+  'SE': 'Effects',
   '保存せずに閉じる': 'Close without saving',
   '保存する': 'Save',
   // ---- 返し方
