@@ -590,12 +590,16 @@ const OTO=(()=>{
     bad:[.55,1.21,(c,o,t)=>spring(c,o,t,640,.42,.5)],
     btn:[.2,.98,(c,o,t)=>wood(c,o,t,A5,.08,.5)],
     end:[2.3,1.09,(c,o,t)=>{let x=0;for(let i=0;i<14;i++){tone(c,o,t+x,C5*Math.pow(2,i/14),.04,.22,{type:'triangle'});x+=.04+.004*i}x+=.1;big(c,o,t+x,.5);tone(c,o,t+x,330,.35,.45,{to:110});air(c,o,t+x,900,.12,.3)}]};
-  let on=store.get('oshiten_oto')!=='0',ac=null,out=null,ends=[];const buf={},n={};
+  let on=store.get('oshiten_oto')!=='0',ac=null,out=null,ends=[],mk=null;const buf={},n={};
+  // ---- 音の大きさ（Hop 決定 2026-12-27）：設定で BGM と SE を別々に 0〜5 で選ぶ。5＝選んだ時の大きさ、0＝鳴らさない。耳には割合の差で聞こえるので、段ごとの数は等間隔にしていない
+  // now は 設定のバーを動かしている間だけの大きさ。保存していない大きさで 試しに鳴らすため
+  const LV=[0,.1,.25,.45,.7,1],KEY={b:'oshiten_vb',s:'oshiten_vs'},now={},bus={},lvl=k=>{if(now[k]!=null)return now[k];const v=store.get(KEY[k]);return /^[0-5]$/.test(v||'')?+v:5};
+  const vols=()=>{for(const k in bus)bus[k].gain.setTargetAtTime(LV[lvl(k)],ac.currentTime,.02)};
   const make=async()=>{const O=window.OfflineAudioContext||window.webkitOfflineAudioContext,r=ac.sampleRate;for(const k in V){const [sec,g,f]=V[k],c=new O(1,Math.ceil(sec*r),r),m=c.createGain();m.gain.value=g;m.connect(c.destination);f(c,m,0);buf[k]=await c.startRendering()}};
   const wake=()=>{if(!on||document.hidden||PAUSED)return;try{
     if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(_){}/* 聞いている音楽を止めない */
-      ac=new A();out=ac.createDynamicsCompressor();out.threshold.value=-6;out.ratio.value=12;out.attack.value=.002;out.release.value=.12;out.connect(ac.destination);make().catch(()=>{})}
-    ac.resume().catch(()=>{});tune()}catch(_){}};
+      ac=new A();out=ac.createDynamicsCompressor();out.threshold.value=-6;out.ratio.value=12;out.attack.value=.002;out.release.value=.12;for(const k in KEY){bus[k]=ac.createGain();bus[k].gain.value=LV[lvl(k)];bus[k].connect(ac.destination)}out.connect(bus.s);mk=make().catch(()=>{})}
+    vols();ac.resume().catch(()=>{});tune()}catch(_){}};
   // 動かす・止めるは いつも頼む。今の状態を見て飛ばすと、続けて押した時に 前の頼みが後から効いて、消したのに鳴り続けることがある
   const rest=()=>{try{if(ac)ac.suspend().catch(()=>{})}catch(_){}};
   // ---- BGM（Hop 決定 2026-12-26 案11「たたみかける」）：CC が作って録った曲を流す。a＝ふつう、r＝最後のラッシュ。[ファイル, 1周の秒数]
@@ -605,18 +609,22 @@ const OTO=(()=>{
   const load=k=>raw[k]=raw[k]||fetch('/oshiten/oto/'+BG[k][0]).then(x=>{if(!x.ok)throw 0;return x.arrayBuffer()}).catch(e=>{delete raw[k];throw e});
   const ready=k=>pcm[k]=pcm[k]||load(k).then(d=>ac.decodeAudioData(d.slice(0))).catch(e=>{delete pcm[k];lost[k]=1;throw e});
   const cut=f=>{const n=node;node=null;cur='';if(!n)return;try{if(f){n.g.gain.setTargetAtTime(0,ac.currentTime,f/4);n.s.stop(ac.currentTime+f*1.5)}else{n.g.disconnect();n.s.stop()}}catch(_){}};
-  const tune=()=>{const k=want;if(!on||!ac||store.get('oshiten_bgm')==='0'/* 設定で BGM だけを消している。曲も取りに行かない。効果音は鳴る */||!k||k===cur||lost[k])return;const my=++seq;ready(k).then(b=>{if(my!==seq||want!==k)return;cut(.1);
-      const s=ac.createBufferSource(),g=ac.createGain(),t=ac.currentTime+.01;s.buffer=b;s.loop=true;s.loopStart=IN;s.loopEnd=IN+BG[k][1];g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(VOL,t+.02);s.connect(g);g.connect(ac.destination);s.start(t,HEAD);node={s,g};cur=k;
-      if(k==='a')setTimeout(()=>{if(want==='a'&&on)ready('r').catch(()=>{})},4000)/* ラッシュ用は 始まりの重い時を避けて 先に用意しておく */}).catch(()=>{})};
+  const tune=()=>{const k=want;if(!on||!ac||!lvl('b')/* 設定で BGM だけを消している。曲も取りに行かない。SE は鳴る */||!k||k===cur||lost[k])return;const my=++seq;ready(k).then(b=>{if(my!==seq||want!==k)return;cut(.1);
+      const s=ac.createBufferSource(),g=ac.createGain(),t=ac.currentTime+.01;s.buffer=b;s.loop=true;s.loopStart=IN;s.loopEnd=IN+BG[k][1];g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(VOL,t+.02);s.connect(g);g.connect(bus.b);s.start(t,HEAD);node={s,g};cur=k;
+      if(k==='a')setTimeout(()=>{if(want==='a'&&on&&!tT)ready('r').catch(()=>{})},4000)/* ラッシュ用は 始まりの重い時を避けて 先に用意しておく */}).catch(()=>{})};
   // bgm('a')・bgm('r')＝流す／bgm('',秒)＝その秒数で小さくして止める。秒が0なら すぐ止める。広げた音は 1分で約20MBあるので 止めたら手放す（受け取ったファイルは残す）
   const bgm=(k,f=0)=>{if(k){if(k!==want){want=k;lost={}}tune()}else{want='';seq++;cut(f);delete pcm.a;delete pcm.r}};
   // 鳴らせた時は true。返しの結果の音は ボタンの音の0.12秒後に鳴らす（聞き比べのページと同じ間）。まだ鳴っている音が5つある時は 足さない
-  const play=(k,d=0)=>{try{if(!on||store.get('oshiten_se')==='0'/* 設定で効果音だけを消している */||!ac||ac.state!=='running'||!buf[k])return false;const t=ac.currentTime+d;ends=ends.filter(x=>x>ac.currentTime);if(ends.length>=5&&k!=='end')return false;const s=ac.createBufferSource();s.buffer=buf[k];s.connect(out);s.start(t);ends.push(t+V[k][0]);n[k]=(n[k]||0)+1;return true}catch(_){return false}};
+  const play=(k,d=0)=>{try{if(!on||!lvl('s')/* 設定で SE だけを消している */||!ac||ac.state!=='running'||!buf[k])return false;const t=ac.currentTime+d;ends=ends.filter(x=>x>ac.currentTime);if(ends.length>=5&&k!=='end')return false;const s=ac.createBufferSource();s.buffer=buf[k];s.connect(out);s.start(t);ends.push(t+V[k][0]);n[k]=(n[k]||0)+1;return true}catch(_){return false}};
+  // 設定のバーを動かした時に、その大きさで試しに鳴らす。BGM は 最後に触ってから5秒で止める。SE は 返しが合った時の音を1回。音を消すボタンで消している人には鳴らさない
+  let tT=0,tried=0;const vol=(k,v)=>{now[k]=v;if(ac)vols()};
+  const hear=k=>{if(!on)return;wake();if(k==='s'){if(mk)mk.then(()=>ac.resume()).then(()=>{if(now.s!=null)play('good')}).catch(()=>{});return}clearTimeout(tT);tried=1;tT=setTimeout(()=>{tT=0;want='';seq++;cut(.4)/* 広げた音は 窓を閉じるまで持っておく（また動かした時に すぐ鳴る） */},5000);if(lvl('b'))bgm('a')};
+  const hush=()=>{delete now.b;delete now.s;clearTimeout(tT);tT=0;if(tried){tried=0;bgm('',.2)}if(ac)vols()};
   const b=$('#snd');b.hidden=!(window.AudioContext||window.webkitAudioContext);const show=()=>{b.classList.toggle('off',!on);b.setAttribute('aria-label',on?'音を消す':'音を出す')};show();
   b.onclick=()=>{on=!on;store.set('oshiten_oto',on?'1':'0');show();on?wake():rest()};
   // スマホは 指を離した時でないと音の装置が動き出さない。電話などで止まった後も、次に触った時に動かし直す（題名の画面では動かさない）
   ['pointerup','touchend','click'].forEach(e=>addEventListener(e,()=>{if(ac&&ac.state!=='running'&&$('#title').hidden)wake()},true));
-  return{wake,rest,play,bgm,DON,n,V,buf,get cur(){return cur},get node(){return node},get ac(){return ac}}})();
+  return{wake,rest,play,bgm,lvl,vol,hear,hush,bus,DON,n,V,buf,get cur(){return cur},get node(){return node},get ac(){return ac}}})();
 window.__OTO=OTO;
 // ---- 台本
 let PRE=null;
@@ -1470,9 +1478,9 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
 // 見本は押すと止まり、もう一度押すと動く。スマホ本体が「動きを減らす」の時は 止めた状態で開く
 {const d=$('#tndlg'),bx=d.querySelector('.bx'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tb=$('#stbtn'),nr=$('#tnnr'),no=$('#tnno'),pv=$('#tnpv'),pp=pv.querySelector('.pp'),st=$('#tnst'),cv=$('#tnq'),bub=$('#tnbub'),ok=$('#tnok'),hint=$('#tnhint'),why1=$('#tnwhy1'),why2=$('#tnwhy2'),why2w=$('#tnwhy2w'),clr=$('#lnclr'),tabs=[...d.querySelectorAll('[role=tab]')],pans=[...d.querySelectorAll('[role=tabpanel]')];
  let pvTok=0,pvRun=null,curN=300,pvK=1,bubT=0,curTab=0,snap='',pvP=false;const walks=new Set();
- const state=()=>[sp.value,mv.value,nr.value,LN.state(),...sws.map(([e])=>swOn(e))].join('/'),dirty=()=>state()!==snap;
+ const state=()=>[sp.value,mv.value,nr.value,LN.state(),...sws.map(([e])=>e.value)].join('/'),dirty=()=>state()!==snap;
  // 一言だけ入れて 返し方を選んでいない間は決められない。理由と 直す場所を「保存する」の上に出し、押すとそこへ連れて行く。タブにも印を付ける
- const can=$('#tncan'),sws=[[$('#tnbgm'),'oshiten_bgm'],[$('#tnse'),'oshiten_se']],swOn=e=>e.getAttribute('aria-checked')==='true',swSet=(e,v)=>e.setAttribute('aria-checked',v?'true':'false'),mark=()=>{const dz=dirty();can.textContent=dz?'保存せずに閉じる':'閉じる';can.classList.toggle('lg',dz)};
+ const can=$('#tncan'),sws=[[$('#tnbgm'),'b','oshiten_vb'],[$('#tnse'),'s','oshiten_vs']],swTx=()=>sws.forEach(([e])=>{$('#'+e.id+'o').textContent=e.value}),mark=()=>{const dz=dirty();can.textContent=dz?'保存せずに閉じる':'閉じる';can.classList.toggle('lg',dz)};
  const need=()=>{mark();const g=LN.ok();ok.setAttribute('aria-disabled',g?'false':'true');tabs[1].classList.toggle('need',!g);tabs[1].setAttribute('aria-label',g?'人数とひとこと':'人数とひとこと（返し方を選んでいません）');clr.hidden=!LN.has();hint.hidden=!g;why1.hidden=g;why2w.classList.toggle('on',!g);const t=g?'':'ひとことに合う返し方を選ぶと 保存できます';if(why2.textContent!==t)why2.textContent=t;why2.tabIndex=g?-1:0};
  const tab=k=>{curTab=k;tabs.forEach((t,i)=>{const on=i===k;t.setAttribute('aria-selected',on?'true':'false');t.tabIndex=on?0:-1;pans[i].classList.toggle('off',!on);pans[i].setAttribute('aria-hidden',on?'false':'true')});need()};
  tabs.forEach((t,i)=>{t.onclick=()=>tab(i);t.onkeydown=e=>{const n=tabs.length,j=e.key==='ArrowRight'?(i+1)%n:e.key==='ArrowLeft'?(i+n-1)%n:e.key==='Home'?0:e.key==='End'?n-1:-1;if(j>=0){e.preventDefault();tab(j);tabs[j].focus()}}});
@@ -1549,18 +1557,19 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
     await sleep((g.tight?1300:gap(false))/TUNE.sp);if(++i>=run.N-1){i=0;again()}}})()};
  const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();bubA=null;st.querySelectorAll('.fan').forEach(e=>e.remove());bubOff();Q.hold=0;st.classList.remove('held');queueOff();quiet(false)};
  // 開いている間は 後ろの題名の画面を 触れない・読まれない状態にする（キーボードで後ろへ出て、設定が開いたまま遊びが始まるのを防ぐ）
- const close=()=>{d.hidden=true;quietBack(false);pvStop();tuneLoad();tb.focus()};
- const save=()=>{if(!LN.ok()){fix();return}const chg=curN!==TUNE.n;store.set('oshiten_sp',String(sp.value/100));store.set('oshiten_mv',String(mv.value/100));store.set('oshiten_n',String(curN));sws.forEach(([e,k])=>store.set(k,swOn(e)?'1':'0'));LN.save();close();if(chg)prep()};  // 人数を変えたら 題名の画面の下ごしらえを作り直す
+ const close=()=>{d.hidden=true;OTO.hush();quietBack(false);pvStop();tuneLoad();tb.focus()};
+ const save=()=>{if(!LN.ok()){fix();return}const chg=curN!==TUNE.n;store.set('oshiten_sp',String(sp.value/100));store.set('oshiten_mv',String(mv.value/100));store.set('oshiten_n',String(curN));sws.forEach(([e,,k])=>store.set(k,e.value));LN.save();close();if(chg)prep()};  // 人数を変えたら 題名の画面の下ごしらえを作り直す
  // 続けて押している指（「とばす」の連打など）では開かない：直前の押しから0.45秒たっていない押しは無視する。キーボードで開く時は関係ない
  let pdA=0,pdB=0;addEventListener('pointerdown',()=>{pdA=pdB;pdB=performance.now()},true);
- tb.onclick=ev=>{if(ev&&ev.detail&&pdB-pdA<450)return;tuneLoad();sp.value=Math.round(TUNE.sp*10)*10;mv.value=Math.round(TUNE.mv*10)*10;nr.value=TUNE.n;syncN();sws.forEach(([e,k])=>swSet(e,store.get(k)!=='0'));LN.load();tab(0);d.hidden=false;bx.scrollTop=0;live();snap=state();mark();pause(matchMedia('(prefers-reduced-motion: reduce)').matches);pvSize();quietBack(true);quiet(true);if(TM.playing())TM.skip();tabs[0].focus();
+ tb.onclick=ev=>{if(ev&&ev.detail&&pdB-pdA<450)return;tuneLoad();sp.value=Math.round(TUNE.sp*10)*10;mv.value=Math.round(TUNE.mv*10)*10;nr.value=TUNE.n;syncN();sws.forEach(([e,k])=>{e.value=OTO.lvl(k)});swTx();LN.load();tab(0);d.hidden=false;bx.scrollTop=0;live();snap=state();mark();pause(matchMedia('(prefers-reduced-motion: reduce)').matches);pvSize();quietBack(true);quiet(true);if(TM.playing())TM.skip();tabs[0].focus();
   // 窓を先に画面へ出し、重い準備（見本の人と列を並べる）はその次に回す。閉じた後や開き直した後は、前の分を始めない
   const k=++pvTok;requestAnimationFrame(()=>setTimeout(()=>{if(d.hidden||k!==pvTok)return;st.classList.add('lite');pvStart();const t=pvTok;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(t!==pvTok)return;wake(false);
     // 1秒に描けた枚数を数え、軽く動く端末でだけ まばたき・口・体の細かい動きを出す
     let n=0;const a=performance.now(),c=()=>{if(t!==pvTok)return;n++;if(performance.now()-a<1000)requestAnimationFrame(c);else if(n>=45)st.classList.remove('lite')};requestAnimationFrame(c)}))},0))};
  // 窓の組み立ては1回目だけ重い（遅い端末で0.2秒ほど）。設定ボタンが出る前に、見えない形で1回だけ組み立てておく
  window.__tnWarm=()=>{window.__tnWarm=null;if(!d.hidden)return;d.classList.add('warm');void d.offsetWidth;d.classList.remove('warm')};
- sws.forEach(([e])=>e.onclick=()=>{swSet(e,!swOn(e));mark()});
+ // 動かしている間は大きさだけを変え、指を離した時（キーなら1段ごと）に試しの音を鳴らす。スマホは指を離した時でないと音の装置が動き出さない
+ sws.forEach(([e,k])=>{e.oninput=()=>{OTO.vol(k,+e.value);swTx();mark()};e.onchange=()=>OTO.hear(k)});
  sp.oninput=live;mv.oninput=live;ok.onclick=save;can.onclick=close;
  $('#tnclr').onclick=()=>{sp.value=100;mv.value=100;live()};  // 剥がしと動きを ふつうに戻す（閉じない。保存は「保存する」で）
  addEventListener('resize',()=>{if(!d.hidden)pvSize()});addEventListener('storage',()=>{if(d.hidden)tuneLoad()});
