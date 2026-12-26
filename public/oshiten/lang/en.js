@@ -104,8 +104,6 @@ window.__DICT = {
     "色の枠の人に返してるよ ほかの人も押してみて": "You're replying to the fan with the colored frame. Try tapping others too",
     "ひとつだけ いいですか──": "Can I say just one thing──",
     "──えっと 長くなるんですけど──": "──um, it's kind of long, but──",
-    "手紙 書いてきたんですけど──": "I wrote you a letter──",
-    "──ここで読んでも いいですか──": "──can I read it right here──",
     "うまく開けませんでした 動画を保存して 投稿してください": "Couldn't open that. Please save the video and post it.",
   // ---- 題名の下に添える訳と、訳についての断り書き（日本語の題名の絵はそのまま残す）
   '__title': 'Temporarily reborn as my oshi, I\'ll survive a 300-person send-off event on otaku knowledge',

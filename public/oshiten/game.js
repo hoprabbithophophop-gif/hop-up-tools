@@ -667,9 +667,9 @@ function buildRun(total,seed){
   {const gs=new Map();seq.forEach(g=>{const q=g.per.pal;if(q)gs.set(q,(gs.get(q)||[]).concat(g))});const G0=[...gs.values()],rg=mul(seed+5151),n0=seq.length;G0.forEach(m=>m.forEach(g=>seq.splice(seq.indexOf(g),1)));const two=G0.length>1;
     G0.map((m,q)=>[m,two&&q===0?.14+rg()*.14:two?.38+(q-1+rg()*.7)*(.42/(G0.length-1)):.4+rg()*.3]).sort((a,b)=>b[1]-a[1]).forEach(([m,f])=>{const base=Math.max(5,Math.min(seq.length-2,Math.round(f*n0)));let at=base;while(at<seq.length-1&&seq[at-1]&&seq[at]&&seq[at-1].per.pal&&seq[at-1].per.pal===seq[at].per.pal)at++;seq.splice(at,0,...m)})}
   const N=seq.length,s1=Math.round(N/3),s2=Math.round(N*5/6);
-  // 立ち止まる人：1回の遊びで3人ほど（300人の時）。1人目は前半【仮：列の1〜3割の所】。並び直してきた人は立ち止まらないので、1回だけ来る初めての人を その場所へ動かす（遅れて並びに来た人）
-  const stalls=[];{const nSt=Math.max(1,Math.round(3*k)),rs=mul(seed+3131),okS=g=>g&&g.per.layer==='new'&&g.per.laps===1&&!g.per.tl&&!g.per.pal&&g.per!==last&&!g.stall;
-    for(let q=0;q<nSt;q++){const a=q?.34+(q-1)*.44/(nSt-1):.1,b=q?a+.36/(nSt-1):.3;let at=Math.max(6,Math.floor(N*(a+(b-a)*rs()))),from=-1;for(let d=0;d<N&&from<0;d++){if(okS(seq[at-d]))from=at-d;else if(okS(seq[at+d]))from=at+d}if(from<0)continue;
+  // 立ち止まる人：来ない回もある。300人の時は 4割の回が0人、4割が1人、残りが2人か3人【仮 2026-12-26】（Hop「毎回三人固定は要らない」）。来る所も 列の1〜8割で毎回変わる。並び直してきた人は立ち止まらないので、1回だけ来る初めての人を その場所へ動かす（遅れて並びに来た人）
+  const stalls=[];{const rs=mul(seed+3131),nSt=Array.from({length:Math.ceil(3*k)},()=>rs()<.25).filter(Boolean).length,okS=g=>g&&g.per.layer==='new'&&g.per.laps===1&&!g.per.tl&&!g.per.pal&&g.per!==last&&!g.stall;
+    for(let q=0;q<nSt;q++){const a=.1+q*.7/nSt,b=a+.63/nSt;let at=Math.max(6,Math.floor(N*(a+(b-a)*rs()))),from=-1;for(let d=0;d<N&&from<0;d++){if(okS(seq[at-d]))from=at-d;else if(okS(seq[at+d]))from=at+d}if(from<0)continue;
       const g=seq.splice(from,1)[0];while(at<N-2&&seq[at-1]&&seq[at]&&seq[at].per.pal&&seq[at-1].per.pal===seq[at].per.pal)at++;seq.splice(at,0,g);g.stall=1;g.per.stall=1;stalls.push(g)}}
   // 友達と来た組は 全員が話しかけてくる（Hop 決定 2026-12-22）。tight＝次の連れがすぐ後ろに続く
   const palEnd=[];seq.forEach((x,i)=>{const q=x.per.pal;if(!q)return;x.pm=1;x.grp=1;palEnd.push(i);const nx=seq[i+1];if(nx&&nx.per.pal===q)x.tight=1});
@@ -1000,7 +1000,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,_w=walkIn(el,
     const sv=el.querySelector('svg');if(sv)sv.animate([{transform:'translateY(0)'},{transform:'translateY(-14px)'},{transform:'translateY(0)'},{transform:'translateY(-8px)'},{transform:'translateY(0)'}],{duration:520,easing:'ease-out'});
     memo(`（${mcThing(akOf(g))}を見たら 口を覆って喜んだ）`);const a=el._a;if(a&&mv){try{a.pause()}catch(_){}sleep(1000/SPEED).then(()=>{if(el._a===a&&a.playState==='paused'&&!PAUSED)try{a.play()}catch(_){}})}};
   let choice=null;
-  // 自分のひとことが長い時：字は ほかの客の口の動きと同じ速さ（1字0.07秒）で出る。聞ける時間は 立ち止まる人と同じ（約3.8秒）で、過ぎると途中でスタッフさんに流される。
+  // 自分のひとことが長い時：字は ほかの客の口の動きと同じ速さ（1字0.07秒）で出る。聞ける時間は 約3.8秒で、過ぎると途中でスタッフさんに流される。
   // 流される前に返せば その返し方で数える。話し終えた後は少し待ち、返さなければ ほかの客と同じ「返せなかった」。
   // 返す前に流された時は 話しかけてきた人の数から外す（外れにも 返せなかったにも数えない）。吹き出しには 話した所までを省かずに全部出す（Hop 決定 2026-11-28）
   // 話している間は口を動かし続ける。立ち止まる人の教えの一言（こうやって流されるんだ）は、自分のひとことの人には使わない（返してよい相手なので）
@@ -1014,7 +1014,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,_w=walkIn(el,
       await sleep(500/SPEED);if(gone())return;talkHush(T);await move(el,null,-46,480,'ease-in');await walkOut(el);leave();return}
     choice=v}
   if(e.staller){let told=false;
-    for(let kk=0;kk<Math.round(32/SPEED);kk++){const v=told?await sleep(120):await Promise.race([pickP,sleep(120).then(()=>null)]);if(gone())return;if(v&&!told){told=true;const s2=e.say2||'──それでね 去年の秋のあの現場が最後で──';talkSay(T,s2);hear(R,s2)}}
+    for(let kk=0;kk<Math.round(20/SPEED);kk++){const v=told?await sleep(120):await Promise.race([pickP,sleep(120).then(()=>null)]);if(gone())return;if(v&&!told){told=true;const s2=e.say2||'──それでね 去年の秋のあの現場が最後で──';talkSay(T,s2);hear(R,s2)}}
     S.engTotal=Math.max(0,S.engTotal-1);/* 立ち止まる人は 何を返しても流される。返し方の当たり外れには数えない（2026-12-22） */
     drop();if(gNew)guideOff();decided();
     await sleep(260/SPEED);if(gone())return;el.style.transform='translateX(-50%) rotate(-7deg)';S.pushed++;memo('（後ろから押し出された）');if(!G.pushSeen){G.pushSeen=1;inner('（立ち止まる人は こうやって流されるんだ）')}
