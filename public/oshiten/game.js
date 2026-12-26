@@ -1002,6 +1002,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,_w=walkIn(el,
   let mv=null;if(e.staller||e.long)await move(el,112,62,e.approach,'ease-out');else{mv=move(el,112,-6,e.approach+e.windowMs).then(()=>null);el.classList.add('cling');await sleep(230/SPEED)}
   if(gone())return;
   talkSay(T,e.long?chars(e.say)[0]:e.say,{long:e.long,slow:e.q==='drift'?e.approach+e.windowMs-700:0});if(!e.mine)hear(R,e.say);
+  if(e.q==='slip'){react(el,'oh');el.classList.add('ase')}/* 口がすべった人は「しまった」の顔で汗をかく */
   if(alone){if(!gNew)$('#guide').classList.remove('show');inner(e.inner)}
   $('#wave .hint').classList.remove('show');talkSync();FLOW.forEach(f=>f.ex=1);
   if(e.hasMC&&!G.mcRing2){G.mcRing2=1;el.classList.add('tapme')}el._mcTap=!!e.hasMC;
@@ -1009,7 +1010,6 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,_w=walkIn(el,
   el._tap=()=>{const sw=!T.done&&talkCur()!==T;if(sw){talkSel=T;talkSync(1)}if(!e.hasMC||seenMC){if(!sw&&TALK.length<2)stray();return}seenMC=true;el._mcTap=false;el.classList.remove('tapme');G.mcSeen=1;hands('two');aim(el);stars();el.classList.add('glad');react(el,'good');evenOut(R,1,1);
     const sv=el.querySelector('svg');if(sv)sv.animate([{transform:'translateY(0)'},{transform:'translateY(-14px)'},{transform:'translateY(0)'},{transform:'translateY(-8px)'},{transform:'translateY(0)'}],{duration:520,easing:'ease-out'});
     memo(`（${mcThing(akOf(g))}を見たら 口を覆って喜んだ）`);const a=el._a;if(a&&mv){try{a.pause()}catch(_){}sleep(1000/SPEED).then(()=>{if(el._a===a&&a.playState==='paused'&&!PAUSED)try{a.play()}catch(_){}})}};
-  if(e.q==='slip'){react(el,'oh');el.classList.add('ase')}/* 口がすべった人は「しまった」の顔で汗をかく */
   let choice=null;
   // 自分のひとことが長い時：字は ほかの客の口の動きと同じ速さ（1字0.07秒）で出る。聞ける時間は 約3.8秒で、過ぎると途中でスタッフさんに流される。
   // 流される前に返せば その返し方で数える。話し終えた後は少し待ち、返さなければ ほかの客と同じ「返せなかった」。
@@ -1057,6 +1057,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,_w=walkIn(el,
     if(out==='good'){G.streak++;if(G.streak%3===0)addSus(-2*R.sk,'good-streak')}else G.streak=0;
     if(g.per.tl&&choice==='k'&&!e.repeat&&!e.q){txt='（「え なんで知って…」と固まった）'}}
   // 表情と動きは 結果が決まった後に ここだけで付ける。返せなかった人の顔は変えない
+  if(out==='good')el.classList.remove('ase');
   if(choice!==null){OTO.play(out==='good'?'good':out==='neutral'?'mid':'bad',.12);if(g.per.tl&&choice==='k'&&!e.repeat&&!e.q)react(el,'oh');else react(el,out==='good'?'good':out==='neutral'?'mid':'bad',out==='good')}
   // 点に使う数え：[合った, まあまあ, 合わない, 返せなかった] を、とっさの返し（聞いてくる人・口がすべった人）と ふつうの返し、最後の区間かどうかで分けて数える
   S.cn[(quick?'q':'t')+(kp?'':'l')][out==='good'?0:out==='neutral'?1:out==='bad'?2:3]++;
@@ -1064,7 +1065,6 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,_w=walkIn(el,
   if(!R.tut&&!e.mine){const k='k_'+talkKind(e,g)+'_'+(out==='good'?'g':out==='neutral'?'n':out==='bad'?'b':cntIt?'p':'h');G.kd=G.kd||{};G.kd[k]=(G.kd[k]||0)+1}
   if(!R.tut&&!e.mine&&G.sc.length<400)G.sc.push({oth:TALK.filter(t=>t!==T&&t.b&&!t.done&&!t.e.mine&&!t.e.staller).slice(0,2).map(t=>({p:fp(t.g),say:t.e.say})),k:choice===null&&!seenMC?'pass':seenMC?'mc':g.per.feat&&choice==='k'&&!e.q?'omai':e.ann&&choice==='k'?'rep':e.q||'n',p:fp(g),say:e.say,v:choice,lab,q:e.q||'',fol:fol||(e.q==='drift'?e.w.t:''),end:txt,ok:out});
   {const b=bestOf(seenMC?Object.assign({},e,{hasMC:false}):e,g);const miss=out==='bad'||out==='pass'||(e.hasMC&&!seenMC)||(e.ann&&choice!=='k'&&choice!==null);
-  if(out==='good')el.classList.remove('ase');
    if(miss&&cntIt&&!G.tut)G.rev.push({p:fp(g),seq:g.i+1,say:e.say,choice,q:e.q||'',best:b.best,why:b.why})}
   memo(txt);if(e.first&&!G.tutDone)inner('（今ので合ってた？ 顔を見るしかない）');
   if(e.q==='drift')fol=e.w.t;
