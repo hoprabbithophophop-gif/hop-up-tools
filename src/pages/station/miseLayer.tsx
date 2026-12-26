@@ -27,6 +27,8 @@ const WAVE_AT = 0.55;
 const FIRST_DROP = 450;
 /** 指が触れてから波紋を出すまで。すぐに払い始めた時は、触った波紋を出さない */
 const TOUCH_WAIT = 110;
+/** 画面の幅がここから上なら、店を替えた時の波紋は最初の大きい輪1個だけ（Hop の決定 2026-12-27）。駅のほかの所の「広い画面」と同じ境目。これより狭い画面は3滴のまま */
+const ONE_RING = 700;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 /** 形3: 脇の店を押して主役にした直後、同じ所（48px 以内）をもう1度押しても、その店や隣の店を押した事にしない（parts.tsx の窓の2度押しと同じ値） */
 const AGAIN = { ms: 500, px: 48 };
@@ -191,7 +193,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     wave.current = -1;
     // 動きを減らす設定では波紋を出さず、いつもの絵だけにする
     if (i < 0 || !hero || still.current) return;
-    drip(hero, i, SWIPE_DROPS(i), adArea(i));
+    drip(hero, i, SWIPE_DROPS(i).slice(0, window.innerWidth >= ONE_RING ? 1 : 3), adArea(i));
   };
   /** 触った所から波紋を広げる */
   const touch = (i: number, e: PointerEvent<HTMLElement>) => {
