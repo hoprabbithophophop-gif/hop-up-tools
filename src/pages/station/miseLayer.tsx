@@ -10,7 +10,7 @@ import { bubbleCeil } from "./plateLayout";
 import { countOf, miseLayout, writeMise, type MiseLayout } from "./miseLayout";
 import { shopReturnAt } from "./shopReturnAt";
 import { panelMid, panelScale, PILLAR } from "./pillarShape";
-import { calm, drip, soothe, SWIPE_DROPS } from "./water";
+import { calm, drip, leave, soothe, SWIPE_DROPS } from "./water";
 import "./mise.css";
 
 // narabeLayer.tsx・narabe.ts と同じ値
@@ -163,6 +163,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     const cap = root.querySelector<HTMLElement>(".ms-cap");
     place(cap, L.caption.l, L.caption.t, L.caption.r - L.caption.l, L.caption.b - L.caption.t);
     for (const k of ["prev", "next"] as const) place(root.querySelector(`[data-ms-go="${k}"]`), L[k].l, L[k].t, L[k].r - L[k].l, L[k].b - L[k].t);
+    if (omise === 3) leave(hero, f.current);
     writeMise(hero, L);
   };
   const heroOf = () => rootRef.current?.closest<HTMLElement>(".st-hero") ?? null;
