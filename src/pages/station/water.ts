@@ -258,7 +258,10 @@ export function soothe(el: HTMLElement) {
   const p = pools.get(el);
   if (!p) return;
   p.next = null;
-  if (p.raf) hush(p, CALM);
+  if (!p.raf) return;
+  // ゆっくりの波は、しずくが水を揺らす時間も延びている。払い始めた後まで揺らして、波が強まらないようにする
+  if (p.wave.pace < 1) p.drops = [];
+  hush(p, CALM);
 }
 /** 手前の店の位置 f を知らせる。波の出ている店が見えない所まで離れたら、ゆっくりの波は片付ける（戻って来た時に、残りの波で新しい波が短く切れないように） */
 export function leave(el: HTMLElement, f: number) {
