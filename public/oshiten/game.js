@@ -1127,9 +1127,9 @@ async function doKids(){const o=$('#over'),R=G;const r=mul(G.seed+77);
   await osay(R,'こども','「…だ だいすきです！」');b.classList.remove('on');
   // 選ばせずに 3つとも順にやる（実際のお見送りでも全部するため）
   G.kidsChoice='all';
-  await osay(R,'','（しゃがんで目を合わせたら 真っ赤になって ぶんぶん頷いた）');
-  await osay(R,'','（「来てくれてありがとう」 親御さんの方が泣きそうになってた）');
-  hands('two');await osay(R,'','（両手いっぱいで振り返してくれた ちいさい手だった）');
+  react(b,'good',true);react(a,'mid');await osay(R,'','（しゃがんで目を合わせたら 真っ赤になって ぶんぶん頷いた）');
+  react(a,'good');await osay(R,'','（「来てくれてありがとう」 親御さんの方が泣きそうになってた）');
+  hands('two');react(b,'good',true);await osay(R,'','（両手いっぱいで振り返してくれた ちいさい手だった）');
   await osay(R,'','（親御さんが深々と頭下げて ふたりゆっくり出てった） 後ろの大人たちが目を細めて見てる');
   o.className='';await Promise.all([move(a,null,-46,2700,'ease-in'),move(b,null,-30,2700,'ease-in')]);a.remove();b.remove()}
 // ---- 初めて遊ぶ回だけの 最初の並び（補助輪）
