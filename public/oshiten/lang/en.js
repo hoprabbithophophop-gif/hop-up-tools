@@ -60,6 +60,7 @@ window.__DICT = {
   '音': 'Sound',
   'BGM': 'Music',
   'SE': 'Effects',
+  '次のお見送り会から変わります': 'Applies from the next event',
   '保存せずに閉じる': 'Close without saving',
   '保存する': 'Save',
   // ---- 返し方

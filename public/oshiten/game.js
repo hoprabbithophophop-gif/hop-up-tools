@@ -375,6 +375,7 @@ function gen(i,fam){
 
 // ===== ここからゲーム本体 =====
 const $=s=>document.querySelector(s);
+let TNRUN=false;  // 遊んでいる途中で設定を開いている間。遊びは止めるが、「ひと休み中」は出さず、BGM は流したままにする（バーを動かした時に 大きさがすぐ分かるように）
 let PAUSED=false,PLIST=[],WL=null;
 const sleep=ms=>new Promise(r=>{let left=ms,t=performance.now();const tick=()=>{if(PAUSED){t=performance.now();setTimeout(tick,150);return}const n=performance.now();left-=n-t;t=n;if(left<=0)r();else setTimeout(tick,Math.min(left,150))};setTimeout(tick,Math.min(ms,150))});
 function phr(el,t){el.textContent='';const o=String(t||''),v=String(tr(o)||''),two=false;/* 【2026-12-01 Hop「訳だけにして」】ヲタクのセリフも、ほかの言葉では訳だけを出す（前は日本語＋下に訳の2段）。2段の作りは残してある */const a=(two?o:v).split(' ');a.forEach((w,i)=>{const s=document.createElement('span');s.className='ph';s.textContent=w;if(two&&s.firstChild)s.firstChild.__tr=w;el.appendChild(s);if(i<a.length-1)el.appendChild(document.createTextNode(' '))});if(two){const x=document.createElement('span');x.className='trl';x.textContent=v;el.appendChild(x)}}
@@ -415,8 +416,8 @@ async function awake(on){try{if(on){if(!WL&&navigator.wakeLock)WL=await navigato
 function setPause(p){if(p===PAUSED)return;if(p&&(!window.__G||$('#main').hidden))return;PAUSED=p;
   if(p){PLIST=document.getAnimations().filter(a=>a.playState==='running');PLIST.forEach(a=>{try{a.pause()}catch(e){}})}
   else{PLIST.forEach(a=>{try{a.play()}catch(e){}});PLIST=[];awake(true)}
-  p?OTO.rest():OTO.wake();
-  $('#pause').classList.toggle('show',p)}
+  p&&!TNRUN?OTO.rest():OTO.wake();
+  $('#pause').classList.toggle('show',p&&!TNRUN)}
 const MCS=[['ピンク','#E84C7A'],['赤','#E0353B'],['オレンジ','#F0862C'],['黄','#EBBE22'],['緑','#2BAE66'],['水色','#35B4E6'],['青','#3A6BDD'],['紫','#9457E0']];
 // 最初の画面に並べる15色と、「＋」の窓の24色（Hop 決定 2026-12-24 見本C。中身は CC が選んだ）。MCS の8色は 周りの客の服の色と、初めて開いた時のくじ引きに使う
 const MCP=[['薄いピンク','#F7A8C4'],MCS[0],MCS[1],MCS[2],MCS[3],['黄緑','#9CCB3B'],MCS[4],['ミント','#5CCFB8'],MCS[5],MCS[6],MCS[7],['ラベンダー','#C3A6EE'],['茶','#8A5A3C'],['白','#FFFFFF'],['黒','#26262B']];
@@ -596,7 +597,7 @@ const OTO=(()=>{
   const LV=[0,.1,.25,.45,.7,1],KEY={b:'oshiten_vb',s:'oshiten_vs'},now={},bus={},lvl=k=>{if(now[k]!=null)return now[k];const v=store.get(KEY[k]);return /^[0-5]$/.test(v||'')?+v:5};
   const vols=()=>{for(const k in bus)bus[k].gain.setTargetAtTime(LV[lvl(k)],ac.currentTime,.02)};
   const make=async()=>{const O=window.OfflineAudioContext||window.webkitOfflineAudioContext,r=ac.sampleRate;for(const k in V){const [sec,g,f]=V[k],c=new O(1,Math.ceil(sec*r),r),m=c.createGain();m.gain.value=g;m.connect(c.destination);f(c,m,0);buf[k]=await c.startRendering()}};
-  const wake=()=>{if(!on||document.hidden||PAUSED)return;try{
+  const wake=()=>{if(!on||document.hidden||PAUSED&&!TNRUN)return;try{
     if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(_){}/* 聞いている音楽を止めない */
       ac=new A();out=ac.createDynamicsCompressor();out.threshold.value=-6;out.ratio.value=12;out.attack.value=.002;out.release.value=.12;for(const k in KEY){bus[k]=ac.createGain();bus[k].gain.value=LV[lvl(k)];bus[k].connect(ac.destination)}out.connect(bus.s);mk=make().catch(()=>{})}
     vols();ac.resume().catch(()=>{});tune()}catch(_){}};
@@ -618,7 +619,7 @@ const OTO=(()=>{
   const play=(k,d=0)=>{try{if(!on||!lvl('s')/* 設定で SE だけを消している */||!ac||ac.state!=='running'||!buf[k])return false;const t=ac.currentTime+d;ends=ends.filter(x=>x>ac.currentTime);if(ends.length>=5&&k!=='end')return false;const s=ac.createBufferSource();s.buffer=buf[k];s.connect(out);s.start(t);ends.push(t+V[k][0]);n[k]=(n[k]||0)+1;return true}catch(_){return false}};
   // 設定のバーを動かした時に、その大きさで試しに鳴らす。BGM は 最後に触ってから5秒で止める。SE は 返しが合った時の音を1回。音を消すボタンで消している人には鳴らさない
   let tT=0,tried=0;const vol=(k,v)=>{now[k]=v;if(ac)vols()};
-  const hear=k=>{if(!on)return;wake();if(k==='s'){if(mk)mk.then(()=>ac.resume()).then(()=>{if(now.s!=null)play('good')}).catch(()=>{});return}clearTimeout(tT);tried=1;tT=setTimeout(()=>{tT=0;want='';seq++;cut(.4)/* 広げた音は 窓を閉じるまで持っておく（また動かした時に すぐ鳴る） */},5000);if(lvl('b'))bgm('a')};
+  const hear=k=>{if(!on)return;wake();if(k==='s'){if(mk)mk.then(()=>ac.resume()).then(()=>{if(now.s!=null)play('good')}).catch(()=>{});return}if(TNRUN){tune();return}/* 遊びの途中は 流れている曲の大きさが変わる。止めない */clearTimeout(tT);tried=1;tT=setTimeout(()=>{tT=0;want='';seq++;cut(.4)/* 広げた音は 窓を閉じるまで持っておく（また動かした時に すぐ鳴る） */},5000);if(lvl('b'))bgm('a')};
   const hush=()=>{delete now.b;delete now.s;clearTimeout(tT);tT=0;if(tried){tried=0;bgm('',.2)}if(ac)vols()};
   const b=$('#snd');b.hidden=!(window.AudioContext||window.webkitAudioContext);const show=()=>{b.classList.toggle('off',!on);b.setAttribute('aria-label',on?'音を消す':'音を出す')};show();
   b.onclick=()=>{on=!on;store.set('oshiten_oto',on?'1':'0');show();on?wake():rest()};
@@ -884,6 +885,8 @@ function bubPlace(b,el,S){const h0=headXY(el,S);if(!h0)return;const {x:hx,y:hy,W
   const w=b.offsetWidth,h=b.offsetHeight,qe=S?S.q:$($('#quit').dataset.arm||$('#snd').hidden?'#quit':'#snd'),q=qe&&qe.getBoundingClientRect();
   let top=Math.max(8,hy+BUB_OVER-h),left=Math.min(Math.max(12,hx-w/2),W-12-w);
   if(q&&top<(q.bottom-st.top)/k+4)left=Math.max(left,Math.min((q.right-st.left)/k+8,W-12-w));
+  // 右上の設定のボタンにも重ねない。言葉が長くて よけられない間は、言葉の方を手前に出す
+  if(!S){const g=$('#stbtnr'),gl=W-48;let un=false;if(top<44&&left+w>gl){const l2=gl-w,lo=q&&top<(q.bottom-st.top)/k+4?(q.right-st.left)/k+8:12;if(l2>=lo)left=l2;else un=true}if(un)b._un=1;else delete b._un;g.classList.toggle('un',TALK.some(t=>t.b&&t.b._un&&t.b.classList.contains('show')))}
   b.style.left=left.toFixed(1)+'px';b.style.top=top.toFixed(1)+'px'}
 // ---- いま話しかけてきている人たち。札は「一番先に来て まだ返していない人」に効く（その人の吹き出しに推し色の縁を付ける）。ほかの人を押すと その人に切り替わる
 const TALK=[];let talkSel=null;
@@ -1258,8 +1261,9 @@ function result(ans,quit){awake(false);show('result');$('#result').scrollTop=0;i
   trFlagBox();
   $('#rlead').textContent=G.busted?'今日は 最後まで隠し通せなかった':'バレずに 最後までやりきった';
   const row=$('#rrow');row.innerHTML='';const mk=(t,f,c)=>{const b=document.createElement('button');b.type='button';b.className=c;b.textContent=t;b.onclick=f;row.appendChild(b)};
-  if(ans==='yes')mk('次のお見送り会へ',()=>runGame(G.total,{skipIntro:true}),'big');
-  mk('タイトルへ',()=>title(),ans==='yes'||!quit?'sub':'big');shareSetup()}
+  // 「少し考えさせて」を選んだ人と 途中でやめた人も、設定を変えて そのまま続けられる（Hop 2026-12-27）。隠し通せなかった回は 体が元に戻った終わり方なので出さない。操作の案内を終えていない人は、次も案内から始める
+  const nx=ans||quit;if(nx)mk('次のお見送り会へ',()=>{OTO.wake();runGame(TUNE.n,{skipIntro:!!store.get('oshiten_tut')})},'big');
+  mk('タイトルへ',()=>title(),'sub');shareSetup()}
 // 途中でやめた時：そこまでに見送った人（練習の途中なら 練習で来た人）で「ここまでのお見送り」と動画を出す。まだ1人も見送っていなければ 題名へ戻る
 function quitRun(){const on=[...FLOW.filter(f=>!f.tapped),...TALK.filter(t=>!t.done)].length;if(!G||G.id!==runId)return title();G.went=(G.tut?G.tw:G.went).slice();G.went.length=Math.max(0,G.went.length-on);if(!G.tut&&!G.went.length&&G.tw.length){G.went=G.tw.slice();G.onlyTut=1}/* 練習を終えてすぐ、まだ1人も見送っていない時は 練習で来た人で出す */leaveRun();stage().querySelectorAll('.fan').forEach(e=>e.remove());if(!G.went.length)return title();result(null,true)}
 // ---- 見どころ動画（その回の名場面から描き直す・縦 720x1280）と 共有
@@ -1417,7 +1421,7 @@ document.addEventListener('contextmenu',e=>e.preventDefault());document.addEvent
 $('#quit').onclick=e=>{const b=e.currentTarget;if(b.dataset.arm){clearTimeout(b._t);quitRun()}else{b.dataset.arm='1';b.textContent='もう一度押すとやめる';clearTimeout(b._t);b._t=setTimeout(()=>{delete b.dataset.arm;b.textContent='やめる'},2200)}};
 // 遊んでいる間に「戻る」をされても サイトを出ずに題名の画面へ戻る（履歴に目印を1つだけ置く。題名の画面でもう一度戻れば 前のページへ出られる）
 let HIST=false;function histPush(){if(HIST)return;try{history.pushState({oshiten:1},'');HIST=true}catch(e){}}
-addEventListener('popstate',()=>{HIST=false;if($('#title').hidden)title()});
+addEventListener('popstate',()=>{HIST=false;if(!$('#tndlg').hidden&&$('#title').hidden){window.__tnClose();histPush();return}/* 途中や結果の画面で開いた設定は、戻るで閉じるだけにする */if($('#title').hidden)title()});
 $('#start').onclick=()=>{OTO.wake();runGame(TUNE.n)};  // 【設定 2026-11-29】人数は設定で選ぶ（「短いほうで遊ぶ」のボタンは設定の中へ移した）
 {const m=gen(777,'bony');Object.assign(m,{female:1,old:0,bags:0,stubble:0,glasses:1,grx:1.6,gsw:1.7,top:'blazer',cloth:'#33383F',collarIn:1,inn:'#F4F0EA',short:0,print:0,h:166,exp:'neutral',grin:0,cA:.4,cB:.4,browTail:-.9,browAr:.5,hairT:'gen',hl:'chin',fr:'center',hv:9.2,hs:3,flip:0});
  $('#mgr').innerHTML=`<svg viewBox="37 4 126 180" aria-hidden="true">${person(m)}</svg>`}
@@ -1469,7 +1473,7 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
  return{load(){const m=myLine();i.value=m?m.t:'';cur=m?m.v:null;sync()},has:()=>!!i.value,ok:()=>!lnClean(i.value)||!!cur,state:()=>lnClean(i.value)+'|'+(cur||''),first,save(){const t=lnClean(i.value),g=!!(t&&cur);store.set('oshiten_line',g?t:'');store.set('oshiten_linev',g?cur:'')},watch(f){on=f}}})();
 // 結果の画面の「このツールを応援する」が押された回数も数える（ページを開いた時に1度だけ仕掛ける。何度遊んでも二重に数えない）
 {const a=document.querySelector('#result .sup a[href*="ofuse.me"]');if(a)a.addEventListener('click',()=>cnt('ofuse'))}
-// 【設定 2026-11-29】設定の画面：題名の画面の右上の「設定」を押すと開く。タブは3つ（剥がしと動き／人数とひとこと／音）。
+// 【設定 2026-11-29】設定の画面：題名の画面・遊びの画面・結果の画面の右上の「設定」を押すと開く。タブは3つ（剥がしと動き／人数とひとこと／音）。
 // 出口は一番下の「閉じる」（保存しない）と「保存する」。何も変えていない時だけ 外の暗い所を押しても閉じる（変えた後に 指が端に触れて黙って消えるのを防ぐ）。
 // 見本は、遊びの画面の舞台（人の大きさ・歩く道のり・後ろの列・やめるボタン・吹き出し）を そのままの寸法と部品で作り、窓の幅に合わせて丸ごと縮めて見せている。
 // 吹き出しの位置は 遊びの画面と同じ関数（bubPlace）で決めるので、頭への付き方・端での止まり方が本番と同じになる。窓が低い時は舞台の下の方が切れる。
@@ -1478,6 +1482,7 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
 // 見本は押すと止まり、もう一度押すと動く。スマホ本体が「動きを減らす」の時は 止めた状態で開く
 {const d=$('#tndlg'),bx=d.querySelector('.bx'),sp=$('#tnsp'),mv=$('#tnmv'),so=$('#tnspo'),mo=$('#tnmvo'),tb=$('#stbtn'),nr=$('#tnnr'),no=$('#tnno'),pv=$('#tnpv'),pp=pv.querySelector('.pp'),st=$('#tnst'),cv=$('#tnq'),bub=$('#tnbub'),ok=$('#tnok'),hint=$('#tnhint'),why1=$('#tnwhy1'),why2=$('#tnwhy2'),why2w=$('#tnwhy2w'),clr=$('#lnclr'),tabs=[...d.querySelectorAll('[role=tab]')],pans=[...d.querySelectorAll('[role=tabpanel]')];
  let pvTok=0,pvRun=null,curN=300,pvK=1,bubT=0,curTab=0,snap='',pvP=false;const walks=new Set();
+ let op=tb,keepQ=null;const inRun=()=>!$('#main').hidden,onT=()=>!$('#title').hidden,nap=ms=>new Promise(r=>setTimeout(r,ms));  // op＝開くのに押したボタン。nap＝見本の待ち（遊びを止めている間も 見本は動かすので sleep は使わない）
  const state=()=>[sp.value,mv.value,nr.value,LN.state(),...sws.map(([e])=>e.value)].join('/'),dirty=()=>state()!==snap;
  // 一言だけ入れて 返し方を選んでいない間は決められない。理由と 直す場所を「保存する」の上に出し、押すとそこへ連れて行く。タブにも印を付ける
  const can=$('#tncan'),sws=[[$('#tnbgm'),'b','oshiten_vb'],[$('#tnse'),'s','oshiten_vs']],swTx=()=>sws.forEach(([e])=>{$('#'+e.id+'o').textContent=e.value}),mark=()=>{const dz=dirty();can.textContent=dz?'保存せずに閉じる':'閉じる';can.classList.toggle('lg',dz)};
@@ -1496,7 +1501,7 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
  // 見本を止める／動かす：歩いている人・足踏み・列の揺れを その場で止める
  const pause=p=>{pvP=p;pv.setAttribute('aria-label',p?'見本を動かす':'見本を止める');pp.textContent=p?'見本を動かす':'見本を止める';st.classList.toggle('held',p);Q.hold=p?performance.now()/1000:0;for(const a of walks){try{p?a.pause():a.play()}catch(_){}}};
  pv.onclick=()=>pause(!pvP);pv.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pause(!pvP)}};
- const idle=async tok=>{while(pvP&&tok===pvTok)await sleep(150);const sd=st.querySelectorAll('.fan.seed');if(sd.length&&tok===pvTok){bubOff();sd.forEach(e=>e.remove())}},frame=()=>new Promise(r=>requestAnimationFrame(r));
+ const idle=async tok=>{while(pvP&&tok===pvTok)await nap(150);const sd=st.querySelectorAll('.fan.seed');if(sd.length&&tok===pvTok){bubOff();sd.forEach(e=>e.remove())}},frame=()=>new Promise(r=>requestAnimationFrame(r));
  // 頭の位置（舞台の左端から px）。吹き出しは窓の端から12px内側に寄せられる。頭が端から42pxより内側にいれば、どんな長さのセリフでも 頭は吹き出しの真下にある。その間だけセリフを出す
  const headX=(a,hd)=>at(a)/100*st.offsetWidth+hd.dx;
  // 止めている間は数えない待ち方（返すまでの間合い）
@@ -1519,14 +1524,14 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
   bub.classList.remove('pop');void bub.offsetWidth;bub.classList.add('show','pop')};
  const played=async(ms,tok)=>{let t=0,p=performance.now();while(t<ms&&tok===pvTok){await frame();const n=performance.now();if(!pvP)t+=Math.min(100,n-p);p=n}};
  // 設定を開いている間、後ろの題名の画面を触れなくする（quietBack）。画面ごと inert にすると 顔の絵の千個ほどの部品まで計算し直しになって遅いので、押せる物の塊にだけ掛ける
- const quietBack=on=>{for(const e of $('#title').children){if(e.id==='fitbox'){if(on)e.setAttribute('aria-hidden','true');else e.removeAttribute('aria-hidden')}else e.inert=on}};
+ const quietBack=on=>{if(!onT()){for(const e of [...$('#result').children,...['#tools','#stbtnr','#ctl','#over'].map(x=>$(x))])e.inert=on;return}for(const e of $('#title').children){if(e.id==='fitbox'){if(on)e.setAttribute('aria-hidden','true');else e.removeAttribute('aria-hidden')}else e.inert=on}};
  // 後ろの絵の動きと 列の人の絵づくりを休ませる。絵づくりは 見本の人が描かれたら すぐ再開する
  const quiet=on=>{$('#scat').getAnimations({subtree:true}).forEach(a=>{try{if(!a.effect.target.matches('#scat i'))return;on?a.pause():a.play()}catch(_){}});wake(on)},wake=on=>{spWait=on;if(!on)spNext()};
  // 見本の窓の大きさ：幅はタブの幅いっぱい。高さは 画面に収まる分だけ（足りない時は舞台の下が切れる）。2つのタブは同じ高さにそろえるので、もう片方のタブが高い分は見本に使える
  const pvSize=()=>{const app=$('#app'),W=app.clientWidth,H=app.clientHeight*.6;pv.style.height='0px';const k=pvK=pv.clientWidth/W,hh=p=>{const c=p.children;return c.length?c[c.length-1].getBoundingClientRect().bottom-p.getBoundingClientRect().top:0},h1=hh(pans[0]),h2=hh(pans[1]),room=d.clientHeight-parseFloat(getComputedStyle(d).paddingTop)-18-(bx.scrollHeight-Math.max(h1,h2))-h1;
   st.style.width=W+'px';st.style.height=H+'px';st.style.transform='scale('+k+')';pv.style.height=Math.round(Math.max(120,Math.min(H*k,room,280)))+'px'};
  const pvStart=()=>{const tok=++pvTok;
-  const run=(PRE&&PRE.run)||(pvRun=pvRun||buildRun(100,20261129));setLine(run,-1);queueOn(cv);
+  const run=(PRE&&PRE.run)||(!onT()&&G&&G.run)||(pvRun=pvRun||buildRun(100,20261129));setLine(run,-1);queueOn(cv);
   if(pvP){const ge=run.seq.find(x=>isEng(x)&&!String(x.eng.say).startsWith('（')),gf=run.seq.find(x=>!x.eng);
    if(gf){const el=spawn(gf);el.classList.remove('mcp','acc');el.classList.add('seed');el.style.left='14%';st.insertBefore(el,st.querySelector('.tb'))}
    if(ge){const el=spawn(ge);el.classList.remove('mcp','acc');el.classList.add('cling','seed','on');el.style.left='58%';st.insertBefore(el,st.querySelector('.tb'));bubOn(el,ge.eng.say)}}
@@ -1542,30 +1547,32 @@ const LN=(()=>{const i=$('#myline'),pk=$('#lnpick');let cur=null,on=()=>{};
     // 列は必ず1人ずつ進める（まとめて飛ばすと 後ろの列が数人ぶん一度に詰まって 大きく滑る）。話さない人が2人続いたら、次に列から出てきた人に 話しかけてくる人のセリフと歩き方を借りて言わせる
     const g=run.seq[i];setLine(run,i);
     const te=isEng(g)?g.eng:since>=2&&engs.length?engs[ek++%engs.length].eng:null;
-    if(te){if(PAUSED||document.hidden){await sleep(400);continue}since=0;
+    if(te){if(document.hidden){await nap(400);continue}since=0;
      const e=te,el=man(g);el.classList.add('cling');
      const a=go(el,112,-6,(e.approach+e.windowMs)/TUNE.sp);
-     if(first){first=false;a.currentTime=(e.approach+e.windowMs)/TUNE.sp*.24}else await sleep(230/TUNE.sp);await idle(tok);if(tok!==pvTok)break;const hd=headOf(el,a)||{dx:0,y:60};while(tok===pvTok&&el.isConnected&&headX(a,hd)>st.offsetWidth-42)await frame();if(tok!==pvTok)break;
+     if(first){first=false;a.currentTime=(e.approach+e.windowMs)/TUNE.sp*.24}else await nap(230/TUNE.sp);await idle(tok);if(tok!==pvTok)break;const hd=headOf(el,a)||{dx:0,y:60};while(tok===pvTok&&el.isConnected&&headX(a,hd)>st.offsetWidth-42)await frame();if(tok!==pvTok)break;
      if(!String(e.say).startsWith('（'))el.classList.add('on');bubRide(a,hd,e.say);
      // セリフは 頭が吹き出しの真下にいる間（窓の右端の内側42px から 左端の内側42px まで）出しておく。読む時間の参考になるように。左端まで来たら 返したことにして消す
      await Promise.race([played(600,tok).then(async()=>{while(tok===pvTok&&el.isConnected&&headX(a,hd)>=42)await frame()}),a.finished.catch(()=>{})]);if(tok!==pvTok)break;
      bubOff();el.classList.remove('on','cling');const b=go(el,at(a),-46,(e.pace==='fast'?550:850)/TUNE.sp,'ease-in');walks.delete(a);try{a.cancel()}catch(_){}
      if(pvP)try{b.pause()}catch(_){}b.finished.then(()=>{walks.delete(b);el.remove()},()=>{walks.delete(b)});
-     await sleep(350/TUNE.sp);if(++i>=run.N-1){i=0;again()}continue}
-    since++;if(!PAUSED&&!document.hidden&&st.querySelectorAll('.fan').length<6){const el=man(g);
+     await nap(350/TUNE.sp);if(++i>=run.N-1){i=0;again()}continue}
+    since++;if(!document.hidden&&st.querySelectorAll('.fan').length<6){const el=man(g);
      const a=go(el,112,-42,(g.walk||1900)/TUNE.sp);a.finished.then(()=>{walks.delete(a);el.remove()},()=>{walks.delete(a)})}
-    await sleep((g.tight?1300:gap(false))/TUNE.sp);if(++i>=run.N-1){i=0;again()}}})()};
- const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();bubA=null;st.querySelectorAll('.fan').forEach(e=>e.remove());bubOff();Q.hold=0;st.classList.remove('held');queueOff();quiet(false)};
+    await nap((g.tight?1300:gap(false))/TUNE.sp);if(++i>=run.N-1){i=0;again()}}})()};
+ const pvStop=()=>{pvTok++;for(const a of walks){try{a.cancel()}catch(_){}}walks.clear();bubA=null;st.querySelectorAll('.fan').forEach(e=>e.remove());bubOff();Q.hold=0;st.classList.remove('held');queueOff();quiet(false);if(keepQ){const k=keepQ;keepQ=null;Object.assign(Q,k,{on:false});if(k.on)queueOn(k.cv)}};
  // 開いている間は 後ろの題名の画面を 触れない・読まれない状態にする（キーボードで後ろへ出て、設定が開いたまま遊びが始まるのを防ぐ）
- const close=()=>{d.hidden=true;OTO.hush();quietBack(false);pvStop();tuneLoad();tb.focus()};
- const save=()=>{if(!LN.ok()){fix();return}const chg=curN!==TUNE.n;store.set('oshiten_sp',String(sp.value/100));store.set('oshiten_mv',String(mv.value/100));store.set('oshiten_n',String(curN));sws.forEach(([e,,k])=>store.set(k,e.value));LN.save();close();if(chg)prep()};  // 人数を変えたら 題名の画面の下ごしらえを作り直す
+ const close=()=>{d.hidden=true;OTO.hush();quietBack(false);pvStop();tuneLoad();if(TNRUN){SPEED=(window.__speed||1)*TUNE.sp;/* 剥がしの速さは 次に歩き出す人から */TNRUN=false;setPause(false)}op.focus()};window.__tnClose=()=>close();
+ const save=()=>{if(!LN.ok()){fix();return}const chg=curN!==TUNE.n;store.set('oshiten_sp',String(sp.value/100));store.set('oshiten_mv',String(mv.value/100));store.set('oshiten_n',String(curN));sws.forEach(([e,,k])=>store.set(k,e.value));LN.save();const t=onT();close();if(chg&&t)prep()};  // 人数を変えたら 題名の画面の下ごしらえを作り直す
  // 続けて押している指（「とばす」の連打など）では開かない：直前の押しから0.45秒たっていない押しは無視する。キーボードで開く時は関係ない
  let pdA=0,pdB=0;addEventListener('pointerdown',()=>{pdA=pdB;pdB=performance.now()},true);
- tb.onclick=ev=>{if(ev&&ev.detail&&pdB-pdA<450)return;tuneLoad();sp.value=Math.round(TUNE.sp*10)*10;mv.value=Math.round(TUNE.mv*10)*10;nr.value=TUNE.n;syncN();sws.forEach(([e,k])=>{e.value=OTO.lvl(k)});swTx();LN.load();tab(0);d.hidden=false;bx.scrollTop=0;live();snap=state();mark();pause(matchMedia('(prefers-reduced-motion: reduce)').matches);pvSize();quietBack(true);quiet(true);if(TM.playing())TM.skip();tabs[0].focus();
+ // 途中で開いた時：遊びを止め、列の並びを取っておく（見本が同じ入れ物を使うため）。見本には 今の回の人を出す。手を振る連打のすぐ後でも開けるように、続けて押した時の見張りはタイトルだけ
+ const opened=(ev,b)=>{if(onT()&&ev&&ev.detail&&pdB-pdA<450)return;op=b;if(inRun()){TNRUN=true;setPause(true)}if(!onT()){keepQ={...Q};Q.ppl=new Map();Q.order=[];Q.reseat=0}$('#tnnx').hidden=!inRun();tuneLoad();sp.value=Math.round(TUNE.sp*10)*10;mv.value=Math.round(TUNE.mv*10)*10;nr.value=TUNE.n;syncN();sws.forEach(([e,k])=>{e.value=OTO.lvl(k)});swTx();LN.load();tab(0);d.hidden=false;bx.scrollTop=0;live();snap=state();mark();pause(matchMedia('(prefers-reduced-motion: reduce)').matches);pvSize();quietBack(true);quiet(true);if(TM.playing())TM.skip();tabs[0].focus();
   // 窓を先に画面へ出し、重い準備（見本の人と列を並べる）はその次に回す。閉じた後や開き直した後は、前の分を始めない
   const k=++pvTok;requestAnimationFrame(()=>setTimeout(()=>{if(d.hidden||k!==pvTok)return;st.classList.add('lite');pvStart();const t=pvTok;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(t!==pvTok)return;wake(false);
     // 1秒に描けた枚数を数え、軽く動く端末でだけ まばたき・口・体の細かい動きを出す
     let n=0;const a=performance.now(),c=()=>{if(t!==pvTok)return;n++;if(performance.now()-a<1000)requestAnimationFrame(c);else if(n>=45)st.classList.remove('lite')};requestAnimationFrame(c)}))},0))};
+ tb.onclick=ev=>opened(ev,tb);for(const [q,n] of [['#stbtnr',1],['#stbtne',2]]){const b=$(q);b.append(...[...tb.children].slice(0,n).map(x=>x.cloneNode(true)));b.onclick=ev=>opened(ev,b)}
  // 窓の組み立ては1回目だけ重い（遅い端末で0.2秒ほど）。設定ボタンが出る前に、見えない形で1回だけ組み立てておく
  window.__tnWarm=()=>{window.__tnWarm=null;if(!d.hidden)return;d.classList.add('warm');void d.offsetWidth;d.classList.remove('warm')};
  // 動かしている間は大きさだけを変え、指を離した時（キーなら1段ごと）に試しの音を鳴らす。スマホは指を離した時でないと音の装置が動き出さない
