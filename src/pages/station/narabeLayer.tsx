@@ -208,6 +208,9 @@ export function NarabeLayer({
         if (r.done) return setPlan(q.key, r.value);
       }
     }
+    // 式1つで決まる並び（並べ方1）は待たずに組み直す。待つ間の仮の形から、後で電車が跳ばないように
+    const quick = narabe === 1 ? seek(q).next() : null;
+    if (quick?.done) return setPlan(q.key, quick.value);
     const k = Math.min(1.5, Math.max(0.2, Math.min(q.W / now.in.W, (q.bottom - q.top) / Math.max(1, now.in.bottom - now.in.top))));
     fit.current = { k, ox: (q.W - now.in.W * k) / 2, oy: q.bottom - now.in.bottom * k, W: q.W, H: q.H };
     if (search.current.key === q.key || (search.current.key && search.current.keep)) return;

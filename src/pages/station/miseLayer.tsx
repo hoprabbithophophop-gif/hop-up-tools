@@ -22,6 +22,8 @@ const PULL = 0.16;
 const NEAR = 0.475;
 const HINT = { wait: 2600, ms: 1200, by: 0.2, key: "hut-station-omisehint" };
 const PAPERS = 6;
+/** 形3: これだけ（px）見えていれば、キーボードで選べる店に数える */
+const SEEN = 8;
 /** 店が替わる動きの、この割合まで来たら波紋を出す（手前に着くのと同時に広がる）。お店側を開いた時は、少し置いて1滴だけ */
 const WAVE_AT = 0.55;
 const FIRST_DROP = 450;
@@ -113,10 +115,33 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     const i = a instanceof HTMLElement && root.contains(a) && a.matches(".ms-hit:focus-visible") ? Number(a.dataset.ms) : -1;
     const q = L.items[i];
     ring.hidden = !q;
-    if (q) place(ring, q.cx - q.w / 2, q.feet - q.h, q.w, q.h);
+    if (!q) return;
+    // 画面の端の店では、枠の線（外へ5px）が切れないように内側へ寄せる
+    const l = Math.max(q.cx - q.w / 2, 5);
+    const r = Math.min(q.cx + q.w / 2, root.clientWidth - 5);
+    place(ring, l, q.feet - q.h, Math.max(0, r - l), q.h);
   };
   const showRing = () => {
     if (last.current) paintRing(last.current);
+  };
+
+  /** 形3: キーボードで選べるのは、2軒隣までのうち、手前の店の横から見えている店だけ（見えない店の枠が、ほかの店の絵の上に出ないように） */
+  const paintTabs = (root: HTMLElement, L: MiseLayout, W: number) => {
+    const c = pos.current;
+    L.items.forEach((q, j) => {
+      const el = root.querySelector<HTMLElement>(`[data-ms="${j}"]`);
+      if (!el) return;
+      let l = Math.max(0, q.cx - q.w / 2);
+      let r = Math.min(W, q.cx + q.w / 2);
+      const way = Math.sign(j - c);
+      for (let i = c; i !== j; i += way) {
+        const o = L.items[i];
+        if (way > 0) l = Math.max(l, o.cx + o.w / 2);
+        else r = Math.min(r, o.cx - o.w / 2);
+      }
+      const t = j === c || (Math.abs(j - c) <= 2 && r - l >= SEEN) ? 0 : -1;
+      if (el.tabIndex !== t) el.tabIndex = t;
+    });
   };
 
   const paint = () => {
@@ -159,6 +184,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
         c.style.visibility = a > 0 ? "visible" : "hidden";
       }
     });
+    if (omise === 3 && f.current === pos.current) paintTabs(root, L, W);
     paintRing(L);
     const cap = root.querySelector<HTMLElement>(".ms-cap");
     place(cap, L.caption.l, L.caption.t, L.caption.r - L.caption.l, L.caption.b - L.caption.t);
@@ -519,7 +545,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
         return (
           <Fragment key={i}>
             {s ? (
-              <a className={`ms-hit${main ? " is-main" : ""}`} data-ms={i} href={s.to} tabIndex={omise === 3 && Math.abs(i - center) > 2 ? -1 : undefined} aria-label={aria} aria-describedby={main ? `ms-line-${i}` : undefined} onClick={press(i)} onPointerDown={(e) => touch(i, e)} onFocus={showRing} onBlur={showRing} draggable={false} />
+              <a className={`ms-hit${main ? " is-main" : ""}`} data-ms={i} href={s.to} aria-label={aria} aria-describedby={main ? `ms-line-${i}` : undefined} onClick={press(i)} onPointerDown={(e) => touch(i, e)} onFocus={showRing} onBlur={showRing} draggable={false} />
             ) : (
               <button type="button" className={`ms-hit ms-board is-stand${main ? " is-main" : ""}`} data-ms={i} aria-label={aria} onClick={press(i)}>
                 {papers()}

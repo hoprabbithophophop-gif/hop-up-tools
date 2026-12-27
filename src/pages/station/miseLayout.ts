@@ -64,6 +64,8 @@ const STREET = { off: [0, 0.3, 0.42, 0.5], far: 0.07, lean: 0.044 };
 /** 縦に長い画面（2026-12-27 Hop「余白がこんなにある、大きくない？」）: 主役の上に余る高さの分だけ、主役の幅を main から wide まで続けて広げる。
  *  from は広げ始める所で、375×548 では余らないので今までと同じ。隣の店は、広がった主役に隠れないよう off まで外へ寄せる */
 const TALL = { from: 0.475, wide: 0.62, off: [0, 0.36, 0.45, 0.52] };
+/** 主役を広げても残す、隣の店の見える幅（指で押せる 44px より少し広く） */
+const PEEK = 46;
 /** u は主役の広がり（0 = 今までの幅、1 = 一番広い） */
 const offAt = (r: number, u: number) => {
   const q = Math.abs(r);
@@ -81,7 +83,9 @@ export function miseLayout(inp: MiseInput, f: number): MiseLayout {
   const mainFeet = bottom - CAP_H - 6;
   const V = Math.max(60, mainFeet - top);
   const room3 = (V - 4) / S.asp / W - TALL.from;
-  const u = omise === 3 ? clamp(room3 / (TALL.wide - S.main), 0, 1) : 0;
+  // 隣の店が一番狭く見えるのは、2軒目が主役の時の1軒目。そこが PEEK を割らない幅まで広げる
+  const wide = Math.max(S.main, Math.min(TALL.wide, 2 * (0.5 - STREET.lean * ((N - 1) / 2 - 1) - PEEK / W)));
+  const u = omise === 3 ? clamp(room3, 0, wide - S.main) / (TALL.wide - S.main) : 0;
   const mw = W * lerp(S.main, TALL.wide, u);
   const sideW = (r: number) => {
     const q = clamp(Math.abs(r), 1, 5);
@@ -115,7 +119,7 @@ export function miseLayout(inp: MiseInput, f: number): MiseLayout {
   } else {
     // 通り: 遠い店ほど小さく、足元が地平線に近い（1つの遠近で決まる）
     // 主役の幅を広げ切ってもまだ余る高さは、箱を上へ伸ばす。広告は箱の真ん中に付くので、余りが上と下に分かれる
-    mh = Math.min(mw * S.asp + Math.max(0, room3 - (TALL.wide - S.main)) * W * S.asp, V - 4);
+    mh = Math.min(mw * S.asp + Math.max(0, room3 - (wide - S.main)) * W * S.asp, V - 4);
     const asp = mh / mw;
     // 隣の店も一番奥の店も、上の端が top より下に来る高さ
     const yhOf = (w: number) => (top + 2 + w * asp - (w / mw) * mainFeet) / (1 - w / mw);

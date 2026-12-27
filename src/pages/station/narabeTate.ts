@@ -3,7 +3,7 @@
 //   メディア・チケットの板は自分の電車の右のホーム、YouTube・SNS の板は左のホーム（いつも電車と電車の間になる側）。
 // - 主役の板は、本物の駅の発車案内と同じ横長で3段（2026-12-26 Hop の決定）。板の真ん中を電車と電車の間に置き、端は電車の上の空へはみ出してよい。
 //   主役の電車の屋根より上に置き、顔を隠さない。大きさは固定で、件数・台詞・推しメンでは変えない。脇の板は字の無い小さい板で、印だけ。
-// - 4本の横の位置は画面の幅だけで決まる。高さ・台詞の行数・下の札の折れでは動かないので、電車が指と逆へ動く並びにはならない。
+// - 4本の横の位置は、画面の幅と、縦に余った高さ（grow）だけで決まる。払っている間は変わらないので、電車が指と逆へ動く並びにはならない。
 // - 使える高さが減った分は、目の高さ → 電車の大きさ → 低い板（字と行を小さく）の順に小さくする。
 // - 途中の道も式で決める: 2本の大きさ・視点・2本の真ん中を続けて動かし、そこから線路の集まる所を出す。
 import { BODY, D0, DOTS_W, N, btnSize, tracksFor, type Plan, type PlanInput, type Rect } from "./narabe";
@@ -29,8 +29,11 @@ const SPACING = 300;
 /** 中央の先頭の幅の半分（画面の幅に対して） */
 const HERO = 0.104;
 /** 縦に長い画面（2026-12-27 Hop「余白がこんなにある、大きくない？」）: 幅の BASE 倍を超えた高さの分だけ、電車を HERO から BIG まで続けて大きくし、
- *  残った分は LIFT の割合だけ駅の景色ごと上へ持ち上げて、掲示板の上だけに空きが溜まらないようにする。375×548 や横に広い画面では0になり、今までと同じ */
+ *  残った分は LIFT の割合だけ駅の景色ごと上へ持ち上げて、掲示板の上だけに空きが溜まらないようにする。375×548 や横に広い画面では0になり、今までと同じ。
+ *  掲示板や札の高さは幅が広がっても増えないので、スマホより広い画面（PHONE から上。タブレットの縦）では、余りを数え始める高さを BASE_WIDE の傾きでゆるく増やす */
 const BASE = 0.98;
+const PHONE = 430;
+const BASE_WIDE = 0.45;
 const BIG = 0.14;
 const GROW = 0.3;
 const LIFT = 0.8;
@@ -78,13 +81,14 @@ export const wideAt = (v: number) => (v < HOLD[1] ? lerp(1, HALF, sm(v, 0, HOLD[
 export const isTate = (inp: PlanInput) => inp.narabe === 1;
 
 export function tatePlan(inp: PlanInput): Plan | null {
-  const { W, labelW, labelH, top, bottom } = inp;
+  const { W, H, labelW, labelH, top, bottom } = inp;
   const V = bottom - top;
   const k = W / 375;
   const btn = btnSize(W, V);
   const lift = btn - 1;
   const cap = W * HERO;
-  const extra = Math.max(0, V - W * BASE);
+  // 横に長い画面（パソコン）では、縦が余っても形を変えない
+  const extra = Math.max(0, Math.min(V - BASE * Math.min(W, PHONE) - BASE_WIDE * Math.max(0, W - PHONE), H - W));
   const grow = Math.min(1, extra / (W * GROW));
   const big = W * lerp(HERO, BIG, grow);
   // 高さの割り振り: 上から、空き → 主役の板 → 隣の脇の板 → 脇の先頭 → 目の高さ → 中央の先頭の下 → 「‹ ›」の帯
@@ -167,7 +171,13 @@ export function tatePlan(inp: PlanInput): Plan | null {
   });
   // 板の幅: 真ん中の2本では、板の真ん中が電車と電車の間のちょうど真ん中に来る、一番広い幅（2026-12-26 Hop の決定）。
   // 端の2本も同じ幅にするので、画面の端との空きの分だけ真ん中から寄るが、板の真ん中は電車と電車の間の中にある
-  const centerW = Math.round(Math.min(2 * (Math.min(midX[1], W - midX[1]) - EDGE_GAP), WIDE * z));
+  // 縦に長い画面で電車が大きくなっても、板の大きさは変えない（板は大きさ固定。2026-12-26 Hop の決定）。真ん中から寄るのは4px まで
+  const mid1 = (() => {
+    const s = Math.min(s0, cap);
+    const next = (X1[2] - P1) * k / ((SPACING * k) / s - ((P1 - X1[1]) * k) / s);
+    return ((X1[1] + X1[2]) * k + s - next) / 2;
+  })();
+  const centerW = Math.round(Math.min(2 * (Math.min(mid1, W - mid1) - EDGE_GAP), WIDE * z));
   const prev: Rect = { l: (W - (btn * 2 + DOTS_W + 10)) / 2, t: bottom - 3 - btn, r: 0, b: bottom - 3 };
   prev.r = prev.l + btn;
   const next: Rect = { ...prev, l: W - prev.r, r: W - prev.l };
@@ -198,11 +208,13 @@ export function tatePlan(inp: PlanInput): Plan | null {
     r[1].r -= near / 2;
     r[2].l += near / 2;
     r[2].r += near / 2;
-    // 途中で隣どうしの高さが重なる間は、2枚の間に空きを残す（足りない分だけ、左右へ半分ずつ離す）
-    for (let j = 0; j < N - 1; j++) {
+    // 途中で隣どうしの高さが重なる間は、2枚の間に空きを残す（足りない分だけ、左右へ半分ずつ離す）。
+    // 上下の空きが G を切ったら離し始め、高さが重なる前に離し終える。止まった形は上下に G 空いているので動かない
+    // 左から順に離すと、押し戻された板が1つ前の板に重なる事があるので、端から端まで行き来して残りを無くす
+    for (const j of [0, 1, 2, 1, 0, 1, 2, 1, 0, 1, 2]) {
       const A = r[j];
       const B = r[j + 1];
-      const tall = clamp((Math.min(A.b, B.b) - Math.max(A.t, B.t)) / 5, 0, 1);
+      const tall = clamp((Math.min(A.b, B.b) - Math.max(A.t, B.t)) / G + 1, 0, 1);
       const d = Math.max(0, A.r + G - B.l) * tall;
       const dl = Math.min(d / 2, Math.max(0, A.l - M));
       const dr = Math.min(d - dl, Math.max(0, W - M - B.r));
