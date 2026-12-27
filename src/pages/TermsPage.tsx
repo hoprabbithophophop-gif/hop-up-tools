@@ -35,7 +35,7 @@ export default function TermsPage() {
 
       <p style={s.p}>
         hop-up-tools（以下「本サービス」）をご利用になる前に、以下の利用規約をよくお読みください。
-        本サービスをご利用になった場合、本規約に同意したものとみなします。
+        本サービスをご利用になった場合、本規約に同意したものとみなします。また、本サービスは YouTube API サービスを利用しているため、本サービスをご利用になった場合、YouTube 利用規約（<a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" style={s.link}>https://www.youtube.com/t/terms</a>）に従うことにも同意したものとみなします。
       </p>
 
       <h2 style={s.h2}>1. サービスの性質</h2>
