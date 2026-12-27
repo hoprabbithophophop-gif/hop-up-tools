@@ -10,7 +10,7 @@ import { bubbleCeil } from "./plateLayout";
 import { countOf, miseLayout, writeMise, type MiseLayout } from "./miseLayout";
 import { shopReturnAt } from "./shopReturnAt";
 import { panelMid, panelScale, PILLAR } from "./pillarShape";
-import { calm, drip, dropNoMore, leave, rippling, soothe, SWIPE_DROPS } from "./water";
+import { calm, drip, leave, rippling, soothe, swipeDrop } from "./water";
 import "./mise.css";
 
 // narabeLayer.tsx・narabe.ts と同じ値
@@ -27,9 +27,6 @@ const WAVE_AT = 0.55;
 const FIRST_DROP = 450;
 /** 指が触れてから波紋を出すまで。すぐに払い始めた時は、触った波紋を出さない */
 const TOUCH_WAIT = 110;
-/** 画面の幅がここから上なら、店を替えた時の波紋は最初の大きい輪1個だけ（Hop の決定 2026-12-27）。駅のほかの所の「広い画面」と同じ境目。これより狭い画面は3滴のまま */
-const ONE_RING = 700;
-const oneRing = () => window.innerWidth >= ONE_RING;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 /** 形3: 脇の店を押して主役にした直後、同じ所（48px 以内）をもう1度押しても、その店や隣の店を押した事にしない（parts.tsx の窓の2度押しと同じ値） */
 const AGAIN = { ms: 500, px: 48 };
@@ -196,9 +193,9 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     wave.current = -1;
     // 動きを減らす設定では波紋を出さず、いつもの絵だけにする
     if (i < 0 || !hero || still.current) return;
-    // 輪が1個の画面で、すぐに元の店へ戻った時は、残っている輪に足さない
-    if (oneRing() && rippling(hero, i)) return;
-    drip(hero, i, SWIPE_DROPS(i).slice(0, oneRing() ? 1 : 3), adArea(i));
+    // 輪は大きい1個だけ（Hop の決定 2026-12-27）。すぐに元の店へ戻った時は、残っている輪に足さない
+    if (rippling(hero, i)) return;
+    drip(hero, i, [swipeDrop(i)], adArea(i));
   };
   /** 触った所から波紋を広げる */
   const touch = (i: number, e: PointerEvent<HTMLElement>) => {
@@ -240,8 +237,8 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     const t = Math.max(0, Math.min(N - 1, to));
     if (omise === 3 && t !== pos.current) {
       wave.current = t;
-      // 輪が1個の画面では、先に店を替えたら、開いた時の1滴は出さない（替えた先の広告で輪が2個になる）
-      if (oneRing()) opened.current = true;
+      // 先に店を替えたら、開いた時の1滴は出さない（替えた先の広告で輪が2個になる）
+      opened.current = true;
     }
     pos.current = t;
     moved.current = true;
@@ -315,8 +312,6 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     if (!root || !hero) return;
     let raf = 0;
     const redo = () => {
-      // 波の途中で広い画面になったら（スマホを横にした時など）、まだ出ていない2個目・3個目の輪は出さない
-      if (oneRing()) dropNoMore(hero);
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         fitWall(root);
@@ -344,7 +339,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     const t = window.setTimeout(() => {
       if (opened.current) return;
       opened.current = true;
-      if (!dragging.current) drip(hero, pos.current, SWIPE_DROPS(pos.current).slice(0, 1), adArea(pos.current));
+      if (!dragging.current) drip(hero, pos.current, [swipeDrop(pos.current)], adArea(pos.current));
     }, FIRST_DROP);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps

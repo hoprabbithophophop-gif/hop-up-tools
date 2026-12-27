@@ -263,10 +263,10 @@ export function soothe(el: HTMLElement) {
   if (p.wave.pace < 1) p.drops = [];
   hush(p, CALM);
 }
-/** 手前の店の位置 f を知らせる。波の出ている店が見えない所まで離れたら、ゆっくりの波は片付ける（戻って来た時に、残りの波で新しい波が短く切れないように） */
+/** 手前の店の位置 f を知らせる。波の出ている店が見えない所まで離れたら、波は片付ける（戻って来た時に、残りの波のせいで新しい輪が出なかったり短く切れたりしないように） */
 export function leave(el: HTMLElement, f: number) {
   const p = pools.get(el);
-  if (p?.raf && p.wave.pace < 1 && Math.abs(f - p.i) >= GONE) calm(el);
+  if (p?.raf && Math.abs(f - p.i) >= GONE) calm(el);
 }
 export function calm(el: HTMLElement) {
   const p = pools.get(el);
@@ -283,20 +283,8 @@ export const rippling = (el: HTMLElement, i: number) => {
   const p = pools.get(el);
   return !!p?.raf && p.i === i;
 };
-/** まだ落ちていないしずくを取りやめる。出ている輪はそのまま続ける */
-export function dropNoMore(el: HTMLElement) {
-  const p = pools.get(el);
-  if (p) p.drops = p.drops.filter((d) => d.at <= p.steps / RATE);
-}
-/** 払って替わった時の3滴: 真ん中へ1つ、続けて小さく2つ。店ごとに少しずつ場所を替える */
-export const SWIPE_DROPS = (i: number): Drop[] => {
-  const m = i % 2 ? 1 : -1;
-  return [
-    { at: 0, x: 0.5 + 0.04 * m, y: 0.46, a: 1 },
-    { at: 0.42, x: 0.5 - 0.24 * m, y: 0.7, a: 0.55 },
-    { at: 0.78, x: 0.5 + 0.25 * m, y: 0.26, a: 0.5 },
-  ];
-};
+/** 店が替わった時の1滴: ほぼ真ん中。店ごとに少しだけ場所を替える */
+export const swipeDrop = (i: number): Drop => ({ at: 0, x: 0.5 + (i % 2 ? 0.04 : -0.04), y: 0.46, a: 1 });
 
 /** 手前からこれだけ離れた店の波は見えない（店1つ分が 1） */
 const GONE = 0.5;
