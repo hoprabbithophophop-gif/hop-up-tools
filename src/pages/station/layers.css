@@ -113,8 +113,12 @@
 /* 駅の景色が上に透けて見えるよう、暗くするのは控えめ。電車を切り替えても高さは変わらない（中であふれた分だけ中で動く） */
 .st-sheet-back.ly-sheet-back { background: rgba(4, 7, 14, 0.42); }
 .st-sheet.ly-sheet { height: min(86vh, 760px); height: min(86dvh, 760px); }
-/* 店と掲示板の窓: 高さは中身に合わせる（下に何も無い広い所を作らない）。--ly-keep は、店と掲示板を切り替える前の高さ */
-.st-sheet.ly-sheet.is-fit { height: auto; max-height: min(86vh, 760px); max-height: min(86dvh, 760px); min-height: min(var(--ly-keep, 0px), 86vh, 760px); min-height: min(var(--ly-keep, 0px), 86dvh, 760px); }
+/* 店と掲示板の窓: 高さは中身に合わせる（下に何も無い広い所を作らない）。
+   見えていない札の中身も同じマスに見えない形で敷き（.ly-under）、いつも高い方の高さにする。札を替えても窓が動かない */
+.st-sheet.ly-sheet.is-fit { height: auto; max-height: min(86vh, 760px); max-height: min(86dvh, 760px); }
+.ly-stack { flex: 1 1 auto; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.ly-stack > * { grid-area: 1 / 1; min-width: 0; }
+.ly-under { visibility: hidden; pointer-events: none; overflow: hidden; }
 /* 見出し: 左右の余白は12px。下へ払うと閉じる（上の小さな線が払える印） */
 .st-sheet.ly-sheet .st-sheet-head { position: relative; gap: 8px; padding: 14px 12px 8px; touch-action: none; }
 .ly-grab { position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: rgba(201, 164, 92, 0.5); }
@@ -142,6 +146,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.ly-panel, .ly-under {
   margin: 8px -12px 0;
   padding: 0 12px calc(16px + env(safe-area-inset-bottom));
 }
@@ -164,7 +170,13 @@
 /* 窓の中の店と掲示板（station.css の外の余白を外す） */
 .st-shops.is-sheet, .st-bulletin.is-sheet { margin: 0; padding-bottom: 0; }
 .st-shops.is-sheet .st-shopcard { background: var(--st-night-3); }
-.st-bulletin.is-sheet .st-paper { word-break: keep-all; overflow-wrap: break-word; }
+/* 貼り紙の幅はマスのまま（min-width: 0）。端末の字が大きくて入りきらない言葉だけ、途中で折る */
+.st-bulletin.is-sheet .st-paper { min-width: 0; word-break: keep-all; overflow-wrap: break-word; }
+/* 小さいスマホ: 言葉の切れ目で折って1行増えた分、すき間と余白を詰めて、下の断り書きと「準備中」を押し下げない */
+@media (max-width: 400px) {
+  .st-bulletin.is-sheet .st-cork { gap: 10px 12px; padding: 12px 14px; }
+  .st-bulletin.is-sheet .st-paper { padding: 15px 8px 9px; }
+}
 .st-bulletin.is-sheet .st-cork { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
 /* ─── 掲示板の板（後ろ側の壁際。案内端末と同じ形） ─── */

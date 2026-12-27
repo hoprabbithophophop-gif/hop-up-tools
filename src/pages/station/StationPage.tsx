@@ -1320,6 +1320,8 @@ export default function StationPage() {
     </>
   );
 
+  const backPanel = (k: "shops" | "bulletin") => (k === "shops" ? <section className="st-shops is-sheet">{shopGrid}</section> : <section className="st-bulletin is-sheet">{bulletinPapers}</section>);
+
   return (
     <No3dContext.Provider value={flat}>
     <div ref={rootRef} className={`station station-art${no3d ? " is-no3d" : flat ? " is-flat" : ""}${layered ? " is-layered" : ""}${nara ? " is-naramode" : ""}`} onPointerDown={onPointerDown} onPointerMove={nara ? onPointerMove : undefined} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onClickCapture={onClickCapture} onDragStart={(e) => e.preventDefault()}>
@@ -1673,19 +1675,20 @@ export default function StationPage() {
               return { key: k, name, aria: `${name}（${n}${k === "shops" ? "軒" : an34 ? LAYER.paperUnit : UI.countUnit}）`, sub: <span className="ly-count">{n}</span> };
             })}
             current={sheet.tab}
-            onPick={(k) => {
-              // 高さは中身に合わせるので、切り替えで窓が縮んで、押す所が動かないように、今の高さを下限にする
-              const w = document.querySelector<HTMLElement>(".st-sheet.is-fit");
-              w?.style.setProperty("--ly-keep", `${w.offsetHeight}px`);
-              setSheet({ type: "back", tab: k });
-            }}
+            onPick={(k) => setSheet({ type: "back", tab: k })}
             idPrefix="ly-back"
             label={LAYER.backTabsLabel}
             className="is-two"
             autoFocus
           />
-          <div id="ly-back-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-back-tab-${sheet.tab}`} className="ly-panel">
-            {sheet.tab === "shops" ? <section className="st-shops is-sheet">{shopGrid}</section> : <section className="st-bulletin is-sheet">{bulletinPapers}</section>}
+          <div className="ly-stack">
+            <div id="ly-back-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-back-tab-${sheet.tab}`} className="ly-panel">
+              {backPanel(sheet.tab)}
+            </div>
+            {/* もう一方の札の中身。高さを取るためだけに敷く（見えない・読み上げない・選べない） */}
+            <div className="ly-under" aria-hidden="true">
+              {backPanel(sheet.tab === "shops" ? "bulletin" : "shops")}
+            </div>
           </div>
         </Sheet>
       )}

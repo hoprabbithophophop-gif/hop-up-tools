@@ -151,8 +151,18 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
       const [l, r] = seenOf(L, j, W);
       const far = Math.abs(j - c);
       const t = far === 0 || (far === 1 && r - l >= SEEN) || (far === 2 && r - l > q.w / 2) ? 0 : -1;
-      if (el.tabIndex !== t) el.tabIndex = t;
+      // 選べる店にも必ず書く。書いた店と書いていない店が混ざると、Safari の Tab が書いていない店を飛ばす
+      if (el.getAttribute("tabindex") !== String(t)) el.setAttribute("tabindex", String(t));
     });
+  };
+
+  /** 今の画面の大きさで、店 at を手前にした時の並び */
+  const layoutFor = (root: HTMLElement, hero: HTMLElement, at: number): MiseLayout => {
+    const H = hero.clientHeight;
+    const wall = root.querySelector<HTMLElement>(".ms-wall");
+    const top = wall ? wall.offsetTop + wall.offsetHeight + 6 : 8;
+    const ceil = bubbleCeil(hero);
+    return miseLayout({ omise, W: hero.clientWidth, H, top, bottom: Math.floor(Number.isFinite(ceil) ? ceil : H - 100) - 5, plateW: plateW.current }, at);
   };
 
   const paint = () => {
@@ -160,12 +170,8 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     const hero = root?.closest<HTMLElement>(".st-hero");
     if (!root || !hero || hero.clientWidth < 1) return;
     const W = hero.clientWidth;
-    const H = hero.clientHeight;
     widthRef.current = W;
-    const wall = root.querySelector<HTMLElement>(".ms-wall");
-    const top = wall ? wall.offsetTop + wall.offsetHeight + 6 : 8;
-    const ceil = bubbleCeil(hero);
-    const L: MiseLayout = miseLayout({ omise, W, H, top, bottom: Math.floor(Number.isFinite(ceil) ? ceil : H - 100) - 5, plateW: plateW.current }, f.current);
+    const L = layoutFor(root, hero, f.current);
     last.current = L;
     const big = Math.max(...L.items.map((q) => q.w));
     L.items.forEach((q, i) => {
@@ -279,6 +285,10 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     }
     pos.current = t;
     moved.current = true;
+    // 形3: 選べる店は、動き終わった形で先に決める（動いている間に Tab を押しても、隣の店を飛ばさないように）
+    const root = rootRef.current;
+    const hero = heroOf();
+    if (omise === 3 && root && hero && hero.clientWidth > 0) paintTabs(root, layoutFor(root, hero, t), hero.clientWidth);
     // 形3: 店を選んでいる時は、選んでいる所も新しい主役へ移る（見えない店に選んでいる枠を残さない。電車側の発車案内と同じ）
     const a = document.activeElement;
     if (omise === 3 && a instanceof HTMLElement && a.matches("[data-ms]") && rootRef.current?.contains(a)) rootRef.current.querySelector<HTMLElement>(`[data-ms="${t}"]`)?.focus({ preventScroll: true });
