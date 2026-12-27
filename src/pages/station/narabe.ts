@@ -185,6 +185,8 @@ export interface Plan {
   lines?: 0 | 1;
   /** 主役から離れた割合 → 板の広がり（narabeTate.ts の並びだけ。無ければ boardK） */
   kAt?: (v: number) => number;
+  /** moves の点の間をまっすぐつないだ板が触れる時に、触れた分だけ左右へ離す（narabeTate.ts の並びだけ） */
+  apart?: (r: Rect[]) => Rect[];
 }
 
 /** 途中を割る数（この間は直線でつなぐ） */
@@ -1585,6 +1587,7 @@ export function layoutAt(P: Plan, f: number): Layout {
     });
     const hop = ring ? hopIn(P, n + 1) : undefined;
     if (hop !== undefined) rects[orb] = u < hop ? mv[n][orb] : mv[n + 1][orb];
+    if (P.apart) rects = P.apart(rects);
   }
   // 端の先へ引っ張った分は、見る人が横へ少しずれる動きにする。手前の電車は指につき、奥ほど動きが小さいので、反対の端の電車も画面から出ない
   const dx = ring ? 0 : (g - f) * P.in.W * SWIPE;

@@ -1248,9 +1248,9 @@ export default function StationPage() {
       : setContactOpen(true);
   // 掲示板の貼り紙（今の形はコルクの板、?an=3 はお店側の景色の中の掲示板。cls だけ替える）。
   // inSheet: 窓の中の貼り紙は、窓を開いた時の履歴の1段を置き換えて移る。景色の中の貼り紙は普通に移る（戻るで駅に戻れるように）
-  // 景色の中の貼り紙は、言葉の切れ目でだけ折る（Safari でも効くよう、折ってよい所に <wbr> を入れ、ほかは word-break: keep-all で折らない）
-  const ph = (text: string, inSheet: boolean) =>
-    inSheet || !Object.prototype.hasOwnProperty.call(LAYER.paperBreaks, text)
+  // 貼り紙は、窓の中でも景色の中でも、言葉の切れ目でだけ折る（Safari でも効くよう、折ってよい所に <wbr> を入れ、ほかは word-break: keep-all で折らない）
+  const ph = (text: string) =>
+    !Object.prototype.hasOwnProperty.call(LAYER.paperBreaks, text)
       ? text
       : LAYER.paperBreaks[text].split("|").map((w, i) => (
           <Fragment key={i}>
@@ -1261,8 +1261,8 @@ export default function StationPage() {
   const papersOf = (cls: string, inSheet: boolean) => (
     <>
         <li>
-          <Link className={cls} replace={layered && inSheet} to="/news/2026-09-11-play-count" aria-label={inSheet ? undefined : UI.bulletinNotice}>
-            {ph(UI.bulletinNotice, inSheet)}
+          <Link className={cls} replace={layered && inSheet} to="/news/2026-09-11-play-count" aria-label={UI.bulletinNotice}>
+            {ph(UI.bulletinNotice)}
           </Link>
         </li>
         <li>
@@ -1276,19 +1276,15 @@ export default function StationPage() {
           </Link>
         </li>
         <li>
-          <button type="button" className={`${cls} is-long`} onClick={openAbout} aria-label={inSheet ? undefined : DISCLAIMER_LONG.title.text}>
-            {inSheet ? (
-              <CopyText c={DISCLAIMER_LONG.title} />
-            ) : (
-              <span>
-                {DISCLAIMER_LONG.title.kari && (
-                  <span className="st-kari" aria-hidden="true">
-                    {UI.kariMark}
-                  </span>
-                )}
-                {ph(DISCLAIMER_LONG.title.text, false)}
-              </span>
-            )}
+          <button type="button" className={`${cls} is-long`} onClick={openAbout} aria-label={DISCLAIMER_LONG.title.text}>
+            <span>
+              {DISCLAIMER_LONG.title.kari && (
+                <span className="st-kari" aria-hidden="true">
+                  {UI.kariMark}
+                </span>
+              )}
+              {ph(DISCLAIMER_LONG.title.text)}
+            </span>
           </button>
         </li>
         <li>
@@ -1297,8 +1293,8 @@ export default function StationPage() {
           </Link>
         </li>
         <li>
-          <Link className={cls} replace={layered && inSheet} to="/privacy" aria-label={inSheet ? undefined : UI.bulletinPrivacy}>
-            {ph(UI.bulletinPrivacy, inSheet)}
+          <Link className={cls} replace={layered && inSheet} to="/privacy" aria-label={UI.bulletinPrivacy}>
+            {ph(UI.bulletinPrivacy)}
           </Link>
         </li>
         <li>
@@ -1308,7 +1304,7 @@ export default function StationPage() {
         </li>
         <li>
           <div className={`${cls} is-blank`} aria-label={`${UI.bulletinHave}（${UI.bulletinHaveSoon}）`}>
-            <span>{ph(UI.bulletinHave, inSheet)}</span>
+            <span>{ph(UI.bulletinHave)}</span>
             <span className="st-paper-soon">{UI.bulletinHaveSoon}</span>
           </div>
         </li>
@@ -1572,7 +1568,7 @@ export default function StationPage() {
                   </h2>
                   <ul className="ly-bpapers">{papersOf("ly-bpaper", false)}</ul>
                   {/* 非公式の断り。アイコンの権利表示は「機械で集めた情報について」の窓の終わりに置く */}
-                  <p className="ly-bfoot">{ph(UI.unofficial, false)}</p>
+                  <p className="ly-bfoot">{ph(UI.unofficial)}</p>
                 </section>
               ))}
             {!omise && <ul className="st-plates is-shops" aria-label={UI.shopsTitle}>
@@ -1640,7 +1636,7 @@ export default function StationPage() {
             // 道具への入口は見出しの横（窓を開いた時の履歴の1段を置き換えて移る。戻るで駅の窓の跡に止まらない）
             sheet.line === "fc" || sheet.line === "youtube" ? (
               <Link className="ly-head-go" replace to={sheet.line === "fc" ? "/fc-ticket" : "/youtube"}>
-                {ph(sheet.line === "fc" ? UI.homeFc : UI.homeYoutube, !an34)}
+                {an34 ? ph(sheet.line === "fc" ? UI.homeFc : UI.homeYoutube) : sheet.line === "fc" ? UI.homeFc : UI.homeYoutube}
                 <span aria-hidden="true"> →</span>
               </Link>
             ) : undefined
@@ -1669,7 +1665,7 @@ export default function StationPage() {
         </Sheet>
       )}
       {sheet?.type === "back" && (
-        <Sheet title={sheet.tab === "shops" ? UI.shopsTitle : UI.bulletinTitle} labelId="st-sheet-back" onClose={() => setSheet(null)} closerRef={sheetCloser} className="ly-sheet" layered>
+        <Sheet title={sheet.tab === "shops" ? UI.shopsTitle : UI.bulletinTitle} labelId="st-sheet-back" onClose={() => setSheet(null)} closerRef={sheetCloser} className="is-fit ly-sheet" layered>
           <KeyTabs
             items={(["shops", "bulletin"] as const).map((k) => {
               const n = k === "shops" ? SHOPS.length : PAPERS;
@@ -1677,7 +1673,12 @@ export default function StationPage() {
               return { key: k, name, aria: `${name}（${n}${k === "shops" ? "軒" : an34 ? LAYER.paperUnit : UI.countUnit}）`, sub: <span className="ly-count">{n}</span> };
             })}
             current={sheet.tab}
-            onPick={(k) => setSheet({ type: "back", tab: k })}
+            onPick={(k) => {
+              // 高さは中身に合わせるので、切り替えで窓が縮んで、押す所が動かないように、今の高さを下限にする
+              const w = document.querySelector<HTMLElement>(".st-sheet.is-fit");
+              w?.style.setProperty("--ly-keep", `${w.offsetHeight}px`);
+              setSheet({ type: "back", tab: k });
+            }}
             idPrefix="ly-back"
             label={LAYER.backTabsLabel}
             className="is-two"

@@ -171,7 +171,7 @@ export function tatePlan(inp: PlanInput): Plan | null {
   });
   // 板の幅: 真ん中の2本では、板の真ん中が電車と電車の間のちょうど真ん中に来る、一番広い幅（2026-12-26 Hop の決定）。
   // 端の2本も同じ幅にするので、画面の端との空きの分だけ真ん中から寄るが、板の真ん中は電車と電車の間の中にある
-  // 縦に長い画面で電車が大きくなっても、板の大きさは変えない（板は大きさ固定。2026-12-26 Hop の決定）。真ん中から寄るのは4px まで
+  // 縦に長い画面で電車が大きくなっても、板の大きさは変えない（板は大きさ固定。2026-12-26 Hop の決定）。真ん中から寄るのは、多くて5px ほど
   const mid1 = (() => {
     const s = Math.min(s0, cap);
     const next = (X1[2] - P1) * k / ((SPACING * k) / s - ((P1 - X1[1]) * k) / s);
@@ -198,19 +198,10 @@ export function tatePlan(inp: PlanInput): Plan | null {
     const b = lerp(roof(s), mainB, sm(q, 0, HALF));
     return { l, t: b - h, r: l + w, b };
   };
-  const boardsAt = (g: Rail, f: number): Rect[] => {
-    const x = xs(g);
-    const q = x.map((_, j) => wideAt(Math.min(1, Math.abs(f - j))));
-    const r = x.map((v, j) => place(j, v, g.s[j], q[j], f));
-    // 真ん中の2本の脇の印は、同じホームの上で向かい合う。近すぎる時は半分ずつ離す
-    const near = Math.max(0, r[1].r + 4 - r[2].l) * (1 - clamp(Math.max(q[1], q[2]) / HALF, 0, 1));
-    r[1].l -= near / 2;
-    r[1].r -= near / 2;
-    r[2].l += near / 2;
-    r[2].r += near / 2;
-    // 途中で隣どうしの高さが重なる間は、2枚の間に空きを残す（足りない分だけ、左右へ半分ずつ離す）。
-    // 上下の空きが G を切ったら離し始め、高さが重なる前に離し終える。止まった形は上下に G 空いているので動かない
-    // 左から順に離すと、押し戻された板が1つ前の板に重なる事があるので、端から端まで行き来して残りを無くす
+  /** 途中で隣どうしの高さが重なる間は、2枚の間に空きを残す（足りない分だけ、左右へ半分ずつ離す）。
+   *  上下の空きが G を切ったら離し始め、高さが重なる前に離し終える。止まった形は上下に G 空いているので動かない。
+   *  左から順に離すと、押し戻された板が1つ前の板に重なる事があるので、端から端まで行き来して残りを無くす */
+  const apart = (r: Rect[]): Rect[] => {
     for (const j of [0, 1, 2, 1, 0, 1, 2, 1, 0, 1, 2]) {
       const A = r[j];
       const B = r[j + 1];
@@ -224,6 +215,18 @@ export function tatePlan(inp: PlanInput): Plan | null {
       B.r += dr;
     }
     return r;
+  };
+  const boardsAt = (g: Rail, f: number): Rect[] => {
+    const x = xs(g);
+    const q = x.map((_, j) => wideAt(Math.min(1, Math.abs(f - j))));
+    const r = x.map((v, j) => place(j, v, g.s[j], q[j], f));
+    // 真ん中の2本の脇の印は、同じホームの上で向かい合う。近すぎる時は半分ずつ離す
+    const near = Math.max(0, r[1].r + 4 - r[2].l) * (1 - clamp(Math.max(q[1], q[2]) / HALF, 0, 1));
+    r[1].l -= near / 2;
+    r[1].r -= near / 2;
+    r[2].l += near / 2;
+    r[2].r += near / 2;
+    return apart(r);
   };
   const P: Plan = {
     in: inp, level: 0, mark: "none", eye, yh, F: D0 * s0, s0, centerW, labelW, labelH, centerH, lines, prev, next, dots,
@@ -242,5 +245,6 @@ export function tatePlan(inp: PlanInput): Plan | null {
       return boardsAt({ p: lerp(a.p, b.p, h), camX: lerp(a.camX, b.camX, h), s: a.s.map((v, j) => lerp(v, b.s[j], h)) }, c + u);
     }),
   );
+  P.apart = apart;
   return P;
 }

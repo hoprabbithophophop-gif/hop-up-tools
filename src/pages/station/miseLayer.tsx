@@ -105,6 +105,21 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     if (z !== undefined) el.style.zIndex = String(z);
   };
   const last = useRef<MiseLayout | null>(null);
+  /** 形3: 店 j の、手前の店に隠れていない横の範囲（画面の中だけ） */
+  const seenOf = (L: MiseLayout, j: number, W: number): [number, number] => {
+    const q = L.items[j];
+    // 手前は、今いちばん大きい店（動いている途中でも合うように）
+    const c = L.items.reduce((m, o, i) => (o.w > L.items[m].w ? i : m), 0);
+    let l = Math.max(0, q.cx - q.w / 2);
+    let r = Math.min(W, q.cx + q.w / 2);
+    const way = Math.sign(j - c);
+    for (let i = c; i !== j; i += way) {
+      const o = L.items[i];
+      if (way > 0) l = Math.max(l, o.cx + o.w / 2);
+      else r = Math.min(r, o.cx - o.w / 2);
+    }
+    return [l, r];
+  };
   /** 形3: キーボードで選んでいる店の枠。脇の店は主役の後ろに重なるので、枠だけを一番上に出す
    *  （押せる所ごと上へ出すと、主役の端を押した時に脇の店が取ってしまう） */
   const paintRing = (L: MiseLayout) => {
@@ -116,30 +131,26 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     const q = L.items[i];
     ring.hidden = !q;
     if (!q) return;
+    // 形3: 枠は、手前の店に隠れていない所だけを囲む（枠が、ほかの店の絵の上に出ないように）
+    const [from, to] = omise === 3 ? seenOf(L, i, root.clientWidth) : [q.cx - q.w / 2, q.cx + q.w / 2];
     // 画面の端の店では、枠の線（外へ5px）が切れないように内側へ寄せる
-    const l = Math.max(q.cx - q.w / 2, 5);
-    const r = Math.min(q.cx + q.w / 2, root.clientWidth - 5);
+    const l = Math.max(from, 5);
+    const r = Math.min(to, root.clientWidth - 5);
     place(ring, l, q.feet - q.h, Math.max(0, r - l), q.h);
   };
   const showRing = () => {
     if (last.current) paintRing(last.current);
   };
 
-  /** 形3: キーボードで選べるのは、2軒隣までのうち、手前の店の横から見えている店だけ（見えない店の枠が、ほかの店の絵の上に出ないように） */
+  /** 形3: キーボードで選べるのは、手前の店と1軒隣。2軒隣は、半分より広く見えている時だけ（細くしか見えない店は、どの店を選んでいるか分からないため） */
   const paintTabs = (root: HTMLElement, L: MiseLayout, W: number) => {
     const c = pos.current;
     L.items.forEach((q, j) => {
       const el = root.querySelector<HTMLElement>(`[data-ms="${j}"]`);
       if (!el) return;
-      let l = Math.max(0, q.cx - q.w / 2);
-      let r = Math.min(W, q.cx + q.w / 2);
-      const way = Math.sign(j - c);
-      for (let i = c; i !== j; i += way) {
-        const o = L.items[i];
-        if (way > 0) l = Math.max(l, o.cx + o.w / 2);
-        else r = Math.min(r, o.cx - o.w / 2);
-      }
-      const t = j === c || (Math.abs(j - c) <= 2 && r - l >= SEEN) ? 0 : -1;
+      const [l, r] = seenOf(L, j, W);
+      const far = Math.abs(j - c);
+      const t = far === 0 || (far === 1 && r - l >= SEEN) || (far === 2 && r - l > q.w / 2) ? 0 : -1;
       if (el.tabIndex !== t) el.tabIndex = t;
     });
   };

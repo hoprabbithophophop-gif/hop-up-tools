@@ -113,6 +113,8 @@
 /* 駅の景色が上に透けて見えるよう、暗くするのは控えめ。電車を切り替えても高さは変わらない（中であふれた分だけ中で動く） */
 .st-sheet-back.ly-sheet-back { background: rgba(4, 7, 14, 0.42); }
 .st-sheet.ly-sheet { height: min(86vh, 760px); height: min(86dvh, 760px); }
+/* 店と掲示板の窓: 高さは中身に合わせる（下に何も無い広い所を作らない）。--ly-keep は、店と掲示板を切り替える前の高さ */
+.st-sheet.ly-sheet.is-fit { height: auto; max-height: min(86vh, 760px); max-height: min(86dvh, 760px); min-height: min(var(--ly-keep, 0px), 86vh, 760px); min-height: min(var(--ly-keep, 0px), 86dvh, 760px); }
 /* 見出し: 左右の余白は12px。下へ払うと閉じる（上の小さな線が払える印） */
 .st-sheet.ly-sheet .st-sheet-head { position: relative; gap: 8px; padding: 14px 12px 8px; touch-action: none; }
 .ly-grab { position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: rgba(201, 164, 92, 0.5); }
@@ -162,6 +164,7 @@
 /* 窓の中の店と掲示板（station.css の外の余白を外す） */
 .st-shops.is-sheet, .st-bulletin.is-sheet { margin: 0; padding-bottom: 0; }
 .st-shops.is-sheet .st-shopcard { background: var(--st-night-3); }
+.st-bulletin.is-sheet .st-paper { word-break: keep-all; overflow-wrap: break-word; }
 .st-bulletin.is-sheet .st-cork { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
 /* ─── 掲示板の板（後ろ側の壁際。案内端末と同じ形） ─── */
