@@ -10,7 +10,7 @@ import { bubbleCeil } from "./plateLayout";
 import { countOf, miseLayout, writeMise, type MiseLayout } from "./miseLayout";
 import { shopReturnAt } from "./shopReturnAt";
 import { panelMid, panelScale, PILLAR } from "./pillarShape";
-import { calm, drip, leave, soothe, SWIPE_DROPS } from "./water";
+import { calm, drip, dropNoMore, leave, rippling, soothe, SWIPE_DROPS } from "./water";
 import "./mise.css";
 
 // narabeLayer.tsx・narabe.ts と同じ値
@@ -29,6 +29,7 @@ const FIRST_DROP = 450;
 const TOUCH_WAIT = 110;
 /** 画面の幅がここから上なら、店を替えた時の波紋は最初の大きい輪1個だけ（Hop の決定 2026-12-27）。駅のほかの所の「広い画面」と同じ境目。これより狭い画面は3滴のまま */
 const ONE_RING = 700;
+const oneRing = () => window.innerWidth >= ONE_RING;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 /** 形3: 脇の店を押して主役にした直後、同じ所（48px 以内）をもう1度押しても、その店や隣の店を押した事にしない（parts.tsx の窓の2度押しと同じ値） */
 const AGAIN = { ms: 500, px: 48 };
@@ -172,6 +173,8 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
   /** まだ波紋を出していない、新しい主役（形3だけ） */
   const wave = useRef(-1);
   const still = useRef(reduced);
+  /** 開いた時の1滴を、もう出したか・取りやめたか */
+  const opened = useRef(false);
   still.current = reduced;
   /** 今の並びでの、店 i の広告の絵の広さ */
   const adArea = (i: number) => {
@@ -193,7 +196,9 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     wave.current = -1;
     // 動きを減らす設定では波紋を出さず、いつもの絵だけにする
     if (i < 0 || !hero || still.current) return;
-    drip(hero, i, SWIPE_DROPS(i).slice(0, window.innerWidth >= ONE_RING ? 1 : 3), adArea(i));
+    // 輪が1個の画面で、すぐに元の店へ戻った時は、残っている輪に足さない
+    if (oneRing() && rippling(hero, i)) return;
+    drip(hero, i, SWIPE_DROPS(i).slice(0, oneRing() ? 1 : 3), adArea(i));
   };
   /** 触った所から波紋を広げる */
   const touch = (i: number, e: PointerEvent<HTMLElement>) => {
@@ -233,7 +238,11 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
   };
   const goTo = (to: number) => {
     const t = Math.max(0, Math.min(N - 1, to));
-    if (omise === 3 && t !== pos.current) wave.current = t;
+    if (omise === 3 && t !== pos.current) {
+      wave.current = t;
+      // 輪が1個の画面では、先に店を替えたら、開いた時の1滴は出さない（替えた先の広告で輪が2個になる）
+      if (oneRing()) opened.current = true;
+    }
     pos.current = t;
     moved.current = true;
     // 形3: 店を選んでいる時は、選んでいる所も新しい主役へ移る（見えない店に選んでいる枠を残さない。電車側の発車案内と同じ）
@@ -306,6 +315,8 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     if (!root || !hero) return;
     let raf = 0;
     const redo = () => {
+      // 波の途中で広い画面になったら（スマホを横にした時など）、まだ出ていない2個目・3個目の輪は出さない
+      if (oneRing()) dropNoMore(hero);
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         fitWall(root);
@@ -325,13 +336,13 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
   }, []);
   // お店側を開いた時・読み直した時・店から戻った時に、1滴だけ落とす（払う前の人にも、触れる物だと伝わるように）。
   // 窓を閉じただけの時は出さない。動きを減らす設定では出さない
-  const opened = useRef(false);
   useEffect(() => {
     const hero = heroOf();
     if (omise !== 3 || !hero) return;
     if (reduced) return calm(hero);
     if (quiet || opened.current) return;
     const t = window.setTimeout(() => {
+      if (opened.current) return;
       opened.current = true;
       if (!dragging.current) drip(hero, pos.current, SWIPE_DROPS(pos.current).slice(0, 1), adArea(pos.current));
     }, FIRST_DROP);

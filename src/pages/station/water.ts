@@ -278,6 +278,16 @@ export function calm(el: HTMLElement) {
   clear(p, p.i);
   tell(el, p);
 }
+/** 店 i の波が、いま出ているか */
+export const rippling = (el: HTMLElement, i: number) => {
+  const p = pools.get(el);
+  return !!p?.raf && p.i === i;
+};
+/** まだ落ちていないしずくを取りやめる。出ている輪はそのまま続ける */
+export function dropNoMore(el: HTMLElement) {
+  const p = pools.get(el);
+  if (p) p.drops = p.drops.filter((d) => d.at <= p.steps / RATE);
+}
 /** 払って替わった時の3滴: 真ん中へ1つ、続けて小さく2つ。店ごとに少しずつ場所を替える */
 export const SWIPE_DROPS = (i: number): Drop[] => {
   const m = i % 2 ? 1 : -1;
