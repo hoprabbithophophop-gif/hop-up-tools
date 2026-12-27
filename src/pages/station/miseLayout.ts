@@ -61,10 +61,15 @@ const SHAPE: Record<Omise, { m: number; p: number; main: number; side: [number, 
  *  off は主役から 1・2・3軒目までの離れ方で、その先は1軒ごとに far。lean は主役が1軒替わるごとの主役の動きで、
  *  far より小さいので、払うとどの店も指と逆へは動かない */
 const STREET = { off: [0, 0.3, 0.42, 0.5], far: 0.07, lean: 0.044 };
-const offAt = (r: number) => {
+/** 縦に長い画面（2026-12-27 Hop「余白がこんなにある、大きくない？」）: 主役の上に余る高さの分だけ、主役の幅を main から wide まで続けて広げる。
+ *  from は広げ始める所で、375×548 では余らないので今までと同じ。隣の店は、広がった主役に隠れないよう off まで外へ寄せる */
+const TALL = { from: 0.475, wide: 0.62, off: [0, 0.36, 0.45, 0.52] };
+/** u は主役の広がり（0 = 今までの幅、1 = 一番広い） */
+const offAt = (r: number, u: number) => {
   const q = Math.abs(r);
   const n = Math.floor(q);
-  return Math.sign(r) * (q >= 3 ? STREET.off[3] + (q - 3) * STREET.far : lerp(STREET.off[n], STREET.off[n + 1], q - n));
+  const at = (i: number) => lerp(STREET.off[i], TALL.off[i], u);
+  return Math.sign(r) * (q >= 3 ? at(3) + (q - 3) * STREET.far : lerp(at(n), at(n + 1), q - n));
 };
 export const countOf = (o: Omise) => (o === 1 ? 7 : 6);
 
@@ -73,9 +78,11 @@ export function miseLayout(inp: MiseInput, f: number): MiseLayout {
   const S = SHAPE[omise];
   const N = countOf(omise);
   const slack = W * (1 - 2 * S.m - (N - 1) * S.p);
-  const mw = W * S.main;
   const mainFeet = bottom - CAP_H - 6;
   const V = Math.max(60, mainFeet - top);
+  const room3 = (V - 4) / S.asp / W - TALL.from;
+  const u = omise === 3 ? clamp(room3 / (TALL.wide - S.main), 0, 1) : 0;
+  const mw = W * lerp(S.main, TALL.wide, u);
   const sideW = (r: number) => {
     const q = clamp(Math.abs(r), 1, 5);
     // 3軒より先も少しずつ小さくする（同じ大きさだと、重なった所でどちらが手前か決まらない）
@@ -107,7 +114,8 @@ export function miseLayout(inp: MiseInput, f: number): MiseLayout {
     plateT = (j) => feet + 3 + (j % 2) * step;
   } else {
     // 通り: 遠い店ほど小さく、足元が地平線に近い（1つの遠近で決まる）
-    mh = Math.min(mw * S.asp, V - 4);
+    // 主役の幅を広げ切ってもまだ余る高さは、箱を上へ伸ばす。広告は箱の真ん中に付くので、余りが上と下に分かれる
+    mh = Math.min(mw * S.asp + Math.max(0, room3 - (TALL.wide - S.main)) * W * S.asp, V - 4);
     const asp = mh / mw;
     // 隣の店も一番奥の店も、上の端が top より下に来る高さ
     const yhOf = (w: number) => (top + 2 + w * asp - (w / mw) * mainFeet) / (1 - w / mw);
@@ -125,10 +133,12 @@ export function miseLayout(inp: MiseInput, f: number): MiseLayout {
   const items: Item[] = Array.from({ length: N }, (_, j) => {
     const r = j - f;
     const k = 1 - sm(Math.abs(r));
-    const free = omise === 3 ? W * (0.5 + STREET.lean * (f - (N - 1) / 2) + offAt(r)) : W * S.m + j * W * S.p + slack * (0.5 + 0.5 * Math.tanh(S.a * r));
+    const free = omise === 3 ? W * (0.5 + STREET.lean * (f - (N - 1) / 2) + offAt(r, u)) : W * S.m + j * W * S.p + slack * (0.5 + 0.5 * Math.tanh(S.a * r));
     const w = lerp(sideW(r), mw, k) * slim;
     // 端の店が主役の時も、画面の中に収める
-    const cx = omise === 3 ? free : clamp(free, w / 2 + 5, W - w / 2 - 5);
+    const kept = clamp(free, w / 2, W - w / 2);
+    // 形3: 主役を広げた分だけ外へ寄せた隣の店も、画面の中に収める（その先の店は、これまでどおり画面の外へ出てよい）
+    const cx = omise === 3 ? lerp(free, kept, Math.min(1, u * 8) * clamp(2 - Math.abs(r), 0, 1)) : clamp(free, w / 2 + 5, W - w / 2 - 5);
     const s = side(j, r);
     const feet = lerp(s.feet, mainFeet, k);
     const h = lerp(s.h, mh, k);

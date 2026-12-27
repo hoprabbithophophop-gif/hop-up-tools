@@ -28,6 +28,15 @@ const P1 = 160;
 const SPACING = 300;
 /** 中央の先頭の幅の半分（画面の幅に対して） */
 const HERO = 0.104;
+/** 縦に長い画面（2026-12-27 Hop「余白がこんなにある、大きくない？」）: 幅の BASE 倍を超えた高さの分だけ、電車を HERO から BIG まで続けて大きくし、
+ *  残った分は LIFT の割合だけ駅の景色ごと上へ持ち上げて、掲示板の上だけに空きが溜まらないようにする。375×548 や横に広い画面では0になり、今までと同じ */
+const BASE = 0.98;
+const BIG = 0.14;
+const GROW = 0.3;
+const LIFT = 0.8;
+/** 一番大きくした時の、幅375での4本の横の位置（X0・X1 と同じ意味） */
+const Y0 = [57, 217, 298, 352];
+const Y1 = [23, 122, 274, 352];
 /** 主役の板の、画面の端との空きと、一番広い幅 */
 const EDGE_GAP = 8;
 const WIDE = 480;
@@ -75,6 +84,9 @@ export function tatePlan(inp: PlanInput): Plan | null {
   const btn = btnSize(W, V);
   const lift = btn - 1;
   const cap = W * HERO;
+  const extra = Math.max(0, V - W * BASE);
+  const grow = Math.min(1, extra / (W * GROW));
+  const big = W * lerp(HERO, BIG, grow);
   // 高さの割り振り: 上から、空き → 主役の板 → 隣の脇の板 → 脇の先頭 → 目の高さ → 中央の先頭の下 → 「‹ ›」の帯
   const need = (eye: number) => (BODY.TOP - eye) * SIDE + eye - BODY.BOTTOM;
   const roomFor = (h: number) => V - (9 + h + G + labelH + G + lift + 6);
@@ -82,8 +94,10 @@ export function tatePlan(inp: PlanInput): Plan | null {
   const poseFor = (h: number) => {
     const room = roomFor(h * z);
     const eye = clamp((room / cap - (BODY.TOP * SIDE - BODY.BOTTOM)) / (1 - SIDE), 1.6, 2.1);
-    const s0 = Math.min(cap, room / need(eye));
-    const yh = bottom - 6 - lift - (eye - BODY.BOTTOM) * s0;
+    const s0 = Math.min(big, room / need(eye));
+    // 電車が大きくなって使った高さを引いた残りを、上と下に分ける
+    const up = LIFT * Math.max(0, extra - (big - cap) * (BODY.TOP - BODY.BOTTOM));
+    const yh = bottom - 6 - lift - up - (eye - BODY.BOTTOM) * s0;
     // 主役の板の下の端: 主役の先頭の屋根と、一番大きい脇の先頭の板の、どちらよりも上
     return { room, eye, s0, yh, mainB: yh - Math.max((BODY.TOP - eye) * s0, (BODY.TOP - eye) * SIDE * s0 + labelH) - G };
   };
@@ -104,8 +118,8 @@ export function tatePlan(inp: PlanInput): Plan | null {
     const camX = T[c] + (p - x[c]) / s0;
     return { p, camX, s: x.map((q, j) => (j === c ? s0 : (q - p) / (T[j] - camX))) };
   };
-  const R0 = rest(0, X0.map((v) => v * k), P0 * k);
-  const R1 = rest(1, X1.map((v) => v * k), P1 * k);
+  const R0 = rest(0, X0.map((v, i) => lerp(v, Y0[i], grow) * k), P0 * k);
+  const R1 = rest(1, X1.map((v, i) => lerp(v, Y1[i], grow) * k), P1 * k);
   const rail = [R0, R1, mirror(R1, W), mirror(R0, W)];
   const xs = (g: Rail) => g.s.map((s, j) => g.p + (T[j] - g.camX) * s);
 
