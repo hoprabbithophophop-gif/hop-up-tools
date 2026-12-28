@@ -143,6 +143,8 @@ async function main() {
       // 支度に時間のかかるページ（灰toダイヤモンドの💎の絵の焼き上げなど）は、待ちの字が消えるまで最長30秒待つ
       await page.waitForFunction(() => !/準備に少し時間がかかっています|焼き中 /.test(document.body.innerText), null, { timeout: 30000 }).catch(() => {});
       await page.waitForTimeout(1000);
+      // 支度が長引くと、済んだ直後に失敗の字が1秒ほど出てから、ふつうの画面に戻る事がある（2026-12-28 の灰toダイヤモンド）。消えるまで最長20秒待つ。残ったら下で写し直す
+      await page.waitForFunction(() => !/読み込めませんでした/.test(document.body.innerText), null, { timeout: 20000 }).then(() => page.waitForTimeout(500)).catch(() => {});
       result[route] = await page.evaluate(extract);
       await ctx.close();
       // 動画がつながらなかった時の失敗の画面は写さない（2026-12-12 に灰toダイヤモンドで写ってしまった）。3回までやり直し、だめなら失敗で終わる
