@@ -6,6 +6,9 @@
 
 select cron.unschedule(jobid) from cron.job where jobname in ('hi-agg-repair', 'hi-agg-check');
 
+-- 直す物は先に直しておく（下で保存を待たせる時間を短くする）
+select public.hi_agg_repair(true);
+
 begin;
 set local lock_timeout = '5s';
 

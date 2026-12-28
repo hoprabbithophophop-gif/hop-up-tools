@@ -41,7 +41,7 @@ import {
 
 interface KVLike {
   get(key: string, type: 'arrayBuffer'): Promise<ArrayBuffer | null>;
-  put(key: string, value: Uint8Array): Promise<void>;
+  put(key: string, value: Uint8Array, options: { expirationTtl: number }): Promise<void>;
 }
 
 interface Env {
@@ -63,6 +63,12 @@ const WAIT_MS = 4_000;
 const MAX_AGE_MS = 6 * 60 * MIN;
 /** KV に書く間隔の下限（1映像・配る場所ごと）。書ける回数は1日1,000回まで。間の写しはエッジに置く。 */
 const KV_EVERY_MS = 10 * MIN;
+/** KV に置く最少の人数。少ない映像は1回で読めるので、書ける回数を使わない（でたらめな番号で使い切られるのも防ぐ）。 */
+const KV_MIN_ROWS = 100;
+/** KV から自動で消えるまで（秒）。30日だれも作り直さなかった映像は片づく。 */
+const KV_KEEP_SECONDS = 30 * 86_400;
+/** ?check= で必ず確かめるのは、映像ごとにこの間隔で1回まで。間に来た分はふだんの配り方にする。 */
+const CHECK_EVERY_MS = 5_000;
 /** 確かめている間・失敗した後に、ほかの人が重ねて聞きに行かないようにする間。 */
 const RETRY_MS = MIN;
 /** 「変わったか」を聞く時の上限。 */
@@ -83,6 +89,8 @@ type Current = { head: SnapshotHead; checkedAt: number; until: number };
 
 /** この処理の中で、映像ごとに最後に確かめ始めた時刻。ほぼ同時に来た人が、札が書かれる前に重ねて聞きに行くのを防ぐ。 */
 const asking = new Map<string, number>();
+/** 同じく、最後に ?check= で確かめた時刻。 */
+const checked = new Map<string, number>();
 
 export async function onRequest(context: { request: Request } & Ctx): Promise<Response> {
   const { env } = context;
@@ -102,7 +110,8 @@ export async function onRequest(context: { request: Request } & Ctx): Promise<Re
 
   const store = new Store(context, `${url.origin}${url.pathname}?video_id=${videoId}`, videoId);
   const now = Date.now();
-  const force = url.searchParams.has('check');
+  const force = url.searchParams.has('check') && now - (checked.get(videoId) ?? 0) >= CHECK_EVERY_MS;
+  if (force) checked.set(videoId, now);
   const cur = await store.current();
   const fresh = !force && !!cur && now < cur.until;
 
@@ -121,7 +130,7 @@ export async function onRequest(context: { request: Request } & Ctx): Promise<Re
     return made ? answer(made, part, seg) : new Response('upstream error', { status: 502 });
   }
   if (fresh) {
-    if (part) context.waitUntil(store.putParts(snap)); // エッジから落ちた所を置き直す
+    context.waitUntil(part ? store.putParts(snap) : store.putFull(snap)); // エッジに無かった所を置き直す
     return answer(snap, part, seg);
   }
 
@@ -153,7 +162,7 @@ async function refresh(ctx: Ctx, store: Store, videoId: string, old: Snapshot | 
     const rows = await loadAllRows(ctx.env, videoId);
     if (!rows) return null;
     const made = makeSnapshot(rows, version ?? null);
-    ctx.waitUntil(store.save(made, rows.length === 0 && !old));
+    ctx.waitUntil(store.save(made, rows.length, !old));
     return made;
   } catch (e) {
     console.warn('[hi-sessions] refresh failed:', e);
@@ -166,7 +175,7 @@ async function loadVersion(env: Env, videoId: string): Promise<string | null | u
   try {
     const res = await fetch(
       `${env.VITE_SUPABASE_URL}/rest/v1/hi_heatmap_totals?video_id=eq.${videoId}` +
-        `&select=event_key,sessions,taps,updated_at&order=event_key.asc`,
+        `&select=event_key,rev&order=event_key.asc`,
       { headers: dbHeaders(env), signal: AbortSignal.timeout(VERSION_TIMEOUT_MS) },
     );
     if (res.status === 404) return null;
@@ -234,9 +243,8 @@ class Store {
 
   /** エッジにある1切れ。名簿は日付を合わせるので文字で返す。 */
   async part(head: SnapshotHead, part: string | null, seg: number): Promise<BodyInit | null> {
-    if (!part) return null;
     if (part === 'seg' && seg >= head.segs.length) return '[]';
-    const res = await this.match(this.partKey(head.id, part === 'roster' ? 'roster' : String(seg)));
+    const res = await this.match(this.partKey(head.id, part === 'seg' ? String(seg) : part ?? fullName()));
     if (!res) return null;
     try { return part === 'roster' ? await res.text() : res.body; } catch { return null; }
   }
@@ -246,6 +254,9 @@ class Store {
       ...s.head.segs.map((span, i) => this.put(this.partKey(s.head.id, String(i)), cut(s, span), seconds)),
     ]);
   }
+
+  /** 全件をまとめた形（part を付けない古い呼び方）。組み立てが重いので、できた物を置く。 */
+  putFull = (s: Snapshot) => this.put(this.partKey(s.head.id, fullName()), JSON.stringify(fullRows(s, todayUtc())), FRESH_MS / 1000);
 
   /** 写しの束。KV を見て、札の写しより古ければエッジの束も見て、新しいほうを使う。 */
   async snapshot(cur: Current | null): Promise<Snapshot | null> {
@@ -262,13 +273,14 @@ class Store {
     return best;
   }
 
-  async save(s: Snapshot, empty: boolean): Promise<void> {
+  async save(s: Snapshot, rows: number, first: boolean): Promise<void> {
+    const empty = rows === 0 && first;
     const seconds = empty ? EMPTY_SECONDS : KEEP_SECONDS;
     await this.putParts(s, seconds); // 切れ端を先に、札を最後に（札だけあって中身が無い時間を作らない）
     const packed = packSnapshot(s);
     let inKv = false;
-    if (this.ctx.env.HI_SNAPSHOT && !empty && s.head.builtAt - this.kvBuiltAt >= KV_EVERY_MS) {
-      try { await this.ctx.env.HI_SNAPSHOT.put(this.kvKey(), packed); inKv = true; }
+    if (this.ctx.env.HI_SNAPSHOT && rows >= KV_MIN_ROWS && s.head.builtAt - this.kvBuiltAt >= KV_EVERY_MS) {
+      try { await this.ctx.env.HI_SNAPSHOT.put(this.kvKey(), packed, { expirationTtl: KV_KEEP_SECONDS }); inKv = true; }
       catch (e) { console.warn('[hi-sessions] kv put failed:', e); }
     }
     if (!inKv) await this.put(this.key('__pack=1'), packed, seconds);
@@ -276,6 +288,9 @@ class Store {
     await this.putCurrent({ head: s.head, checkedAt: now, until: now + FRESH_MS }, seconds);
   }
 }
+
+/** 全件の形は「今日の席」を中に含むので、日付ごとに分けて置く。 */
+const fullName = () => `full-${todayUtc()}`;
 
 /** 写しの束から、頼まれた所を返す。 */
 function answer(s: Snapshot, part: string | null, seg: number): Response {

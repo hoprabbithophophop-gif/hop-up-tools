@@ -22,7 +22,7 @@ create table public.hi_heatmap_totals (
   taps       bigint not null,            -- 手の合計
   buckets    integer[] not null,         -- 手があった目盛り（0.05秒刻み）。小さい順
   counts     integer[] not null,         -- 目盛りごとの手の数。buckets と同じ並び
-  updated_at timestamptz not null default clock_timestamp(),  -- 一覧の写し（/api/hi-sessions）が「変わったか」を見る印
+  rev        uuid not null default gen_random_uuid(),  -- 変わるたびに変わる印。一覧の写し（/api/hi-sessions）が見る。外から読めるので時刻は置かない
   primary key (video_id, event_key)
 );
 alter table public.hi_heatmap_totals enable row level security;
@@ -85,11 +85,11 @@ begin
   if v_row.sessions = 0 then
     delete from hi_heatmap_totals where video_id = p_video_id and event_key = p_event_key;
   else
-    insert into hi_heatmap_totals (video_id, event_key, sessions, taps, buckets, counts, updated_at)
-    values (p_video_id, p_event_key, v_row.sessions, v_row.taps, v_row.buckets, v_row.counts, clock_timestamp())
+    insert into hi_heatmap_totals (video_id, event_key, sessions, taps, buckets, counts)
+    values (p_video_id, p_event_key, v_row.sessions, v_row.taps, v_row.buckets, v_row.counts)
     on conflict (video_id, event_key) do update
       set sessions = excluded.sessions, taps = excluded.taps, buckets = excluded.buckets,
-          counts = excluded.counts, updated_at = excluded.updated_at;
+          counts = excluded.counts, rev = excluded.rev;
   end if;
 end $$;
 revoke all on function public.hi_heatmap_totals_apply(text, text, double precision[], integer) from public, anon, authenticated;
@@ -226,7 +226,7 @@ end $$;
 revoke all on function public.hi_agg_rebuild_key(text, text) from public, anon, authenticated;
 
 -- ── 見張り: 失敗の控えがあれば、その映像×回だけ作り直す。p_check = true なら先に全部を照らして、ずれも控えに書く ──
--- 返り値 = 作り直した数。控えが無ければ何も読まずに終わる。
+-- ふだんは1回に5つまで（作り直している間、その映像×回の保存を待たせるため）。返り値 = 作り直した数。控えが無ければ何も読まずに終わる。
 create function public.hi_agg_repair(p_check boolean default false) returns integer
 language plpgsql security definer set search_path = public as $$
 declare
@@ -251,11 +251,14 @@ begin
         or (s.sessions, s.taps) is distinct from (h.sessions::bigint, h.taps::numeric)
         or s.taps is distinct from c.taps
         or s.taps is distinct from h.sum_counts;
+    delete from hi_agg_failures where repaired_at < now() - interval '30 days';   -- 片づいた控えを溜めない
   end if;
 
   -- 印を付けるのは、作り直す前に見えていた控えだけ（作り直している間に増えた控えは次の回で直す）
   for r in select video_id, event_key, array_agg(id) as ids from hi_agg_failures
-            where repaired_at is null group by 1, 2 order by 1, 2 loop
+            where repaired_at is null group by 1, 2
+            order by case when p_check then 0 else random() end, 1, 2
+            limit case when p_check then null else 5 end loop
     begin
       perform hi_agg_rebuild_key(r.video_id, r.event_key);
       update hi_agg_failures set repaired_at = now() where id = any (r.ids);
