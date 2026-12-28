@@ -569,7 +569,7 @@ let stTok=0,stLate=0;function stShow(on){const b=$('#stbtn'),k=++stTok;if(!on){b
 function leaveRun(){++runId;CLIP.tok++;clkStop();$("#hands").classList.remove("look");Q.cheerOK=false;$("#main").classList.remove("open");queueOff();awake(false);OTO.bgm('');OTO.rest();yoiOff();PAUSED=false;$('#pause').classList.remove('show');$('#over').className='';
   guideOff();bubbleOff();inner('');memo('');{const b=$('#quit');delete b.dataset.arm;b.textContent='やめる'}$('#mgr').classList.remove('glare');$('#ochoices').innerHTML='';document.querySelectorAll('.qfing').forEach(x=>x.remove());/* 【2026-12-03】やめた回の声や札を 次の回に残さない */}
 // 「はじめる」と「設定」は ムービーの途中から押せる（初めての人も。設定は 2026-12-25 から。前は 演出が終わるまで3秒ほど出なかった）。「とばす」は 長い版の時だけ出す
-function title(){leaveRun();show('title');$('#sq').hidden=true;prep();$('#scat').classList.remove('show');$('#tbtn').classList.add('show');stShow(false);
+function title(){leaveRun();show('title');OTO.bgm('a');if(OTO.ac)OTO.wake();/* 入口でも BGM を流す（Hop 決定 2026-12-28）。設定で大きさを確かめられるように */$('#sq').hidden=true;prep();$('#scat').classList.remove('show');$('#tbtn').classList.add('show');stShow(false);
   const full=!!title.force,seen=!!store.get('oshiten_seen');title.force=false;$('#skip').hidden=!full;
   const done=()=>{$('#scat').classList.add('show');$('#tbtn').classList.add('show');if(window.__RELANG==='k'){const b=$('#lgbtn');if(b)b.focus()}window.__RELANG=0;stShow(true);$('#skip').hidden=true;store.set('oshiten_seen','1')};
   if(!full)stShow(true);TM.play(done,!full);if(seen&&!full)TM.skip();$('#skip').onclick=e=>{e.stopPropagation();stLate=1;TM.skip()}}
@@ -591,13 +591,13 @@ const OTO=(()=>{
     bad:[.55,1.21,(c,o,t)=>spring(c,o,t,640,.42,.5)],
     btn:[.2,.98,(c,o,t)=>wood(c,o,t,A5,.08,.5)],
     end:[2.3,1.09,(c,o,t)=>{let x=0;for(let i=0;i<14;i++){tone(c,o,t+x,C5*Math.pow(2,i/14),.04,.22,{type:'triangle'});x+=.04+.004*i}x+=.1;big(c,o,t+x,.5);tone(c,o,t+x,330,.35,.45,{to:110});air(c,o,t+x,900,.12,.3)}]};
-  let on=store.get('oshiten_oto')!=='0',ac=null,out=null,ends=[],mk=null;const buf={},n={};
+  let ac=null,out=null,ends=[],mk=null;const buf={},n={};
   // ---- 音の大きさ（Hop 決定 2026-12-27）：設定で BGM と SE を別々に 0〜5 で選ぶ。5＝選んだ時の大きさ、0＝鳴らさない。耳には割合の差で聞こえるので、段ごとの数は等間隔にしていない
   // now は 設定のバーを動かしている間だけの大きさ。保存していない大きさで 試しに鳴らすため
   const LV=[0,.1,.25,.45,.7,1],KEY={b:'oshiten_vb',s:'oshiten_vs'},now={},bus={},lvl=k=>{if(now[k]!=null)return now[k];const v=store.get(KEY[k]);return /^[0-5]$/.test(v||'')?+v:5};
   const vols=()=>{for(const k in bus)bus[k].gain.setTargetAtTime(LV[lvl(k)],ac.currentTime,.02)};
   const make=async()=>{const O=window.OfflineAudioContext||window.webkitOfflineAudioContext,r=ac.sampleRate;for(const k in V){const [sec,g,f]=V[k],c=new O(1,Math.ceil(sec*r),r),m=c.createGain();m.gain.value=g;m.connect(c.destination);f(c,m,0);buf[k]=await c.startRendering()}};
-  const wake=()=>{if(!on||document.hidden||PAUSED&&!TNRUN)return;try{
+  const wake=()=>{if(document.hidden||PAUSED&&!TNRUN)return;try{
     if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(_){}/* 聞いている音楽を止めない */
       ac=new A();out=ac.createDynamicsCompressor();out.threshold.value=-6;out.ratio.value=12;out.attack.value=.002;out.release.value=.12;for(const k in KEY){bus[k]=ac.createGain();bus[k].gain.value=LV[lvl(k)];bus[k].connect(ac.destination)}out.connect(bus.s);mk=make().catch(()=>{})}
     vols();ac.resume().catch(()=>{});tune()}catch(_){}};
@@ -605,26 +605,25 @@ const OTO=(()=>{
   const rest=()=>{try{if(ac)ac.suspend().catch(()=>{})}catch(_){}};
   // ---- BGM（Hop 決定 2026-12-26 案11「たたみかける」）：CC が作って録った曲を流す。a＝ふつう、r＝最後のラッシュ。[ファイル, 1周の秒数]
   // 録った音の前後に0.5秒ずつ続きの音が入っていて、内側だけを回すので つなぎ目が切れない。効果音の鳴り方を変えないよう、効果音をそろえる部品（out）は通さない
-  // VOL は聞き比べのページで選んだ時と同じ大きさ。音を消している人には 曲を取りに行かない。取れない時や鳴らせない時は BGM なしで遊びを続ける
+  // VOL は聞き比べのページで選んだ時と同じ大きさ。取れない時や鳴らせない時は BGM なしで遊びを続ける
   const BG={a:['bgm.mp3',80],r:['bgm-rush.mp3',32]},HEAD=.5,IN=.25,VOL=.2846,raw={},pcm={};let want='',cur='',node=null,seq=0,lost={};
   const load=k=>raw[k]=raw[k]||fetch('/oshiten/oto/'+BG[k][0]).then(x=>{if(!x.ok)throw 0;return x.arrayBuffer()}).catch(e=>{delete raw[k];throw e});
   const ready=k=>pcm[k]=pcm[k]||load(k).then(d=>ac.decodeAudioData(d.slice(0))).catch(e=>{delete pcm[k];lost[k]=1;throw e});
   const cut=f=>{const n=node;node=null;cur='';if(!n)return;try{if(f){n.g.gain.setTargetAtTime(0,ac.currentTime,f/4);n.s.stop(ac.currentTime+f*1.5)}else{n.g.disconnect();n.s.stop()}}catch(_){}};
-  const tune=()=>{const k=want;if(!on||!ac||!lvl('b')/* 設定で BGM だけを消している。曲も取りに行かない。SE は鳴る */||!k||k===cur||lost[k])return;const my=++seq;ready(k).then(b=>{if(my!==seq||want!==k)return;cut(.1);
-      const s=ac.createBufferSource(),g=ac.createGain(),t=ac.currentTime+.01;s.buffer=b;s.loop=true;s.loopStart=IN;s.loopEnd=IN+BG[k][1];g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(VOL,t+.02);s.connect(g);g.connect(bus.b);s.start(t,HEAD);node={s,g};cur=k;
-      if(k==='a')setTimeout(()=>{if(want==='a'&&on&&!tT)ready('r').catch(()=>{})},4000)/* ラッシュ用は 始まりの重い時を避けて 先に用意しておく */}).catch(()=>{})};
+  const tune=()=>{const k=want;if(!ac||!lvl('b')/* 設定で BGM だけを消している。曲も取りに行かない。SE は鳴る */||!k||lost[k])return;if(k===cur){pre();return}const my=++seq;ready(k).then(b=>{if(my!==seq||want!==k)return;cut(.1);
+      const s=ac.createBufferSource(),g=ac.createGain(),t=ac.currentTime+.01;s.buffer=b;s.loop=true;s.loopStart=IN;s.loopEnd=IN+BG[k][1];g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(VOL,t+.02);s.connect(g);g.connect(bus.b);s.start(t,HEAD);node={s,g};cur=k;pre()}).catch(()=>{})};
+  // ラッシュ用の曲は 始まりの重い時を避けて 遊びの間にだけ先に用意しておく（入口では取りに行かない）
+  let pT=0;const pre=()=>{clearTimeout(pT);if(cur==='a')pT=setTimeout(()=>{if(want==='a'&&cur==='a'&&!$('#main').hidden)ready('r').catch(()=>{})},4000)};
   // bgm('a')・bgm('r')＝流す／bgm('',秒)＝その秒数で小さくして止める。秒が0なら すぐ止める。広げた音は 1分で約20MBあるので 止めたら手放す（受け取ったファイルは残す）
-  const bgm=(k,f=0)=>{if(k){if(k!==want){want=k;lost={}}tune()}else{want='';seq++;cut(f);delete pcm.a;delete pcm.r}};
+  const bgm=(k,f=0)=>{if(k){if(k!==want||lost[k]){want=k;lost={}}tune()}else{want='';seq++;cut(f);delete pcm.a;delete pcm.r}};
   // 鳴らせた時は true。返しの結果の音は ボタンの音の0.12秒後に鳴らす（聞き比べのページと同じ間）。まだ鳴っている音が5つある時は 足さない
-  const play=(k,d=0)=>{try{if(!on||!lvl('s')/* 設定で SE だけを消している */||!ac||ac.state!=='running'||!buf[k])return false;const t=ac.currentTime+d;ends=ends.filter(x=>x>ac.currentTime);if(ends.length>=5&&k!=='end')return false;const s=ac.createBufferSource();s.buffer=buf[k];s.connect(out);s.start(t);ends.push(t+V[k][0]);n[k]=(n[k]||0)+1;return true}catch(_){return false}};
-  // 設定のバーを動かした時に、その大きさで試しに鳴らす。BGM は 最後に触ってから5秒で止める。SE は 返しが合った時の音を1回。音を消すボタンで消している人には鳴らさない
+  const play=(k,d=0)=>{try{if(!lvl('s')/* 設定で SE だけを消している */||!ac||ac.state!=='running'||!buf[k])return false;const t=ac.currentTime+d;ends=ends.filter(x=>x>ac.currentTime);if(ends.length>=5&&k!=='end')return false;const s=ac.createBufferSource();s.buffer=buf[k];s.connect(out);s.start(t);ends.push(t+V[k][0]);n[k]=(n[k]||0)+1;return true}catch(_){return false}};
+  // 設定のバーを動かした時に、その大きさで試しに鳴らす。入口と遊びの途中は、流れている曲の大きさがその場で変わる。曲の流れていない結果の画面では、曲を鳴らして 最後に触ってから5秒で止める。SE は 返しが合った時の音を1回
   let tT=0,tried=0;const vol=(k,v)=>{now[k]=v;if(ac)vols()};
-  const hear=k=>{if(!on)return;wake();if(k==='s'){if(mk)mk.then(()=>ac.resume()).then(()=>{if(now.s!=null)play('good')}).catch(()=>{});return}if(TNRUN){tune();return}/* 遊びの途中は 流れている曲の大きさが変わる。止めない */clearTimeout(tT);tried=1;tT=setTimeout(()=>{tT=0;want='';seq++;cut(.4)/* 広げた音は 窓を閉じるまで持っておく（また動かした時に すぐ鳴る） */},5000);if(lvl('b'))bgm('a')};
-  const hush=()=>{delete now.b;delete now.s;clearTimeout(tT);tT=0;if(tried){tried=0;bgm('',.2)}if(ac)vols()};
-  const b=$('#snd');b.hidden=!(window.AudioContext||window.webkitAudioContext);const show=()=>{b.classList.toggle('off',!on);b.setAttribute('aria-label',on?'音を消す':'音を出す')};show();
-  b.onclick=()=>{on=!on;store.set('oshiten_oto',on?'1':'0');show();on?wake():rest()};
-  // スマホは 指を離した時でないと音の装置が動き出さない。電話などで止まった後も、次に触った時に動かし直す（題名の画面では動かさない）
-  ['pointerup','touchend','click'].forEach(e=>addEventListener(e,()=>{if(ac&&ac.state!=='running'&&$('#title').hidden)wake()},true));
+  const hear=k=>{wake();if(k==='s'){if(mk)mk.then(()=>ac.resume()).then(()=>{if(now.s!=null)play('good')}).catch(()=>{});return}if($('#result').hidden){tune();return}clearTimeout(tT);tried=1;tT=setTimeout(()=>{tT=0;want='';seq++;cut(.4)/* 広げた音は 窓を閉じるまで持っておく（また動かした時に すぐ鳴る） */},5000);if(lvl('b'))bgm('a')};
+  const hush=()=>{delete now.b;delete now.s;clearTimeout(tT);tT=0;if(tried){tried=0;bgm('',.2)}else if(node&&!lvl('b'))cut(.2);if(ac)vols()};
+  // スマホは 指を離した時でないと音の装置が動き出さない。電話などで止まった後も、次に触った時に動かし直す。入口の BGM も、最初に触った時に ここから鳴り始める（触る前は ブラウザが音を出させない）
+  ['pointerup','touchend','click'].forEach(e=>addEventListener(e,()=>{if(ac?ac.state!=='running':!$('#title').hidden)wake()},true));
   return{wake,rest,play,bgm,lvl,vol,hear,hush,bus,DON,n,V,buf,get cur(){return cur},get node(){return node},get ac(){return ac}}})();
 window.__OTO=OTO;
 // ---- 台本
@@ -882,7 +881,7 @@ function headXY(el,S){const k=S?S.k:1,st=(S?S.st:stage()).getBoundingClientRect(
   if(el._headY==null){try{const bb=svg.getBBox();el._headY=bb.y;el._headX=bb.x+bb.width/2}catch(e){return null}}
   const m=svg.getScreenCTM();return m?{x:(m.a*el._headX+m.c*el._headY+m.e-st.left)/k,y:(m.b*el._headX+m.d*el._headY+m.f-st.top)/k,W:st.width/k,st,k}:null}
 function bubPlace(b,el,S){const h0=headXY(el,S);if(!h0)return;const {x:hx,y:hy,W,st,k}=h0;
-  const w=b.offsetWidth,h=b.offsetHeight,qe=S?S.q:$($('#quit').dataset.arm||$('#snd').hidden?'#quit':'#snd'),q=qe&&qe.getBoundingClientRect();
+  const w=b.offsetWidth,h=b.offsetHeight,qe=S?S.q:$('#quit'),q=qe&&qe.getBoundingClientRect();
   let top=Math.max(8,hy+BUB_OVER-h),left=Math.min(Math.max(12,hx-w/2),W-12-w);
   if(q&&top<(q.bottom-st.top)/k+4)left=Math.max(left,Math.min((q.right-st.left)/k+8,W-12-w));
   // 右上の設定のボタンにも重ねない。言葉が長くて よけられない間は、言葉の方を手前に出す
@@ -1185,13 +1184,13 @@ async function tutorial(id){const ok=()=>id===runId,st0=JSON.stringify(G.st),r=m
   guideOff();if(!ok())return;
   G.st=JSON.parse(st0);G.streak=0;G.tut=0;G.sc=[];G.tutDone=1;setBtn(null);store.set('oshiten_tut','1');await sleep(900/SPEED)}
 // ---- 1回の流れ
-async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();OTO.bgm('');yoiOff();SPEED=(window.__speed||1)*TUNE.sp;
+async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();yoiOff();SPEED=(window.__speed||1)*TUNE.sp;
   const seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0;
   let run0,ready;if(PRE&&PRE.total===total){run0=PRE.run;ready=PRE.ready;PRE=null}else{run0=buildRun(total,seed);Q.ppl.clear();Q.spr.clear();setLine(run0,-1);ready=Promise.all(run0.seq.map(x=>sprite(x.per)))}
   G={id,seed,total,sc:[],went:[],tw:[],heard:[],sk:Math.min(1,43*total/300/run0.nE),/* 話しかけてくる人が前より増えた分、返し方の外れ1回で上がる怪しまれ度を小さくして、1回の遊びの合計を前と同じくらいにする【仮】 */guided:o.skipIntro&&G&&G.guided?{...G.guided}:{},rev:[],run:run0,i:0,sus:0,susMax:0,log:[],recent:[],streak:0,mcSeen:0,st:{good:0,neutral:0,mismatch:0,pass:0,pushed:0,omai:0,omaiTotal:0,mcHit:0,mcTotal:0,acHit:0,acTotal:0,flowTap:0,flowMiss:0,flowTotal:0,repeatHit:0,repeatTotal:0,engTotal:0,cn:{t:[0,0,0,0],q:[0,0,0,0],tl:[0,0,0,0],ql:[0,0,0,0]}}};
   window.__G=G;cnt('start');countStart();FLOW.length=0;awake(true);histPush();G.tut=!o.skipIntro&&(window.__tut!=null?!!window.__tut:!store.get('oshiten_tut'))?1:0;setBtn(G.tut?'s':null);store.set('oshiten_seen','1');
   setLine(run0,-1);queueOn($('#qcv'));
-  OTO.bgm('a');  // BGM は 会場に入った時（開場の時計が進む所）から、最後の人を見送るまで【仮】
+  OTO.bgm('a');  // BGM は 最後の人を見送るまで【仮】。入口から始めた時は、流れている曲をそのまま続ける
   show('main');stage().querySelectorAll('.fan').forEach(e=>e.remove());bubbleOff();inner('');memo('');$('#cards').classList.remove('show');$('#over').className='';$("#wave .hint").classList.toggle("show",!!o.skipIntro);clkStart(o.skipIntro?50:30);
   // 開いたらすぐ列。事情は最初の数人のあいだ、心の声として流す【仮：どの行を残すか】
     if(!o.skipIntro){await doOpen(id);if(id!==runId)return;$('#wave .hint').classList.add('show');await Promise.race([ready,sleep(2500)]);await sleep(1200/SPEED)}
@@ -1413,7 +1412,7 @@ bindTap($('#story'));bindTap($('#over'));
     setTimeout(()=>{if(clicked>=t0-5||!x.isConnected||x.disabled)return;eat={x,t:performance.now()};x.click()},90)},true);
   addEventListener('pointercancel',()=>{pd=null},true)}
 $('#cards').addEventListener('pointerdown',e=>{const b=e.target.closest('button');const c=b&&G&&!PAUSED&&!$('#cards').classList.contains('arm')&&talkCur();if(c){try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}OTO.play('btn');c.res(b.dataset.v);if(!c.e.staller){c.done=true;if(talkSel===c)talkSel=null;talkSync()}}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){setPause(true);OTO.rest()}else OTO.wake()});addEventListener('pagehide',()=>setPause(true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden){setPause(true);OTO.rest()}else if(OTO.ac)OTO.wake()});addEventListener('pagehide',()=>setPause(true));
 $('#pause').onclick=()=>setPause(false);
 document.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('gesturestart',e=>e.preventDefault());
 // iPhone で素早く続けて押すと画面が拡大されるのを止める（ボタンと入力欄はそのまま押せるようにする）
