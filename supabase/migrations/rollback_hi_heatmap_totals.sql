@@ -1,13 +1,17 @@
 -- 戻し方: 20261228120000_hi_heatmap_totals.sql を取り消して、盛り上がり表を前の読み方（色ごとの表を足し直す）に戻す。
 -- 遊んだ人の記録（hi_sessions）・一覧（hi_session_agg）・色ごとの表（hi_heatmap_counts）には触らない。
 -- この3つは切り替えの前も後も同じ中身で動き続けているので、戻した後に作り直しは要らない。
--- 失敗の控えに未修理の物が残っていると、戻した後は誰も直さない。先に select public.hi_agg_repair(true); を流す。
+-- ずれが残ったまま戻らないように、最初に全部を照らして直す。
+-- 盛り上がり表の読み方だけを戻せば済む時は、軽いほうの rollback_hi_heatmap_read_only.sql を使う。
 
-select cron.unschedule('hi-agg-repair');
-select cron.unschedule('hi-agg-check');
+select cron.unschedule(jobid) from cron.job where jobname in ('hi-agg-repair', 'hi-agg-check');
 
 begin;
 set local lock_timeout = '5s';
+
+-- 戻している間だけ新しい保存を待たせる（切り替わりの間の挙手を数えもらさない）
+lock table public.hi_sessions in share row exclusive mode;
+select public.hi_agg_repair(true);
 
 create or replace function public.hi_heatmap(p_video_id text, p_bin_count integer default 256, p_event_key text default null)
 returns table(bins integer[], total_sessions integer, total_taps bigint, bin_seconds double precision)
@@ -122,12 +126,14 @@ begin
   return query select (select count(*) from hi_session_agg), (select count(*) from hi_heatmap_counts);
 end $$;
 
-commit;
+-- 合計の表は必ず一緒に消す。残すと中身が止まったままになり、一覧の写し（/api/hi-sessions）が
+-- 「変わっていない」と思い込んで、新しい挙手を出さなくなる。無ければ、写しは時間で作り直す動きに切り替わる。
+-- （消すのは作り置きの合計だけ。元の記録からいつでも作れる）
+drop function public.hi_agg_repair(boolean);
+drop function public.hi_agg_rebuild_key(text, text);
+drop function public.hi_heatmap_totals_apply(text, text, double precision[], integer);
+drop function public.hi_agg_lock(text, text);
+drop table public.hi_heatmap_totals;
+drop table public.hi_agg_failures;
 
--- 合計の表と控えは残しても害は無い（読む人も書く人もいなくなる）。消す時だけ、下を流す:
--- drop function public.hi_agg_repair(boolean);
--- drop function public.hi_agg_rebuild_key(text, text);
--- drop function public.hi_heatmap_totals_apply(text, text, double precision[], integer);
--- drop function public.hi_agg_lock(text, text);
--- drop table public.hi_agg_failures;
--- drop table public.hi_heatmap_totals;
+commit;

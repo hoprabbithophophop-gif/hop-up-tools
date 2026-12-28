@@ -108,6 +108,10 @@ begin
   if tg_op in ('INSERT', 'UPDATE') then v_new := coalesce(new.special_event_key, ''); end if;
 
   begin
+    -- 色をまとめて送る道具は1回で最大20件を書く。1件目で待ちきれなかったら、残りは待たずに控えへ回す
+    -- （2秒待ちが重なって、保存ごと時間切れになるのを防ぐ）
+    if current_setting('hi_agg.gave_up', true) = '1' then raise exception 'skipped: lock timeout in the same save'; end if;
+
     -- 鍵は必ず最初に取る（色ごとの表を先に触ると、色をまとめて送る道具どうしで互いを待ち合うことがある）
     if tg_op = 'UPDATE' and (old.video_id, v_old) > (new.video_id, v_new) then
       perform hi_agg_lock(new.video_id, v_new);
@@ -159,8 +163,12 @@ begin
       perform hi_heatmap_totals_apply(new.video_id, v_new, new.timestamps, 1);
     end if;
     return null;
-  exception when others then
-    v_msg := sqlerrm;
+  exception
+    when lock_not_available then
+      v_msg := sqlerrm;
+      perform set_config('hi_agg.gave_up', '1', true);   -- この保存が終わるまでだけ効く
+    when others then
+      v_msg := sqlerrm;
   end;
 
   -- ここに来るのは失敗した時だけ。控えに書く（書けなくても挙手の保存は通す）
@@ -245,12 +253,16 @@ begin
         or s.taps is distinct from h.sum_counts;
   end if;
 
-  for r in select video_id, event_key, max(id) as last_id from hi_agg_failures
+  -- 印を付けるのは、作り直す前に見えていた控えだけ（作り直している間に増えた控えは次の回で直す）
+  for r in select video_id, event_key, array_agg(id) as ids from hi_agg_failures
             where repaired_at is null group by 1, 2 order by 1, 2 loop
-    perform hi_agg_rebuild_key(r.video_id, r.event_key);
-    update hi_agg_failures set repaired_at = now()
-     where repaired_at is null and video_id = r.video_id and event_key = r.event_key and id <= r.last_id;
-    n := n + 1;
+    begin
+      perform hi_agg_rebuild_key(r.video_id, r.event_key);
+      update hi_agg_failures set repaired_at = now() where id = any (r.ids);
+      n := n + 1;
+    exception when others then   -- 1つが直せなくても、残りは直す（直せなかった物は次の回でもう一度）
+      raise warning 'hi_agg_repair failed for % %: %', r.video_id, r.event_key, sqlerrm;
+    end;
   end loop;
   return n;
 end $$;

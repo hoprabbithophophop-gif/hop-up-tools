@@ -14,11 +14,12 @@
  * 全件を読み直すのは、新しい挙手があって中身が変わった時だけ。
  *
  *   写しの置き場所: 大元は KV（HI_SNAPSHOT。無料枠で1日1,000回まで書ける）。その手前に、配る場所ごとの
- *   エッジの写し。KV がつながっていない時は、エッジだけで動く。
+ *   エッジの写し。KV がつながっていない・書けない（枠を使い切った、25MB を超えた）時は、エッジだけで動く。
  *
  *   前に確かめてから  3分以内      … 何も聞かずに写しを配る
  *                     3〜6分       … 写しをすぐ配り、裏で確かめる
  *                     6分より前    … 先に確かめる（4秒待っても終わらなければ、今ある写しを配る）
+ *   「変わっていない」と言われても、読んでから6時間たった写しは読み直す（印のほうが止まっていても固まらない）。
  *   倉庫が混んで確かめられない・読み直せない時も、今ある写しを配る。
  *   写しが無い・壊れている時は、倉庫から読んで作る。それも駄目なら 502（画面が直接読む道へ回る）。
  *   ?check=（何か）を付けると、必ず先に確かめてから配る（保存の試しの台本 check-save.mjs が使う）。
@@ -58,6 +59,10 @@ const FRESH_MS = 3 * MIN;
 const BACKGROUND_MS = 6 * MIN;
 /** 先に確かめる時に、待つ上限。 */
 const WAIT_MS = 4_000;
+/** 印が同じでも、読んでからこれだけたったら読み直す。 */
+const MAX_AGE_MS = 6 * 60 * MIN;
+/** KV に書く間隔の下限（1映像・配る場所ごと）。書ける回数は1日1,000回まで。間の写しはエッジに置く。 */
+const KV_EVERY_MS = 10 * MIN;
 /** 確かめている間・失敗した後に、ほかの人が重ねて聞きに行かないようにする間。 */
 const RETRY_MS = MIN;
 /** 「変わったか」を聞く時の上限。 */
@@ -110,7 +115,7 @@ export async function onRequest(context: { request: Request } & Ctx): Promise<Re
   // 確かめる番なら、写しを取り出す前に札を延ばす（取り出している間に来た人が重ねて聞きに行かないように）。
   if (cur && !fresh) await store.putCurrent({ ...cur, until: now + RETRY_MS });
 
-  const snap = await store.snapshot();
+  const snap = await store.snapshot(cur);
   if (!snap) {
     const made = await refresh(context, store, videoId, null);
     return made ? answer(made, part, seg) : new Response('upstream error', { status: 502 });
@@ -141,7 +146,7 @@ async function refresh(ctx: Ctx, store: Store, videoId: string, old: Snapshot | 
     // 印は中身より先に取る。読んでいる間に増えたら印が古いままになり、次の確かめで読み直される。
     const version = await loadVersion(ctx.env, videoId);
     if (version === undefined && old) return null; // 倉庫が答えない。重い読み直しまで重ねない
-    if (old && version != null && version === old.head.version) {
+    if (old && version != null && version === old.head.version && Date.now() - old.head.builtAt < MAX_AGE_MS) {
       await store.putCurrent({ head: old.head, checkedAt: Date.now(), until: Date.now() + FRESH_MS });
       return old;
     }
@@ -202,6 +207,8 @@ function dbHeaders(env: Env): Record<string, string> {
 class Store {
   // @ts-ignore caches は CF Workers/Pages のグローバル
   private cache = caches.default as Cache;
+  /** KV にある写しを作った時刻（読んだ時に覚える）。 */
+  private kvBuiltAt = 0;
   constructor(private ctx: Ctx, private base: string, private videoId: string) {}
 
   private key = (tail: string) => new Request(`${this.base}&${tail}`, { method: 'GET' });
@@ -240,15 +247,19 @@ class Store {
     ]);
   }
 
-  /** 写しの束。KV → エッジの順に探す。 */
-  async snapshot(): Promise<Snapshot | null> {
+  /** 写しの束。KV を見て、札の写しより古ければエッジの束も見て、新しいほうを使う。 */
+  async snapshot(cur: Current | null): Promise<Snapshot | null> {
+    let best: Snapshot | null = null;
     try {
-      const s = unpackSnapshot(await this.ctx.env.HI_SNAPSHOT?.get(this.kvKey(), 'arrayBuffer'));
-      if (s) return s;
+      best = unpackSnapshot(await this.ctx.env.HI_SNAPSHOT?.get(this.kvKey(), 'arrayBuffer'));
+      this.kvBuiltAt = best?.head.builtAt ?? 0;
     } catch (e) { console.warn('[hi-sessions] kv get failed:', e); }
+    if (best && (!cur || best.head.builtAt >= cur.head.builtAt)) return best;
     try {
-      return unpackSnapshot(await (await this.match(this.key('__pack=1')))?.arrayBuffer());
-    } catch { return null; }
+      const edge = unpackSnapshot(await (await this.match(this.key('__pack=1')))?.arrayBuffer());
+      if (edge && (!best || edge.head.builtAt > best.head.builtAt)) best = edge;
+    } catch { /* エッジが読めない時は KV の物を使う */ }
+    return best;
   }
 
   async save(s: Snapshot, empty: boolean): Promise<void> {
@@ -256,7 +267,7 @@ class Store {
     await this.putParts(s, seconds); // 切れ端を先に、札を最後に（札だけあって中身が無い時間を作らない）
     const packed = packSnapshot(s);
     let inKv = false;
-    if (this.ctx.env.HI_SNAPSHOT && !empty) {
+    if (this.ctx.env.HI_SNAPSHOT && !empty && s.head.builtAt - this.kvBuiltAt >= KV_EVERY_MS) {
       try { await this.ctx.env.HI_SNAPSHOT.put(this.kvKey(), packed); inKv = true; }
       catch (e) { console.warn('[hi-sessions] kv put failed:', e); }
     }

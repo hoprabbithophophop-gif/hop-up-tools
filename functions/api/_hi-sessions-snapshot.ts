@@ -9,7 +9,7 @@
 
 import {
   buildRoster,
-  buildSegment,
+  buildSegments,
   segmentCount,
   type HiFullRow,
   type HiRosterRow,
@@ -22,6 +22,8 @@ export type SnapshotHead = {
   v: 1;
   /** この写しの名前。作り直すたびに変わる。 */
   id: string;
+  /** 倉庫から読んだ時刻。 */
+  builtAt: number;
   /** 倉庫側の合計の表から作った「中身が変わったか」の印。取れなかった時は null。 */
   version: string | null;
   /** 名簿の is_today を計算した日（世界標準時。倉庫の current_date と同じ）。 */
@@ -42,8 +44,7 @@ export function makeSnapshot(rows: HiFullRow[], version: string | null, now = Da
   const day = todayUtc(now);
   const roster = buildRoster(rows);
   const chunks: Bytes[] = [enc.encode(JSON.stringify({ ...roster, sessions: withToday(roster.sessions, day) }))];
-  const n = segmentCount(roster.maxBucket);
-  for (let i = 0; i < n; i++) chunks.push(enc.encode(JSON.stringify(buildSegment(rows, i))));
+  for (const seg of buildSegments(rows, segmentCount(roster.maxBucket))) chunks.push(enc.encode(seg));
 
   const spans: [number, number][] = [];
   let at = 0;
@@ -54,7 +55,7 @@ export function makeSnapshot(rows: HiFullRow[], version: string | null, now = Da
   const body = new Uint8Array(at);
   chunks.forEach((c, i) => body.set(c, spans[i][0]));
   const id = `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  return { head: { v: 1, id, version, day, roster: spans[0], segs: spans.slice(1) }, body };
+  return { head: { v: 1, id, builtAt: now, version, day, roster: spans[0], segs: spans.slice(1) }, body };
 }
 
 /** しまう形（1本のバイト列）にする。 */
@@ -95,7 +96,7 @@ export function isHead(h: unknown): h is SnapshotHead {
   const x = h as SnapshotHead | null;
   const span = (s: unknown) => Array.isArray(s) && s.length === 2 && s.every((n) => Number.isInteger(n) && n >= 0);
   return (
-    !!x && x.v === 1 && typeof x.id === 'string' && typeof x.day === 'string' &&
+    !!x && x.v === 1 && typeof x.id === 'string' && Number.isFinite(x.builtAt) && typeof x.day === 'string' &&
     span(x.roster) && Array.isArray(x.segs) && x.segs.length > 0 && x.segs.every(span)
   );
 }
