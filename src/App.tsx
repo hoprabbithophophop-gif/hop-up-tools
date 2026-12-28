@@ -45,6 +45,14 @@ const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[
   { path: "/news/:id", load: () => import("./pages/news/NewsArticlePage") },
   { path: "/privacy", load: () => import("./pages/PrivacyPage") },
   { path: "/terms", load: () => import("./pages/TermsPage") },
+  { path: "/rules/fc-ticket", load: () => import("./pages/rules/RulesPage").then((m) => ({ default: m.FcTicketRules })) },
+  { path: "/rules/youtube", load: () => import("./pages/rules/RulesPage").then((m) => ({ default: m.YouTubeRules })) },
+  { path: "/rules/the-ballad", load: () => import("./pages/rules/RulesPage").then((m) => ({ default: m.TheBalladRules })) },
+  { path: "/rules/hi-tension", load: () => import("./pages/rules/RulesPage").then((m) => ({ default: m.HiTensionRules })) },
+  { path: "/rules/arigato-beat", load: () => import("./pages/rules/RulesPage").then((m) => ({ default: m.ArigatoBeatRules })) },
+  { path: "/rules/hai-to-diamond", load: () => import("./pages/rules/RulesPage").then((m) => ({ default: m.HaiToDiamondRules })) },
+  { path: "/rules/crossword", load: () => import("./pages/rules/RulesPage").then((m) => ({ default: m.CrosswordRules })) },
+  { path: "/rules/oshiten", load: () => import("./pages/rules/RulesPage").then((m) => ({ default: m.OshitenRules })) },
   { path: "*", load: () => import("./pages/NotFoundPage") },
 ];
 const PAGES = ROUTES.map((r) => ({ ...r, Page: lazy(r.load) }));
