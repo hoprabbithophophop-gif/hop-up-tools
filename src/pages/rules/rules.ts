@@ -128,7 +128,6 @@ export const RULES: Rules[] = [
     path: "/hai-to-diamond",
     about: "/hai-to-diamond/about",
     videos: [
-      { file: "hai-to-diamond-yoi", text: "💎が次々に画面を飛ぶので、酔うことがあります。そのまま続けると、もっと気分が悪くなることがあります。" },
       { file: "hai-to-diamond", text: "画面を録ってSNSに投稿すると、流れるコメントを書いた人の名前が、本人の知らないうちに載ってしまいます。" },
     ],
     how: [
