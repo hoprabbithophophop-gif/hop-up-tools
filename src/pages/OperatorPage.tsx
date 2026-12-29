@@ -33,13 +33,13 @@ export default function OperatorPage() {
       <h1 style={{ ...s.header, marginBottom: "1.5rem" }}>運営者とお問い合わせ</h1>
 
       <p style={s.p}>
-        hop-up-tools は、Hello! Project のファンに向けた、無料で使える Web ツール集です。ファンクラブのチケットの申込と入金の締切をカレンダーに追加するツール、公式の MV やライブの動画を検索するツール、曲のコールを練習するツール、クロスワードを作ったり解いたりするツールなどがあります。
+        hop-up-tools は、Hello! Project のファンに向けた、無料で使える Web ツール集です。ファンクラブのチケットの申込と入金の締切をカレンダーに追加するツール、Hello! Project の公式の MV やライブの動画を検索するツール、曲の決まった所で入れる掛け声を練習するツール、クロスワードを作ったり解いたりするツールなどがあります。
       </p>
 
       <h2 style={s.h2}>運営者</h2>
       <p style={s.p}>運営者は hop_rabbit です。</p>
       <p style={s.p}>
-        hop-up-tools は、Hello! Project のファンが作った非公式のツールです。株式会社アップフロントグループ、ハロー！プロジェクト、Hello! Projectオフィシャルファンクラブ（UPFC、株式会社アップフロントインターナショナル）、e-LineUP!Mallとは一切関係ありません。
+        hop-up-tools は、Hello! Project のファンが作った非公式のツールです。株式会社アップフロントグループとは関係がありません。
       </p>
 
       <h2 style={s.h2}>お問い合わせ</h2>
