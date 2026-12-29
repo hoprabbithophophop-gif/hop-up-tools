@@ -17,6 +17,7 @@ const KINDS = [
   { key: "bug", label: "バグ" },
   { key: "request", label: "要望" },
   { key: "question", label: "質問" },
+  { key: "other", label: "その他" },
 ];
 // クロスワードの通報のリンクから開いたときだけ出し、最初から選んでおく
 const REPORT_KIND = { key: "report", label: "通報" };
@@ -30,6 +31,7 @@ const TOOLS = [
   { key: "arigato-beat", label: "ありがとビート" },
   { key: "hai-to-diamond", label: "灰toダイヤモンド #銀河to銀河届けよ" },
   { key: "crossword", label: "クロスワード" },
+  { key: "oshiten", label: "推し転" },
   { key: "site", label: "サイト全体" },
 ];
 
@@ -178,7 +180,8 @@ export default function ContactModal({ onClose, initialTool, puzzleId, initialKi
               aria-pressed={kind === k.key}
               onClick={() => setKind(k.key)}
               style={{
-                flex: 1, padding: "0.7rem", border: "none", borderRadius: 0, cursor: "pointer",
+                // 左右の余白は0。幅320で「その他」が折れず、「通報」が付いて5つになっても1段に収まる
+                flex: 1, padding: "0.7rem 0", whiteSpace: "nowrap", border: "none", borderRadius: 0, cursor: "pointer",
                 fontSize: "0.8125rem", fontWeight: 700, fontFamily: "inherit",
                 background: kind === k.key ? "#191c1d" : "#f8f9fa",
                 color: kind === k.key ? "#fff" : "#585f6c",

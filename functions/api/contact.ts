@@ -40,10 +40,11 @@ const KIND_LABEL: Record<string, string> = {
   bug: "バグ",
   request: "要望",
   question: "質問",
+  other: "その他",
   // クロスワードの通報のリンクから開いたときだけ使う。問題の番号が無ければ受け付けない
   report: "通報",
 };
-const TOOLS = ["fc-ticket", "youtube", "the-ballad", "hi-tension", "arigato-beat", "hai-to-diamond", "crossword", "site"];
+const TOOLS = ["fc-ticket", "youtube", "the-ballad", "hi-tension", "arigato-beat", "hai-to-diamond", "crossword", "oshiten", "site"];
 /** クロスワードの問題の番号の形（crossword_puzzles.id と同じ）。 */
 const CROSSWORD_ID_RE = /^[A-Za-z0-9_-]{8}$/;
 

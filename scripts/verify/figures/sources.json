@@ -29,7 +29,7 @@
   "src/pages/youtube/YouTubePickupPage.tsx": "3767a75cb2e4"
  },
  "the-ballad": {
-  "src/pages/the-ballad/TheBalladPage.tsx": "f5c82875a02a",
+  "src/pages/the-ballad/TheBalladPage.tsx": "992f9ba36051",
   "src/pages/the-ballad/components/Accordion.tsx": "84cd824e4044",
   "src/pages/the-ballad/components/CompareModal.tsx": "083bc62080ea",
   "src/pages/the-ballad/components/CompareView.tsx": "bdf8aa9f0fee",

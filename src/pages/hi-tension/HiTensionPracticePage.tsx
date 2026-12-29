@@ -13,13 +13,14 @@ import {
   type ZoneId, type TimedStep, type StepResult,
 } from "./practiceEngine";
 import { accentColor, accentRgb } from "../../lib/accentColor";
+import { SHARE_SITE_ORIGIN } from "@/lib/siteUrl";
 
 // UIアクセント（通常ホットピンク／6月16日=高瀬くるみのメンカラ）。メンバーカラーは別管理。
 const PINK = accentColor();
 const ACCENT_RGB = accentRgb(); // 塗りつぶし(rgba透明度付き)用のRGB成分
 /** 正解(ok)の強調色。正解=濃い/不正解=暗い で統一(赤緑は使わない) */
 const BRIGHT = "#ff8ac4";
-const SHARE_URL = "https://hop-up.dev/hi-tension/practice";
+const SHARE_URL = `${SHARE_SITE_ORIGIN}/hi-tension/practice`; // 公表までは古い住所（src/lib/siteUrl.ts）
 
 // シェア文面(hop確定 2026-06-13: スコアとタグだけ・語り口は投稿画面で本人が追記)。
 // パターンごとに「一度でも落とした拍番号」を集約＝次どこ意識すべきかが残る。
