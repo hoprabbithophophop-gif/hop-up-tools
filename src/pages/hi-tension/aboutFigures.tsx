@@ -6,13 +6,14 @@ const Dot = ({ big }: { big?: boolean }) => <svg viewBox="0 0 24 24" width={big 
 const Colors = () => <Row c="center"><Mark n={1} /><Dot /><Dot /><Dot big /><Dot /><Dot /></Row>;
 const Logo = () => <Row><Ico i="hand" /><Txt c="big">Practice ver.</Txt></Row>;
 const Links = () => <><Txt>公式動画</Txt><Txt c="nw">▶ LIVE映像</Txt><Txt c="nw">▶ MV</Txt><Txt c="nw">▶ Stage Practice</Txt></>;
+const About = () => <Txt c="dim"><u>ハイ！テンションについて</u> →</Txt>;
 const Wave = () => <svg className="fg-chart" viewBox="0 0 200 30" preserveAspectRatio="none" fill="none" stroke="currentColor" strokeWidth="1.2"><path d="M0 26l8-3 7 2 8-12 6 11 9-2 8 2 8-18 7 17 9-3 8 3 9-9 7 8 8-2 8 2 8-20 7 19 9-2 8 2 8-11 7 10 8-2 8 2 9-14 7 13 12 1" /></svg>;
 
 export const EntryFig = () => (
-  <Fig cap="最初の画面（縦の画面）" alt="一番上に図の2の動画があり、そのすぐ下に「↑ 動画再生でスタート」の文字、題名と設定の歯車、「好きな色は？」の文字、図の1の横に並んだ色の丸がある。真ん中の丸だけが大きい。"
-    land={{ cap: "最初の画面（横の画面）", alt: "中央に図の2の動画、左上に題名、右上に設定の歯車がある。動画の下に「好きな色は？」の文字と、図の1の横に並んだ色の丸がある。真ん中の丸だけが大きい。", children: (
+  <Fig cap="最初の画面（縦の画面）" alt="一番上に図の2の動画があり、そのすぐ下に「↑ 動画再生でスタート」の文字、題名と設定の歯車、「好きな色は？」の文字、図の1の横に並んだ色の丸がある。真ん中の丸だけが大きい。一番下に「ハイ！テンションについて」のリンクがある。"
+    land={{ cap: "最初の画面（横の画面）", alt: "中央に図の2の動画、左上に題名、右上に設定の歯車がある。右の下の方に「ハイ！テンションについて」のリンクがある。動画の下に「好きな色は？」の文字と、図の1の横に並んだ色の丸がある。真ん中の丸だけが大きい。", children: (
       <>
-        <Row c="top"><Logo /><Col c="grow"><Video n={2}>動画の再生ボタン ▶</Video></Col><Ico i="gear" /></Row>
+        <Row c="top"><Logo /><Col c="grow"><Video n={2}>動画の再生ボタン ▶</Video></Col><Col><Ico i="gear" /><About /></Col></Row>
         <Row c="center"><Txt>好きな色は？</Txt></Row>
         <Colors />
       </>
@@ -22,6 +23,7 @@ export const EntryFig = () => (
     <Row c="between"><Logo /><Ico i="gear" /></Row>
     <Row c="center"><Txt>好きな色は？</Txt></Row>
     <Colors />
+    <Row c="center"><About /></Row>
   </Fig>
 );
 
@@ -99,11 +101,12 @@ const Practice = () => (
 );
 const pracAlt = "押すと「振り練習」の画面が開く。上に映像を選ぶボタン、その下の動画の所に図の16の「練習スタート」、さらに下に図の18の9つに区切ったマス目がある。その下に、図の19の「速さ」の0.5x・0.75x・1xと、図の17の「最初から」が並び、一番下に「タイミング微調整」の-50msと+50msがある。";
 export const PracticeFig = () => (
-  <Fig cap="最初の画面の下の指のマークと、押すと開く「振り練習」の画面" alt={`最初の画面の一番下に公式動画のリンクが横に並び、その右に図の15の指のマークがある。${pracAlt}`}
-    land={{ cap: "最初の画面の右の指のマークと、押すと開く「振り練習」の画面", alt: `最初の画面の右に公式動画のリンクが縦に並び、その下に図の15の指のマークがある。${pracAlt}`, children: (
-      <Row c="top"><Col c="grow"><Practice /></Col><Col><Links /><Ico i="finger" n={15} /></Col></Row>
+  <Fig cap="最初の画面の下の指のマークと、押すと開く「振り練習」の画面" alt={`最初の画面の下の方に公式動画のリンクが横に並び、その右に図の15の指のマークがある。その下に「ハイ！テンションについて」のリンクがある。${pracAlt}`}
+    land={{ cap: "最初の画面の右の指のマークと、押すと開く「振り練習」の画面", alt: `最初の画面の右に公式動画のリンクが縦に並び、その下に図の15の指のマークがある。さらに下に「ハイ！テンションについて」のリンクがある。${pracAlt}`, children: (
+      <Row c="top"><Col c="grow"><Practice /></Col><Col><Links /><Ico i="finger" n={15} /><About /></Col></Row>
     ) }}>
     <Row c="one"><Row><Links /></Row><Ico i="finger" n={15} /></Row>
+    <Row c="center"><About /></Row>
     <Practice />
   </Fig>
 );

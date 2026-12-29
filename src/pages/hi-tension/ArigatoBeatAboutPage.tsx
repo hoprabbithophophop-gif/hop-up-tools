@@ -25,7 +25,7 @@ export default function ArigatoBeatAboutPage() {
       <p style={s.p}>
         「レベル2」は「答えなしで思い出す」練習です。押すコールのバーの中身は、判定が済むまで「？」で隠れます。
       </p>
-      <Shot tool="arigato-beat" id="level" data={shots["level"]} cap="最初の画面" alt="上に動画があり、その下に使い方の短い説明と、図の1の「レベル1 コールを見ながら」、図の2の「レベル2 答えなしで思い出す」のボタンが縦に並ぶ。" />
+      <Shot tool="arigato-beat" id="level" data={shots["level"]} cap="最初の画面" alt="上に動画があり、その下に使い方の短い説明と、図の1の「レベル1 コールを見ながら」、図の2の「レベル2 答えなしで思い出す」のボタンが縦に並ぶ。一番下に「ありがとビートについて」のリンクがある。" />
       <PlayCountHere tool="arigato-beat" ids={["play"]} lead="どちらのレベルの動画も、結果の画面の「もう一回」で始まる時を含めて、" more />
       <p style={s.p}>
         スマートフォンでは縦の画面で使います。横にすると動画が止まり、<N n={3} />「スマホを縦に持つと遊べます」と出ます。縦に戻すと、動画の再生ボタンで続きから再生できます。

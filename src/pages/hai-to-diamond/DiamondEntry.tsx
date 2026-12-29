@@ -9,6 +9,7 @@
 // 「準備に少し時間がかかっています」【仮】、支度が済んだら「動画の再生ボタンを押すと はじまります」。
 // 【仮】と付いた文はHopが差し替える。
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { ARENA_BG } from "../hi-tension/data";
 import EntryGem from "./EntryGem";
 import { SUBTITLE_TAG } from "./HaiToDiamondPage";
@@ -212,6 +213,10 @@ export default function DiamondEntry({ total, gemColor, videoBottom, videoReady,
             </div>
           </div>
         )}
+        {/* 説明のページへの入口。動画の読み込み中・失敗の時も出す。押せる高さは 44px（上下の余白を広げ、並びの間には数えない） */}
+        <Link to="/hai-to-diamond/about" style={{ fontSize: "0.8125rem", lineHeight: "20px", color: "#9aa0a6", textDecoration: "underline", textUnderlineOffset: "0.2rem", padding: "12px 8px", margin: "-8px 0" }}>
+          灰toダイヤモンドについて <span aria-hidden="true">→</span>
+        </Link>
       </div>
     </div>
   );

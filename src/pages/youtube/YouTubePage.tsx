@@ -229,6 +229,10 @@ function ChapterPickupContent() {
         <h1 className="text-xl font-black tracking-tighter uppercase flex-1">HELLO! VIDEO</h1>
         {pageState === 'home' && (
           <>
+            {/* 説明のページへの入口。ページごと読み直す（/youtube は広告を読み込まない写しを返すため。functions/_shared/stripAds.ts）。幅 375px より狭い画面では、題名が2行に折れないように、右隣との間を詰める */}
+            <a href="/youtube/about" className="w-9 h-9 flex items-center justify-center cursor-pointer text-black/40 max-[374px]:-mr-4" aria-label="HELLO! VIDEO について">
+              <span className="material-symbols-outlined leading-none" style={{ fontSize: '20px' }}>info</span>
+            </a>
             <button
               onClick={() => setFormatFilter(prev => prev === 'all' ? 'regular' : prev === 'regular' ? 'short' : 'all')}
               className={`w-9 h-9 flex items-center justify-center cursor-pointer relative ${
