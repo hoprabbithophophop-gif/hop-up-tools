@@ -56,7 +56,7 @@ export const RULES: Rules[] = [
     path: "/youtube",
     about: "/youtube/about",
     videos: [
-      { file: "youtube", text: "題名に本名を書いて共有すると、共有URLを開いた人は、誰でもその名前を見られます。" },
+      { file: "youtube", text: "プレイリストの題名にあなたの本名を書いて共有すると、URLがほかの人に回った時に、知らない人にも本名を見られます。" },
     ],
     how: [
       "動画は YouTube の再生画面で流れます。YouTube で消えたり非公開になったりした動画は、見られなくなります。",
