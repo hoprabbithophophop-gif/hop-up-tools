@@ -1,6 +1,7 @@
 // 表示設定シート。ハイ！テンションの設定シート(SettingsSheet)と同じ見た目・同じ語彙で、
 // 💎に関係する項目だけ（みんなの💎の量・動き）。入口の歯車から開く。
 import { useState, type CSSProperties } from "react";
+import { Link } from "react-router-dom";
 import ContactModal from "@/components/ContactModal";
 
 export type DiamondCrowdLevel = "full" | "light" | "self";
@@ -203,6 +204,10 @@ export default function DiamondSettingsSheet({ settings, onChange, onClose, avoi
         >
           お問い合わせ
         </button>
+
+        <Link to="/rules/hai-to-diamond" style={{ alignSelf: "center", padding: "0.4rem", color: "#777", fontSize: "0.6875rem", textUnderlineOffset: "0.2rem" }}>
+          使い方の決まりと守ってほしいこと
+        </Link>
       </div>
     </div>
     {contactOpen && <ContactModal onClose={() => setContactOpen(false)} initialTool="hai-to-diamond" />}

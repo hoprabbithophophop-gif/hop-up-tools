@@ -11,6 +11,7 @@
 //   - 終わったら結果画面：ミスを一覧→「5,6,7,8→ここ！」で正解タイミングを実演＋自分のズレ表示＋
 //     「レクチャーで答えを見る」リンク（コールレクチャー動画の数小節前へ）。
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import YouTubePlayer, { type YouTubePlayerApi } from "./components/YouTubePlayer";
 import { SIDEWAYS_EVENT } from "../../lib/sideways";
 import { ARIGATO_BEAT_CALLS, ARIGATO_BEAT_VIDEO, ARIGATO_BEAT_BPM, ARIGATO_BEAT_SECTIONS } from "./arigatoBeatCalls";
@@ -472,7 +473,7 @@ export default function ArigatoBeatQuizPage() {
 
       {/* ===== ready（レベル選択）===== */}
       {phase === "ready" && (
-        <div className="ab-ready ab-scroll" style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, textAlign: "center", padding: "8px 0" }}>
+        <div className="ab-ready ab-scroll" style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "safe center", gap: 14, textAlign: "center", padding: "8px 0" }}>
           <p style={{ fontSize: 14, color: "#cbd2dc", maxWidth: 360, lineHeight: 1.8, margin: 0 }}>
             正しいコールを正しいタイミングでタップ！<br />
             バーよりも、コールの頭の一文字目にタイミングを合わせてみよう！<br />
@@ -488,6 +489,7 @@ export default function ArigatoBeatQuizPage() {
               </button>
             </div>
           )}
+          <Link to="/rules/arigato-beat" style={{ flexShrink: 0, padding: "6px 8px", color: "#9aa3b0", fontSize: 12, textUnderlineOffset: "0.2rem" }}>使い方の決まりと守ってほしいこと</Link>
         </div>
       )}
 

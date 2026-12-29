@@ -191,11 +191,14 @@ export default function TheBalladPage() {
         <p style={{ fontSize: "0.625rem", color: C.hair, margin: 0, lineHeight: 1.6 }}>
           セットリスト・歌唱者データは有志のまとめ（出典：鳩スレ）を元に作成しています。
         </p>
+        <Link to="/rules/the-ballad" style={{ display: "block", width: "fit-content", marginTop: "0.9rem", padding: "0.5rem 0", fontSize: "0.7rem", color: C.meta, textUnderlineOffset: "0.2rem" }}>
+          使い方の決まりと守ってほしいこと
+        </Link>
         <a
           href="https://ofuse.me/hopuptools"
           target="_blank"
           rel="noopener noreferrer"
-          style={{ display: "inline-block", marginTop: "1.4rem", fontSize: "0.7rem", color: C.meta, textDecoration: "none" }}
+          style={{ display: "inline-block", marginTop: "0.6rem", fontSize: "0.7rem", color: C.meta, textDecoration: "none" }}
         >
           ♡ このツールを応援する
         </a>

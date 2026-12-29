@@ -313,6 +313,11 @@ export default function SettingsSheet({
           閉じる
         </button>
 
+        {/* 遊んでいる途中で押しても曲が止まらないよう、別のタブで開く */}
+        <a href="/rules/hi-tension" target="_blank" rel="noopener" style={{ alignSelf: "center", padding: "0.4rem", color: "#777", fontSize: "0.6875rem", textUnderlineOffset: "0.2rem" }}>
+          使い方の決まりと守ってほしいこと
+        </a>
+
         {showHeartRow && (
           <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }}>
             {/* 過ぎた誕生日の回（まだ参加可）に入る。並びは💗→💚→🩵。点灯はしない（絵文字だと分かりにくいため）。

@@ -514,6 +514,7 @@ window.__DICT = {
   '動画を保存': 'Save video',
   'Xに投稿': 'Post to X',
   '♡ このツールを応援する': '♡ Support this game',
+  '使い方の決まりと守ってほしいこと': 'Rules and requests for players (Japanese)',
   '利用規約': 'Terms of Use (Japanese)',
   'プライバシーポリシー': 'Privacy Policy (Japanese)',
   'この端末では動画をつくれません': 'This device can\'t make videos',

@@ -423,6 +423,11 @@ export function BrowseView({ searchOpen, onSearchClose, formatFilter, showPlayer
                     ))}
                   </div>
                 )}
+
+                {/* 決まりのページ。広告の読み込みを持ち込まないよう、ページごと開き直す */}
+                <p className="mt-6 text-center">
+                  <a href="/rules/youtube" className="inline-block px-2 py-3 text-[0.75rem] text-black/60 underline underline-offset-4">使い方の決まりと守ってほしいこと</a>
+                </p>
               </div>
             )}
 
