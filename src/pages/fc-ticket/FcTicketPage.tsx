@@ -40,12 +40,14 @@ import {
   writeEventLead,
   writeEventLeadOverrides,
   clearPublished,
+  readRevoked,
   applyRestoredSubscription,
   reloadAfterRestore,
   DEFAULT_EVENT_LEAD,
 } from "./subscriptionStore";
 import { exportBackup, parseBackup, replaceWithBackup } from "./backup";
-import { useSubscriptionSaver, type SubscriptionSaver } from "./useSubscriptionSaver";
+import { useSubscriptionSaver, type ApplyRemote, type SubscriptionSaver } from "./useSubscriptionSaver";
+import { applyChange } from "./subscriptionMerge";
 import {
   parseUpfcText,
   matchApplications,
@@ -325,13 +327,7 @@ export default function FcTicketPage() {
       const watchAdded = readWatchAddedIds();
       // 同期の最初の選択で入った分（気になるで入れた記録に無い物）も、他の理由が無ければ外す（2026-09-29 Hop 決定）。
       // 他の理由＝貼り付けに当たる・推しに当たる・申込済み・入金済み
-      // 読み方は同期画面と同じ（欄が無い古い形でも空として扱い、途中で止まらないように）
-      const favorites: Favorites = (() => {
-        try {
-          const v = JSON.parse(localStorage.getItem("fc-sub-favorites") ?? "null");
-          return { members: v?.members ?? [], groups: v?.groups ?? [] };
-        } catch { return { members: [], groups: [] }; }
-      })();
+      const favorites = readFavorites();
       const includedNow = new Set(readIncludedIds());
       const otherReason = (d: Deadline) =>
         matchedUids.has(d.news_uid) || applied.includes(d.news_uid) || paid.includes(d.news_uid) ||
@@ -364,7 +360,7 @@ export default function FcTicketPage() {
   // 公式記事の一覧が届き、保存済みの貼り付けの判定まで済んだか。済む前に送ると、
   // 貼り付けから判定した当選・入金済みが抜けた設定がサーバーに残りうる（2026-09-28 監査）
   const [syncReady, setSyncReady] = useState(false);
-  const saver = useSubscriptionSaver(matchResults, paid, syncReady, watchlist);
+  const saver = useSubscriptionSaver(matchResults, paid, syncReady, watchlist, applyRemoteChange);
 
   // 同期の今の状態（同期用URLがあるか・どの予定が同期に入っているか）。設定が書き換わるたびに読み直す
   const [syncInputs, setSyncInputs] = useState(() => readInputs());
@@ -374,6 +370,44 @@ export default function FcTicketPage() {
     const includedTwinKeys = new Set(allDeadlines.filter((d) => d.type === "event" && included.has(d.id)).map(eventTwinKey));
     return { hasSlug: !!syncInputs.slug, included, includedTwinKeys };
   }, [syncInputs, allDeadlines]);
+
+  // 別の端末で足した・外した分を、この端末の記録に写す（同じ同期用URLを2台以上で使う時・2026-12-30）
+  function applyRemoteChange({ included, paid: paidChange, watch }: Parameters<ApplyRemote>[0]) {
+    if (watch.added.length + watch.removed.length > 0) {
+      const next = applyChange(watchlist, watch);
+      setWatchlistState(next); // setWatchlist は予定の付け外しまで行うので通さない（予定の分は下でそのまま写す）
+      localStorage.setItem("fc-watchlist", JSON.stringify(next));
+    }
+    if (paidChange.added.length + paidChange.removed.length > 0) setPaid(applyChange(paid, paidChange));
+    if (included.added.length + included.removed.length + watch.added.length === 0) return;
+    const next = applyChange(readIncludedIds(), included);
+    // 外された予定は「外した記録」に入れる。入れないと、この端末の自動の追加がすぐ戻してしまう。
+    // 「気になる」をやめて外れた分だけは入れない（また気になるにすれば戻る決まりに合わせる）
+    const unwatched = new Set(watch.removed);
+    const newsOf = new Map(allDeadlines.map((d) => [d.id, d.news_uid]));
+    const dismissed = readDismissedIds();
+    for (const id of included.removed) if (!unwatched.has(newsOf.get(id) ?? "")) dismissed.add(id);
+    for (const id of included.added) dismissed.delete(id);
+    // 別の端末で「気になる」にした公演のうち、その端末で外してある予定（「申込んだ」で消した申込締切など）も、自動で足さない
+    const watchedThere = new Set(watch.added);
+    const nextSet = new Set(next);
+    for (const d of allDeadlines) if (watchedThere.has(d.news_uid) && !nextSet.has(d.id)) dismissed.add(d.id);
+    writeDismissedIds(dismissed);
+    writeIncludedIds(next);
+  }
+
+  // 同期済みなら、登録したメンバー・グループと貼り付けた申込状況に当たる新しい締切も、どの画面を開いていても同期に入れる。
+  // 同期の画面の中だけに置くと、カレンダー画面だけを見ている人に新しい公演の締切が届かない（2026-12-30 に確認）。
+  // 発行する前は入れない（同期の画面の最初の選択に任せる）
+  useEffect(() => {
+    if (!syncReady || !syncInputs.slug || allDeadlines.length === 0) return;
+    const included = new Set(readIncludedIds());
+    const toAdd = [
+      ...favoriteIdsToAdd(allDeadlines, readFavorites(), included),
+      ...matchedIdsToAdd(allDeadlines, matchResults, included, new Set(applied), new Set(paid)),
+    ];
+    if (toAdd.length > 0) writeIncludedIds(new Set([...included, ...toAdd]));
+  }, [allDeadlines, matchResults, syncReady, syncInputs.slug, applied, paid]);
 
   // 同期済みなら、「気になる」にした公演のこれからの締切を同期に入れる（2026-09-29 Hop 決定）。
   // どの画面を開いていても働くよう、ここで持つ。自分で外した予定は戻さない。複数回公演の回は自分で選ぶ。
@@ -2767,6 +2801,66 @@ function mergeStoredList(key: string, add: unknown) {
   } catch { /* ignore */ }
 }
 
+/** 登録したメンバー・グループ。欄が無い古い形でも空として扱い、途中で止まらないようにする */
+function readFavorites(): Favorites {
+  try {
+    const v = JSON.parse(localStorage.getItem("fc-sub-favorites") ?? "null");
+    return { members: v?.members ?? [], groups: v?.groups ?? [] };
+  } catch { return { members: [], groups: [] }; }
+}
+
+/** 登録したメンバー・グループに当たる「申込前に動く」予定のうち、まだ同期に入っていない物（自分で外した物は出さない） */
+function favoriteIdsToAdd(allDeadlines: Deadline[], favorites: Favorites, included: Set<string>): string[] {
+  if (favoritesAreEmpty(favorites)) return [];
+  const multiGroups = multiShowGroupKeys(allDeadlines); // 複数回公演は自動追加しない（行く回はユーザーが選ぶ）
+  const dismissed = readDismissedIds();
+  const now = new Date();
+  const toAdd: string[] = [];
+  for (const dl of allDeadlines) {
+    if (new Date(dl.deadline_at) < now) continue;
+    if (!FAVORITE_ACTIONABLE_TYPES.includes(dl.type)) continue;
+    if (included.has(dl.id) || dismissed.has(dl.id)) continue; // 自分で外した予定は戻さない
+    if (dl.type === "event" && multiGroups.has(eventGroupKey(dl.fc_news.title))) continue; // 複数回公演は初期OFF維持
+    if (titleMatchesFavorites(dl.fc_news.title, favorites)) toAdd.push(dl.id);
+  }
+  return toAdd;
+}
+
+/** 貼り付けた申込状況に当たる公演グループの、これからの予定のうち、まだ同期に入っていない物（自分で外した物は出さない） */
+function matchedIdsToAdd(allDeadlines: Deadline[], matchResults: MatchResult[], included: Set<string>, appliedSet: Set<string>, paidSet: Set<string>): string[] {
+  if (matchResults.length === 0) return [];
+  const matchedUids = new Set(matchResults.flatMap((r) => r.matched.map((m) => m.uid)));
+  const statusByUid = new Map<string, string>();
+  for (const r of matchResults) for (const m of r.matched) statusByUid.set(m.uid, r.parsed.status);
+  const isApplied = (uid: string) => appliedSet.has(uid) || paidSet.has(uid) || APPLIED_STATUS_KEYWORDS.some((k) => (statusByUid.get(uid) ?? "").includes(k));
+  const isPaid = (uid: string) => paidSet.has(uid) || (statusByUid.get(uid) ?? "").includes("入金済");
+  const involved = new Set<string>();
+  for (const dl of allDeadlines) {
+    if (matchedUids.has(dl.news_uid)) involved.add(eventGroupKey(dl.fc_news.title));
+  }
+  if (involved.size === 0) return [];
+  const multiGroups = multiShowGroupKeys(allDeadlines); // 複数回公演は自動追加しない（行く回はユーザーが選ぶ／全通）
+  const dismissed = readDismissedIds();
+  const now = new Date();
+  const toAdd: string[] = [];
+  for (const dl of allDeadlines) {
+    if (new Date(dl.deadline_at) < now) continue;
+    if (!SUBSCRIPTION_TYPES_TO_SUBSCRIBE.includes(dl.type)) continue;
+    if (included.has(dl.id) || dismissed.has(dl.id)) continue; // 自分で外した予定は戻さない
+    if (dl.type === "event" && multiGroups.has(eventGroupKey(dl.fc_news.title))) continue; // 複数回公演は初期OFF維持
+    // 申込済→申込締切は再追加しない。ただし貼り付けからの判定だけのときは、2次・追加受付の締切は入れる（要らなければ外せる）。
+    // 貼り付けの公演名は先行の記事と2次受付の記事の両方に当たり、両方が申込済みに見えるため（2026-09-28 QA・Hop 決定）。
+    // 画面で「申込んだ」を押して外した物は、開き直しても戻さない
+    if (dl.type === "apply_end" && isApplied(dl.news_uid)
+      && (appliedSet.has(dl.news_uid) || paidSet.has(dl.news_uid) || !LATER_ROUND_RE.test(dl.fc_news.title))) continue;
+    // 入金済→入金締切は再追加しない。申込締切と同じく、貼り付けからの判定だけなら2次・追加受付の締切は入れる
+    if (dl.type === "payment" && isPaid(dl.news_uid)
+      && (paidSet.has(dl.news_uid) || !LATER_ROUND_RE.test(dl.fc_news.title))) continue;
+    if (involved.has(eventGroupKey(dl.fc_news.title))) toAdd.push(dl.id);
+  }
+  return toAdd;
+}
+
 function SubscribeScreen({
   allDeadlines,
   matchResults,
@@ -2798,17 +2892,19 @@ function SubscribeScreen({
   const [includedIds, setIncludedIds] = useState<Set<string>>(() => new Set(readInputs().includedIds));
   // 端末の一覧がこの画面の外（気になるの自動追加・同期に入れる等）で書き換わったら読み直す。
   // 古い画面の値のまま付け外しすると、足された予定を「自分で外した」と誤って記録してしまうため
-  useEffect(() => onInputsChanged(() => setIncludedIds(new Set(readIncludedIds()))), []);
-  const [favorites, setFavorites] = useState<Favorites>(() => {
-    try {
-      const saved = localStorage.getItem("fc-sub-favorites");
-      if (saved) {
-        const v = JSON.parse(saved);
-        return { members: v.members ?? [], groups: v.groups ?? [] };
-      }
-    } catch { /* ignore */ }
-    return { members: [], groups: [] };
-  });
+  // 通知の設定と同期用URLも、ほかの端末で変わると親の保存の係が書き換える
+  const [revoked, setRevoked] = useState(readRevoked);
+  useEffect(() => onInputsChanged(() => {
+    const now = readInputs();
+    setIncludedIds(new Set(now.includedIds));
+    setRetention(now.retention);
+    setEventLead(now.eventLead);
+    setEventLeadOverrides(now.eventLeadOverrides);
+    setSlug(now.slug);
+    if (!now.slug) setPublishedUrls(null);
+    setRevoked(readRevoked());
+  }), []);
+  const [favorites, setFavorites] = useState<Favorites>(readFavorites);
   const [initialized, setInitialized] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -2916,21 +3012,11 @@ function SubscribeScreen({
     persistIncluded(new Set([...includedIds].filter((id) => !toRemove.includes(id))), false);
   }
 
-  // 推しを追加・変更したら、該当する「申込前に動く」予定を自動でチェックに追加（追加のみ・手動の外しは尊重）
+  // 推しを追加・変更したら、該当する「申込前に動く」予定を自動でチェックに追加（追加のみ・手動の外しは尊重）。
+  // 同期済みの人の分は親（FcTicketPage）でも同じ処理が動く。ここは、発行前と、この画面で推しを変えた時の分
   useEffect(() => {
     if (!initialized) return;
-    if (favoritesAreEmpty(favorites)) return;
-    const multiGroups = multiShowGroupKeys(allDeadlines); // 複数回公演は自動追加しない（行く回はユーザーが選ぶ）
-    const dismissed = readDismissedIds();
-    const now = new Date();
-    const toAdd: string[] = [];
-    for (const dl of allDeadlines) {
-      if (new Date(dl.deadline_at) < now) continue;
-      if (!FAVORITE_ACTIONABLE_TYPES.includes(dl.type)) continue;
-      if (includedIds.has(dl.id) || dismissed.has(dl.id)) continue; // 自分で外した予定は戻さない
-      if (dl.type === "event" && multiGroups.has(eventGroupKey(dl.fc_news.title))) continue; // 複数回公演は初期OFF維持
-      if (titleMatchesFavorites(dl.fc_news.title, favorites)) toAdd.push(dl.id);
-    }
+    const toAdd = favoriteIdsToAdd(allDeadlines, favorites, includedIds);
     // 土台は端末に保存された最新の一覧（同じ描画でもう一方の自動追加が先に書いた分を消さないため）
     if (toAdd.length > 0) persistIncluded(new Set([...readIncludedIds(), ...toAdd]));
     // includedIds は依存に含めない（追加のたびに再発火させない）
@@ -2940,36 +3026,7 @@ function SubscribeScreen({
   // Importで貼り直したら、その公演グループの未来の予定を自動でチェックに追加（追加のみ・手動の外しは尊重）
   useEffect(() => {
     if (!initialized) return;
-    if (matchResults.length === 0) return;
-    const matchedUids = new Set(matchResults.flatMap((r) => r.matched.map((m) => m.uid)));
-    const statusByUid = new Map<string, string>();
-    for (const r of matchResults) for (const m of r.matched) statusByUid.set(m.uid, r.parsed.status);
-    const isApplied = (uid: string) => appliedSet.has(uid) || paidSet.has(uid) || APPLIED_STATUS_KEYWORDS.some((k) => (statusByUid.get(uid) ?? "").includes(k));
-    const isPaid = (uid: string) => paidSet.has(uid) || (statusByUid.get(uid) ?? "").includes("入金済");
-    const involved = new Set<string>();
-    for (const dl of allDeadlines) {
-      if (matchedUids.has(dl.news_uid)) involved.add(eventGroupKey(dl.fc_news.title));
-    }
-    if (involved.size === 0) return;
-    const multiGroups = multiShowGroupKeys(allDeadlines); // 複数回公演は自動追加しない（行く回はユーザーが選ぶ／全通）
-    const dismissed = readDismissedIds();
-    const now = new Date();
-    const toAdd: string[] = [];
-    for (const dl of allDeadlines) {
-      if (new Date(dl.deadline_at) < now) continue;
-      if (!SUBSCRIPTION_TYPES_TO_SUBSCRIBE.includes(dl.type)) continue;
-      if (includedIds.has(dl.id) || dismissed.has(dl.id)) continue; // 自分で外した予定は戻さない
-      if (dl.type === "event" && multiGroups.has(eventGroupKey(dl.fc_news.title))) continue; // 複数回公演は初期OFF維持
-      // 申込済→申込締切は再追加しない。ただし貼り付けからの判定だけのときは、2次・追加受付の締切は入れる（要らなければ外せる）。
-      // 貼り付けの公演名は先行の記事と2次受付の記事の両方に当たり、両方が申込済みに見えるため（2026-09-28 QA・Hop 決定）。
-      // 画面で「申込んだ」を押して外した物は、開き直しても戻さない
-      if (dl.type === "apply_end" && isApplied(dl.news_uid)
-        && (appliedSet.has(dl.news_uid) || paidSet.has(dl.news_uid) || !LATER_ROUND_RE.test(dl.fc_news.title))) continue;
-      // 入金済→入金締切は再追加しない。申込締切と同じく、貼り付けからの判定だけなら2次・追加受付の締切は入れる
-      if (dl.type === "payment" && isPaid(dl.news_uid)
-        && (paidSet.has(dl.news_uid) || !LATER_ROUND_RE.test(dl.fc_news.title))) continue;
-      if (involved.has(eventGroupKey(dl.fc_news.title))) toAdd.push(dl.id);
-    }
+    const toAdd = matchedIdsToAdd(allDeadlines, matchResults, includedIds, appliedSet, paidSet);
     if (toAdd.length > 0) persistIncluded(new Set([...readIncludedIds(), ...toAdd]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchResults, initialized, allDeadlines]);
@@ -3269,6 +3326,12 @@ function SubscribeScreen({
   // 同期用URLの欄の中身（URLを発行する／カレンダーに追加／URLをコピー）。Android では「パソコンで同期用URLを登録する」で開く
   const syncUrlBody = !publishedUrls ? (
     <div className="space-y-3">
+      {/* 別の端末で無効化した時など、この端末の同期が止まった理由。文言【仮】 */}
+      {revoked && (
+        <p className="text-xs text-on-surface">
+          前の同期用URLは、無効化したか、1年以上使われずに削除されたため、使えなくなりました。
+        </p>
+      )}
       <button
         onClick={() => handlePublish()}
         disabled={publishing || includedCount === 0}

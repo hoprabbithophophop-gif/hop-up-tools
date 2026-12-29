@@ -14,6 +14,7 @@
  * 呼び出し側が localStorage を直接触らないこと。ここが崩れると移行が難しくなる。
  */
 import type { EventLeadSetting, RetentionMode } from "../../lib/icsCore";
+import { contentFromSignature, toSyncContent, type SyncContent } from "./subscriptionMerge";
 
 // ─── 保存先のキー（このファイルの外からは触らない） ───────────────
 const KEY_SLUG = "fc-sub-slug";
@@ -30,6 +31,12 @@ const KEY_EVENT_LEAD_OVR = "fc-sub-event-lead-ovr";
 const KEY_LAST_SAVED_SIG = "fc-sub-last-saved-sig";
 /** 最後に送信が成功した日時（ミリ秒）。サーバーは最後の更新から1年で同期を消すので、開いている人の分は途中で送り直す */
 const KEY_LAST_SAVED_AT = "fc-sub-last-saved-at";
+/** 最後に倉庫と合わせた時の中身（同期用URLの番号つき）。ほかの端末で変わった所を見分けるのに使う */
+const KEY_BASE = "fc-sub-base";
+/** 発行したばかりで、まだ1回も送れていない同期用URLの番号。倉庫に無くても「無効化された」と間違えないため */
+const KEY_FRESH = "fc-sub-fresh";
+/** 別の端末で無効化された等で、この端末の同期を止めた印。同期の画面で知らせる */
+const KEY_REVOKED = "fc-sub-revoked";
 /** これより前に送ったきりなら、内容が同じでも送り直してサーバーの「最後の更新」を新しくする */
 const RESEND_AFTER_MS = 30 * 24 * 3600 * 1000;
 
@@ -121,6 +128,43 @@ export function readLastSavedSig(): string | null {
   } catch { return null; }
 }
 
+/** 倉庫と最後に合わせた時の中身。前の版から使っている端末では、送信済みの印から組み立てる。分からなければ null */
+export function readBase(slug: string): SyncContent | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY_BASE) ?? "null");
+    if (v && v.slug === slug) return toSyncContent(v.content);
+    return contentFromSignature(slug, localStorage.getItem(KEY_LAST_SAVED_SIG));
+  } catch { return null; }
+}
+
+/** 送信内容ではないので合図を出さない */
+export function writeBase(slug: string, content: SyncContent) {
+  writeRaw(KEY_BASE, JSON.stringify({ slug, content }));
+}
+
+export function isFreshSlug(slug: string): boolean {
+  try { return localStorage.getItem(KEY_FRESH) === slug; } catch { return false; }
+}
+
+export function clearFreshSlug() {
+  writeRaw(KEY_FRESH, null);
+}
+
+export function readRevoked(): boolean {
+  try { return localStorage.getItem(KEY_REVOKED) === "1"; } catch { return false; }
+}
+
+/** 倉庫にもう無い同期用URLを、この端末でも止める。選んだ予定などの設定値は残す */
+export function markRevoked() {
+  writeRaw(KEY_REVOKED, "1");
+  clearPublished();
+}
+
+/** 倉庫の中身が手元と同じだった時に、送信済みの印だけを合わせる。送った日時は変えない（30日ごとの送り直しを止めないため） */
+export function matchLastSavedSig(sig: string) {
+  writeRaw(KEY_LAST_SAVED_SIG, sig);
+}
+
 // ─── 書き込み（すべて合図を出す） ─────────────────────────────
 
 /** 設定値が書き換わったことを知らせる合図。保存の係だけが聞いている */
@@ -145,6 +189,8 @@ function writeRaw(key: string, value: string | null) {
 
 export function writeSlug(slug: string | null) {
   writeRaw(KEY_SLUG, slug);
+  writeRaw(KEY_FRESH, slug);
+  writeRaw(KEY_REVOKED, null);
   notifyChanged();
 }
 
@@ -197,6 +243,8 @@ export function clearPublished() {
   writeRaw(KEY_SLUG, null);
   writeRaw(KEY_LAST_SAVED_SIG, null);
   writeRaw(KEY_LAST_SAVED_AT, null);
+  writeRaw(KEY_BASE, null);
+  writeRaw(KEY_FRESH, null);
   // 引き継いだ「行く公演」も消す。残すと、無効化のあとに新しく発行した同期にも古い一覧が載り続ける
   writeRaw(KEY_ATTENDING_RESTORED, null);
   notifyChanged();
@@ -264,6 +312,11 @@ export function applyRestoredSubscription(slug: string, order: {
   attendingNewsUids?: unknown;
 }) {
   writeRaw(KEY_SLUG, slug);
+  writeRaw(KEY_FRESH, null);
+  writeRaw(KEY_REVOKED, null);
+  const content = toSyncContent(order);
+  if (content) writeBase(slug, content);
+  else writeRaw(KEY_BASE, null);
   // 選んだ予定は前の同期の内容で置き換える。足し合わせると、この端末で最初に自動で選ばれた分が上乗せされ「同じ同期の続き」にならない
   writeRaw(KEY_INCLUDED, JSON.stringify([...new Set(strings(order.includedIds))]));
   if (typeof order.retention === "string" && (RETENTION_VALUES as string[]).includes(order.retention)) {

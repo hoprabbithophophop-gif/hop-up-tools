@@ -10,12 +10,21 @@
  *   画面を開いた瞬間に印を引き直すと、まだ送っていない変更が「送った扱い」になって永久に消える。
  * - 送信に失敗したら、未送信のまま保持して自動で再試行する。黙って諦めない。
  * - 印は端末に残すので、ページを閉じて開き直しても未送信を見つけて送り直せる。
+ *
+ * ■ 端末を2台以上で使う時（2026-12-30）
+ * 送ると倉庫の中身を丸ごと上書きする。そこで、送る前に倉庫の今の中身を読み、ほかの端末で変わった所を
+ * この端末に写してから送る（計算は subscriptionMerge.ts）。倉庫に無ければ、別の端末で無効化されたと
+ * みなして送らない。送ると、無効化した同期用URLが生き返ってしまう。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LATER_ROUND_RE, type MatchResult } from "../../lib/parseUpfcText";
 import type { OrderTicket } from "../../lib/icsCore";
-import { uploadSubscriptionIcs } from "../../lib/icsSubscription";
-import { isReloadPending, onInputsChanged, readAttendingRestored, readInputs, readLastSavedSig, writeLastSavedSig } from "./subscriptionStore";
+import { restoreSubscription, uploadSubscriptionIcs } from "../../lib/icsSubscription";
+import { applyChange, contentOfOrder, mergeRemote, sameContent, toSyncContent, type MergeResult } from "./subscriptionMerge";
+import {
+  clearFreshSlug, isFreshSlug, isReloadPending, markRevoked, matchLastSavedSig, onInputsChanged, readAttendingRestored, readBase, readInputs,
+  readLastSavedSig, writeAttendingRestored, writeBase, writeEventLead, writeEventLeadOverrides, writeLastSavedSig, writeRetention,
+} from "./subscriptionStore";
 
 /** fc_deadlines.id はUUID。画面だけの疑似的な行を注文票に載せない（載せると発行が丸ごと失敗する） */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,6 +40,17 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const DEBOUNCE_MS = 30000;
 /** 失敗したときの再試行の間隔。だんだん延ばして、諦めはしない */
 const RETRY_DELAYS_MS = [5000, 15000, 60000, 300000];
+
+/**
+ * 倉庫の中身を読んでからこの時間がたっていれば、変更した時と送る前に読み直す。
+ * 長くすると、その間に別の端末で足した公演を上書きで消す。読む回数には1時間30回の上限があるので、
+ * 続けて使っていて回数が増えたら間隔を延ばす。
+ */
+const READ_EVERY_MS = 60000;
+const READ_EVERY_BUSY_MS = 5 * 60000;
+const BUSY_READS_PER_HOUR = 15;
+/** 画面を離れる時の送信は、1往復足すと間に合わないことがある。この時間のうちに読めていれば、そのまま送る */
+const READ_BEFORE_LEAVE_MS = 30 * 60000;
 
 export type SaveState = "idle" | "saving" | "saved" | "failed";
 
@@ -68,10 +88,15 @@ export function computePaidNewsUids(matchResultsList: MatchResult[], paidList: s
 
 /** いま送るべき注文票。送れない状態（未発行・対象ゼロ）なら null */
 function buildOrder(matchResults: MatchResult[], paid: string[], watchlist: string[]): { slug: string; order: OrderTicket } | null {
+  const built = currentOrder(matchResults, paid, watchlist);
+  return built && built.order.includedIds.length > 0 ? built : null;
+}
+
+/** この端末の今の中身。対象ゼロでも返す（ほかの端末との突き合わせに使う） */
+function currentOrder(matchResults: MatchResult[], paid: string[], watchlist: string[]): { slug: string; order: OrderTicket } | null {
   const inputs = readInputs();
   if (!inputs.slug) return null; // まだ発行していない＝送る先が無い
   const includedIds = inputs.includedIds.filter((id) => UUID_RE.test(id));
-  if (includedIds.length === 0) return null;
   return {
     slug: inputs.slug,
     order: {
@@ -130,7 +155,10 @@ export interface SubscriptionSaver {
   saveImmediately: () => Promise<boolean>;
 }
 
-export function useSubscriptionSaver(matchResults: MatchResult[], paid: string[], ready: boolean, watchlist: string[]): SubscriptionSaver {
+/** ほかの端末で変わった分のうち、親の画面が持つ記録（選んだ予定・入金済み・気になる）を書き換える係 */
+export type ApplyRemote = (change: Pick<MergeResult, "included" | "paid" | "watch">) => void;
+
+export function useSubscriptionSaver(matchResults: MatchResult[], paid: string[], ready: boolean, watchlist: string[], applyRemote: ApplyRemote): SubscriptionSaver {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [hasUnsaved, setHasUnsaved] = useState(false);
   const [isStuck, setIsStuck] = useState(false);
@@ -141,10 +169,24 @@ export function useSubscriptionSaver(matchResults: MatchResult[], paid: string[]
   const paidRef = useRef(paid); paidRef.current = paid;
   const watchlistRef = useRef(watchlist); watchlistRef.current = watchlist;
   const readyRef = useRef(ready); readyRef.current = ready;
+  const applyRemoteRef = useRef(applyRemote); applyRemoteRef.current = applyRemote;
+  /** 倉庫の中身を最後に読めた時刻・読もうとした時刻 */
+  const readOkAtRef = useRef(0);
+  const readTriedAtRef = useRef(0);
+  /** この1時間に読んだ時刻 */
+  const readTimesRef = useRef<number[]>([]);
+  const readingRef = useRef<Promise<boolean> | null>(null);
   const timerRef = useRef<number | null>(null);
   const retryIndexRef = useRef(0);
   const inFlightRef = useRef(false);
   const savedToastTimerRef = useRef<number | null>(null);
+
+  /** 読み直す頃合いか（at＝前に読んだ時刻） */
+  const readIsOld = useCallback((at: number) => {
+    const now = Date.now();
+    readTimesRef.current = readTimesRef.current.filter((x) => now - x < 3600000);
+    return now - at > (readTimesRef.current.length < BUSY_READS_PER_HOUR ? READ_EVERY_MS : READ_EVERY_BUSY_MS);
+  }, []);
 
   /** いま未送信かどうかを見て、画面表示を合わせる */
   const refreshUnsaved = useCallback(() => {
@@ -154,13 +196,61 @@ export function useSubscriptionSaver(matchResults: MatchResult[], paid: string[]
     return unsaved;
   }, []);
 
-  const doSave = useCallback(async (): Promise<boolean> => {
+  /**
+   * 倉庫の今の中身を読み、ほかの端末で変わった所をこの端末に写す。
+   * 読めた時（倉庫にもう無いと分かった時も）だけ true。読めなかった時に送ると、ほかの端末の分を消しうる。
+   */
+  const readRemote = useCallback((): Promise<boolean> => {
+    if (readingRef.current) return readingRef.current;
+    const run = async (): Promise<boolean> => {
+      const slug = readInputs().slug;
+      if (!slug || isFreshSlug(slug)) return true; // 突き合わせる相手がまだ無い
+      readTriedAtRef.current = Date.now();
+      readTimesRef.current.push(readTriedAtRef.current);
+      const r = await restoreSubscription(slug);
+      // 読んでいる間に、この端末で無効化・発行し直し・引き継ぎがあれば何もしない
+      if (readInputs().slug !== slug || isReloadPending()) return true;
+      if (!r.ok) {
+        if (r.code === "not_found") { markRevoked(); return true; }
+        if (r.code !== "legacy") return false;
+        readOkAtRef.current = Date.now(); // 古い形の控えは突き合わせられない。今までどおり送って新しい形にする
+        return true;
+      }
+      const remote = toSyncContent(r.order);
+      const mine = currentOrder(matchResultsRef.current, paidRef.current, watchlistRef.current);
+      const local = mine && contentOfOrder(mine.order);
+      if (!remote || !local) return false;
+      const m = mergeRemote(readBase(slug), local, remote);
+      writeBase(slug, remote);
+      readOkAtRef.current = Date.now();
+      // 入金済みから「行く」になった分は、入金済みの記録の側に入る。両方に入れると、入金済みを取り消しても行く公演のまま残る
+      const paidThere = new Set(remote.paidNewsUids);
+      const attending = { added: m.attending.added.filter((u) => !paidThere.has(u)), removed: m.attending.removed };
+      if (attending.added.length + attending.removed.length > 0) writeAttendingRestored(applyChange(readAttendingRestored(), attending));
+      // この後すぐに送る分にも入るよう、画面の描き直しを待たずに手元の値も替える
+      paidRef.current = applyChange(paidRef.current, m.paid);
+      watchlistRef.current = applyChange(watchlistRef.current, m.watch);
+      if ([m.included, m.paid, m.watch].some((c) => c.added.length + c.removed.length > 0)) applyRemoteRef.current(m);
+      if (m.retention) writeRetention(m.retention);
+      if (m.eventLead) writeEventLead(m.eventLead);
+      if (m.eventLeadOverrides) writeEventLeadOverrides(m.eventLeadOverrides);
+      // 写した結果が倉庫と同じになったら、送る必要は無い
+      const after = buildOrder(matchResultsRef.current, paidRef.current, watchlistRef.current);
+      const content = after && contentOfOrder(after.order), sig = signatureOf(after);
+      if (content && sig && sameContent(content, remote)) matchLastSavedSig(sig);
+      return true;
+    };
+    readingRef.current = run().finally(() => { readingRef.current = null; });
+    return readingRef.current;
+  }, []);
+
+  const doSave = useCallback(async (leaving = false): Promise<boolean> => {
     if (inFlightRef.current) return false;
     // 引き継ぎ・読み込みの直後の読み込み直し中は送らない（画面の古い値が混ざるため。読み込み直した後に送り直す）
     if (isReloadPending()) return false;
     if (!readyRef.current) return false; // データが揃うまでは送らない（揃った時に下の起動時の処理が送る）
-    const built = buildOrder(matchResultsRef.current, paidRef.current, watchlistRef.current);
-    const sig = signatureOf(built);
+    let built = buildOrder(matchResultsRef.current, paidRef.current, watchlistRef.current);
+    let sig = signatureOf(built);
     // 送るものが無くなった（同期をやめた等）／送る必要が消えた（元の状態に戻した）場合は、
     // 失敗の帯も一緒に下ろす。ここで下ろさないと、送る相手も直す手立ても無いのに
     // 「反映されていません」が出たままになり、Retryを押しても何も起きない状態に陥る。
@@ -170,9 +260,28 @@ export function useSubscriptionSaver(matchResults: MatchResult[], paid: string[]
     inFlightRef.current = true;
     setSaveState("saving");
     try {
+      if (!isFreshSlug(built.slug) && (leaving ? Date.now() - readOkAtRef.current > READ_BEFORE_LEAVE_MS : readIsOld(readOkAtRef.current))) {
+        if (!(await readRemote())) throw new Error("同期の今の設定を読めませんでした");
+        built = buildOrder(matchResultsRef.current, paidRef.current, watchlistRef.current);
+        sig = signatureOf(built);
+        // 別の端末で無効化されていた／写した結果、送る必要が無くなった
+        if (!built || sig === null || sig === readLastSavedSig()) {
+          retryIndexRef.current = 0;
+          setLastError(null);
+          setHasUnsaved(false);
+          setIsStuck(false);
+          setSaveState("idle");
+          return built !== null;
+        }
+      }
       await uploadSubscriptionIcs(built.slug, built.order);
+      // 送っている間にこの端末で無効化・引き継ぎをしていたら、印を付けない
+      if (readInputs().slug !== built.slug) { setSaveState("idle"); return false; }
       // ★ 印を書き換えるのは、送信が成功したここだけ
       writeLastSavedSig(sig);
+      const sent = contentOfOrder(built.order);
+      if (sent) writeBase(built.slug, sent);
+      if (isFreshSlug(built.slug)) { clearFreshSlug(); readOkAtRef.current = Date.now(); }
       retryIndexRef.current = 0;
       setLastError(null);
       setHasUnsaved(false);
@@ -195,7 +304,7 @@ export function useSubscriptionSaver(matchResults: MatchResult[], paid: string[]
     } finally {
       inFlightRef.current = false;
     }
-  }, []);
+  }, [readRemote, readIsOld]);
 
   /** 変更を受けて、少し待ってから送る。
    *  ここで「保存中」にはしない——まだ何も送っていないのに表示だけ先に動かすと、
@@ -205,7 +314,9 @@ export function useSubscriptionSaver(matchResults: MatchResult[], paid: string[]
     if (!refreshUnsaved() || !readyRef.current) return;
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => { void doSave(); }, DEBOUNCE_MS);
-  }, [doSave, refreshUnsaved]);
+    // 変更したまま画面を離れても間に合うよう、しばらく読んでいなければ先に読んでおく
+    if (readIsOld(Math.max(readOkAtRef.current, readTriedAtRef.current))) void readRemote();
+  }, [doSave, refreshUnsaved, readRemote, readIsOld]);
 
   // 設定値の変更（どの画面からでも）を受け取る
   useEffect(() => onInputsChanged(scheduleSave), [scheduleSave]);
@@ -213,9 +324,9 @@ export function useSubscriptionSaver(matchResults: MatchResult[], paid: string[]
   // 入金済み・貼り付け結果の変更を受け取る（これらは親が持っている状態）
   useEffect(() => { scheduleSave(); }, [paid, matchResults, watchlist, scheduleSave]);
 
-  // 起動時（データが揃った時）：前回送れなかった変更や、30日たった送り直しがあれば送る
+  // 起動時（データが揃った時）：ほかの端末で変わった分を写し、前回送れなかった変更や、30日たった送り直しがあれば送る
   useEffect(() => {
-    if (ready && refreshUnsaved()) void doSave();
+    if (ready) void readRemote().then(() => { if (refreshUnsaved()) void doSave(); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
@@ -223,9 +334,12 @@ export function useSubscriptionSaver(matchResults: MatchResult[], paid: string[]
   useEffect(() => {
     function flush() {
       if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
-      void doSave();
+      void doSave(true);
     }
-    const onHide = () => { if (document.visibilityState === "hidden") flush(); };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flush();
+      else if (readyRef.current && readIsOld(Math.max(readOkAtRef.current, readTriedAtRef.current))) void readRemote();
+    };
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", onHide);
     return () => {
@@ -234,7 +348,7 @@ export function useSubscriptionSaver(matchResults: MatchResult[], paid: string[]
       if (timerRef.current) clearTimeout(timerRef.current);
       if (savedToastTimerRef.current) clearTimeout(savedToastTimerRef.current);
     };
-  }, [doSave]);
+  }, [doSave, readRemote, readIsOld]);
 
   const saveNow = useCallback(() => {
     if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
@@ -242,5 +356,5 @@ export function useSubscriptionSaver(matchResults: MatchResult[], paid: string[]
     void doSave();
   }, [doSave]);
 
-  return { saveState, hasUnsaved, isStuck, lastError, saveNow, saveImmediately: doSave };
+  return { saveState, hasUnsaved, isStuck, lastError, saveNow, saveImmediately: () => doSave() };
 }
