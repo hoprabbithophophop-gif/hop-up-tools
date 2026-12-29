@@ -45,6 +45,8 @@ const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[
   { path: "/news/:id", load: () => import("./pages/news/NewsArticlePage") },
   { path: "/privacy", load: () => import("./pages/PrivacyPage") },
   { path: "/terms", load: () => import("./pages/TermsPage") },
+  // 運営者とお問い合わせ【仮】
+  { path: "/operator", load: () => import("./pages/OperatorPage") },
   { path: "*", load: () => import("./pages/NotFoundPage") },
 ];
 const PAGES = ROUTES.map((r) => ({ ...r, Page: lazy(r.load) }));

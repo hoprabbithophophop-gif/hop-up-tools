@@ -140,6 +140,7 @@ export default function TopPage() {
           <Link to="/news"        style={{ color: "#777", textDecoration: "none", fontSize: "0.6875rem" }}>お知らせ</Link>
           <Link to="/privacy"     style={{ color: "#777", textDecoration: "none", fontSize: "0.6875rem" }}>プライバシーポリシー</Link>
           <Link to="/terms"       style={{ color: "#777", textDecoration: "none", fontSize: "0.6875rem" }}>利用規約</Link>
+          <Link to="/operator"    style={{ color: "#777", textDecoration: "none", fontSize: "0.6875rem" }}>運営者</Link>
           <button onClick={() => setContactOpen(true)}
              style={{ background: "transparent", border: "none", padding: 0, fontFamily: "inherit", cursor: "pointer", color: "#777", fontSize: "0.6875rem" }}>お問い合わせ</button>
         </div>

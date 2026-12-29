@@ -791,6 +791,10 @@
     {
       "name": "利用規約",
       "path": "/terms"
+    },
+    {
+      "name": "運営者とお問い合わせ",
+      "path": "/operator"
     }
   ]
 }
