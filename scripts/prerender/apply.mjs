@@ -4,6 +4,7 @@
 //    中に、prerender/snapshots.json に写し取ってある、そのページの見出し・説明の文字を入れておく。
 //    写しが無い住所でも、ファイルは必ず作る（中身の文字が無いだけ）。実在のページを 404 にしないため。
 //    題名・説明文・正式な住所の印（canonical）も、住所ごとの表（src/data/page-meta.json）から入れる（Hop 決定 2026-12-15）。
+//    印を出すかは functions/_shared/siteUrl.ts の SHOW_CANONICAL で決まる（公表までは出さない。Hop 2026-12-30）。
 // 2. 直下に 404.html を作る（「ページが見つかりません」の文字入り）。これで、ファイルも受付係も無い住所は 404 の番号で返る。
 // 3. app-shell.html を作る（文字の入っていない入口）。札の入る住所（/crossword/:id など）の受付係が使う。
 // 4. 札の入る住所（:id など）に受付係（functions/）が無ければ、組み立てを失敗させる。
@@ -109,6 +110,10 @@ const META = JSON.parse(readFileSync(join(ROOT, "src", "data", "page-meta.json")
 // 正式な住所。画面の側（src/lib/siteUrl.ts）と同じ物を使う
 const SITE_ORIGIN = readFileSync(join(ROOT, "src", "lib", "siteUrl.ts"), "utf8").match(/SITE_ORIGIN = "([^"]+)"/)?.[1];
 if (!SITE_ORIGIN) fail("src/lib/siteUrl.ts の SITE_ORIGIN が見つかりません");
+// 印を出すかの切り替え。受付係の側と同じ1行を読む
+const SHOW_CANONICAL = readFileSync(join(ROOT, "functions", "_shared", "siteUrl.ts"), "utf8").match(/SHOW_CANONICAL: boolean = (true|false);/)?.[1];
+if (!SHOW_CANONICAL) fail("functions/_shared/siteUrl.ts の SHOW_CANONICAL が見つかりません");
+const showCanonical = SHOW_CANONICAL === "true";
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** その住所の題名と説明文。表に無い住所は、道具の中の画面（作る・振り練習など）なら親の道具の題名と説明文で印なし、それ以外は null でサイト全体の物のまま。canonical は、同じ画面が2つの住所で開く時の正式な方 */
@@ -129,7 +134,7 @@ function withMeta(html, route) {
   if (!TITLE.test(html) || !DESC.test(html)) fail("dist/index.html に題名か説明文の行が見つかりません");
   return html
     .replace(TITLE, () => `<title>${esc(m.title)}</title>`)
-    .replace(DESC, () => `<meta name="description" content="${esc(m.description)}" />${m.canonical ? `\n    <link rel="canonical" href="${SITE_ORIGIN}${m.canonical}" />` : ""}`);
+    .replace(DESC, () => `<meta name="description" content="${esc(m.description)}" />${showCanonical && m.canonical ? `\n    <link rel="canonical" href="${SITE_ORIGIN}${m.canonical}" />` : ""}`);
 }
 
 function page(snap, route = "") {
@@ -167,5 +172,11 @@ for (const route of [...routes.filter((r) => r !== "/"), "/"]) {
 }
 write("404.html", page(snapshots[NOT_FOUND_KEY]));
 write("app-shell.html", base);
+// 推し転は手書きの1枚で、元のファイル（public/oshiten/index.html）に印が書いてある。印を出さない間は、出来上がりの方から外す
+if (!showCanonical) {
+  const html = readFileSync(join(DIST, "oshiten", "index.html"), "utf8").replace(/<link rel="canonical" href="[^"]*">/, "");
+  if (html.includes('rel="canonical"')) fail("dist/oshiten/index.html から正式な住所の印を外せませんでした");
+  write("oshiten/index.html", html);
+}
 
 console.log(`[prerender] 入口 ${routes.length} 件 + 404.html + app-shell.html を作成。文字なし: ${noText.length ? noText.join(", ") : "なし"}`);

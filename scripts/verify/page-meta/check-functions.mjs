@@ -4,6 +4,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../crossword/_lib.mjs";
 import { openFunctions, callFunction, installHtmlRewriter, FAKE_SUPA } from "../crossword/_localFunctions.mjs";
+// 印を出すかの切り替え（公表までは false）。出さない間は「印が1つも無い事」を見る
+const SHOW = readFileSync(join(ROOT, "functions/_shared/siteUrl.ts"), "utf8").match(/SHOW_CANONICAL: boolean = (true|false);/)?.[1];
+if (!SHOW) throw new Error("functions/_shared/siteUrl.ts の SHOW_CANONICAL が見つかりません");
 installHtmlRewriter();
 const assets = { fetch: async (req) => {
   const p = new URL(req.url).pathname.replace(/\/$/, "") || "/index";
@@ -21,7 +24,8 @@ const shelf = { fetch: async (input) => {
 } };
 const fns = await openFunctions();
 let bad = 0;
-async function one(file, path, params, want, status = 200) {
+async function one(file, path, params, wantWhenShown, status = 200) {
+  const want = SHOW === "true" ? wantWhenShown : null;
   const { onRequest } = await fns.load(file);
   const r = await callFunction(onRequest, shelf, { path, method: "GET", params, assets });
   const c = [...r.text.matchAll(/<link rel="canonical" href="([^"]*)"/g)].map((m) => m[1]);
@@ -48,5 +52,5 @@ try {
   await one("functions/news/[id].ts", "/news/2026-09-11-play-count", { id: "2026-09-11-play-count" }, `${S}/news/2026-09-11-play-count`);
   await one("functions/news/[id].ts", "/news/nai", { id: "nai" }, null, 404);
 } finally { await fns.close(); }
-console.log(bad ? `だめな所 ${bad}件` : "全部合っている");
+console.log(`${bad ? `だめな所 ${bad}件` : "全部合っている"}（印は${SHOW === "true" ? "出す" : "出さない"}設定）`);
 process.exit(bad ? 1 : 0);
