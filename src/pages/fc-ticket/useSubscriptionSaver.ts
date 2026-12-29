@@ -49,7 +49,7 @@ const RETRY_DELAYS_MS = [5000, 15000, 60000, 300000];
 const READ_EVERY_MS = 60000;
 const READ_EVERY_BUSY_MS = 5 * 60000;
 const BUSY_READS_PER_HOUR = 15;
-/** 画面を離れる時の送信は、1往復足すと間に合わないことがある。この時間のうちに読めていれば、そのまま送る */
+/** 画面を離れる時の送信は、1往復足すと間に合わないことがある。この時間のうちに読めていて、読み直しの途中でもなければ、そのまま送る */
 const READ_BEFORE_LEAVE_MS = 30 * 60000;
 
 export type SaveState = "idle" | "saving" | "saved" | "failed";
@@ -261,7 +261,11 @@ export function useSubscriptionSaver(matchResults: MatchResult[], paid: string[]
     inFlightRef.current = true;
     setSaveState("saving");
     try {
-      if (!isFreshSlug(built.slug) && (leaving ? Date.now() - readOkAtRef.current > READ_BEFORE_LEAVE_MS : readIsOld(readOkAtRef.current))) {
+      // 読みに行っている途中か、最後の読み取りに失敗していれば、離れる時でも読めてから送る。
+      // 倉庫の返事に7秒かかり、待たずに送って無効化した同期用URLが生き返った（2026-12-30 確認用URLで確認）。
+      // 待つ間に画面が閉じたら送られないが、送信済みの印は付かないので、次に開いた時に送り直す
+      const readPending = readTriedAtRef.current > readOkAtRef.current;
+      if (!isFreshSlug(built.slug) && (leaving ? readPending || Date.now() - readOkAtRef.current > READ_BEFORE_LEAVE_MS : readIsOld(readOkAtRef.current))) {
         if (!(await readRemote())) throw new Error("同期の今の設定を読めませんでした");
         built = buildOrder(matchResultsRef.current, paidRef.current, watchlistRef.current);
         sig = signatureOf(built);
