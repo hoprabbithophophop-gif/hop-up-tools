@@ -11,6 +11,7 @@
 //   - 終わったら結果画面：ミスを一覧→「5,6,7,8→ここ！」で正解タイミングを実演＋自分のズレ表示＋
 //     「レクチャーで答えを見る」リンク（コールレクチャー動画の数小節前へ）。
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import YouTubePlayer, { type YouTubePlayerApi } from "./components/YouTubePlayer";
 import { SIDEWAYS_EVENT } from "../../lib/sideways";
 import { ARIGATO_BEAT_CALLS, ARIGATO_BEAT_VIDEO, ARIGATO_BEAT_BPM, ARIGATO_BEAT_SECTIONS } from "./arigatoBeatCalls";
@@ -438,7 +439,7 @@ export default function ArigatoBeatQuizPage() {
   return (
     <div className="ab-col" style={{ height: "100dvh", overflow: "hidden", background: ARENA_BG, color: "#eef1f5", display: "flex", flexDirection: "column", fontFamily: "Inter, system-ui, sans-serif", padding: "10px 14px", boxSizing: "border-box" }}>
       {/* 横長の窓では、横用の並びを作らず、スマートフォンと同じ縦の画面を真ん中に出す（推し転と同じ480px。低い窓では下へ送れる。2026-12-14 Hop 決定） */}
-      <style>{`@media (orientation: landscape) { .ab-col { max-width: 480px; min-height: 570px; margin: 0 auto; } .ab-ready { justify-content: safe center !important; } .ab-col::before { content: ""; position: fixed; inset: 0; z-index: -1; background: #07080c; } }`}</style>
+      <style>{`@media (orientation: landscape) { .ab-col { max-width: 480px; min-height: 570px; margin: 0 auto; } .ab-col:has(.ab-ready) { min-height: 612px; } .ab-ready { justify-content: safe center !important; } .ab-col::before { content: ""; position: fixed; inset: 0; z-index: -1; background: #07080c; } }`}</style>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "0 0 auto" }}>
         <h1 style={{ fontSize: 15, fontWeight: 800, margin: 0 }}>コール練習クイズ</h1>
         {phase === "playing" && <button style={{ ...btn, marginLeft: "auto", padding: "5px 12px", fontSize: 12 }} onClick={stop}>やめる</button>}
@@ -488,6 +489,10 @@ export default function ArigatoBeatQuizPage() {
               </button>
             </div>
           )}
+          {/* 説明のページへの入口。押せる高さは 44px（上下の余白を広げ、並びの間には数えない） */}
+          <Link to="/arigato-beat/about" style={{ fontSize: 13, lineHeight: "20px", color: "#9aa3b0", textDecoration: "underline", textUnderlineOffset: "0.2rem", padding: "12px 8px", margin: "-8px 0" }}>
+            ありがとビートについて <span aria-hidden="true">→</span>
+          </Link>
         </div>
       )}
 

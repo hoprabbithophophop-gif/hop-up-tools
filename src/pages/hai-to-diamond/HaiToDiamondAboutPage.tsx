@@ -19,7 +19,7 @@ export default function HaiToDiamondAboutPage() {
       <p style={s.p}>
         <N n={1} />動画の再生ボタンを押すと始まります。再生が始まると、画面の下にメンバーカラーの💎が並びます。
       </p>
-      <Shot tool="hai-to-diamond" id="entry" data={shots.entry} cap="最初の画面" alt="一番上に題名、右上に設定の歯車がある。その下の動画の真ん中に、図の1の再生ボタンがある。動画の下に「動画の再生ボタンを押すと はじまります」の文字と、歴代累計の数が続く。" />
+      <Shot tool="hai-to-diamond" id="entry" data={shots.entry} cap="最初の画面" alt="一番上に題名、右上に設定の歯車がある。その下の動画の真ん中に、図の1の再生ボタンがある。動画の下に「動画の再生ボタンを押すと はじまります」の文字と、歴代累計の数が続く。一番下に「灰toダイヤモンドについて」のリンクがある。" />
       <PlayCountHere tool="hai-to-diamond" ids={["entry"]} lead="最初の画面からの再生は、" more />
       <p style={s.p}>
         <N n={2} />💎を押すと、その色の💎が1つ飛びます。<N n={3} />左右に動かすとほかの色が出てきて、色は曲の途中で何度でも替えられます。動画の上の<N n={4} />「あなたの💎」は、その回に飛ばした数です。一時停止している間は、押しても飛びません。

@@ -31,7 +31,7 @@ export default function YouTubeAboutPage() {
       <p style={s.p}>
         <N n={2} />虫めがねを押すと検索の画面が開き、曲名やメンバー名で探せます。空白で区切って語を並べると、どの語も題名か説明欄に入っている動画だけが出ます。
       </p>
-      <Shot tool="youtube" id="home" data={shots["home"]} cap="HOME の画面" alt="上の帯の右に、図の1の表示を切り替えるボタンと、図の2の虫めがねが並ぶ。その下に動画のカードが並ぶ。" />
+      <Shot tool="youtube" id="home" data={shots["home"]} cap="HOME の画面" alt="上の帯の右に、「HELLO! VIDEO について」を開く「i」のマーク、図の1の表示を切り替えるボタン、図の2の虫めがねが並ぶ。その下に動画のカードが並ぶ。" />
       <p style={s.p}>
         検索の画面の<N n={3} />GROUP・TYPE・CHANNEL・YEAR の4つのタブで、さらに絞り込めます。GROUP では、グループのほかに、「ハロプロ研修生」と「ハロー！プロジェクト」を選べます。「ハロー！プロジェクト」を選んでも、各グループの動画は出ません。グループを選ぶと、メンバーの名前でも絞れます。TYPE は MV・LIVE・VARIETY などの種類、CHANNEL は動画が上がったチャンネル、YEAR は公開された年で絞れます。
       </p>

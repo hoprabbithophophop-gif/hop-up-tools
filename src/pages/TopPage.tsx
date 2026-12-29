@@ -31,6 +31,16 @@ const TOOLS: { to: string; num: string; section: string; title: string; desc: st
   },
 ];
 
+// 説明のページへの入口。文は、説明のページの見出し（src/components/AboutPage.tsx）と同じ表記にする。
+const ABOUTS: { to: string; label: string }[] = [
+  { to: "/youtube/about",         label: "HELLO! VIDEO について" },
+  { to: "/the-ballad/about",      label: "The Balladデータベースについて" },
+  { to: "/hi-tension/about",      label: "ハイ！テンションについて" },
+  { to: "/arigato-beat/about",    label: "ありがとビートについて" },
+  { to: "/hai-to-diamond/about",  label: "灰toダイヤモンドについて" },
+  { to: "/crossword/about",       label: "クロスワードについて" },
+];
+
 // クロスワードの中で使っているパズル（extension）と、お見送り会で一番する手を振る形（waving_hand）。
 // どちらも Material Symbols。上の段の Font Awesome と同じ塗りの重さに見えるよう、塗りつぶしの形で出す
 // Material Symbols は形の周りに余白があるので、上の段と同じ大きさに見えるよう一回り大きくし、はみ出した分を外の余白で戻す
@@ -128,6 +138,20 @@ export default function TopPage() {
           <span aria-hidden="true" className="material-symbols-outlined leading-none" style={symbolStyle}>waving_hand</span>
         </a>
       </div>
+
+      {/* 説明のページへの入口。押せる高さは1行 44px */}
+      <section style={{ padding: "1.6rem 2rem 0" }}>
+        <p style={{ fontSize: "0.6875rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "#777", margin: "0 0 0.3rem" }}>
+          About
+        </p>
+        {ABOUTS.map((a) => (
+          <div key={a.to}>
+            <Link to={a.to} style={{ display: "inline-flex", alignItems: "center", minHeight: 44, fontSize: "0.8125rem", color: "#585f6c", textDecoration: "underline", textUnderlineOffset: "0.2rem" }}>
+              {a.label}
+            </Link>
+          </div>
+        ))}
+      </section>
 
       {/* フッター */}
       <footer style={{ padding: "3rem 2rem", marginTop: "3rem", borderTop: "1px solid rgba(198,198,198,0.2)" }}>

@@ -2,10 +2,11 @@
 import { Box, Btn, Col, Fig, Mark, Row, Txt, Video } from "../../components/Fig";
 
 export const LevelFig = () => (
-  <Fig cap="最初の画面" alt="上に動画、その下に図の1の「レベル1 コールを見ながら」と、図の2の「レベル2 答えなしで思い出す」のボタンが縦に並ぶ。">
+  <Fig cap="最初の画面" alt="上に動画、その下に図の1の「レベル1 コールを見ながら」と、図の2の「レベル2 答えなしで思い出す」のボタンが縦に並ぶ。一番下に「ありがとビートについて」のリンクがある。">
     <Video />
     <Box><Txt n={1}>▶ レベル1</Txt><Txt c="dim">コールを見ながら</Txt></Box>
     <Box><Txt n={2}>▶ レベル2</Txt><Txt c="dim">答えなしで思い出す</Txt></Box>
+    <Row c="center"><Txt c="dim"><u>ありがとビートについて</u> →</Txt></Row>
   </Fig>
 );
 

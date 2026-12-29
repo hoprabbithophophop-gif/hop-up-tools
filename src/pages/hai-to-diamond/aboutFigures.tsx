@@ -5,11 +5,12 @@ import { Box, Btn, Col, Fig, Ico, Row, Txt, Video } from "../../components/Fig";
 const Title = ({ n }: { n?: number }) => <Row c="between"><Txt c="grow" /><Txt c="big">題名</Txt><Row c="grow"><Txt c="grow" /><Ico i="gear" n={n} /></Row></Row>;
 
 export const EntryFig = () => (
-  <Fig cap="最初の画面" alt="一番上に題名、右上に設定の歯車がある。その下に図の1の動画、「動画の再生ボタンを押すと はじまります」の文字、歴代累計の数が続く。">
+  <Fig cap="最初の画面" alt="一番上に題名、右上に設定の歯車がある。その下に図の1の動画、「動画の再生ボタンを押すと はじまります」の文字、歴代累計の数が続く。一番下に「灰toダイヤモンドについて」のリンクがある。">
     <Title />
     <Video n={1}>動画の再生ボタン ▶</Video>
     <Row c="center"><Txt>動画の再生ボタンを押すと はじまります</Txt></Row>
     <Row c="center"><Ico i="gem" /><Col><Txt c="dim">歴代累計</Txt><Txt c="big">3456</Txt></Col></Row>
+    <Row c="center"><Txt c="dim"><u>灰toダイヤモンドについて</u> →</Txt></Row>
   </Fig>
 );
 
