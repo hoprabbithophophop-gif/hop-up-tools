@@ -14,6 +14,11 @@ test("両方の端末で足した物が残る", () => assert.deepEqual(inc(["a"]
 test("この端末で外した物は戻らない", () => assert.deepEqual(inc(["a", "b"], ["a"], ["a", "b"]), ["a"]));
 test("もう片方で外した物は外れる", () => assert.deepEqual(inc(["a", "b"], ["a", "b", "c"], ["a"]), ["a", "c"]));
 test("最後に合わせた控えが無ければ、消さずに足すだけ", () => assert.deepEqual(inc(null, ["a", "b"], ["a", "c"]), ["a", "b", "c"]));
+test("前の版の印から作った控えでは、足すだけで外さない", () => {
+  const m = mergeRemote(c({ includedIds: ["a", "p", "x"], watchNewsUids: ["p"] }), c({ includedIds: ["a", "p"], watchNewsUids: ["p"] }), c({ includedIds: ["a", "b", "x"] }), false);
+  assert.deepEqual(m.included, { added: ["b"], removed: [] }); // 手元で外した x も戻らない
+  assert.deepEqual(m.watch.removed, []);
+});
 test("入金済みになって気になるから外れた公演は、気になるに残す", () => {
   const m = mergeRemote(c({ watchNewsUids: ["x", "y"] }), c({ watchNewsUids: ["x", "y"] }), c({ attendingNewsUids: ["x"], paidNewsUids: ["x"] }));
   assert.deepEqual(m.watch.removed, ["y"]);

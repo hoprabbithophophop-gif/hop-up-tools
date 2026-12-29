@@ -91,8 +91,13 @@ function diffList(base: string[] | null, local: string[], remote: string[]): Lis
   };
 }
 
-/** 倉庫の側で起きた変化のうち、この端末にまだ無い物を出す。両方で変えた設定は、この端末の値を残す */
-export function mergeRemote(base: SyncContent | null, local: SyncContent, remote: SyncContent): MergeResult {
+/**
+ * 倉庫の側で起きた変化のうち、この端末にまだ無い物を出す。両方で変えた設定は、この端末の値を残す。
+ *
+ * canRemove=false は、base が前の版の送信済みの印から作った物の時。前の版は端末2台で上書きし合うので、
+ * 倉庫に無いのは「外した」のか「上書きで消えた」のか分からない。外すと、消えた公演が端末の側からも消える。
+ */
+export function mergeRemote(base: SyncContent | null, local: SyncContent, remote: SyncContent, canRemove = true): MergeResult {
   const attendingRemote = new Set(remote.attendingNewsUids);
   const watch = diffList(base?.watchNewsUids ?? null, local.watchNewsUids, remote.watchNewsUids);
   const result: MergeResult = {
@@ -102,6 +107,7 @@ export function mergeRemote(base: SyncContent | null, local: SyncContent, remote
     // 当選・入金済みになった公演は「気になる」の一覧から外れて送られてくる。気になるをやめたわけではないので外さない
     watch: { added: watch.added, removed: watch.removed.filter((u) => !attendingRemote.has(u)) },
   };
+  if (!canRemove) for (const c of [result.included, result.attending, result.paid, result.watch]) c.removed = [];
   if (!base) return result;
   if (remote.retention !== base.retention && local.retention === base.retention) result.retention = remote.retention;
   if (leadKey(remote.eventLead) !== leadKey(base.eventLead) && leadKey(local.eventLead) === leadKey(base.eventLead)) result.eventLead = remote.eventLead;

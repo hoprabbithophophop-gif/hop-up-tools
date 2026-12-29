@@ -37,6 +37,7 @@ const KEY_BASE = "fc-sub-base";
 const KEY_FRESH = "fc-sub-fresh";
 /** 別の端末で無効化された等で、この端末の同期を止めた印。同期の画面で知らせる */
 const KEY_REVOKED = "fc-sub-revoked";
+const KEY_READ_TIMES = "fc-sub-read-times";
 /** これより前に送ったきりなら、内容が同じでも送り直してサーバーの「最後の更新」を新しくする */
 const RESEND_AFTER_MS = 30 * 24 * 3600 * 1000;
 
@@ -128,13 +129,26 @@ export function readLastSavedSig(): string | null {
   } catch { return null; }
 }
 
-/** 倉庫と最後に合わせた時の中身。前の版から使っている端末では、送信済みの印から組み立てる。分からなければ null */
-export function readBase(slug: string): SyncContent | null {
+/** 倉庫と最後に合わせた時の中身。前の版から使っている端末では、送信済みの印から組み立てる（own=false）。分からなければ null */
+export function readBase(slug: string): { content: SyncContent | null; own: boolean } {
   try {
     const v = JSON.parse(localStorage.getItem(KEY_BASE) ?? "null");
-    if (v && v.slug === slug) return toSyncContent(v.content);
-    return contentFromSignature(slug, localStorage.getItem(KEY_LAST_SAVED_SIG));
-  } catch { return null; }
+    if (v && v.slug === slug) return { content: toSyncContent(v.content), own: true };
+    return { content: contentFromSignature(slug, localStorage.getItem(KEY_LAST_SAVED_SIG)), own: false };
+  } catch { return { content: null, own: false }; }
+}
+
+/** 倉庫の中身をこの1時間に読めた時刻（古い順）。開き直しても数え続け、1時間30回の上限に当たらないようにする */
+export function readReadTimes(): number[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY_READ_TIMES) ?? "[]");
+    const now = Date.now();
+    return Array.isArray(v) ? v.filter((x) => typeof x === "number" && x <= now && now - x < 3600000) : [];
+  } catch { return []; }
+}
+
+export function addReadTime() {
+  writeRaw(KEY_READ_TIMES, JSON.stringify([...readReadTimes(), Date.now()]));
 }
 
 /** 送信内容ではないので合図を出さない */
