@@ -5,7 +5,7 @@ import { useRef, useState, type CSSProperties } from "react";
 const btn: CSSProperties = { display: "block", width: "100%", minHeight: 44, border: 0, borderRadius: 0, background: "#191c1d", color: "#fff", font: "inherit", fontWeight: 700, cursor: "pointer" };
 const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-export default function RulesVideo({ src, poster, label }: { src: string; poster: string; label: string }) {
+export default function RulesVideo({ src, poster, label, auto }: { src: string; poster: string; label: string; auto: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<"before" | "playing" | "paused" | "ended">("before");
   const toggle = () => {
@@ -17,7 +17,7 @@ export default function RulesVideo({ src, poster, label }: { src: string; poster
   return (
     <div style={{ maxWidth: 400, margin: "0 0 1rem" }}>
       <video
-        ref={ref} src={src} poster={poster} aria-label={label} muted playsInline autoPlay={!still()} preload="metadata"
+        ref={ref} src={src} poster={poster} aria-label={label} muted playsInline autoPlay={auto && !still()} preload="metadata"
         onPlay={() => setState("playing")} onPause={(e) => !e.currentTarget.ended && setState("paused")} onEnded={() => setState("ended")} onClick={toggle}
         style={{ display: "block", width: "100%", aspectRatio: "4 / 5", background: "#fff", cursor: "pointer" }}
       />

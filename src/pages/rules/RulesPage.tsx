@@ -31,12 +31,13 @@ function RulesPage({ id }: { id: string }) {
       <Link to={r.path} reloadDocument={reload} className="about-back" style={back}><span aria-hidden="true">← </span>{label}へ</Link>
       <h1 style={s.header}><span style={{ display: "block", fontSize: "0.8125rem", fontWeight: 700 }}>{r.name}</span>{RULES_TITLE}</h1>
 
-      {r.video && <>
-        <h2 style={s.h2}>守らないと、こうなります</h2>
-        <RulesVideo src={`/rules-video/${r.id}.mp4`} poster={`/rules-video/${r.id}.jpg`} label={r.video.text} />
-        <p style={s.p}>{r.video.text}</p>
-      </>}
-      <h2 style={s.h2}>{r.video ? "だから、守ってほしいこと" : "守ってほしいこと"}</h2>
+      <h2 style={s.h2}>守らないと、こうなります</h2>
+      {r.videos.map((v, i) => <section key={v.file} style={{ marginTop: i ? "2rem" : 0 }}>
+        {/* 2本目は、押した時だけ流す（2つが同時に動くと、どちらを見ればよいか分からなくなるため） */}
+        <RulesVideo src={`/rules-video/${v.file}.mp4`} poster={`/rules-video/${v.file}.jpg`} label={v.text} auto={i === 0} />
+        <p style={s.p}>{v.text}</p>
+      </section>)}
+      <h2 style={s.h2}>だから、守ってほしいこと</h2>
       <List items={r.ask} />
       <h2 style={s.h2}>使い方の決まり</h2>
       <List items={r.how} />
