@@ -1,7 +1,7 @@
 import { useEffect, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { s } from "../news/style";
-import { RULES, RULES_TITLE } from "./rules";
+import { RULES, RULES_TITLE, type Item } from "./rules";
 import RulesVideo from "./RulesVideo";
 
 // 道具ごとの「使い方の決まりと守ってほしいこと」（/rules/<道具>）。中身は rules.ts。
@@ -11,11 +11,14 @@ import RulesVideo from "./RulesVideo";
 const SITE_TITLE = "hop-up-tools | ハロプロファン向けツール集";
 const { color: _c, ...backBase } = s.back;
 const back: CSSProperties = { ...backBase, padding: "11px 0", margin: "-11px 0 calc(1.5rem - 11px)" };
-const ul: CSSProperties = { listStyle: "disc", paddingLeft: "1.25rem", margin: "0 0 0.8rem" };
-const li: CSSProperties = { marginBottom: "0.5rem" };
+const h3: CSSProperties = { fontSize: "1.0625rem", fontWeight: 800, lineHeight: 1.55, margin: "0 0 0.25rem" };
 const footLink: CSSProperties = { ...s.link, display: "inline-block", padding: "10px 0" };
 
-const List = ({ items }: { items: string[] }) => <ul style={ul}>{items.map((t) => <li key={t} style={li}>{t}</li>)}</ul>;
+// 太い字の1文と、その理由。箇条書きにすると字の壁に見えるので、1つずつ間を空ける（Hop 2026-12-30）
+const Items = ({ items, as: H = "h3" }: { items: Item[]; as?: "h2" | "h3" }) => items.map((x) => <section key={x.t} style={{ marginBottom: "1.5rem" }}>
+  <H style={h3}>{x.t}</H>
+  {x.d && <p style={{ margin: 0, color: "#4d5254" }}>{x.d}</p>}
+</section>);
 
 function RulesPage({ id }: { id: string }) {
   const r = RULES.find((x) => x.id === id)!;
@@ -31,24 +34,23 @@ function RulesPage({ id }: { id: string }) {
       <Link to={r.path} reloadDocument={reload} className="about-back" style={back}><span aria-hidden="true">← </span>{label}へ</Link>
       <h1 style={s.header}><span style={{ display: "block", fontSize: "0.8125rem", fontWeight: 700 }}>{r.name}</span>{RULES_TITLE}</h1>
 
-      <h2 style={s.h2}>守らないと、こうなります</h2>
-      {r.videos.map((v, i) => <section key={v.file} style={{ marginTop: i ? "2rem" : 0 }}>
+      {r.videos.map((v, i) => <div key={v.file} style={{ marginTop: "2rem" }}>
         {/* 2本目は、押した時だけ流す（2つが同時に動くと、どちらを見ればよいか分からなくなるため） */}
-        <RulesVideo src={`/rules-video/${v.file}.mp4`} poster={`/rules-video/${v.file}.jpg`} label={v.text} auto={i === 0} />
-        <p style={s.p}>{v.text}</p>
-      </section>)}
-      <h2 style={s.h2}>だから、守ってほしいこと</h2>
-      <List items={r.ask} />
-      <h2 style={s.h2}>使い方の決まり</h2>
-      <List items={r.how} />
-      <h2 style={s.h2}>配信や動画で紹介する時</h2>
-      <List items={r.stream} />
+        <RulesVideo src={`/rules-video/${v.file}.mp4`} poster={`/rules-video/${v.file}.jpg`} label={v.label} auto={i === 0} />
+        <Items items={[v.ask]} as="h2" />
+      </div>)}
+      <h2 style={s.h2}>ほかに、守ってほしいこと</h2>
+      <Items items={r.ask} />
+      {r.know.length > 0 && <>
+        <h2 style={s.h2}>知っておいてほしいこと</h2>
+        <Items items={r.know} />
+      </>}
 
       <h2 style={s.h2}>くわしい決まり</h2>
       <p style={s.p}>
-        このページは、利用規約の大事な所をやさしい言葉にした物です。このページと利用規約の内容が違う時は、利用規約が優先されます。
+        このページと利用規約の内容が違う時は、利用規約が優先されます。
       </p>
-      <ul style={ul}>
+      <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
         <li><Link to="/terms" style={footLink}>利用規約</Link></li>
         <li><Link to="/privacy" style={footLink}>プライバシーポリシー</Link></li>
         {r.about && <li><Link to={r.about} style={footLink}>{label}について</Link></li>}
