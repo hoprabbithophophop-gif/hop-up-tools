@@ -6,7 +6,7 @@ import { s } from "./news/style";
 
 /** reload は、ページごと読み直して開く物。/youtube は広告を読み込まない写しを返すので、ほかの画面の読み込みを持ち込まない（functions/_shared/stripAds.ts。張り方は AboutPage.tsx と同じ）。
  *  outside は、React の外の静的なページ（推し転） */
-/** about は、その道具の説明ページ（ある道具だけ）。同じ道具の物を1行にまとめ、札の右に About の札として並べる（Hop の指摘 2026-12-30） */
+/** about は、その道具の説明ページ（ある道具だけ）。同じ道具の物を1行にまとめ、札の右に「使い方」の札として並べる（Hop の指摘 2026-12-30） */
 type Item = { to: string; label: string; reload?: boolean; outside?: boolean; about?: string };
 
 // 並びはトップと同じ順
@@ -55,11 +55,11 @@ const CSS = `
 .sitemap-row.is-wide { padding-right: calc(1rem + 4.8rem + 2px); }
 .sitemap-line { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 2px; }
 .sitemap-line .sitemap-row { flex: 1 1 9rem; min-width: 0; margin-bottom: 0; }
-.sitemap-about { display: flex; align-items: center; justify-content: center; flex: none; width: 4.8rem; min-height: 44px; box-sizing: border-box; background: #ffffff; text-decoration: none; color: ${SUB}; font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; transition: background 0.12s; }
+.sitemap-about { display: flex; align-items: center; justify-content: center; flex: none; width: 4.8rem; min-height: 44px; box-sizing: border-box; background: #ffffff; text-decoration: none; color: ${SUB}; font-size: 0.875rem; font-weight: 700; letter-spacing: 0; transition: background 0.12s; }
 .sitemap-arrow { color: #c6c6c6; font-size: 0.875rem; font-weight: 400; }
 `;
 
-/** align は、同じまとまりに About の札を持つ行がある時に付く。About の無い行でも「→」の位置をほかの行と揃える */
+/** align は、同じまとまりに使い方の札を持つ行がある時に付く。使い方の札の無い行でも「→」の位置をほかの行と揃える */
 function Row({ to, label, reload, outside, about, align }: Item & { align?: boolean }) {
   const body = <>{label}<span className="sitemap-arrow" aria-hidden="true">→</span></>;
   const cls = align && !about ? "sitemap-row is-wide" : "sitemap-row";
@@ -67,11 +67,11 @@ function Row({ to, label, reload, outside, about, align }: Item & { align?: bool
     ? <a href={to} className={cls}>{body}</a>
     : <Link to={to} reloadDocument={reload} className={cls}>{body}</Link>;
   if (!about) return main;
-  // 見える字は「About」だけ。読み上げと、最初に届く本文の写しには、どの道具の説明かが分かる言葉を続ける。「About」も名前に入れるのは、声で操作する人が見えた字で呼べるようにするため
+  // 見える字は「使い方」だけ。読み上げと、最初に届く本文の写しには、どの道具の使い方かが分かるよう、道具の名前を付けた「◯◯の使い方」を別に渡す（見える字に続けて足すと、間に空きが入って読まれるため）。「使い方」も名前に入れるのは、声で操作する人が見えた字で呼べるようにするため
   return (
     <div className="sitemap-line">
       {main}
-      <Link to={about} className="sitemap-about"><span>About</span><span className="sr-only">{` ${label}について`}</span></Link>
+      <Link to={about} className="sitemap-about"><span className="sr-only">{`${label}の使い方`}</span><span aria-hidden="true">使い方</span></Link>
     </div>
   );
 }
