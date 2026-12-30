@@ -34,25 +34,28 @@ const SECTIONS: { title: string; items: Item[] }[] = [
   },
 ];
 
+// 薄い字は、地の色との濃さの差が 4.5:1 を超える #585f6c にする（AboutPage.tsx と同じ）
+const SUB = "#585f6c";
 // 押せる高さを 44px 以上にする（字の見た目は変えず、上下の余白だけ広げる）
-const back: CSSProperties = { ...s.back, padding: "0.8rem 0", margin: "-0.8rem 0 0.8rem" };
+const back: CSSProperties = { ...s.back, color: SUB, padding: "0.8rem 0", margin: "-0.8rem 0 0.8rem" };
 
 const label: CSSProperties = {
   fontSize: "0.6875rem",
   fontWeight: 700,
   textTransform: "uppercase",
   letterSpacing: "0.1em",
-  color: "#777",
+  color: SUB,
   margin: "2.4rem 0 0.8rem",
 };
 
+// 字を大きくして1行に入りきらない時は、札を名前の下の段へ落とす
 const CSS = `
 .sitemap-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; padding: 0.8rem 1rem; box-sizing: border-box; background: #ffffff; margin-bottom: 2px; text-decoration: none; color: #000; font-size: 1rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.4; transition: background 0.12s; }
 .sitemap-row:hover, .sitemap-about:hover { background: #f3f4f5; }
 .sitemap-row.is-wide { padding-right: calc(1rem + 4.8rem + 2px); }
-.sitemap-line { display: flex; gap: 2px; margin-bottom: 2px; }
-.sitemap-line .sitemap-row { flex: 1; min-width: 0; margin-bottom: 0; }
-.sitemap-about { display: flex; align-items: center; justify-content: center; flex: none; width: 4.8rem; min-height: 44px; box-sizing: border-box; background: #ffffff; text-decoration: none; color: #777; font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; transition: background 0.12s; }
+.sitemap-line { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 2px; }
+.sitemap-line .sitemap-row { flex: 1 1 9rem; min-width: min-content; margin-bottom: 0; }
+.sitemap-about { display: flex; align-items: center; justify-content: center; flex: none; width: 4.8rem; min-height: 44px; box-sizing: border-box; background: #ffffff; text-decoration: none; color: ${SUB}; font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; transition: background 0.12s; }
 .sitemap-arrow { color: #c6c6c6; font-size: 0.875rem; font-weight: 400; }
 `;
 
@@ -64,11 +67,11 @@ function Row({ to, label, reload, outside, about, align }: Item & { align?: bool
     ? <a href={to} className={cls}>{body}</a>
     : <Link to={to} reloadDocument={reload} className={cls}>{body}</Link>;
   if (!about) return main;
-  // 見える字は「About」だけ。読み上げと、最初に届く本文の写しには、どの道具の説明かが分かる名前を入れる
+  // 見える字は「About」だけ。読み上げと、最初に届く本文の写しには、どの道具の説明かが分かる言葉を続ける。「About」も名前に入れるのは、声で操作する人が見えた字で呼べるようにするため
   return (
     <div className="sitemap-line">
       {main}
-      <Link to={about} className="sitemap-about"><span aria-hidden="true">About</span><span className="sr-only">{label}について</span></Link>
+      <Link to={about} className="sitemap-about"><span>About</span><span className="sr-only">{` ${label}について`}</span></Link>
     </div>
   );
 }

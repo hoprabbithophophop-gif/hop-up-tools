@@ -11,6 +11,7 @@ const SUB = "#585f6c";
 const { color: _c, ...backBase } = s.back;
 const back: CSSProperties = { ...backBase, padding: "11px 0", margin: "-11px 0 calc(1.5rem - 11px)" };
 const footLink: CSSProperties = { ...s.link, display: "inline-block", padding: "10px 0" };
+const lowLink: CSSProperties = { ...footLink, padding: "11px 0" }; // 字が一回り小さい所で使う分
 
 // その道具の写しで、見本に差し替えてある物（Hop 2026-12-14「そうしてください」）。動画の題名は、決まった動画で遊ぶ3つ（scripts/figures/lib.mjs の TITLED）では本物のまま。
 // ここに無い道具（図がまだ無い道具）では、図の断り書きごと出さない
@@ -97,7 +98,7 @@ export default function AboutPage({ tool, name, path, justInCase = false, reload
         <li><Link to={path} reloadDocument={reload || outside} style={footLink}>{label}を開く</Link></li>
         <li><Link to="/" reloadDocument={outside} style={footLink}>hop-up-tools のトップ</Link></li>
         {!justInCase && !noAgency && <li><a href="https://www.helloproject.com/" target="_blank" rel="noopener noreferrer" style={footLink}>ハロー！プロジェクトの公式サイト</a></li>}
-        {official && <li><a href={official.href} target="_blank" rel="noopener noreferrer" style={footLink}>{official.label}</a></li>}
+        {official && <li><a href={official.href} target="_blank" rel="noopener noreferrer" style={{ ...footLink, display: "inline-flex" /* 2行に折れた時も「・」を1行目に置く */ }}>{official.label}</a></li>}
       </ul>
       <p style={s.p}>
         うまく動かない時の連絡や要望は、トップページの一番下の<Link to="/#contact" reloadDocument={outside} style={s.link}>「お問い合わせ」</Link>から送れます。連絡には、使っている端末と起きた日時も書いてください。
@@ -107,9 +108,9 @@ export default function AboutPage({ tool, name, path, justInCase = false, reload
         このページの図は実際の画面の写しです。{SAMPLES[tool] && `${SAMPLES[tool]}は、見本に差し替えています。`}
       </p>}
       {noAgency ? (
-        <p style={{ ...s.note, color: SUB, marginTop: tool in SAMPLES ? "0.4rem" : "2.5rem", display: "flex", gap: "1.6rem" }}>
-          <Link to="/terms" reloadDocument={outside} style={footLink}>利用規約</Link>
-          <Link to="/privacy" reloadDocument={outside} style={footLink}>プライバシーポリシー</Link>
+        <p style={{ ...s.note, color: SUB, marginTop: tool in SAMPLES ? "0.4rem" : "2.5rem", display: "flex", flexWrap: "wrap", gap: "0 1.6rem" }}>
+          <Link to="/terms" reloadDocument={outside} style={lowLink}>利用規約</Link>
+          <Link to="/privacy" reloadDocument={outside} style={lowLink}>プライバシーポリシー</Link>
         </p>
       ) : (
         <p style={{ ...s.note, color: SUB, marginTop: tool in SAMPLES ? "0.4rem" : "2.5rem" }}>

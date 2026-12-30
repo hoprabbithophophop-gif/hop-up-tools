@@ -67,8 +67,10 @@ const CONFIRM = { n: 15, label: "締切を確認", at: (p) => button(p, "締切�
 const HELP = { n: 16, label: "コピーする範囲", at: (p) => p.getByLabel("コピー範囲の説明を見る") };
 const syncOpen = (to, y) => async (c) => { const p = await go(c, "/fc-ticket?tab=subscribe", sync); await toY(p, to(p), y); return p; };
 const GROUPS = { n: 19, label: "グループ名", at: (p) => button(p, "モーニング娘。'26").locator("..") };
-const CHECK = { n: 20, label: "チェック", side: "ie", pad: 0, at: (p) => p.locator("[data-event-group] label", { hasText: "当落確認" }) };
+const CHECK = { n: 20, label: "チェック", side: "ts", at: (p) => p.locator("[data-event-group] label", { hasText: "当落確認" }).locator("input") };
 const ALL_SHOWS = { n: 21, label: "全通", at: (p) => button(p, "全通") };
+
+const LIMIT = (p) => p.getByText("申込締切", { exact: true }).locator("visible=true").first().locator("..");
 
 export const shots = {
   calendar: {
@@ -92,7 +94,8 @@ export const shots = {
       return p;
     },
     marks: [
-      { n: 6, label: "締切", side: "i", at: (p) => p.getByText("申込締切", { exact: true }).locator("visible=true").first().locator("..") },
+      { n: 6, label: "締切", side: "i", views: ["p", "l"], at: LIMIT },
+      { n: 6, label: "締切", side: "r", gap: 22, views: ["d"], at: LIMIT }, // 中に置くと日付の頭が隠れるので、小さな枠の外へ出す
       { n: 7, label: "公式のページへ", views: ["p", "d"], at: (p) => p.getByText("申込ページを開く →") },
       { n: 7, label: "公式のページへ", views: ["l"], side: "l", gap: 14, at: (p) => p.getByText("申込ページを開く →") },
     ],
