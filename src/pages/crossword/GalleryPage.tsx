@@ -191,13 +191,6 @@ export default function GalleryPage() {
             </Link>
           </div>
 
-          {/* 説明のページへの入口。上の行の下の余白（mb-6）の中に置き、検索の箱が下がるのを 16px に抑える。押せる高さは 44px */}
-          <p className="flex justify-end -mt-4 mb-3">
-            <Link to="/crossword/about" className="-my-3 py-3 text-sm hover:text-black transition-colors" style={{ color: C.secondary }}>
-              クロスワードについて <span aria-hidden="true">→</span>
-            </Link>
-          </p>
-
           {/* 検索・フィルタバー */}
           <div className="bg-white p-4 mb-6 space-y-4">
             <div className="flex flex-col sm:flex-row gap-4">

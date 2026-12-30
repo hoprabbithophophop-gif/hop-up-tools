@@ -7,8 +7,8 @@ const Nav = ({ n }: { n?: number }) => (
 );
 
 export const SearchFig = () => (
-  <Fig cap="検索の画面" alt="上の帯の右に、「HELLO! VIDEO について」を開く「i」のマーク、図の1の表示を切り替えるボタン、図の2の虫めがねが並ぶ。その下に検索の欄、図の3のGROUP・TYPE・CHANNEL・YEARのタブがある。さらに下は、左に図の4のDISCOVER、右に図の5のSHUFFLEがあり、動画のカードが3つずつ並ぶ。">
-    <Row c="between"><Txt c="big">HELLO! VIDEO</Txt><Row><Txt>ⓘ</Txt><Ico i="wideTall" n={1} /><Ico i="search" n={2} /></Row></Row>
+  <Fig cap="検索の画面" alt="上の帯の右に、図の1の表示を切り替えるボタンと、図の2の虫めがねが並ぶ。その下に検索の欄、図の3のGROUP・TYPE・CHANNEL・YEARのタブがある。さらに下は、左に図の4のDISCOVER、右に図の5のSHUFFLEがあり、動画のカードが3つずつ並ぶ。">
+    <Row c="between"><Txt c="big">HELLO! VIDEO</Txt><Row><Ico i="wideTall" n={1} /><Ico i="search" n={2} /></Row></Row>
     <Field>曲名・メンバー名で検索</Field>
     <Row><Txt n={3}>GROUP</Txt><Txt>TYPE</Txt><Txt>CHANNEL</Txt><Txt>YEAR</Txt></Row>
     <Row c="between"><Btn n={4}>DISCOVER</Btn><Btn n={5}><Ico i="refresh" /> SHUFFLE</Btn></Row>

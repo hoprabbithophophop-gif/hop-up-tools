@@ -3,9 +3,8 @@
 import { Box, Btn, Col, Field, Fig, Ico, Mark, Row, Txt, Video } from "../../components/Fig";
 
 export const GalleryFig = () => (
-  <Fig cap="パズルギャラリー（スマートフォンの画面）" alt="右上に「クロスワードについて」のリンクがある。その下に、上から、図の2の作った人の名前で検索する欄、図の1の並び順、図の3のグループ、図の4のタグで絞る欄、図の5の「初めての人向け」が並ぶ。その下に図の6の問題のカードがあり、カードの右下に「ランキング」と「遊ぶ」がある。">
+  <Fig cap="パズルギャラリー（スマートフォンの画面）" alt="上から、図の2の作った人の名前で検索する欄、図の1の並び順、図の3のグループ、図の4のタグで絞る欄、図の5の「初めての人向け」が並ぶ。その下に図の6の問題のカードがあり、カードの右下に「ランキング」と「遊ぶ」がある。">
     <Row c="between"><Txt c="big">パズルギャラリー</Txt><Txt c="nw">作る →</Txt></Row>
-    <Row><Txt c="grow" /><Txt c="nw">クロスワードについて →</Txt></Row>
     <Row><Field n={2} c="grow">作った人の名前で検索…</Field><Btn>検索</Btn></Row>
     <Row><Ico i="sort" /><Field n={1}>新着順 ▾</Field></Row>
     <Row><Txt n={3}>グループ</Txt><Field>すべて ▾</Field></Row>

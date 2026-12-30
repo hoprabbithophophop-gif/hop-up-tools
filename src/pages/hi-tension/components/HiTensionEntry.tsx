@@ -1,5 +1,4 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { Link } from "react-router-dom";
 import { ALL_HI_MEMBERS, findMember, PRACTICE_VIDEOS } from "../data";
 import HandIcon from "./HandIcon";
 import FaIcon from "./FaIcon";
@@ -160,8 +159,6 @@ function inviteText(text: string, hop = false) {
 
 /** 入口の文字の色。見出し・リンク・問いかけまで全部この白にそろえる（印の灰色は別）。 */
 const TEXT_WHITE = "#f5f7fa";
-// 説明のページへの入口の字（縦と横で同じ）
-const aboutLink = { fontSize: "0.8125rem", lineHeight: "19px", color: "rgba(255,255,255,0.75)", textDecoration: "underline", textUnderlineOffset: "0.2rem" } as const;
 
 /** 端末側で「動きを減らす」設定になっているか。滑る動きを一足飛びに切り替えるのに使う */
 function prefersReducedMotion(): boolean {
@@ -677,15 +674,6 @@ export default function HiTensionEntry({
           .hi-landscape-band .hi-fl-line { line-height: 1.3; }
         }
 
-        /* 横持ちの右の列。背の低い端末では、一番下の説明のページへの入口が下の帯の色の丸に重なるので、
-           列の中身を上へ寄せる。幅の狭い端末では入口が2行に折れるので、もう少し寄せる。 */
-        @media (max-height: 500px) {
-          .hi-side-links { padding-bottom: 28px; }
-        }
-        @media (max-width: 760px) {
-          .hi-side-links { padding-bottom: 48px; }
-        }
-
         /* 「動画再生でスタート」の点滅。ゲームの PRESS START と同じく、ふわっとではなく
            出る／消えるをパッと切り替える。表示設定の「動きを減らす」と端末の同様の設定では出しっぱなし。 */
         @keyframes hi-start-blink {
@@ -995,11 +983,6 @@ export default function HiTensionEntry({
               </button>
             )}
           </div>
-
-          {/* 7. 説明のページへの入口。押せる高さ 44px のうち、下の 17px は帯の下の余白に重ねて、並びを押し上げない。 */}
-          <Link to="/hi-tension/about" style={{ ...aboutLink, padding: "8px 8px 17px", margin: "0 0 -17px", position: "relative", zIndex: 1 }}>
-            ハイ！テンションについて <span aria-hidden="true">→</span>
-          </Link>
         </div>
       </div>
       )}
@@ -1128,7 +1111,6 @@ export default function HiTensionEntry({
                 </button>
               )}
               <div
-                className="hi-side-links"
                 style={{
                   position: "absolute",
                   inset: 0,
@@ -1186,10 +1168,6 @@ export default function HiTensionEntry({
                     <FaIcon icon={faHandPointer} size={26} color="#9aa0a6" />
                   </button>
                 )}
-                {/* 説明のページへの入口。列の幅が狭い端末では折り返す。 */}
-                <Link to="/hi-tension/about" style={{ ...aboutLink, pointerEvents: "auto", textAlign: "right", boxSizing: "border-box", minHeight: 44, paddingTop: 6, margin: "9px 0 -19px" }}>
-                  ハイ！テンションについて <span aria-hidden="true">→</span>
-                </Link>
               </div>
             </div>
 
