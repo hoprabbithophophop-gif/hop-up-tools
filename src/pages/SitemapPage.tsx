@@ -14,14 +14,14 @@ const SECTIONS: { title: string; items: Item[] }[] = [
   {
     title: "Tools",
     items: [
-      { to: "/fc-ticket", label: "FC 締切リマインダー" },
+      { to: "/fc-ticket", label: "FC 締切リマインダー", about: "/fc-ticket/about" },
       { to: "/youtube", label: "HELLO! VIDEO", reload: true, about: "/youtube/about" },
       { to: "/the-ballad", label: "The Balladデータベース", about: "/the-ballad/about" },
       { to: "/hi-tension", label: "ハイ！テンション", about: "/hi-tension/about" },
       { to: "/arigato-beat", label: "ありがとビート", about: "/arigato-beat/about" },
       { to: "/hai-to-diamond", label: "灰toダイヤモンド", about: "/hai-to-diamond/about" },
       { to: "/crossword", label: "クロスワード", about: "/crossword/about" },
-      { to: "/oshiten/", label: "推し転", outside: true },
+      { to: "/oshiten/", label: "推し転", outside: true, about: "/oshiten/about" },
     ],
   },
   {
@@ -49,17 +49,20 @@ const label: CSSProperties = {
 const CSS = `
 .sitemap-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; padding: 0.8rem 1rem; box-sizing: border-box; background: #ffffff; margin-bottom: 2px; text-decoration: none; color: #000; font-size: 1rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.4; transition: background 0.12s; }
 .sitemap-row:hover, .sitemap-about:hover { background: #f3f4f5; }
+.sitemap-row.is-wide { padding-right: calc(1rem + 4.8rem + 2px); }
 .sitemap-line { display: flex; gap: 2px; margin-bottom: 2px; }
 .sitemap-line .sitemap-row { flex: 1; min-width: 0; margin-bottom: 0; }
 .sitemap-about { display: flex; align-items: center; justify-content: center; flex: none; width: 4.8rem; min-height: 44px; box-sizing: border-box; background: #ffffff; text-decoration: none; color: #777; font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; transition: background 0.12s; }
 .sitemap-arrow { color: #c6c6c6; font-size: 0.875rem; font-weight: 400; }
 `;
 
-function Row({ to, label, reload, outside, about }: Item) {
+/** align は、同じまとまりに About の札を持つ行がある時に付く。About の無い行でも「→」の位置をほかの行と揃える */
+function Row({ to, label, reload, outside, about, align }: Item & { align?: boolean }) {
   const body = <>{label}<span className="sitemap-arrow" aria-hidden="true">→</span></>;
+  const cls = align && !about ? "sitemap-row is-wide" : "sitemap-row";
   const main = outside
-    ? <a href={to} className="sitemap-row">{body}</a>
-    : <Link to={to} reloadDocument={reload} className="sitemap-row">{body}</Link>;
+    ? <a href={to} className={cls}>{body}</a>
+    : <Link to={to} reloadDocument={reload} className={cls}>{body}</Link>;
   if (!about) return main;
   // 見える字は「About」だけ。読み上げと、最初に届く本文の写しには、どの道具の説明かが分かる名前を入れる
   return (
@@ -81,7 +84,7 @@ export default function SitemapPage() {
         <section key={title}>
           <h2 style={label}>{title}</h2>
           <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-            {items.map((i) => <li key={i.to}><Row {...i} /></li>)}
+            {items.map((i) => <li key={i.to}><Row {...i} align={items.some((x) => x.about)} /></li>)}
           </ul>
         </section>
       ))}

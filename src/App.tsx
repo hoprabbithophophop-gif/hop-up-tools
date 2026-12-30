@@ -12,6 +12,7 @@ import { WAVE_COLOR, coverScreen, guardPlayers, hasEmbeddedPlayer, holdUntilRead
 const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[] = [
   { path: "/", load: () => import("./pages/TopPage") },
   { path: "/fc-ticket", load: () => import("./pages/fc-ticket/FcTicketPage") },
+  { path: "/fc-ticket/about", load: () => import("./pages/fc-ticket/FcTicketAboutPage") },
   { path: "/youtube", load: () => import("./pages/youtube/YouTubePage") },
   { path: "/youtube/pickup", load: () => import("./pages/youtube/YouTubePickupPage") },
   { path: "/youtube/about", load: () => import("./pages/youtube/YouTubeAboutPage") },
@@ -35,6 +36,8 @@ const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[
   { path: "/crossword/create", load: () => import("./pages/crossword/CrosswordPage") },
   { path: "/crossword/mine", load: () => import("./pages/crossword/MyPuzzlesPage") },
   { path: "/crossword/about", load: () => import("./pages/crossword/CrosswordAboutPage") },
+  // 推し転の説明のページだけ。遊び本体（/oshiten/）は React の外の public/oshiten/index.html
+  { path: "/oshiten/about", load: () => import("./pages/oshiten/OshitenAboutPage") },
   // 遊ばれた後の問題のヒントだけを差し替える（Hop 決定 2026-10-19。/crossword/:id より先に当てる）
   { path: "/crossword/hints/:id", load: () => import("./pages/crossword/HintsEditPage") },
   // 解く側の練習問題（棚に入れずコードの中に持つ。/crossword/:id より先に当てる）
