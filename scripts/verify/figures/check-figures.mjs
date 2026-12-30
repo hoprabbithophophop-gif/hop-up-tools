@@ -11,7 +11,7 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const [BASE, OUT] = process.argv.slice(2).map((s) => s?.replace(/\/$/, ""));
 if (!BASE) { console.error("住所を渡してください"); process.exit(2); }
 if (OUT) mkdirSync(OUT, { recursive: true });
-const PAGES = process.env.ONLY ? process.env.ONLY.split(",") : ["youtube", "the-ballad", "hi-tension", "arigato-beat", "hai-to-diamond", "crossword", "fc-ticket"];
+const PAGES = process.env.ONLY ? process.env.ONLY.split(",") : ["youtube", "the-ballad", "hi-tension", "arigato-beat", "hai-to-diamond", "crossword", "fc-ticket", "oshiten"];
 const SIZES = [[320, 700], [375, 812], [568, 320], [812, 375], [700, 560], [800, 600], [1280, 900]];
 const MIN_PX = 10;
 const b = await chromium.launch();

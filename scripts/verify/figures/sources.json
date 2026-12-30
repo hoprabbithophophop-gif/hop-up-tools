@@ -179,5 +179,9 @@
   "src/pages/fc-ticket/backup.ts": "86271aa9bd6f",
   "src/pages/fc-ticket/subscriptionStore.ts": "a72418826bab",
   "src/pages/fc-ticket/useSubscriptionSaver.ts": "ec63deaad076"
+ },
+ "oshiten": {
+  "public/oshiten/index.html": "02e0926f38cb",
+  "public/oshiten/game.js": "aacf1d19a7a9"
  }
 }

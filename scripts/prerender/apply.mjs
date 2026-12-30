@@ -85,7 +85,7 @@ const SHOW_WITHOUT_JS = `<noscript><style>#${BOX_ID}{display:block!important}</s
 // 説明のページは、一番上の図をページを開いた瞬間に読み始める（遅い回線で、図が出るまで8秒ほどかかっていたため。2026-12-14）。
 // 幅と向きの決まりは src/components/shot.css の「出す写しを1枚だけ選ぶ」と同じにする（違うと、使わない写しまで読んでしまう）。
 // The Ballad は、最初の画面で一番大きいのが文章なので入れない。
-const FIRST_SHOT = { youtube: "home", "hi-tension": "entry", "arigato-beat": "level", "hai-to-diamond": "entry", crossword: "gallery", "fc-ticket": "calendar" };
+const FIRST_SHOT = { youtube: "home", "hi-tension": "entry", "arigato-beat": "level", "hai-to-diamond": "entry", crossword: "gallery", "fc-ticket": "calendar", oshiten: "title" };
 const VIEW_MEDIA = {
   p: "(orientation: portrait), (max-width: 645px), (min-height: 540.02px) and (max-width: 859px)",
   l: "(orientation: landscape) and (max-height: 540px) and (min-width: 645.02px)",

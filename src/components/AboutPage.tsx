@@ -22,6 +22,7 @@ const SAMPLES: Record<string, string> = {
   "hai-to-diamond": "YouTube の動画の絵と、コメントの本文や書いた人の名前",
   crossword: "YouTube の動画の絵と題名、問題の中身、作った人の名前やランキングの名前",
   "fc-ticket": "公演の名前・日時と、貼り付けた申込状況",
+  oshiten: "", // 差し替えた物が無い。1文目だけを出す
 };
 
 /** reload は、道具の画面へ移る時にページごと読み直すか（/youtube だけ。広告の読み込みを持ち込まないため。functions/_shared/stripAds.ts）。tool は状態表（src/data/play-count.json）の道具の名前。name は道具の名前、path は道具の住所。justInCase は、ハロプロに限らない道具（クロスワード）だけに付ける。公式サイトへのリンクを出さず、最後の非公式の一文を「念の為書いておきますが」で始める（Hop 2026-12-14・docs/decisions.md）。
@@ -100,16 +101,16 @@ export default function AboutPage({ tool, name, path, justInCase = false, reload
         うまく動かない時の連絡や要望は、トップページの一番下の<Link to="/#contact" reloadDocument={outside} style={s.link}>「お問い合わせ」</Link>から送れます。連絡には、使っている端末と起きた日時も書いてください。
       </p>
 
-      {SAMPLES[tool] && <p style={{ ...s.note, color: SUB, marginTop: "2.5rem" }}>
-        このページの図は実際の画面の写しです。{SAMPLES[tool]}は、見本に差し替えています。
+      {tool in SAMPLES && <p style={{ ...s.note, color: SUB, marginTop: "2.5rem" }}>
+        このページの図は実際の画面の写しです。{SAMPLES[tool] && `${SAMPLES[tool]}は、見本に差し替えています。`}
       </p>}
       {noAgency ? (
-        <p style={{ ...s.note, color: SUB, marginTop: SAMPLES[tool] ? "0.4rem" : "2.5rem", display: "flex", gap: "1.6rem" }}>
+        <p style={{ ...s.note, color: SUB, marginTop: tool in SAMPLES ? "0.4rem" : "2.5rem", display: "flex", gap: "1.6rem" }}>
           <Link to="/terms" reloadDocument={outside} style={footLink}>利用規約</Link>
           <Link to="/privacy" reloadDocument={outside} style={footLink}>プライバシーポリシー</Link>
         </p>
       ) : (
-        <p style={{ ...s.note, color: SUB, marginTop: SAMPLES[tool] ? "0.4rem" : "2.5rem" }}>
+        <p style={{ ...s.note, color: SUB, marginTop: tool in SAMPLES ? "0.4rem" : "2.5rem" }}>
           {justInCase && "念の為書いておきますが"}非公式のファンツールです。株式会社アップフロントグループとは関係がありません。
         </p>
       )}
