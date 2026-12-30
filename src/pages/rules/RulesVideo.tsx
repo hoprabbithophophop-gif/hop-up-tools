@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties } from "react";
 
-// 「守らないとこうなる」の動画。音は無い。元は C:/iroiro/project/hop-up-tools-doga/（構成表と録る台本）。
+// 「守らないとこうなる」の動画と、説明のページの使い方の動画（public/howto-video/）。音は無い。元は C:/iroiro/project/hop-up-tools-doga/（構成表と録る台本）。
 // 開いたら1回だけ流し、最後の「決まり」の絵で止める。動きを減らす設定の人には、押すまで流さない。
 const btn: CSSProperties = { display: "block", width: "100%", minHeight: 44, border: 0, borderRadius: 0, background: "#191c1d", color: "#fff", font: "inherit", fontWeight: 700, cursor: "pointer" };
 const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;

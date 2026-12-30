@@ -4,12 +4,14 @@ import { PlayCountHere } from "../../components/PlayCount";
 import { N, Shot } from "../../components/Shot";
 import shots from "../../data/about-shots/crossword.json";
 import { s } from "../news/style";
+import RulesVideo from "../rules/RulesVideo";
 
 // クロスワードの説明のページ（/crossword/about）。
 // ランキングに載らない条件・回数の数え方・通報で隠れる数は、悪用の手がかりになるので書かない
 export default function CrosswordAboutPage() {
   return (
     <AboutPage tool="crossword" name="クロスワード" path="/crossword" justInCase>
+      <RulesVideo src="/howto-video/crossword.mp4" poster="/howto-video/crossword.jpg" label="使い方の動画。答えを【 】で囲んでマス目を作り、全部の答えにヒントを付け、題名を付けて公開する" auto={false} />
       <p style={s.p}>
         クロスワードは、みんなが作ったクロスワードの問題を解いたり、自分で作って公開したりできる道具です。問題文にあたる「カギ」のほかに、答えを確かめるための動画やリンクが「ヒント」として付きます。
       </p>

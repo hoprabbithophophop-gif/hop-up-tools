@@ -4,6 +4,7 @@ import { PlayCountHere } from "../../components/PlayCount";
 import { N, Shot, type ShotData } from "../../components/Shot";
 import shotData from "../../data/about-shots/youtube.json";
 import { s } from "../news/style";
+import RulesVideo from "../rules/RulesVideo";
 
 // HELLO! VIDEO の説明のページ（/youtube/about）。
 // AdSense の「有用性の低いコンテンツ」への手当ての2枚目。形は The Ballad の説明のページ（/the-ballad/about）と同じ。
@@ -20,6 +21,7 @@ const HOVER = `.yt-hover .sh-tag { font-size: max(10px, var(--f)); left: auto !i
 export default function YouTubeAboutPage() {
   return (
     <AboutPage tool="hello-video" name="HELLO! VIDEO" path="/youtube" reload>
+      <RulesVideo src="/howto-video/youtube.mp4" poster="/howto-video/youtube.jpg" label="使い方の動画。動画を開いて見たい曲を＋でため、PLAYLIST の「すべて再生」で続けて流す" auto={false} />
       <p style={s.p}>
         HELLO! VIDEO は、ハロプロのグループの公式チャンネルをはじめ、YouTube のチャンネルに上がったハロプロの動画を探して、見たい所だけをつないで見るための道具です。MV もライブもバラエティも同じ画面から探せます。説明欄にチャプターが書かれた動画なら、見たい曲だけを選んで、別の動画の曲と続けて流せます。
       </p>
