@@ -76,9 +76,6 @@ async function take(id, s, view) {
   const V = s.size?.[view] ?? VIEWS[view];
   const page = await s.open({ view, real: !!real, open: (path, o = {}) => open(path, { view, real: !!real, size: V, ...o }) });
   try {
-    // 確認用ページ（main 以外の枝）と手元の画面にだけ出る版番号（v.＋記録の番号）は、本番の画面には無いので、写す前に見えなくする
-    const hidden = await page.evaluate(() => { const v = [...document.querySelectorAll("#root span")].filter((e) => !e.children.length && /^v\.([0-9a-f]{7}|dev)$/.test(e.textContent.trim())); for (const e of v) e.style.visibility = "hidden"; return v.length; });
-    if (hidden) console.log(`  版番号の印を ${hidden} か所かくした`);
     const clip = (await s.clip?.(page, view)) ?? [0, V.height];
     const top = Math.round(Math.max(0, clip[0])), H = Math.round(Math.min(V.height, clip[1])) - top;
     const boxes = [];

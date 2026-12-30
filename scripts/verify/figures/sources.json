@@ -25,7 +25,7 @@
   "src/features/videos/hooks/useYouTubePlayer.ts": "cf749488baa8",
   "src/features/videos/types/playlist.ts": "1a43537b9bc9",
   "src/features/videos/utils/playlist-utils.ts": "c47fb2cab9f2",
-  "src/pages/youtube/YouTubePage.tsx": "762fa7e1381a",
+  "src/pages/youtube/YouTubePage.tsx": "562f1ad835ae",
   "src/pages/youtube/YouTubePickupPage.tsx": "3767a75cb2e4"
  },
  "the-ballad": {
@@ -86,7 +86,7 @@
   "src/pages/hi-tension/components/HandsCanvas.tsx": "6f6547665114",
   "src/pages/hi-tension/components/HeatmapChart.tsx": "175a13a1ae37",
   "src/pages/hi-tension/components/HiTapButton.tsx": "c1e7b3c724a8",
-  "src/pages/hi-tension/components/HiTensionEntry.tsx": "f222941a720a",
+  "src/pages/hi-tension/components/HiTensionEntry.tsx": "8308f0e675c6",
   "src/pages/hi-tension/components/LiveHeatmap.tsx": "4fdddae621f7",
   "src/pages/hi-tension/components/LoadingDots.tsx": "f68873a94b11",
   "src/pages/hi-tension/components/MemberSelect.tsx": "4ec090e6e7e0",
@@ -113,7 +113,7 @@
   "src/pages/hai-to-diamond/DiamondColorPages.tsx": "b78eeff7fe3e",
   "src/pages/hai-to-diamond/DiamondColorRow.tsx": "b5be3aae8d33",
   "src/pages/hai-to-diamond/DiamondCommentTicker.tsx": "3149b5b54215",
-  "src/pages/hai-to-diamond/DiamondEntry.tsx": "c365ae3ab5aa",
+  "src/pages/hai-to-diamond/DiamondEntry.tsx": "27ad5a5a1c73",
   "src/pages/hai-to-diamond/DiamondHeatStrip.tsx": "0c83dc6f117f",
   "src/pages/hai-to-diamond/DiamondSettingsSheet.tsx": "9b758fad3164",
   "src/pages/hai-to-diamond/DiamondTapButton.tsx": "5f3983910505",
@@ -134,7 +134,7 @@
  },
  "crossword": {
   "src/pages/crossword/CrosswordPage.tsx": "4fe2b4105053",
-  "src/pages/crossword/GalleryPage.tsx": "303374b2d4c7",
+  "src/pages/crossword/GalleryPage.tsx": "a0f0164db130",
   "src/pages/crossword/HintsEditPage.tsx": "641c387b2776",
   "src/pages/crossword/MyPuzzlesPage.tsx": "12f1b8491594",
   "src/pages/crossword/RankingPage.tsx": "6bfeffcbff2e",

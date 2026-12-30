@@ -475,7 +475,7 @@
           "evidence": [
             {
               "file": "src/pages/hi-tension/components/HiTensionEntry.tsx",
-              "line": 969,
+              "line": 957,
               "text": "href={`https://youtu.be/${v.id}`}"
             },
             {
@@ -538,7 +538,7 @@
             },
             {
               "file": "src/pages/hai-to-diamond/DiamondEntry.tsx",
-              "line": 188,
+              "line": 187,
               "text": "\"動画の再生ボタンを押すと はじまります\""
             }
           ]
@@ -619,12 +619,12 @@
           "evidence": [
             {
               "file": "src/pages/hi-tension/ArigatoBeatQuizPage.tsx",
-              "line": 280,
+              "line": 278,
               "text": "playerRef.current?.loadVideo?.(vid, { startSeconds: 0 });"
             },
             {
               "file": "src/pages/hi-tension/ArigatoBeatQuizPage.tsx",
-              "line": 287,
+              "line": 285,
               "text": "if (!switching) playerRef.current?.seekTo(0); playerRef.current?.play();"
             },
             {
@@ -650,12 +650,12 @@
           "evidence": [
             {
               "file": "src/pages/hi-tension/ArigatoBeatQuizPage.tsx",
-              "line": 397,
+              "line": 395,
               "text": "playerRef.current?.loadVideo?.(LECTURE_VIDEO, { startSeconds: s });"
             },
             {
               "file": "src/pages/hi-tension/ArigatoBeatQuizPage.tsx",
-              "line": 400,
+              "line": 398,
               "text": "playerRef.current?.seekTo?.(s); playerRef.current?.play?.();"
             }
           ]
