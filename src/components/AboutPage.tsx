@@ -28,8 +28,9 @@ const SAMPLES: Record<string, string> = {
 /** reload は、道具の画面へ移る時にページごと読み直すか（/youtube だけ。広告の読み込みを持ち込まないため。functions/_shared/stripAds.ts）。tool は状態表（src/data/play-count.json）の道具の名前。name は道具の名前、path は道具の住所。justInCase は、ハロプロに限らない道具（クロスワード）だけに付ける。公式サイトへのリンクを出さず、最後の非公式の一文を「念の為書いておきますが」で始める（Hop 2026-12-14・docs/decisions.md）。
  *  outside は、道具が React の外の静的なページか（推し転だけ）。/oshiten/ の下の住所は、直接開くと推し転専用の通行のきまり（public/_headers の /oshiten/*）が付き、そのまま画面の中で移ると、行き先の道具で動画やデータベースの読み込みが止められる。だから、器のリンクは全部ページごと読み直す。本文に足すリンクも同じにする。
  *  noAgency は、特定の事務所の名前を表に出さない道具（推し転だけ）。公式サイトへのリンクと非公式の一文を出さず、代わりに、遊びの結果の画面と同じ「利用規約」「プライバシーポリシー」を並べる【仮】。
+ *  official は、「関連するページ」の最後に足す公式のページ（FC だけ）。
  *  再生回数の段落は、状態表に載っている道具だけに出す */
-export default function AboutPage({ tool, name, path, justInCase = false, reload = false, outside = false, noAgency = false, children }: { tool: string; name: string; path: string; justInCase?: boolean; reload?: boolean; outside?: boolean; noAgency?: boolean; children: ReactNode }) {
+export default function AboutPage({ tool, name, path, justInCase = false, reload = false, outside = false, noAgency = false, official, children }: { tool: string; name: string; path: string; justInCase?: boolean; reload?: boolean; outside?: boolean; noAgency?: boolean; official?: { href: string; label: string }; children: ReactNode }) {
   const label = /[A-Za-z]$/.test(name) ? `${name} ` : name;
   // 「#play-count」の付いた住所を直接開いた時・開き直した時は、本文が描かれて先頭に戻された後に、その段落へ動かす。キーボードの位置も見出しへ移す。先に人が触った時は動かさない
   useEffect(() => {
@@ -96,6 +97,7 @@ export default function AboutPage({ tool, name, path, justInCase = false, reload
         <li><Link to={path} reloadDocument={reload || outside} style={footLink}>{label}を開く</Link></li>
         <li><Link to="/" reloadDocument={outside} style={footLink}>hop-up-tools のトップ</Link></li>
         {!justInCase && !noAgency && <li><a href="https://www.helloproject.com/" target="_blank" rel="noopener noreferrer" style={footLink}>ハロー！プロジェクトの公式サイト</a></li>}
+        {official && <li><a href={official.href} target="_blank" rel="noopener noreferrer" style={footLink}>{official.label}</a></li>}
       </ul>
       <p style={s.p}>
         うまく動かない時の連絡や要望は、トップページの一番下の<Link to="/#contact" reloadDocument={outside} style={s.link}>「お問い合わせ」</Link>から送れます。連絡には、使っている端末と起きた日時も書いてください。
