@@ -5,6 +5,10 @@ import { PlayCountStatusList } from "../../components/PlayCount";
 import { findNews, formatDate } from "./news";
 import { s, quote, LIST_CSS } from "./style";
 
+// 道具の名前や「ツール」の途中で行が替わらないようにする
+const NAMES = /(HELLO! VIDEO|データベース|ありがとビート|ツール)/;
+const keepNames = (t: string) => t.split(NAMES).map((x, i) => (i % 2 ? <span key={i} style={{ whiteSpace: "nowrap" }}>{x}</span> : x));
+
 export default function NewsArticlePage() {
   const { id } = useParams();
   const item = findNews(id);
@@ -79,7 +83,7 @@ export default function NewsArticlePage() {
       {/* 本文の残り。根拠と検証を読んでから続きに戻る */}
       {bodyAfter && (
         <div style={{ whiteSpace: "pre-wrap", margin: "2.5rem 0 0", overflowWrap: "anywhere" }}>
-          {bodyAfter}
+          {keepNames(bodyAfter)}
         </div>
       )}
 
