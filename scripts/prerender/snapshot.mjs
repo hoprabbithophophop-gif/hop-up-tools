@@ -19,6 +19,9 @@ const { chromium } = require("playwright");
 
 const CHECK = process.argv.includes("--check");
 const PORT = 4318;
+// 同時に開くページの枚数。増やすと速いが、パソコンが混んで失敗の画面が出やすくなる（測り比べる時は --jobs=2 のように変えられる）
+const JOBS = Number(process.argv.find((a) => a.startsWith("--jobs="))?.slice(7) ?? 6);
+if (!Number.isInteger(JOBS) || JOBS < 1) throw new Error("--jobs= には1以上の整数を書く");
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 const OUT = join(ROOT, "prerender", "snapshots.json");
 // 実在しない住所（「ページが見つかりません」の画面を写すため）
@@ -116,8 +119,9 @@ async function main() {
     console.log(`写し取る時の時刻: ${new Date(CAPTURE_TIME).toISOString()}`);
     const browser = await chromium.launch();
     const result = { [SOURCE_HASH_KEY]: sourceHash() };
-    const queue = routesToCapture(), tries = {};
-    for (const route of queue) {
+    const captured = {}, tries = {};
+    const routes = routesToCapture(), queue = [...routes], again = [];
+    const capture = async (route) => {
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce", locale: "ja-JP" });
       // このサイト以外への通信は止める（データベース・YouTube・広告・字の形など）。
       // データの問い合わせ（fetch・xhr）は、断るとエラーの画面が写るので、返事をしないまま待たせる（データが届く前の画面が写る）。
@@ -143,17 +147,23 @@ async function main() {
       // 支度に時間のかかるページ（灰toダイヤモンドの💎の絵の焼き上げなど）は、待ちの字が消えるまで最長30秒待つ
       await page.waitForFunction(() => !/準備に少し時間がかかっています|焼き中 /.test(document.body.innerText), null, { timeout: 30000 }).catch(() => {});
       await page.waitForTimeout(1000);
-      result[route] = await page.evaluate(extract);
+      const shot = await page.evaluate(extract);
       await ctx.close();
       // 動画がつながらなかった時の失敗の画面は写さない（2026-12-12 に灰toダイヤモンドで写ってしまった）。3回までやり直し、だめなら失敗で終わる
       // 説明のページは、図の番号が1つも写らない時も失敗とみなす（状態表の食い違いなどで画面がエラーになった時に、エラーの字を本文にしないため）
-      if (/読み込めませんでした|もう一度お試しください|予期しないエラー/.test(result[route].html) || (route.endsWith("/about") && !result[route].html.includes("（図の1）"))) {
+      if (/読み込めませんでした|もう一度お試しください|予期しないエラー/.test(shot.html) || (route.endsWith("/about") && !shot.html.includes("（図の1）"))) {
         tries[route] = (tries[route] ?? 0) + 1;
         if (tries[route] >= 3) throw new Error(`${route}: 失敗の画面しか写せない。通信を確かめて、もう一度回す（記録は書き換えていない）`);
-        console.log(`${route}  失敗の画面だったので、後で写し直す`); queue.push(route); continue;
+        console.log(`${route}  失敗の画面だったので、後で写し直す`); again.push(route); return;
       }
-      console.log(`${route}  ${result[route].html.length}字  「${result[route].title}」`);
-    }
+      captured[route] = shot;
+      console.log(`${route}  ${shot.html.length}字  「${shot.title}」`);
+    };
+    // JOBS 枚ずつ同時に撮る。失敗の画面だったページは、全部済んで空いてから1枚ずつ写し直す
+    await Promise.all(Array.from({ length: JOBS }, async () => { while (queue.length) await capture(queue.shift()); }));
+    while (again.length) await capture(again.shift());
+    // 撮り終わる順はばらつくので、記録は住所の順に並べ直す
+    for (const route of routes) result[route] = captured[route];
     await browser.close();
     if (CHECK) {
       const old = JSON.parse(readFileSync(OUT, "utf8"));
