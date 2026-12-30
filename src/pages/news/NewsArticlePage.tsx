@@ -5,8 +5,8 @@ import { PlayCountStatusList } from "../../components/PlayCount";
 import { findNews, formatDate } from "./news";
 import { s, quote, LIST_CSS } from "./style";
 
-// 道具の名前や「ツール」の途中で行が替わらないようにする
-const NAMES = /(HELLO! VIDEO|データベース|ありがとビート|ツール)/;
+// 道具の名前・「ツール」・日付などの途中で行が替わらないようにする
+const NAMES = /(HELLO! VIDEO|データベース|ありがとビート|ツール|\d{4}年\d{1,2}月(?:\d{1,2}日)?|変更されましたが、|掲載されています。)/;
 const keepNames = (t: string) => t.split(NAMES).map((x, i) => (i % 2 ? <span key={i} style={{ whiteSpace: "nowrap" }}>{x}</span> : x));
 
 export default function NewsArticlePage() {
@@ -77,6 +77,7 @@ export default function NewsArticlePage() {
             </figure>
           ))}
           <p style={s.note}>{verification.note}</p>
+          {verification.supplement && <p style={{ ...s.p, whiteSpace: "pre-line" }}>{keepNames(verification.supplement)}</p>}
         </>
       )}
 
