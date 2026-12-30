@@ -48,13 +48,13 @@ const label: CSSProperties = {
   margin: "2.4rem 0 0.8rem",
 };
 
-// 字を大きくして1行に入りきらない時は、札を名前の下の段へ落とす
+// 字を大きくして1行に入りきらない時は、札を名前の下の段へ落とす。長い英字の名前が箱を押し広げて右の端がずれないよう、箱は字の長さで広げず、名前と「→」の間も字と一緒には広げない（16px）
 const CSS = `
-.sitemap-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; padding: 0.8rem 1rem; box-sizing: border-box; background: #ffffff; margin-bottom: 2px; text-decoration: none; color: #000; font-size: 1rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.4; transition: background 0.12s; }
+.sitemap-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; overflow-wrap: anywhere; min-height: 44px; padding: 0.8rem 1rem; box-sizing: border-box; background: #ffffff; margin-bottom: 2px; text-decoration: none; color: #000; font-size: 1rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.4; transition: background 0.12s; }
 .sitemap-row:hover, .sitemap-about:hover { background: #f3f4f5; }
 .sitemap-row.is-wide { padding-right: calc(1rem + 4.8rem + 2px); }
 .sitemap-line { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 2px; }
-.sitemap-line .sitemap-row { flex: 1 1 9rem; min-width: min-content; margin-bottom: 0; }
+.sitemap-line .sitemap-row { flex: 1 1 9rem; min-width: 0; margin-bottom: 0; }
 .sitemap-about { display: flex; align-items: center; justify-content: center; flex: none; width: 4.8rem; min-height: 44px; box-sizing: border-box; background: #ffffff; text-decoration: none; color: ${SUB}; font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; transition: background 0.12s; }
 .sitemap-arrow { color: #c6c6c6; font-size: 0.875rem; font-weight: 400; }
 `;
