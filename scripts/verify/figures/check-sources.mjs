@@ -18,6 +18,7 @@ const TOOLS = {
   "arigato-beat": ["src/pages/hi-tension/ArigatoBeatQuizPage.tsx", "src/components/PortraitOnly.tsx"],
   "hai-to-diamond": ["src/pages/hai-to-diamond"],
   crossword: ["src/pages/crossword", "src/components/PortraitOnly.tsx"],
+  "fc-ticket": ["src/pages/fc-ticket"],
 };
 const files = (p) => (/\.\w+$/.test(p) ? [p] : readdirSync(join(ROOT, p), { withFileTypes: true }).flatMap((e) => files(`${p}/${e.name}`)))
   .filter((f) => /\.(tsx?|css|json)$/.test(f) && !/About(Page|Figures)\.tsx$|aboutFigures\.tsx$|\.test\./.test(f)).sort();

@@ -21,6 +21,7 @@ const SAMPLES: Record<string, string> = {
   "arigato-beat": "YouTube の動画の絵",
   "hai-to-diamond": "YouTube の動画の絵と、コメントの本文や書いた人の名前",
   crossword: "YouTube の動画の絵と題名、問題の中身、作った人の名前やランキングの名前",
+  "fc-ticket": "公演の名前・日時と、貼り付けた申込状況",
 };
 
 /** reload は、道具の画面へ移る時にページごと読み直すか（/youtube だけ。広告の読み込みを持ち込まないため。functions/_shared/stripAds.ts）。tool は状態表（src/data/play-count.json）の道具の名前。name は道具の名前、path は道具の住所。justInCase は、ハロプロに限らない道具（クロスワード）だけに付ける。公式サイトへのリンクを出さず、最後の非公式の一文を「念の為書いておきますが」で始める（Hop 2026-12-14・docs/decisions.md）。

@@ -22,6 +22,7 @@ const REAL = [
   ["/hai-to-diamond/about", 200, "公式の再生回数について"],
   ["/arigato-beat/about", 200, "公式の再生回数について"],
   ["/crossword/about", 200, "公式の再生回数について"],
+  ["/fc-ticket/about", 200, "カレンダーアプリに同期する"],
   ["/hi-tension", 200, "動画再生でスタート"],
   ["/hi-tension/practice", 200, "振り練習"],
   ["/hi-tension/author", 200, "振り付け入力ツール"],
