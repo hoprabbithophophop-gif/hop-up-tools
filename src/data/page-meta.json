@@ -75,6 +75,10 @@
     "/terms": {
       "title": "利用規約 | hop-up-tools",
       "description": "hop-up-tools の利用規約です。情報の正確性、禁止事項、著作権の扱い、お問い合わせの方法を書いています。"
+    },
+    "/sitemap": {
+      "title": "サイトマップ | hop-up-tools",
+      "description": "hop-up-tools のページの一覧です。道具と、使い方の説明、お知らせを載せています。"
     }
   },
   "sameAs": {

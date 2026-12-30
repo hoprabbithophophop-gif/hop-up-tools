@@ -46,6 +46,7 @@ const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[
   { path: "/news/:id", load: () => import("./pages/news/NewsArticlePage") },
   { path: "/privacy", load: () => import("./pages/PrivacyPage") },
   { path: "/terms", load: () => import("./pages/TermsPage") },
+  { path: "/sitemap", load: () => import("./pages/SitemapPage") },
   { path: "*", load: () => import("./pages/NotFoundPage") },
 ];
 const PAGES = ROUTES.map((r) => ({ ...r, Page: lazy(r.load) }));
