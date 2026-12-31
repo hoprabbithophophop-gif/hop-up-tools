@@ -356,6 +356,8 @@ html:has(.station) { color-scheme: dark; background-color: #0b1222; }
   overscroll-behavior-x: contain;
 }
 .st-tabs::-webkit-scrollbar { display: none; }
+/* 札の幅は、その列で一番長い名前にそろえる（字の長さで幅をばらつかせない） */
+.st-tabs-in { flex: 0 0 auto; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; width: max-content; }
 /* 名前タブの列を左右へ送るボタン。マウスのある画面で、まだ先がある時だけ出す（指の画面は払って送る） */
 .st-tabs-arrow {
   display: none;
@@ -381,6 +383,7 @@ html:has(.station) { color-scheme: dark; background-color: #0b1222; }
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   height: 44px;
   padding: 0 16px;
@@ -954,7 +957,8 @@ a.st-full-row:hover { box-shadow: inset 0 0 0 1px rgba(228, 200, 138, 0.7); }
 .st-full .st-row-top.is-video { flex-wrap: nowrap; }
 .st-full .is-video .st-row-time, .st-full .is-video .st-new { flex: none; }
 .st-full .is-video .st-row-channel { flex: 1 1 0; max-width: none; }
-.st-sheet-retry { min-height: 44px; padding: 0 18px; border-radius: 6px; border: 2px solid var(--st-brass); background: transparent; color: var(--st-brass-l); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.st-sheet-msg:has(.st-sheet-retry) p { word-break: keep-all; overflow-wrap: anywhere; }
+.st-sheet-retry { margin-top: 12px; min-height: 44px; padding: 0 18px; border-radius: 6px; border: 2px solid var(--st-brass); background: transparent; color: var(--st-brass-l); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .st-sheet-retry:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
 .st-full .st-row-hint { color: var(--st-muted); }
 .st-full-go { display: block; margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--st-brass-l); }

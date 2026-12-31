@@ -120,7 +120,7 @@ export function Marks({ s, one, zentai = 0 }: { s: LineState; one?: boolean; zen
       <>
         {LAYER.allMark}
         {!allCountOnly(s) && <span className="ly-mark-w"> {allNearFirst(s) ? LAYER.near : UI.newMark}</span>}
-        <span className="ly-mark-n">{allCountOnly(s) ? s.all.count : allNearFirst(s) ? s.all.near : s.all.fresh}</span>
+        <span className={`ly-mark-n${allCountOnly(s) ? " is-keep" : ""}`}>{allCountOnly(s) ? s.all.count : allNearFirst(s) ? s.all.near : s.all.fresh}</span>
       </>
     ) : (
       LAYER.allMark

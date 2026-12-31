@@ -10,11 +10,11 @@ const PROBE_MS = 10000;
 const late = (ms: number) => new Promise<never>((_, no) => window.setTimeout(() => no(new Error("late")), ms));
 
 /** そこに今つながるか。無い（404 など）という返事でも、つながった事になる。相手が壊れている（500番台）時は移れない */
-async function reachable(to: string): Promise<boolean> {
+async function reachable(to: string, take = false): Promise<boolean> {
   const stop = new AbortController();
   const t = window.setTimeout(() => stop.abort(), PROBE_MS);
   try {
-    const r = await fetch(to, { method: "HEAD", cache: "no-store", signal: stop.signal });
+    const r = await fetch(to, { method: take ? "GET" : "HEAD", cache: take ? "reload" : "no-store", signal: stop.signal });
     return r.status < 500;
   } catch {
     return false;
@@ -39,6 +39,14 @@ async function mainOf(to: string): Promise<string | null> {
   }
 }
 
+/** 部品の受け取りで頼んだ物が、今も全部届くか。ブラウザによっては、どの部品が届かなかったかを教えてくれないため、
+ *  この画面が先読みを頼んだ部品（奥で使う部品も入っている）を1つずつ取り直す */
+async function partsReach(lost?: string): Promise<boolean> {
+  const asked = [...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"][href]')].map((l) => l.href);
+  const got = await Promise.all([...new Set(lost ? [lost, ...asked] : asked)].map((u) => reachable(u, true)));
+  return got.every(Boolean);
+}
+
 /** open: アプリの中で移れる ／ reload: 住所を開き直して移る ／ fail: 移れない。
  *  アプリの中の部品だけが読めない時（サイトが新しくなって古い部品が無くなった時など）は、住所を開き直せば入れる */
 export async function tryPage(to: string, external: boolean): Promise<"open" | "reload" | "fail"> {
@@ -55,6 +63,6 @@ export async function tryPage(to: string, external: boolean): Promise<"open" | "
   const main = await mainOf(to);
   if (!main || !(await reachable(main))) return "fail";
   const cur = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src;
-  // サイトが新しくなっていれば、古い部品が無いのは当たり前。同じ版なら、届かなかった部品そのものに今届くかを見る
-  return main !== cur || !lost || (await reachable(lost)) ? "reload" : "fail";
+  // サイトが新しくなっていれば、古い部品が無いのは当たり前。同じ版なら、部品そのものに今届くかを見る
+  return main !== cur || (await partsReach(lost)) ? "reload" : "fail";
 }

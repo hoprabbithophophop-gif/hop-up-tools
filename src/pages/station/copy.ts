@@ -111,6 +111,8 @@ export const UI = {
   underConstruction: "建設中",
   lines: { tv: "テレビ", radio: "ラジオ", magazine: "雑誌", ameblo: "アメブロ" },
   sheetRetry: "もう一度読み込む",
+  sheetRetryNg: "まだ読み込めません。少し待ってから、もう一度押してください。",
+  sheetRetryOk: "情報を読み込みました。",
   sheetClose: "閉じる",
   sheetOfficial: "公式のページへ",
   sheetYoutube: "YouTubeで見る",
@@ -168,11 +170,11 @@ export const LAYER = {
   turnChip: kari("後ろ"),
   turnChipAria: (shops: number, papers: number) => `後ろを向く（店${shops}軒・掲示板${papers}件）`,
   turnFront: "改札の方を向く（電車）",
-  boardError: "情報を読み込めませんでした。時間をおいて、ページを再読み込みしてください。",
+  boardError: "情報を読み込めませんでした。押すと開く窓で、もう一度読み込めます。",
   /** 上の文を、折ってよい所で分けた物（発車案内の3行の所） */
-  boardErrorParts: ["情報を読み込めませんでした。", "時間をおいて、", "ページを再読み込みしてください。"],
+  boardErrorParts: ["情報を読み込めませんでした。", "押すと開く窓で、", "もう一度読み込めます。"],
   /** 同じ文。幅の狭い発車案内（並べ方1）で3行に収まる所で折る */
-  boardErrorWords: ["情報を", "読み込め", "ませんでした。", "時間をおいて、", "ページを", "再読み込み", "してください。"],
+  boardErrorWords: ["情報を", "読み込め", "ませんでした。", "押すと開く", "窓で、", "もう一度", "読み込めます。"],
   openListOf: (name: string) => `${name}の一覧を開く`,
   /** 推しで絞っている時の、札の読み上げに足す言葉 */
   filterOf: (label: string) => `${label}の分`,

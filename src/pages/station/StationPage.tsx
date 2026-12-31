@@ -1253,6 +1253,7 @@ export default function StationPage() {
                 ‹
               </button>
               <div className="st-tabs" role="tablist" ref={tabsRef} onKeyDown={onTabsKey} onScroll={measureTabs}>
+                <div className="st-tabs-in" role="presentation">
                 {tabs.map((t) => {
                   const on = t.key === tab.key;
                   const badge = badgeOf(t);
@@ -1277,6 +1278,7 @@ export default function StationPage() {
                     </button>
                   );
                 })}
+                </div>
               </div>
               <button type="button" className={`st-tabs-arrow is-next${tabsEdge.right ? " is-on" : ""}`} tabIndex={-1} aria-hidden="true" onClick={() => scrollTabs(1)}>
                 ›
@@ -1751,6 +1753,8 @@ export default function StationPage() {
               if (nara) setCenter(LINES4.indexOf(l));
             }} idPrefix="ly-sheet" filter={filter} autoFocus zentai={an34 ? zentai : 0} an3={an34} tellState={!!nara} />
           {/* 一覧の枠はキーボードでも止まれる（行に押せる物が無いメディアと SNS でも、矢印・PageDown で下まで読めるように） */}
+          {/* 「もう一度読み込む」を押した後の結果を、読み上げに届ける */}
+          <p className="st-visually-hidden" role="status">{round > 0 ? (states4[sheet.line].status === "ok" ? UI.sheetRetryOk : states4[sheet.line].status === "error" ? UI.sheetRetryNg : UI.boardLoading) : ""}</p>
           <div id="ly-sheet-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-sheet-tab-${sheet.line}`} className="ly-panel">
             {states4[sheet.line].status !== "error" && <LineHint line={sheet.line} />}
             {nameTabs && <div className="ly-nametabs">{nameTabs}</div>}
@@ -1760,7 +1764,7 @@ export default function StationPage() {
               if (st.status === "loading") return <p className="st-sheet-msg">{nara ? LAYER.sideLoading : UI.boardLoading}</p>;
               if (st.status === "error") return (
                 <div className="st-sheet-msg">
-                  <p>{UI.boardError}。</p>
+                  <p>{round > 0 ? UI.sheetRetryNg : `${UI.boardError}。`}</p>
                   <button type="button" className="st-sheet-retry" onClick={readAgain}>{UI.sheetRetry}</button>
                 </div>
               );

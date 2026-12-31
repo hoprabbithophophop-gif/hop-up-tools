@@ -231,17 +231,19 @@ async function fetchVideos(): Promise<VideoItem[]> {
 const SHELF_WAIT_MS = 15000;
 /** 3つの棚を同時に読み始め、届いた物から順に渡す（1つが遅くても、ほかの電車は先に出す） */
 /** had: もう届いている情報（読み直す時は、読めなかった分だけを取りに行く） */
-export function startStation(had: StationData = {}): { listen: (f: (d: StationData) => void) => () => void } {
-  let got: StationData = Object.fromEntries(Object.entries(had).filter(([, p]) => p?.ok));
+export function startStation(had?: StationData): { listen: (f: (d: StationData) => void) => () => void } {
+  let got: StationData = Object.fromEntries(Object.entries(had ?? {}).filter(([, p]) => p?.ok));
   let tell: ((d: StationData) => void) | null = null;
   const put = (p: StationData) => {
     got = { ...got, ...p };
     tell?.(got);
   };
+  // 取り直しがすぐ失敗しても「読み込んでいます」が目に入るように、少しだけ間を置いて返す
+  const calm = had ? new Promise((r) => setTimeout(r, 600)) : null;
   const shelf = <K extends keyof StationData>(k: K, read: Promise<unknown>) => {
     const give = (p: Part<unknown>) => put({ [k]: p } as StationData);
     const t = setTimeout(() => give({ ok: false }), SHELF_WAIT_MS);
-    read.then(
+    (calm ? Promise.allSettled([read, calm]).then(() => read) : read).then(
       (value) => give({ ok: true, value }),
       () => give({ ok: false }),
     ).finally(() => clearTimeout(t));

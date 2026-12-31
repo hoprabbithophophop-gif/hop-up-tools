@@ -102,7 +102,7 @@
 @media (max-width: 420px) {
   .ly-tab { font-size: 13px; padding: 3px 1px; }
   .ly-tab.has-dot::before { top: 4px; left: 4px; width: 5px; height: 5px; }
-  .ly-tab .ly-mark-n { display: none; }
+  .ly-tab .ly-mark-n:not(.is-keep) { display: none; }
   .ly-tab .ly-mark { padding: 0 3px; }
   .ly-tab .ly-count { min-width: 0; padding: 0 4px; }
   /* 狭い画面の切り替えでは、印は1つだけ（締切間近を先に）。両方の印は電車の札と一覧の行に出ている */
@@ -242,7 +242,7 @@
 }
 .ly-hang .ly-tab { min-height: 44px; font-size: 13px; }
 .ly-hang .ly-tabs { gap: 4px; }
-.ly-hang .ly-tab .ly-mark-n { display: none; }
+.ly-hang .ly-tab .ly-mark-n:not(.is-keep) { display: none; }
 .ly-hang .ly-tab .ly-marks .ly-mark { padding: 0 4px; }
 .ly-hang-body {
   display: block;
