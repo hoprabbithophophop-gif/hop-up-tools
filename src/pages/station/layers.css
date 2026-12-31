@@ -169,7 +169,16 @@
 }
 /* 窓の中の店と掲示板（station.css の外の余白を外す） */
 .st-shops.is-sheet, .st-bulletin.is-sheet { margin: 0; padding-bottom: 0; }
-.st-shops.is-sheet .st-shopcard { background: var(--st-night-3); }
+.st-shops.is-sheet .st-shopcard { min-width: 0; background: var(--st-night-3); }
+/* 店の札も貼り紙と同じ: 言葉の切れ目で折り、端末の字が大きくて入りきらない言葉だけ途中で折る */
+.st-shops.is-sheet .st-shop-line, .st-shops.is-sheet .st-shop-name-text { word-break: keep-all; overflow-wrap: anywhere; }
+/* 窓の中の貼り紙の「新着」は、字の幅だけの札にする */
+.st-paper .ly-paper-new { align-self: flex-start; margin-top: 2px; }
+/* 色を強制する配色では、地の色と影が消える。押せる紙と札は実線の枠、選んでいる札は塗りで見分ける */
+@media (forced-colors: active) {
+  .st-paper:not(.is-blank), .st-shopcard { border: 2px solid ButtonText; }
+  .ly-tab.is-on, .st-pick-btn.is-on, .st-tab.is-on { forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText; }
+}
 /* 貼り紙の幅はマスのまま（min-width: 0）。端末の字が大きくて入りきらない言葉だけ、途中で折る */
 .st-bulletin.is-sheet .st-paper { min-width: 0; word-break: keep-all; overflow-wrap: break-word; }
 /* 小さいスマホ: 言葉の切れ目で折って1行増えた分、すき間と余白を詰めて、下の断り書きと「準備中」を押し下げない */
@@ -597,7 +606,11 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 }
 /* 一覧の窓の見出し: 電車の名前は折らず、道具への入口の方を折る（320 で名前が1字ずつ縦に折れていた） */
 .st-sheet.ly-sheet.is-an3 .st-sheet-title { flex: none; white-space: nowrap; }
-.st-sheet.ly-sheet.is-an3 .ly-head-go { min-width: 0; word-break: keep-all; overflow-wrap: break-word; line-height: 1.3; text-align: right; }
+.st-sheet.ly-sheet.is-an3 .st-sheet-head { flex-wrap: wrap; row-gap: 0; }
+/* 端末の字が大きくて1段に入らない時は、「閉じる」が次の段の右へ回る（重ねない） */
+.st-sheet.ly-sheet.is-an3 .st-sheet-close { margin-left: auto; }
+.st-sheet.ly-sheet.is-an3 .ly-head-go { flex: 1 1 auto; justify-content: flex-end; }
+.st-sheet.ly-sheet.is-an3 .ly-head-go { white-space: normal; max-width: 100%; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.3; text-align: right; }
 /* 広い画面でも、左右の端を吹き出しの左右の端（最大 1096px の中）にそろえる: サイトの名前と一言・お店側の掲示板（景色の壁に掛かる幅） */
 @media (min-width: 700px) {
   .st-hero.is-boards > .st-head, .st-hero.is-mise > .st-head { padding-left: 12px; padding-right: 12px; }
@@ -678,3 +691,6 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 .ly-miage.is-waki-ten .ly-board.is-side .ly-board-name { display: none; }
 /* 一覧の種類の札（テレビ・ラジオ・雑誌／ブログ・日記）は同じ幅 */
 .ly-sheet .st-kind { box-sizing: border-box; min-width: 50px; text-align: center; }
+@media (forced-colors: active) {
+  .ly-bpapers > li > .ly-bpaper { border: 1px solid ButtonText; box-sizing: border-box; }
+}

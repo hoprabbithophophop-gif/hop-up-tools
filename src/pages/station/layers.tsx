@@ -311,7 +311,8 @@ export function LineHint({ line }: { line: Line4 }) {
 const dropLeadingTags = (t: string) => t.replace(/^(?:\s*[#＃][^\s#＃]+)+\s*/, "") || t;
 
 /** 電光掲示板の短い日時（?an=3 だけ）: 今日は「14:00」、明日・昨日は「明日 7:00」、それより先と前は「12/22」 */
-export function fmtBoardTime(t: number, now: number): string {
+/** near: 締切が近い行。日付だけだと何時までか分からないので、時刻も出す */
+export function fmtBoardTime(t: number, now: number, near = false): string {
   const d = new Date(t);
   const day = (x: number) => {
     const y = new Date(x);
@@ -324,7 +325,7 @@ export function fmtBoardTime(t: number, now: number): string {
   if (days === 1) return `${LAYER.tomorrow} ${hm}`;
   // 昨日の分は時刻を省く（過ぎた物は日だけ分かればよく、題名の頭を残す）
   if (days === -1) return LAYER.yesterday;
-  return `${d.getMonth() + 1}/${d.getDate()}`;
+  return `${d.getMonth() + 1}/${d.getDate()}${near ? ` ${hm}` : ""}`;
 }
 
 /** 発車案内の行。short は電光掲示板（?an=3）の短い日時の書き方 */
@@ -334,7 +335,7 @@ export function hangRowList(line: Line4, cur: Items4, now: number, newSince: num
       const near = it.deadlineAt - now < NEAR_MS;
       return (
         <span className="ly-hang-row" key={it.id}>
-          <span className={`ly-hang-time${near ? " is-soon" : ""}`}>{short ? fmtBoardTime(it.deadlineAt, now) : fmtDeadline(it.deadlineAt, now)}</span>
+          <span className={`ly-hang-time${near ? " is-soon" : ""}`}>{short ? fmtBoardTime(it.deadlineAt, now, near) : fmtDeadline(it.deadlineAt, now)}</span>
           <span className="ly-hang-text">
             <span className="ly-flow">{cleanFcTitle(it.title)}</span>
           </span>

@@ -20,13 +20,13 @@ const NO_PAGES = process.argv.includes('--no-pages');
 const isWin = process.platform === 'win32';
 
 // 主要な画面（src/App.tsx の ROUTES の入口）。足した道具はここにも足す
-const PAGES = ['/', '/youtube', '/fc-ticket', '/the-ballad', '/hi-tension', '/hai-to-diamond', '/arigato-beat', '/crossword', '/news', '/privacy', '/terms', '/?an=1', '/?an=3', '/?an=4', '/?an=5'];
+const PAGES = ['/', '/youtube', '/fc-ticket', '/the-ballad', '/hi-tension', '/hai-to-diamond', '/arigato-beat', '/crossword', '/news', '/privacy', '/terms', '/sitemap'];
 const VIEWPORTS = [
   { name: 'スマホ', width: 390, height: 844 },
   { name: 'パソコン', width: 1280, height: 800 },
   // 低い画面: 中身が届いた後に置き場所を決めて画面ごと消えた事がある形だけ、届くまで待って見る
-  { name: '低い縦', width: 360, height: 320, pages: ['/?an=5'], wait: 5000, need: '.nb-board' },
-  { name: '低い横', width: 568, height: 232, pages: ['/?an=5'], wait: 5000, need: '.nb-board' },
+  { name: '低い縦', width: 360, height: 320, pages: ['/'], wait: 5000, need: '.nb-board' },
+  { name: '低い横', width: 568, height: 232, pages: ['/'], wait: 5000, need: '.nb-board' },
 ];
 const STUB_DB = 'https://placeholder.supabase.co';
 

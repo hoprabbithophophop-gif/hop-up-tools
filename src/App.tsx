@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, useLocation, useNavigationType, matchRout
 import TeloppOverlay from "./components/TeloppOverlay";
 import { pageDataReady } from "./lib/pageReady";
 import { titleFor } from "./lib/pageMeta";
+import { setPageLoader } from "./lib/pagePreload";
 import ErrorBoundary from "./components/ErrorBoundary";
 import PortraitOnly, { sidewaysNote } from "./components/PortraitOnly";
 import { WAVE_COLOR, coverScreen, guardPlayers, hasEmbeddedPlayer, holdUntilReady, iconFontReady, isWaveExcluded, prefersReducedMotion, revealScreen, showAreaAfterWave, supportsWave } from "./lib/pageWave";
@@ -63,6 +64,8 @@ function preloadPage(pathname: string): Promise<unknown> {
   const route = hit && ROUTES[Number(hit[hit.length - 1].route.id)];
   return route ? route.load() : Promise.resolve();
 }
+
+setPageLoader(preloadPage);
 
 // 波で覆ったまま待つ上限。データが届かない時はここで引いて、ページ自身の読み込み中の表示に任せる【仮】
 const DATA_WAIT_CAP_MS = 5000;

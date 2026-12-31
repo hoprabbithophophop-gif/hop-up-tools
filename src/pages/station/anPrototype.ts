@@ -1,5 +1,6 @@
 // 「縦に伸ばさない。1画面の中で重ねる」（Hop が固定 2026-12-20）の試作の切り替えと、作り物のデータ。
-// 動くのはこの枝の確認用の住所と手元だけ。ほかの住所では、住所の後ろに何を付けても今の形（?an=0）のまま。
+// 決まった形は ?an=5&narabe=1&omise=3 と同じ物で、印なしで開くとどの住所でもこれになる（2026-12-31）。
+// 下の見比べの印が効くのは、この枝の確認用の住所と手元だけ。ほかの住所では、後ろに何を付けても決まった形のまま。
 // ?an=1 電車を押すと一覧が景色の上に重なって開く ／ ?an=3 電車ごとの隣に電光掲示板、お店側の景色に掲示板 ／ ?an=0 今の形
 // ?an=4 1階のホームから見上げる形（電車の間に吊った発車案内・魚眼レンズ風。見比べ用の試作 2026-12-21）
 // ?an=5 1階のホームから見上げる形・ゆがめない版（電車が止まる奥行きの違いで大小を作り、払うと入れ替わる。2026-12-22）
@@ -17,13 +18,12 @@ export type AnMode = 0 | 1 | 3 | 4 | 5;
 
 const parseAn = (v: string | null): AnMode | null => (v === "0" ? 0 : v === "1" ? 1 : v === "2" || v === "3" ? 3 : v === "4" ? 4 : v === "5" ? 5 : null);
 
-/** 確認用の住所と手元だけで切り替わる。それ以外の住所では、いつも 0。
- *  印が無い時は、そのタブで前に付けた印、それも無ければ localhost と確認用の住所は 3、127.0.0.1 は 0
- *  （事前描画の写しの台本と機械の検査は 127.0.0.1 で開くので、印なしでは今の形を写す） */
+/** 見比べの印と、見本のお知らせが効く住所か */
+export const isPreview = (): boolean => typeof window !== "undefined" && PREVIEW_HOSTS.includes(window.location.hostname);
+
+/** 確認用の住所と手元だけで切り替わる。それ以外の住所と、印が無い時は、決まった形の 5 */
 export function anMode(): AnMode {
-  if (typeof window === "undefined") return 0;
-  const host = window.location.hostname;
-  if (!PREVIEW_HOSTS.includes(host)) return 0;
+  if (!isPreview()) return 5;
   const given = parseAn(new URLSearchParams(window.location.search).get("an"));
   if (given !== null) {
     try {
@@ -39,8 +39,7 @@ export function anMode(): AnMode {
   } catch {
     /* 読めない端末では覚えていない扱い */
   }
-  if (saved !== null) return saved;
-  return host === "127.0.0.1" ? 0 : 3;
+  return saved ?? 5;
 }
 
 /** ?an=3 の見比べの印（確認用の住所と手元だけ。住所の後ろの &tonari= &mise=）。
@@ -49,7 +48,7 @@ export function anMode(): AnMode {
 export type Tonari = 1 | 2 | 3;
 export type Mise = 1 | 2 | 3 | 4;
 function pick<T extends number>(key: string, allowed: T[], fallback: T): T {
-  if (typeof window === "undefined") return fallback;
+  if (!isPreview()) return fallback;
   // 印が無い・空の時は、数に直す前に既定へ落とす（Number(null) と Number("") は 0 になるため）
   const raw = new URLSearchParams(window.location.search).get(key);
   if (raw === null || raw.trim() === "") return fallback;
@@ -66,7 +65,7 @@ export const mejirushiMode = (): boolean => pick<0 | 1>("mejirushi", [0, 1], 0) 
 /** ?an=5 の並べ方（確認用の住所と手元だけ）。&narabe=1 線路のまま ／ 2 入れ替わる・中央を寄せる ／ 3 入れ替わる・中央を真ん中。既定は【仮】1。
  *  印を付けて開いた並べ方は、?an= と同じようにそのタブの中だけ覚える */
 export function narabeMode(): Narabe {
-  if (typeof window === "undefined" || !PREVIEW_HOSTS.includes(window.location.hostname)) return 1;
+  if (!isPreview()) return 1;
   const read = (v: string | null): Narabe | null => (v === "1" ? 1 : v === "2" ? 2 : v === "3" ? 3 : null);
   const given = read(new URLSearchParams(window.location.search).get("narabe"));
   try {
@@ -82,7 +81,7 @@ export function narabeMode(): Narabe {
 export type Omise = 1 | 2 | 3;
 const KEY_OMISE = "hut-station-omise";
 export function omiseMode(): 0 | Omise {
-  if (typeof window === "undefined" || !PREVIEW_HOSTS.includes(window.location.hostname)) return 0;
+  if (!isPreview()) return 3;
   const read = (v: string | null): 0 | Omise | null => (v === "0" ? 0 : v === "1" ? 1 : v === "2" ? 2 : v === "3" ? 3 : null);
   const given = read(new URLSearchParams(window.location.search).get("omise"));
   try {
@@ -94,30 +93,30 @@ export function omiseMode(): 0 | Omise {
   return given ?? 3;
 }
 /** 住所に &omise=1〜3 がある時は、最初からお店側を向いて開く */
-export const omiseGiven = (): boolean => omiseMode() !== 0 && /[?&]omise=[123]/.test(window.location.search);
+export const omiseGiven = (): boolean => isPreview() && omiseMode() !== 0 && /[?&]omise=[123]/.test(window.location.search);
 export const miseMode = (): Mise => pick<Mise>("mise", [1, 2, 3, 4], 1);
 /** 住所に読める &mise= がある時は、その形に固定する。無い時は、画面の大きさで成り立つ置き方を自動で選ぶ（plateLayout.ts の backFits） */
 export const miseGiven = (): boolean => pick<0 | Mise>("mise", [1, 2, 3, 4], 0) !== 0;
 /** ?an=4 の見比べ用: &iki=2（階段を上がってから振り向く）・&iki=3（横へ歩いてから振り向く）。既定は 1（その場で振り向く） */
 export const ikiMode = (): 1 | 2 | 3 => {
-  if (typeof window === "undefined") return 1;
+  if (!isPreview()) return 1;
   const v = new URLSearchParams(window.location.search).get("iki");
   return v === "2" ? 2 : v === "3" ? 3 : 1;
 };
 /** ?an=4 の見比べ用: &waki=ten で脇の発車案内を色の点と印だけにする */
-export const wakiMode = (): boolean => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("waki") === "ten";
+export const wakiMode = (): boolean => isPreview() && new URLSearchParams(window.location.search).get("waki") === "ten";
 /** zentai: 「全体」の印の直し案（layers.tsx の Zentai）。nige: 電光掲示板が読めない時の逃げ道（layers.tsx の Nige） */
 export const zentaiMode = (): 0 | 1 | 2 => pick<0 | 1 | 2>("zentai", [0, 1, 2], 1);
 /** 逃げ道は数字を並べると重ねて試せる（例 &nige=14 は2行に減らす＋一言を隠す） */
 export const nigeMode = (): number[] => {
-  if (typeof window === "undefined") return [];
+  if (!isPreview()) return [];
   const v = new URLSearchParams(window.location.search).get("nige") ?? "";
   return [...new Set([...v].map(Number).filter((n) => n >= 1 && n <= 5))].sort();
 };
 
 /** 住所に &tonari= も &nige= も無い時は、画面の大きさで成り立つ置き方を自動で選ぶ（plateLayout.ts の pickAuto） */
 export const autoBoards = (): boolean => {
-  if (typeof window === "undefined") return true;
+  if (!isPreview()) return true;
   const q = new URLSearchParams(window.location.search);
   // 読めない値（&tonari=9 や &nige=0 など）は、印が無いのと同じに扱う
   const t = q.get("tonari");

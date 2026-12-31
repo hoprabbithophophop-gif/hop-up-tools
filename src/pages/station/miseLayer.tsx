@@ -2,7 +2,6 @@
 // 置き場所は ./miseLayout.ts の1つの式から取り、同じ値を立体（three/mise.ts）と平面の絵（art/MiseArt.tsx）へ渡す。
 // 払いの手触り（替わる距離・速い払い・戻る動き）は narabeLayer.tsx と同じ値にそろえる
 import { Fragment, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type Ref } from "react";
-import { useNavigate } from "react-router-dom";
 import { LAYER, OMISE, SHOPS, UI, type Copy } from "./copy";
 import type { Omise } from "./anPrototype";
 import type { NaraHandle } from "./narabeLayer";
@@ -21,7 +20,6 @@ const PULL = 0.16;
 /** 離した時に1軒進む量（指の動きで幅の約21%。375 で 80px、320 で 70px） */
 const NEAR = 0.475;
 const HINT = { wait: 2600, ms: 1200, by: 0.2, key: "hut-station-omisehint" };
-const PAPERS = 6;
 /** 形3: これだけ（px）見えていれば、キーボードで選べる店に数える */
 const SEEN = 8;
 /** 店が替わる動きの、この割合まで来たら波紋を出す（手前に着くのと同時に広がる）。お店側を開いた時は、少し置いて1滴だけ */
@@ -75,9 +73,8 @@ function fitWall(root: HTMLElement) {
   if (tall < 1) set(k * tall);
 }
 
-export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBoard }: { ref: Ref<NaraHandle>; omise: Omise; reduced: boolean; quiet: boolean; newsMark: ReactNode; newsAria: string; onBoard: () => void }) {
+export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, papers: PAPERS, onEnter, onMove, onBoard }: { ref: Ref<NaraHandle>; omise: Omise; reduced: boolean; quiet: boolean; newsMark: ReactNode; newsAria: string; /** 掲示板の貼り紙の数 */ papers: number; onEnter: (to: string, external: boolean) => void; /** 主役の店が替わった時 */ onMove: () => void; onBoard: () => void }) {
   const N = countOf(omise);
-  const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
   // 店へ行って戻った時は、出かけた時の主役のまま開く（今の履歴の1件にだけ覚える）
   const [center, setCenter] = useState(() => {
@@ -136,7 +133,12 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     // 画面の端の店では、枠の線（外へ5px）が切れないように内側へ寄せる
     const l = Math.max(from, 5);
     const r = Math.min(to, root.clientWidth - 5);
-    place(ring, l, q.feet - q.h, Math.max(0, r - l), q.h);
+    // 画面を縮めて店が見えなくなった時は、枠も消す（細い線だけが端に残らないように）
+    if (r - l < SEEN) {
+      ring.hidden = true;
+      return;
+    }
+    place(ring, l, q.feet - q.h, r - l, q.h);
   };
   const showRing = () => {
     if (last.current) paintRing(last.current);
@@ -278,6 +280,7 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
   };
   const goTo = (to: number) => {
     const t = Math.max(0, Math.min(N - 1, to));
+    if (t !== pos.current) onMove();
     if (omise === 3 && t !== pos.current) {
       wave.current = t;
       // 先に店を替えたら、開いた時の1滴は出さない（替えた先の広告で輪が2個になる）
@@ -504,9 +507,9 @@ export function MiseLayer({ ref, omise, reduced, quiet, newsMark, newsAria, onBo
     if (!s) {
       e.preventDefault();
       onBoard();
-    } else if (!s.external) {
+    } else {
       e.preventDefault();
-      navigate(s.to);
+      onEnter(s.to, !!s.external);
     }
   };
   const nameOf = (i: number) => SHOPS[i]?.name ?? UI.bulletinTitle;

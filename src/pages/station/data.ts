@@ -38,9 +38,10 @@ export interface VideoItem {
 
 export type Part<T> = { ok: true; value: T } | { ok: false };
 export interface StationData {
-  members: Part<Member[]>;
-  fc: Part<FcItem[]>;
-  videos: Part<VideoItem[]>;
+  /** まだ届いていない棚は、欄が無い */
+  members?: Part<Member[]>;
+  fc?: Part<FcItem[]>;
+  videos?: Part<VideoItem[]>;
 }
 
 /** FC締切の発車案内に出す種類（docs/station-top/decisions.md） */
@@ -222,8 +223,34 @@ async function fetchVideos(): Promise<VideoItem[]> {
 }
 
 // 棚ごとに分けて読む。1つの棚が読めなくても、ほかの発車案内は出す
-const part = <T,>(r: PromiseSettledResult<T>): Part<T> => (r.status === "fulfilled" ? { ok: true, value: r.value } : { ok: false });
-export async function loadStation(): Promise<StationData> {
-  const [members, fc, videos] = await Promise.allSettled([fetchMembers(), fetchFc(), fetchVideos()]);
-  return { members: part(members), fc: part(fc), videos: part(videos) };
+/** 返事が来ない棚を、読めなかった事にするまで（後から届いたら、そこで出す） */
+const SHELF_WAIT_MS = 15000;
+/** 3つの棚を同時に読み始め、届いた物から順に渡す（1つが遅くても、ほかの電車は先に出す） */
+export function startStation(): { listen: (f: (d: StationData) => void) => () => void } {
+  let got: StationData = {};
+  let tell: ((d: StationData) => void) | null = null;
+  const put = (p: StationData) => {
+    got = { ...got, ...p };
+    tell?.(got);
+  };
+  const shelf = <K extends keyof StationData>(k: K, read: Promise<unknown>) => {
+    const give = (p: Part<unknown>) => put({ [k]: p } as StationData);
+    const t = setTimeout(() => give({ ok: false }), SHELF_WAIT_MS);
+    read.then(
+      (value) => give({ ok: true, value }),
+      () => give({ ok: false }),
+    ).finally(() => clearTimeout(t));
+  };
+  shelf("members", fetchMembers());
+  shelf("fc", fetchFc());
+  shelf("videos", fetchVideos());
+  return {
+    listen(f) {
+      tell = f;
+      f(got);
+      return () => {
+        tell = null;
+      };
+    },
+  };
 }

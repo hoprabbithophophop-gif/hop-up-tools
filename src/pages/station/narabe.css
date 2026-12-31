@@ -3,6 +3,8 @@
 /* 横の払いはこの画面が受け取り、縦の動きと二本指の拡大はブラウザに任せる。拡大して見ている間は、1本指で縦にも横にも動かせる */
 .station.is-naramode { touch-action: pan-y pinch-zoom; }
 .station.is-naramode.is-zoomed { touch-action: auto; }
+/* 横の払いは電車と店を替える操作なので、ブラウザの「前のページへ戻る」に取られて駅の外へ出ないようにする */
+html:has(.station.is-naramode) { overscroll-behavior-x: none; }
 /* 高さの無い画面: 一言の場所まで発車案内に使う（読み上げには残る） */
 .st-hero.is-nara[data-low] .st-tagline { opacity: 0; }
 .nb-layer { z-index: 3; }
@@ -131,9 +133,9 @@
 @media (max-width: 699px) {
   .st-hero.is-nara .ly-aside .st-kioskbtn { background: linear-gradient(90deg, rgba(11, 18, 34, 0.35) 26px, #0b1222 28px); }
 }
-/* 案内端末と「後ろ」の札は、同じ幅で1段に並べる（2段に折れると駅の景色が低くなる）。2枚で吹き出しと同じ幅。入らない字は「…」で縮める */
+/* 案内端末と「後ろ」の札は、同じ幅で1段に並べる（2段に折れると駅の景色が低くなる）。2枚で吹き出しと同じ幅（どの幅のスマホでも）。入らない字は「…」で縮める */
 @media (max-width: 699px) {
-  .st-hero.is-boards.is-nara .ly-aside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 4px; max-width: 254px; }
+  .st-hero.is-boards.is-nara .ly-aside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 4px; }
   .st-hero.is-boards.is-nara .ly-aside .st-kioskbtn { align-self: stretch; min-width: 0; grid-template-columns: 20px minmax(0, 1fr); column-gap: 2px; padding: 3px 2px 3px 3px; }
   .st-hero.is-boards.is-nara .ly-aside .st-kiosk-art { width: 20px; }
   .st-hero.is-boards.is-nara .ly-aside .st-kiosk-label, .st-hero.is-boards.is-nara .ly-aside .st-kiosk-state { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

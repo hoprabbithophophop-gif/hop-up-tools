@@ -43,11 +43,11 @@ function routesToCapture() {
 }
 
 // ページの中で動かす: 画面に見えている文字を、意味のある形（見出し・段落・一覧・リンク）だけ残した HTML にする
-function extract() {
-  const root = document.getElementById("root");
+function extract(from) {
+  const root = from ?? document.getElementById("root");
   const KEEP = new Set(["H1", "H2", "H3", "H4", "H5", "H6", "P", "UL", "OL", "LI", "A", "STRONG", "EM", "B", "SMALL", "TABLE", "THEAD", "TBODY", "TR", "TH", "TD", "DL", "DT", "DD", "BLOCKQUOTE", "BR"]);
   const DROP = new Set(["SCRIPT", "STYLE", "SVG", "CANVAS", "IFRAME", "VIDEO", "AUDIO", "NOSCRIPT", "INPUT", "SELECT", "TEXTAREA", "IMG", "PICTURE", "TEMPLATE", "OBJECT"]);
-  const WAITING = /^(Loading\.{3}|(フォント)?読み込み中[.…]*|準備に少し時間がかかっています|焼き中? [\d.]+秒)$/;
+  const WAITING = /^(Loading\.{3}|読込中|(フォント)?読み込み中[.…]*|準備に少し時間がかかっています|焼き中? [\d.]+秒)$/;
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const shown = (el) => {
     if (el.closest("[aria-hidden='true'], .page-wave, .material-symbols-outlined, [hidden]")) return false;
@@ -92,6 +92,29 @@ function extract() {
     return inner;
   };
   return { title: document.title, html: walk(root).replace(/(<div><\/div>)+/g, "").trim() };
+}
+
+// トップ（駅）は、開いた時に見えているのが電車の側だけなので、振り向いた先の店と掲示板の入口も、窓を開いて写し足す。電車の窓の中の、道具への入口も同じ。
+// これが無いと、プログラムを動かさない機械からは、店・お知らせ・規約への道が1本も見えない
+async function stationBack(page) {
+  let html = "";
+  // チケットと YouTube の電車の窓は、見出しの横にある道具への入口だけを写す（一覧の中身は写さない）
+  for (const k of ["fc", "youtube"]) {
+    await page.locator(`.st-front [data-board="${k}"]`).evaluate((e) => e.click());
+    html += await page.locator("[role=dialog] .ly-head-go").evaluate((e) => `<p><a href="${e.getAttribute("href")}">${e.textContent.replace(/[→\s]+$/, "")}</a></p>`);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(2500); // 閉じた直後の押し間違いを防ぐ見張りが切れるまで
+  }
+  await page.locator(".st-front .ly-turnchip").click();
+  await page.locator(".st-back .ms-wall").click();
+  for (const k of ["shops", "bulletin"]) {
+    await page.locator(`#ly-back-tab-${k}`).click();
+    await page.waitForTimeout(300);
+    const h = await page.evaluate(`(${extract})(document.querySelector("#ly-back-panel"))`);
+    if (!h.html.includes("<a ")) throw new Error(`/ の ${k} の窓に入口が1本も写らない`);
+    html += `<h2>${k === "shops" ? "店" : "掲示板"}</h2>${h.html}`;
+  }
+  return html;
 }
 
 // 写し取り専用の組み立て置き場（本番の出来上がり dist には触らない）
@@ -146,6 +169,7 @@ async function main() {
       // 支度が長引くと、済んだ直後に失敗の字が1秒ほど出てから、ふつうの画面に戻る事がある（2026-12-28 の灰toダイヤモンド）。消えるまで最長20秒待つ。残ったら下で写し直す
       await page.waitForFunction(() => !/読み込めませんでした/.test(document.body.innerText), null, { timeout: 20000 }).then(() => page.waitForTimeout(500)).catch(() => {});
       result[route] = await page.evaluate(extract);
+      if (route === "/") result[route].html += await stationBack(page);
       await ctx.close();
       // 動画がつながらなかった時の失敗の画面は写さない（2026-12-12 に灰toダイヤモンドで写ってしまった）。3回までやり直し、だめなら失敗で終わる
       // 説明のページは、図の番号が1つも写らない時も失敗とみなす（状態表の食い違いなどで画面がエラーになった時に、エラーの字を本文にしないため）

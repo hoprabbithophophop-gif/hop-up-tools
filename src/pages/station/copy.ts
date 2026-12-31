@@ -78,6 +78,8 @@ export const GUIDE_BACK: Record<string, GuideLine> = {
 export const UI = {
   kioskLabel: "案内端末",
   kioskOpen: "推しメンを選ぶ",
+  /** 名簿が読めない時 */
+  kioskError: "いまは使えません",
   kioskChosen: (name: string) => `${name}を表示中`,
   kioskTitle: "推しメンを選ぶ",
   kioskClear: "選ぶのをやめて、全部の情報を見る",
@@ -94,8 +96,8 @@ export const UI = {
   boardFc: "FC締切",
   boardYoutube: "YouTube",
   boardOpenAll: "全部見る",
-  boardEmpty: "いま案内できる情報はありません",
-  boardEmptyMember: (name: string) => `${name}の名前が入った情報は、いまはありません`,
+  boardEmpty: "いまは何もありません。",
+  boardEmptyMember: (name: string) => `${name}の名前が入った情報は、いまは何もありません。「グループ全体」も見てください。`,
   boardLoading: "読み込み中",
   boardError: "情報を読み込めませんでした",
   homeFc: "FC締切リマインダーへ",
@@ -107,6 +109,7 @@ export const UI = {
   lines: { tv: "テレビ", radio: "ラジオ", magazine: "雑誌", ameblo: "アメブロ" },
   sheetClose: "閉じる",
   sheetOfficial: "公式のページへ",
+  sheetYoutube: "YouTubeで見る",
   turnBack: "後ろを向く（店と掲示板）",
   turnFront: "改札の方を向く（発車案内）",
   shopsTitle: "店",
@@ -116,6 +119,7 @@ export const UI = {
   bulletinTerms: "利用規約",
   bulletinPrivacy: "プライバシーポリシー",
   bulletinContact: "お問い合わせ",
+  bulletinSitemap: "サイトマップ",
   bulletinHave: "持つもの・持たないもの",
   bulletinHaveSoon: "準備中",
   unofficial: "非公式のファンツールです。株式会社アップフロントグループとは関係がありません。",
@@ -213,9 +217,9 @@ export const LAYER = {
   groupAllShort: "グループ全体",
   hints: {
     fc: kari("FCの申し込み・入金、グッズまで"),
-    media: null,
+    media: kari("見本です。本物の情報はまだ入っていません"),
     youtube: null,
-    sns: kari("アメブロと研修生の日記の新着"),
+    sns: kari("見本です。本物の情報はまだ入っていません"),
   } as Record<"fc" | "media" | "youtube" | "sns", Copy | null>,
 };
 
@@ -237,11 +241,14 @@ export const GUIDE_BREAKS: Record<string, string> = {
   "YouTube の電車に、新しい動画が来てるよ": "YouTube の|電車に、|新しい|動画が|来てるよ",
   "グループ全体の締切や動画は、電車の一覧の「グループ全体」で見られるよ": "グループ全体の|締切や|動画は、|電車の|一覧の|「グループ全体」で|見られるよ",
   "新しい情報を乗せた電車が着いたよ": "新しい|情報を|乗せた|電車が|着いたよ",
-  "お知らせや規約は、改札の外の掲示板に貼ってあるよ": "お知らせや|規約は、|改札の|外の|掲示板に|貼って|あるよ",
+  "お知らせや規約は、後ろの掲示板に貼ってあるよ": "お知らせや|規約は、|後ろの|掲示板に|貼って|あるよ",
+  "チケットの電車に、新しい情報が来てるよ": "チケットの|電車に、|新しい|情報が|来てるよ",
+  "いま開けているよ。少し待ってね": "いま|開けて|いるよ。|少し|待ってね",
+  "つながらなくて、開けなかったよ。電波を確かめて、もう一度押してね": "つながらなくて、|開けなかったよ。|電波を|確かめて、|もう一度|押してね",
   "お店は6軒。どれも押すと入れるよ": "お店は|6軒。|どれも|押すと|入れるよ",
   "掲示板には、お知らせと規約と問い合わせの貼り紙があるよ": "掲示板には、|お知らせと|規約と|問い合わせの|貼り紙が|あるよ",
   "横に払うか ‹ › を押すと、ほかのお店が手前に来るよ": "横に払うか |‹ › を|押すと、|ほかの|お店が|手前に|来るよ",
-  "手前のお店を押すと、中に入れるよ": "手前の|お店を|押すと、|中に|入れるよ",
+  "手前のお店に入れるよ。ここを押すと、6軒の一覧が開くよ": "手前の|お店に|入れるよ。|ここを|押すと、|6軒の|一覧が|開くよ",
   "ぼくを押すと、改札の方へ戻れるよ": "ぼくを|押すと、|改札の|方へ|戻れるよ",
   "ぼくを押すか、横に払うと改札の方へ戻れるよ": "ぼくを|押すか、|横に|払うと|改札の|方へ|戻れるよ",
 };
@@ -265,13 +272,20 @@ export const OMISE = {
     お問い合わせ: "お問い|合わせ",
   } as Record<string, string>,
 };
+/** ページを開けている間と、つながらなくて開けなかった時の知らせ【仮】 */
+export const GUIDE_GO = {
+  wait: kari("いま開けているよ。少し待ってね"),
+  fail: kari("つながらなくて、開けなかったよ。電波を確かめて、もう一度押してね"),
+};
 export const GUIDE_OMISE: Record<string, GuideLine> = {
   swipe: { ...kari("横に払うか ‹ › を押すと、ほかのお店が手前に来るよ"), to: "swipe" },
-  shops: { ...kari("手前のお店を押すと、中に入れるよ"), to: "shops" },
+  shops: { ...kari("手前のお店に入れるよ。ここを押すと、6軒の一覧が開くよ"), to: "shops" },
   back: { ...kari("ぼくを押すと、改札の方へ戻れるよ"), to: "front" },
 };
 /** ?an=5 のうさぎの台詞（払うと電車が入れ替わる形に合わせた言い方。仮） */
 export const GUIDE_NARA: Record<string, GuideLine> = {
   swipe: { ...kari("横に払うか ‹ › を押すと、ほかの電車が手前に来るよ"), to: "swipe" },
+  newTicket: { ...kari("チケットの電車に、新しい情報が来てるよ"), to: "board-fc" },
+  bulletin: { ...kari("お知らせや規約は、後ろの掲示板に貼ってあるよ"), to: "bulletin" },
   turn: { ...kari("ぼくを押すと後ろを向けるよ。後ろには遊べるお店があるよ"), to: "turn" },
 };

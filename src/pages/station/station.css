@@ -900,6 +900,7 @@ html:has(.station) { color-scheme: dark; background-color: #0b1222; }
 }
 @keyframes st-up { from { transform: translateY(40px); opacity: 0; } }
 .st-sheet-head {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1256,3 +1257,8 @@ button.st-plate, a.st-plate { cursor: pointer; }
   text-shadow: none;
 }
 .st-shopcard .st-shop-line { max-width: none; background: transparent; padding-top: 2px; }
+
+/* 幅の狭いスマホ: 案内端末のグループ名（BEYOOOOONDS）が、最後の1字だけ次の行へ折れないようにする */
+@media (max-width: 374px) {
+  .st-pick-btn { padding: 8px 6px; gap: 6px; font-size: 14px; }
+}

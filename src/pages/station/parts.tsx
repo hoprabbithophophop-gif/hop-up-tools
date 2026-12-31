@@ -185,6 +185,8 @@ export function RabbitLane({
   children,
   breaks,
   stayOn,
+  say,
+  keep,
 }: {
   lines: GuideLine[];
   onGo: (line: GuideLine) => void;
@@ -199,6 +201,10 @@ export function RabbitLane({
   breaks?: Record<string, string>;
   /** この行き先の台詞が出ている間は、次の台詞へ送らない */
   stayOn?: GuideLine["to"];
+  /** 今だけの知らせ（ページを開けている・開けなかった）。出ている間は、いつもの台詞を待たせる。again があれば、押すともう一度試す */
+  say?: (Copy & { again?: () => void; onSkip: () => void }) | null;
+  /** 今は言わないが、後で出る事がある台詞。見えない形で敷いて、出た時に吹き出しの高さが変わらないようにする */
+  keep: Copy[];
 }) {
   const laneRef = useRef<HTMLDivElement>(null);
   const floorRef = useRef<HTMLDivElement>(null);
@@ -296,25 +302,28 @@ export function RabbitLane({
   useEffect(() => setIdx(0), [linesKey]);
   const stay = !!stayOn && lines[Math.min(idx, lines.length - 1)]?.to === stayOn;
   useEffect(() => {
-    if (!active || hold || stay || lines.length < 2) return;
+    if (!active || hold || stay || say || lines.length < 2) return;
     const t = setTimeout(() => setIdx((i) => (i + 1) % lines.length), reduced ? 8000 : 6000);
     return () => clearTimeout(t);
-  }, [idx, active, hold, stay, lines.length, reduced, linesKey]);
+  }, [idx, active, hold, stay, !!say, lines.length, reduced, linesKey]);
 
-  const line = lines[Math.min(idx, lines.length - 1)];
+  const line: Copy | undefined = say ?? lines[Math.min(idx, lines.length - 1)];
   const laneW = laneRef.current?.clientWidth ?? 0;
   const tailX = Math.max(22, Math.min(laneW - 22, floorLeft + x + RABBIT_W / 2));
   const moveStyle = { transitionDuration: `${dur}s` };
 
-  const next = () => setIdx((i) => (i + 1) % Math.max(1, lines.length));
+  const next = () => (say ? say.onSkip() : setIdx((i) => (i + 1) % Math.max(1, lines.length)));
   return (
     <div className="st-lane" ref={laneRef}>
+      <p className="st-visually-hidden" aria-live="polite">
+        {active && say ? say.text : ""}
+      </p>
       {line && (
         <div className="st-bubble-wrap">
         <button
           type="button"
           className="st-bubble"
-          onClick={() => onGo(line)}
+          onClick={() => (say ? say.again?.() : onGo(line as GuideLine))}
           onPointerEnter={() => setHold(true)}
           onPointerLeave={() => setHold(false)}
           // キーボードで選んだ時だけ止める。指で押した後に窓から戻ってきた時は止めない（うさぎを黙らせない）
@@ -323,9 +332,9 @@ export function RabbitLane({
         >
           {/* 台詞を全部同じ場所に重ねて置き、今の1つだけを見せる。吹き出しの高さは一番長い台詞で決まり、切り替わっても下の物が動かない */}
           <span className="st-bubble-stack">
-            {lines.map((l, i) => (
+            {[...lines, ...keep.filter((k) => !lines.some((l) => l.text === k.text))].map((l, i) => (
               breaks?.[l.text] ? (
-                <span key={i + linesKey} className={`st-bubble-text is-words${l === line ? " is-on" : ""}`}>
+                <span key={i + linesKey} className={`st-bubble-text is-words${l.text === line?.text ? " is-on" : ""}`}>
                   {l.kari && (
                     <span className="st-kari" aria-hidden="true">
                       {UI.kariMark}
@@ -339,7 +348,7 @@ export function RabbitLane({
                   ))}
                 </span>
               ) : (
-                <CopyText c={l} key={i + linesKey} className={`st-bubble-text${l === line ? " is-on" : ""}`} />
+                <CopyText c={l} key={i + linesKey} className={`st-bubble-text${l.text === line?.text ? " is-on" : ""}`} />
               )
             ))}
           </span>
@@ -626,7 +635,7 @@ export function FullList({ line, fc, videos, now, newSince, kariFirstOnly, soonM
               <li key={it.id}>
                 <a className="st-full-row" href={it.url} target="_blank" rel="noopener noreferrer">
                   <VideoRowBody item={it} isNew={it.enteredAt > newSince} />
-                  <span className="st-full-go">{UI.sheetOfficial}</span>
+                  <span className="st-full-go">{UI.sheetYoutube}</span>
                 </a>
               </li>
             ))}

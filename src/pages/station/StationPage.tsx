@@ -2,19 +2,20 @@
 // 前側（改札の中）: 路線と電車・吊り下げた発車案内・改札の中の壁際の案内端末・駅員うさぎ
 // 後ろ側（振り向いた先）: 手前に改札、その向こうに店6軒と掲示板・駅員うさぎ
 // 軸と決まりは docs/station-top/concept.md、完成の判定は docs/station-top/definition-of-done.md、決めたことは docs/station-top/decisions.md
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, Fragment } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, Fragment, type MouseEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import ContactModal from "@/components/ContactModal";
 import IconCredit from "@/components/IconCredit";
 import { SHOP_SHOTS } from "./shopShots";
 import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
-import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_BREAKS, GUIDE_FRONT, GUIDE_LAYER, GUIDE_NARA, GUIDE_OMISE, LAYER, SHOPS, SITE, UI, type GuideLine } from "./copy";
-import { anMode, autoBoards, wakiMode, ikiMode, mejirushiMode, miseGiven, miseMode, narabeMode, omiseGiven, omiseMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, tsuriMode, zentaiMode, type MiniItem } from "./anPrototype";
+import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_BREAKS, GUIDE_FRONT, GUIDE_GO, GUIDE_LAYER, GUIDE_NARA, GUIDE_OMISE, LAYER, OMISE, SHOPS, SITE, UI, type GuideLine } from "./copy";
+import { anMode, autoBoards, isPreview, wakiMode, ikiMode, mejirushiMode, miseGiven, miseMode, narabeMode, omiseGiven, omiseMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, tsuriMode, zentaiMode, type MiniItem } from "./anPrototype";
 import { MiageLayer } from "./miageLayer";
 import { NarabeLayer, type NaraHandle } from "./narabeLayer";
 import { NarabeArt } from "./art/NarabeArt";
 import { MiseLayer } from "./miseLayer";
-import { shopReturnAt } from "./shopReturnAt";
+import { boardReturn, clearBoardReturn, leaveBoard, shopReturnAt } from "./shopReturnAt";
+import { GO_WAIT_MS, tryPage } from "./goPage";
 import { MiseArt } from "./art/MiseArt";
 import { WaterArt } from "./art/WaterArt";
 import { KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, type FilterMark, type Line4, type LineState } from "./layers";
@@ -26,7 +27,7 @@ import {
   fcHasName,
   fcInGroup,
   fcUnclaimed,
-  loadStation,
+  startStation,
   videoHasName,
   videoInGroup,
   videoUnclaimed,
@@ -54,7 +55,7 @@ import "./three-slots.css";
 
 const CONTACT_HASH = "#contact";
 // 掲示板の貼り紙の数（押せない「準備中」は数えない）
-const PAPERS = 6;
+const PAPERS = 7;
 const TURN_MS = 640;
 // 印なしの既定では逃げ道を使わない（めくる・流すは印で選んだ時だけ）
 const NIGE_NONE: number[] = [];
@@ -75,6 +76,19 @@ interface Tab {
 }
 
 type SheetState = { type: "list"; line: Line4 } | { type: "back"; tab: "shops" | "bulletin" } | { type: "kiosk" } | { type: "about-data" } | null;
+
+/** 後で出る事がある台詞（ページを開けている間の知らせと、名簿が届いてから言う案内端末の台詞） */
+const KEEP_BACK = [GUIDE_GO.wait, GUIDE_GO.fail];
+const KEEP_FRONT = [{ ...GUIDE_FRONT, ...GUIDE_LAYER, ...GUIDE_NARA }.kiosk, ...KEEP_BACK];
+
+/** 「|」の所でだけ折れる文にする */
+const cutAt = (text: string) =>
+  text.split("|").map((w, i) => (
+    <Fragment key={i}>
+      {i > 0 && <wbr />}
+      {w}
+    </Fragment>
+  ));
 
 /** お問い合わせの小窓も、戻るボタンで閉じられるようにする（ほかの窓と同じ。試作では窓から移る時に履歴の1段を引き継ぐ） */
 function ContactWithBack({ onClose, layered }: { onClose: () => void; layered: boolean }) {
@@ -149,9 +163,6 @@ function dropStaleOverlay() {
 }
 
 export default function StationPage() {
-  useEffect(() => {
-    document.title = "hop-up-tools";
-  }, []);
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
   // 試作の切り替え（確認用の住所と手元だけ。ほかの住所ではいつも今の形）。?an=0 今の形 ／ 1 電車を押すと一覧が重なる ／ 3 電車ごとの隣に電光掲示板・お店側の景色に掲示板
   const [an] = useState(anMode);
@@ -220,22 +231,11 @@ export default function StationPage() {
   // ─── 情報 ───
   // 取り寄せは最初の描画の時に出す（立体の読み込みや準備より先に出ていくように）。
   // ページ移動の波は情報を待たずに引かせ、届くまでは発車案内に読み込み中の文を出す
-  const loading = useRef<Promise<StationData> | null>(null);
-  if (!loading.current) loading.current = loadStation();
-  const [data, setData] = useState<StationData | null>(null);
-  useEffect(() => {
-    let alive = true;
-    loading.current?.then((d) => {
-      if (alive) setData(d);
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
-  const status: "loading" | "ok" = data ? "ok" : "loading";
-  const partStatus = (ok: boolean | undefined): "loading" | "ok" | "error" => (!data ? "loading" : ok ? "ok" : "error");
-  const fcStatus = partStatus(data?.fc.ok);
-  const ytStatus = partStatus(data?.videos.ok);
+  const loading = useRef<ReturnType<typeof startStation> | null>(null);
+  if (!loading.current) loading.current = startStation();
+  const [data, setData] = useState<StationData>({});
+  useEffect(() => loading.current?.listen(setData), []);
+  const allIn = !!(data.members && data.fc && data.videos);
 
   // 開いている間に締切を過ぎた物は、その場で消す（1分ごとに見直す）
   const [now, setNow] = useState(() => Date.now());
@@ -244,17 +244,23 @@ export default function StationPage() {
     return () => clearInterval(t);
   }, []);
 
-  const members = useMemo(() => (data?.members.ok ? data.members.value : []), [data]);
-  const fcAll = useMemo(() => (data?.fc.ok ? data.fc.value : []).filter((f) => f.deadlineAt > now), [data, now]);
-  const videosAll = useMemo(() => (data?.videos.ok ? data.videos.value : []), [data]);
+  const members = useMemo(() => (data.members?.ok ? data.members.value : []), [data]);
+  const fcAll = useMemo(() => (data.fc?.ok ? data.fc.value : []).filter((f) => f.deadlineAt > now), [data, now]);
+  const videosAll = useMemo(() => (data.videos?.ok ? data.videos.value : []), [data]);
   // メディアと SNS の電車は、試作の間は見本の文だけ（倉庫には読みに行かない）
   const mediaAll = useMemo<MiniItem[]>(() => (layered ? mihonMedia(an34) : []), [layered]);
 
   // ─── 推しメン（端末の中だけに覚える） ───
   const [oshiRaw, setOshiRaw] = useState<Oshi | null>(() => readOshi());
+  // 名簿の届き方。推しメンを選んである人には、名簿が届くまで締切と動画も読み込み中にする（全部の情報が一度出てから、絞られて変わるのを見せない）
+  const partStatus = (p: { ok: boolean } | undefined): "loading" | "ok" | "error" => (!p ? "loading" : p.ok ? "ok" : "error");
+  const memberStatus = partStatus(data.members);
+  const waitOshi = !!oshiRaw && memberStatus === "loading";
+  const fcStatus = waitOshi ? "loading" : partStatus(data.fc);
+  const ytStatus = waitOshi ? "loading" : partStatus(data.videos);
   // 在籍中の名簿にいない子（卒業した・名前が変わった）は、選んでいない人と同じ見え方にする（覚えた中身は消さない）
   const oshi = useMemo(() => {
-    if (!oshiRaw || !data) return null;
+    if (!oshiRaw || !data.members) return null;
     return members.some((m) => m.active && m.group === oshiRaw.group && m.name === oshiRaw.name) ? oshiRaw : null;
   }, [oshiRaw, data, members]);
 
@@ -317,7 +323,7 @@ export default function StationPage() {
   // そのため、どちら側にいたかは今の履歴の1件にだけ書いておく（新しく開いた時や、店の「←」で来た時は前側）。
   // お店側の形3だけは、店の中のトップへ戻る口で帰ってきた時も、お店側のその店で開く（Hop 2026-12-24。shopReturnAt.ts）
   useState(() => an === 5 && dropStaleOverlay());
-  const [side, setSide] = useState<"front" | "back">(() => (window.history.state?.stationSide === "back" || (!window.history.state?.stationSide && omise && (omiseGiven() || shopReturnAt(omise) >= 0)) ? "back" : "front"));
+  const [side, setSide] = useState<"front" | "back">(() => (window.history.state?.stationSide === "back" || (!window.history.state?.stationSide && omise && (omiseGiven() || shopReturnAt(omise) >= 0 || (omise === 3 && boardReturn()))) ? "back" : "front"));
   const [turning, setTurning] = useState<null | { to: "front" | "back"; dir: "left" | "right" }>(null);
   const turningNow = useRef(false);
   // 平面の絵の店の写真は、初めて振り向き始めた時から読む（最初の1画面の読み込みに載せない）
@@ -358,8 +364,11 @@ export default function StationPage() {
       : sheet?.type === "list"
         ? lineKey(tab.key, sheet.line)
         : null;
+  // 中身が届いてから「見た」にする（読み込み中の一覧を開いて閉じただけでは、見た事にしない）
+  const viewLine = sheet?.type === "list" ? sheet.line : null;
+  const viewOk = !layered ? allIn : viewLine === "fc" ? fcStatus === "ok" : viewLine === "youtube" ? ytStatus === "ok" : memberStatus !== "loading";
   useEffect(() => {
-    if (status !== "ok" || !viewKey) return;
+    if (!viewOk || !viewKey) return;
     const left = lastView.current;
     // 離れた所は「前に見た時刻」を今にそろえる。戻った時に、もう見た新着で電車がまた入らないように（バッジと同じ見え方）
     if (left && left !== viewKey) prevSeen.current[left] = Date.now();
@@ -371,7 +380,7 @@ export default function StationPage() {
     setSeen(markSeen(seen, viewKey, Date.now()));
     // seen は書き込むたびに変わるので、見ている所が変わった時だけ動かす
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewKey, status]);
+  }, [viewKey, viewOk]);
   const newSince = prevSeen.current[tab.key] ?? Date.now() - FIRST_LOOKBACK_MS;
   // 試作: タブ＋電車ごとの「前に見た時刻」。開くまでは端末に覚えた時刻（無ければ今の形で覚えたタブの時刻、それも無ければ24時間前）
   const sinceFor = (t: string, l: Line4) => prevSeen.current[lineKey(t, l)] ?? seen[lineKey(t, l)] ?? seen[t] ?? Date.now() - FIRST_LOOKBACK_MS;
@@ -388,7 +397,7 @@ export default function StationPage() {
   const fcArrived = fcStatus === "ok" && cur.fc.some((f) => f.enteredAt > newSinceOf("fc"));
   const ytArrived = ytStatus === "ok" && cur.videos.some((v) => v.enteredAt > newSinceOf("youtube"));
   // 試作（電車4本）の、電車ごとの件数と印。メディアと SNS は見本だが、名簿と一緒に読み込みが済むまでは読み込み中にする
-  const miniStatus: LineState["status"] = data ? "ok" : "loading";
+  const miniStatus: LineState["status"] = memberStatus === "loading" ? "loading" : "ok";
   const groupTab = tabs.find((t) => t.kind === "group");
   const groupItems = groupTab ? perTab.get(groupTab.key) : undefined;
   const states4 = lineStates(
@@ -424,7 +433,7 @@ export default function StationPage() {
     if (!an34) return;
     let alive = true;
     import("../news/news").then((m) => {
-      if (alive) setNewsAt([...m.NEWS.map((n) => ({ at: Date.parse(`${n.date}T00:00:00+09:00`), mihon: false })), { at: mihonNewsAt(an34), mihon: true }]);
+      if (alive) setNewsAt([...m.NEWS.map((n) => ({ at: Date.parse(`${n.date}T00:00:00+09:00`), mihon: false })), ...(isPreview() ? [{ at: mihonNewsAt(an34), mihon: true }] : [])]);
     });
     return () => {
       alive = false;
@@ -822,6 +831,8 @@ export default function StationPage() {
     document.addEventListener("visibilitychange", hide);
     return () => document.removeEventListener("visibilitychange", hide);
   }, [nara, turning, overlayOpenNow, naraStop]);
+  useEffect(() => clearBoardReturn(), []);
+  const navigate = useNavigate();
   const { hash } = useLocation();
   useEffect(() => {
     if (hash === CONTACT_HASH) setContactOpen(true);
@@ -853,6 +864,52 @@ export default function StationPage() {
     const id = window.setTimeout(fn, 0);
     return () => window.clearTimeout(id);
   }, [sheet]);
+  // ─── 別のページへ移る ───
+  // 読めたと分かってから移る。通信が切れている時は駅に残り、うさぎの吹き出しで知らせる【仮】（decisions.md 12-31）。
+  // 待つ間に振り向く・窓を開く・ほかの店へ払うと、移るのをやめる（後から急に画面が替わらないように）
+  const [goSay, setGoSay] = useState<{ kind: "wait" | "fail"; again: () => void } | null>(null);
+  const goRun = useRef(0);
+  const stopGo = useCallback(() => {
+    goRun.current++;
+    setGoSay(null);
+  }, []);
+  useEffect(() => () => void goRun.current++, []);
+  useEffect(() => {
+    if (turning || sheet || contactOpen) stopGo();
+  }, [turning, sheet, contactOpen, stopGo]);
+  useEffect(() => {
+    if (goSay?.kind !== "fail") return;
+    const t = window.setTimeout(() => setGoSay(null), 20000);
+    return () => window.clearTimeout(t);
+  }, [goSay]);
+  const goPage = async (to: string, external = false) => {
+    const run = ++goRun.current;
+    const mine = () => goRun.current === run;
+    let shut: Promise<void> | null = null;
+    const close = () => (shut ??= sheet ? new Promise<void>((done) => closeThen(done)) : Promise.resolve());
+    const say = (kind: "wait" | "fail") => void close().then(() => mine() && setGoSay({ kind, again: () => void goPage(to, external) }));
+    const t = window.setTimeout(() => mine() && say("wait"), GO_WAIT_MS);
+    const r = await tryPage(to, external);
+    window.clearTimeout(t);
+    if (!mine()) return;
+    if (r === "fail") return say("fail");
+    // 窓の中から移る時は、窓を開いた時の履歴の1段を置き換える（戻るで窓の跡に止まらない）。窓をもう閉じ始めていたら、閉じきってから普通に移る
+    const inSheet = !!sheet && !shut;
+    if (r === "reload" || !inSheet) await close();
+    if (!mine()) return;
+    setGoSay(null);
+    if (side === "back" && !external) leaveBoard(to);
+    if (r === "reload") window.location.assign(to);
+    else navigate(to, { replace: inSheet });
+  };
+  /** リンクの普通の押し方だけを受け取る（新しいタブで開く押し方などは、ブラウザに任せる） */
+  const go = (to: string, external = false) => (e: MouseEvent) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    void goPage(to, external);
+  };
+  const say = goSay && { ...(goSay.kind === "wait" ? GUIDE_GO.wait : GUIDE_GO.fail), again: goSay.kind === "fail" ? goSay.again : undefined, onSkip: () => setGoSay(null) };
+
   // 推しメンを選んだ直後は、絞った結果（名前タブと発車案内）が画面に入るところまで送る
   const showResultNext = useRef(false);
   const pickOshi = (m: Member) => {
@@ -978,11 +1035,12 @@ export default function StationPage() {
     const L = layered ? { ...GUIDE_FRONT, ...GUIDE_LAYER, ...(nara ? GUIDE_NARA : null) } : GUIDE_FRONT;
     // ?an=5: 払える事を最初に言う。チケットが0件の時は締切の台詞を飛ばす
     if (nara) {
-      const news = fcArrived || ytArrived ? [{ ...L.newTrain, to: fcArrived ? "board-fc" : "board-youtube" } as GuideLine] : [];
-      const deadline = fcCount > 0 ? [L.fc] : [];
+      // 案内端末が押せない間（名簿の読み込み中・読めない時）は、案内端末の台詞を言わない
+      const news = fcArrived ? [L.newTicket] : [];
+      const deadline = fcCount > 0 && !fcArrived ? [L.fc] : [];
       const video = ytArrived ? [L.youtube] : [];
-      if (!oshi) return [L.swipe, L.kiosk, ...deadline, L.turn, ...video, L.bulletin];
-      return [L.swipe, ...news, ...deadline, ...(tab.kind === "member" ? [L.groupTab] : []), ...video, L.turn, L.kioskChange, L.bulletin];
+      if (!oshi) return [L.swipe, ...(groups.length ? [L.kiosk] : []), ...news, ...deadline, L.turn, ...video, L.bulletin];
+      return [L.swipe, ...news, ...video, ...deadline, ...(tab.kind === "member" ? [L.groupTab] : []), L.turn, L.kioskChange, L.bulletin];
     }
     if (!oshi) return [L.kiosk, L.fc, L.turn, ...(ytArrived ? [L.youtube] : []), L.bulletin];
     // 新しい電車の台詞は、電車が来ている方の発車案内へ案内する（FCが来ていなければ YouTube へ）
@@ -990,7 +1048,7 @@ export default function StationPage() {
     // 推しメンのタブを見ている間は、グループ全体の締切がそこに出ないことを伝える
     const onMemberTab = tab.kind === "member";
     return [...(fcArrived || ytArrived ? [newTrain] : []), L.fc, ...(onMemberTab ? [L.groupTab] : []), ...(ytArrived ? [L.youtube] : []), L.kioskChange, L.turn, L.bulletin];
-  }, [oshi, fcArrived, ytArrived, tab.kind, layered, nara, fcCount]);
+  }, [oshi, fcArrived, ytArrived, tab.kind, layered, nara, fcCount, groups.length]);
   const backLines: GuideLine[] = useMemo(() => (omise ? [GUIDE_OMISE.swipe, GUIDE_OMISE.shops, GUIDE_BACK.bulletin, GUIDE_OMISE.back] : [GUIDE_BACK.shops, GUIDE_BACK.bulletin, GUIDE_BACK.back]), [omise]);
 
   const emptyText = tab.kind === "member" && tab.name ? UI.boardEmptyMember(tab.name) : UI.boardEmpty;
@@ -1026,14 +1084,14 @@ export default function StationPage() {
     const ric = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 50));
     const cic = window.cancelIdleCallback ?? window.clearTimeout;
     let idle = 0;
-    const raf = data ? requestAnimationFrame(() => (idle = ric(go, { timeout: 1000 }))) : 0;
+    const raf = allIn ? requestAnimationFrame(() => (idle = ric(go, { timeout: 1000 }))) : 0;
     const t = window.setTimeout(go, 2500);
     return () => {
       cancelAnimationFrame(raf);
       if (idle) cic(idle);
       window.clearTimeout(t);
     };
-  }, [data, start3d]);
+  }, [allIn, start3d]);
   const backLive = turning ? turning.to === "back" : side === "back";
   const showFront = side === "front" || !!turning;
   const showBack = side === "back" || !!turning;
@@ -1104,7 +1162,7 @@ export default function StationPage() {
       type="button"
       className={`st-kioskbtn${oshi ? " is-set" : ""}`}
       onClick={() => setSheet({ type: "kiosk" })}
-      disabled={status === "loading" || groups.length === 0}
+      disabled={groups.length === 0}
     >
       <span className="st-kiosk-art" aria-hidden="true" data-3d="kiosk" data-glow={oshi ? "false" : "true"}>
         {flat && <Kiosk glow={!oshi} />}
@@ -1118,7 +1176,7 @@ export default function StationPage() {
             <span className="nb-kiosk-group">{oshi.group} </span>
             {LAYER.groupAllShort}
           </>
-        ) : oshi ? (layered && tab.kind === "group" ? LAYER.groupAllOf(oshi.group) : nara && tab.name ? tab.name : oshi.name) : UI.kioskOpen}
+        ) : oshi ? (layered && tab.kind === "group" ? LAYER.groupAllOf(oshi.group) : nara && tab.name ? tab.name : oshi.name) : memberStatus === "error" ? UI.kioskError : memberStatus === "loading" ? (oshiRaw?.name ?? LAYER.sideLoading) : UI.kioskOpen}
       </span>
     </button>
   );
@@ -1208,7 +1266,14 @@ export default function StationPage() {
                 </span>
               </span>
             </span>
-            <CopyText c={s.line} className="st-shop-line" />
+            <span className="st-shop-line">
+              {s.line.kari && (
+                <span className="st-kari" aria-hidden="true">
+                  {UI.kariMark}
+                </span>
+              )}
+              {cutAt(OMISE.breaks[s.line.text] ?? s.line.text)}
+            </span>
           </>
         );
         return (
@@ -1217,18 +1282,13 @@ export default function StationPage() {
               <a
                 className="st-shopcard"
                 href={s.to}
-                aria-label={s.fullName ? `${s.fullName}（${s.name}）` : undefined}
-                onClick={(e) => {
-                  // 窓の中から別のページの店へ行く時は、窓の履歴を戻しきってから移る（戻るで改札の外に戻れるように）
-                  if (!layered || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                  e.preventDefault();
-                  closeThen(() => window.location.assign(s.to));
-                }}
+                aria-label={s.fullName ? `${s.fullName}（${s.name}） ${s.line.text}` : undefined}
+                onClick={layered ? go(s.to, true) : undefined}
               >
                 {inner}
               </a>
             ) : (
-              <Link className="st-shopcard" to={s.to} replace={layered}>
+              <Link className="st-shopcard" to={s.to} onClick={go(s.to)}>
                 {inner}
               </Link>
             )}
@@ -1247,28 +1307,19 @@ export default function StationPage() {
         })
       : setContactOpen(true);
   // 掲示板の貼り紙（今の形はコルクの板、?an=3 はお店側の景色の中の掲示板。cls だけ替える）。
-  // inSheet: 窓の中の貼り紙は、窓を開いた時の履歴の1段を置き換えて移る。景色の中の貼り紙は普通に移る（戻るで駅に戻れるように）
   // 貼り紙は、窓の中でも景色の中でも、言葉の切れ目でだけ折る（Safari でも効くよう、折ってよい所に <wbr> を入れ、ほかは word-break: keep-all で折らない）
-  const ph = (text: string) =>
-    !Object.prototype.hasOwnProperty.call(LAYER.paperBreaks, text)
-      ? text
-      : LAYER.paperBreaks[text].split("|").map((w, i) => (
-          <Fragment key={i}>
-            {i > 0 && <wbr />}
-            {w}
-          </Fragment>
-        ));
-  const papersOf = (cls: string, inSheet: boolean) => (
+  const ph = (text: string) => (Object.prototype.hasOwnProperty.call(LAYER.paperBreaks, text) ? cutAt(LAYER.paperBreaks[text]) : text);
+  const papersOf = (cls: string) => (
     <>
         <li>
-          <Link className={cls} replace={layered && inSheet} to="/news/2026-09-11-play-count" aria-label={UI.bulletinNotice}>
+          <Link className={cls} onClick={go("/news/2026-09-11-play-count")} to="/news/2026-09-11-play-count" aria-label={UI.bulletinNotice}>
             {ph(UI.bulletinNotice)}
           </Link>
         </li>
         <li>
-          <Link className={cls} replace={layered && inSheet} to="/news" aria-label={inSheet ? undefined : `${UI.bulletinNews}${newsMark ? `（${UI.newMark}）` : ""}`}>
+          <Link className={cls} onClick={go("/news")} to="/news" aria-label={`${UI.bulletinNews}${newsMark ? `（${UI.newMark}）` : ""}`}>
             {UI.bulletinNews}
-            {!inSheet && newsMark && (
+            {newsMark && (
               <span className="ly-mark is-new ly-paper-new" aria-hidden="true">
                 {UI.newMark}
               </span>
@@ -1288,13 +1339,18 @@ export default function StationPage() {
           </button>
         </li>
         <li>
-          <Link className={cls} replace={layered && inSheet} to="/terms">
+          <Link className={cls} onClick={go("/terms")} to="/terms">
             {UI.bulletinTerms}
           </Link>
         </li>
         <li>
-          <Link className={cls} replace={layered && inSheet} to="/privacy" aria-label={UI.bulletinPrivacy}>
+          <Link className={cls} onClick={go("/privacy")} to="/privacy" aria-label={UI.bulletinPrivacy}>
             {ph(UI.bulletinPrivacy)}
+          </Link>
+        </li>
+        <li>
+          <Link className={cls} onClick={go("/sitemap")} to="/sitemap">
+            {UI.bulletinSitemap}
           </Link>
         </li>
         <li>
@@ -1312,7 +1368,7 @@ export default function StationPage() {
   );
   const bulletinPapers = (
     <>
-      <ul className="st-cork">{papersOf("st-paper", true)}</ul>
+      <ul className="st-cork">{papersOf("st-paper")}</ul>
       <p className="st-unofficial">{UI.unofficial}</p>
       <p className="st-credit">
         <IconCredit label="Icons" material />
@@ -1458,6 +1514,8 @@ export default function StationPage() {
               active={side === "front" && !turning}
               breaks={nara ? GUIDE_BREAKS : undefined}
               stayOn={nara && narabe === 1 && !hinted ? "swipe" : undefined}
+              say={say}
+              keep={KEEP_FRONT}
               rabbitRef={frontRabbit}
               aside={layered ? <div className="ly-aside">{kioskBtn}{turnChip}</div> : kioskBtn}
             >
@@ -1511,7 +1569,7 @@ export default function StationPage() {
             {omise !== 0 && flat && (showBack || backArtIdle) && <MiseArt shots={backSeen} omise={omise} />}
             {omise === 3 && flat && (showBack || backArtIdle) && <WaterArt />}
             {omise !== 0 && (
-              <MiseLayer ref={omiseLayer} omise={omise} reduced={reduced} quiet={overlayOpenNow || !!turning || side !== "back"} newsMark={newsMark} newsAria={newsAria} onBoard={() => setSheet({ type: "back", tab: "bulletin" })} />
+              <MiseLayer ref={omiseLayer} omise={omise} reduced={reduced} quiet={overlayOpenNow || !!turning || side !== "back"} newsMark={newsMark} newsAria={newsAria} papers={PAPERS} onEnter={(to, external) => void goPage(to, external)} onMove={stopGo} onBoard={() => setSheet({ type: "back", tab: "bulletin" })} />
             )}
             {!omise && flat && (showBack || backArtIdle) && <HeroBackArt colors={SHOPS.map((s) => s.paint)} mise={an34 ? mise : 0} shots={backSeen ? SHOPS.map((s) => SHOP_SHOTS[s.key] ?? "") : null} />}
             <div className="st-concourse is-back" data-3d-off={turning ? "" : undefined}>
@@ -1523,6 +1581,8 @@ export default function StationPage() {
                 reduced={reduced}
                 active={side === "back" && !turning}
                 breaks={nara ? GUIDE_BREAKS : undefined}
+                say={say}
+                keep={KEEP_BACK}
                 rabbitRef={backRabbit}
                 aside={
                   an34 ? (
@@ -1568,7 +1628,7 @@ export default function StationPage() {
                     {newsMark}
                     {newsText && <span className="st-visually-hidden">{newsText}</span>}
                   </h2>
-                  <ul className="ly-bpapers">{papersOf("ly-bpaper", false)}</ul>
+                  <ul className="ly-bpapers">{papersOf("ly-bpaper")}</ul>
                   {/* 非公式の断り。アイコンの権利表示は「機械で集めた情報について」の窓の終わりに置く */}
                   <p className="ly-bfoot">{ph(UI.unofficial)}</p>
                 </section>
@@ -1637,7 +1697,7 @@ export default function StationPage() {
           headExtra={
             // 道具への入口は見出しの横（窓を開いた時の履歴の1段を置き換えて移る。戻るで駅の窓の跡に止まらない）
             sheet.line === "fc" || sheet.line === "youtube" ? (
-              <Link className="ly-head-go" replace to={sheet.line === "fc" ? "/fc-ticket" : "/youtube"}>
+              <Link className="ly-head-go" onClick={go(sheet.line === "fc" ? "/fc-ticket" : "/youtube")} to={sheet.line === "fc" ? "/fc-ticket" : "/youtube"}>
                 {an34 ? ph(sheet.line === "fc" ? UI.homeFc : UI.homeYoutube) : sheet.line === "fc" ? UI.homeFc : UI.homeYoutube}
                 <span aria-hidden="true"> →</span>
               </Link>
@@ -1682,7 +1742,7 @@ export default function StationPage() {
             autoFocus
           />
           <div className="ly-stack">
-            <div id="ly-back-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-back-tab-${sheet.tab}`} className="ly-panel">
+            <div key={sheet.tab} id="ly-back-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-back-tab-${sheet.tab}`} className="ly-panel">
               {backPanel(sheet.tab)}
             </div>
             {/* もう一方の札の中身。高さを取るためだけに敷く（見えない・読み上げない・選べない） */}
@@ -1705,7 +1765,7 @@ export default function StationPage() {
             return <FullList line={sheet.line as LineKey} fc={cur.fc} videos={cur.videos} now={now} newSince={newSince} />;
           })()}
           {/* 窓を開いた時の履歴の1段を置き換えて移る（戻るで駅の窓の跡に止まらない） */}
-          <Link className="st-board-go is-sheet" replace to={sheet.line === "fc" ? "/fc-ticket" : "/youtube"}>
+          <Link className="st-board-go is-sheet" onClick={go(sheet.line === "fc" ? "/fc-ticket" : "/youtube")} to={sheet.line === "fc" ? "/fc-ticket" : "/youtube"}>
             {sheet.line === "fc" ? UI.homeFc : UI.homeYoutube} <span aria-hidden="true">→</span>
           </Link>
         </Sheet>
