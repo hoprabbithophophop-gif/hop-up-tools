@@ -12,7 +12,7 @@ const late = (ms: number) => new Promise<never>((_, no) => window.setTimeout(() 
 /** そこに今つながるか。無い（404 など）という返事でも、つながった事になる。相手が壊れている（500番台）時は移れない */
 async function reachable(to: string, take = false): Promise<boolean> {
   const stop = new AbortController();
-  const t = window.setTimeout(() => stop.abort(), PROBE_MS);
+  const t = window.setTimeout(() => stop.abort(), take ? GIVE_UP_MS : PROBE_MS);
   try {
     const r = await fetch(to, { method: take ? "GET" : "HEAD", cache: take ? "reload" : "no-store", signal: stop.signal });
     return r.status < 500;
@@ -43,7 +43,9 @@ async function mainOf(to: string): Promise<string | null> {
  *  この画面が先読みを頼んだ部品（奥で使う部品も入っている）を1つずつ取り直す */
 async function partsReach(lost?: string): Promise<boolean> {
   const asked = [...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"][href]')].map((l) => l.href);
-  const got = await Promise.all([...new Set(lost ? [lost, ...asked] : asked)].map((u) => reachable(u, true)));
+  // もう届いている部品は取り直さない（駅の部品まで取り直すと、遅い回線で時間切れになる）
+  const have = new Set(performance.getEntriesByType("resource").filter((e) => (e as PerformanceResourceTiming).decodedBodySize > 0).map((e) => e.name));
+  const got = await Promise.all([...new Set(lost ? [lost, ...asked.filter((u) => !have.has(u))] : asked.filter((u) => !have.has(u)))].map((u) => reachable(u, true)));
   return got.every(Boolean);
 }
 

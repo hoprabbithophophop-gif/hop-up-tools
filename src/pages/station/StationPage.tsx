@@ -235,11 +235,14 @@ export default function StationPage() {
   if (!loading.current) loading.current = startStation();
   const [data, setData] = useState<StationData>({});
   const [round, setRound] = useState(0);
+  /** この窓で「もう一度読み込む」を押したか（窓を閉じたら忘れる。次に開いた時に前の結果を読み上げないため） */
+  const [reread, setReread] = useState(false);
   useEffect(() => loading.current?.listen(setData), [round]);
   /** 読めなかった分だけ、もう一度取りに行く */
   const readAgain = () => {
     loading.current = startStation(data);
     setRound((n) => n + 1);
+    setReread(true);
     document.getElementById("ly-sheet-panel")?.focus();
   };
   const allIn = !!(data.members && data.fc && data.videos);
@@ -938,6 +941,9 @@ export default function StationPage() {
     if (r === "reload") closeThen(() => leave(() => window.location.assign(to)));
     else leave(() => navigate(to, { replace: !!sheetNow.current }));
   };
+  useEffect(() => {
+    if (!sheet) setReread(false);
+  }, [sheet]);
   /** 失敗の知らせが出ている間に同じ所を押した時も、押した事がすぐ分かるようにする */
   const openPage = (to: string, external = false) => void goPage(to, external, goSay?.kind === "fail");
   /** リンクの普通の押し方だけを受け取る（新しいタブで開く押し方などは、ブラウザに任せる） */
@@ -1754,7 +1760,7 @@ export default function StationPage() {
             }} idPrefix="ly-sheet" filter={filter} autoFocus zentai={an34 ? zentai : 0} an3={an34} tellState={!!nara} />
           {/* 一覧の枠はキーボードでも止まれる（行に押せる物が無いメディアと SNS でも、矢印・PageDown で下まで読めるように） */}
           {/* 「もう一度読み込む」を押した後の結果を、読み上げに届ける */}
-          <p className="st-visually-hidden" role="status">{round > 0 ? (states4[sheet.line].status === "ok" ? UI.sheetRetryOk : states4[sheet.line].status === "error" ? UI.sheetRetryNg : UI.boardLoading) : ""}</p>
+          <p className="st-visually-hidden" role="status">{reread ? (states4[sheet.line].status === "ok" ? UI.sheetRetryOk : states4[sheet.line].status === "error" ? UI.sheetRetryNg : UI.boardLoading) : ""}</p>
           <div id="ly-sheet-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-sheet-tab-${sheet.line}`} className="ly-panel">
             {states4[sheet.line].status !== "error" && <LineHint line={sheet.line} />}
             {nameTabs && <div className="ly-nametabs">{nameTabs}</div>}
@@ -1764,7 +1770,7 @@ export default function StationPage() {
               if (st.status === "loading") return <p className="st-sheet-msg">{nara ? LAYER.sideLoading : UI.boardLoading}</p>;
               if (st.status === "error") return (
                 <div className="st-sheet-msg">
-                  <p>{round > 0 ? UI.sheetRetryNg : `${UI.boardError}。`}</p>
+                  <p>{reread ? UI.sheetRetryNg : `${UI.boardError}。`}</p>
                   <button type="button" className="st-sheet-retry" onClick={readAgain}>{UI.sheetRetry}</button>
                 </div>
               );
