@@ -323,6 +323,7 @@ export function RabbitLane({
         <button
           type="button"
           className="st-bubble"
+          aria-disabled={say && !say.again ? true : undefined}
           onClick={() => (say ? say.again?.() : onGo(line as GuideLine))}
           onPointerEnter={() => setHold(true)}
           onPointerLeave={() => setHold(false)}
@@ -356,7 +357,7 @@ export function RabbitLane({
         </button>
         {/* 止まっている間も、自分で次の台詞へ送れる（キーボード・読み上げ・読むのが早い人のため） */}
         {lines.length > 1 && (
-          <button type="button" className="st-bubble-next" onClick={next} aria-label={UI.guideNext}>
+          <button type="button" className="st-bubble-next" onClick={next} aria-label={say && !say.again ? UI.guideStop : UI.guideNext}>
             <span aria-hidden="true">▶</span>
           </button>
         )}

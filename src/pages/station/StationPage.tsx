@@ -353,6 +353,7 @@ export default function StationPage() {
   const [, force] = useState(0);
   // 試作（電車4本）は、見た記録を「タブ＋電車」の鍵で覚える。書くのは、一覧で開いている電車だけ
   const lineKey = (t: string, l: Line4) => `${t}~${l}`;
+  const openedKey = (t: string) => `${t}~tab`;
   // 見た時刻を書くのは、前側が見えていて振り向きの途中でない時だけ（見えていない発車案内を「見た」にしない）
   const frontOpen = side === "front" && !turning;
   const viewKey: string | null = !layered
@@ -381,6 +382,11 @@ export default function StationPage() {
     // seen は書き込むたびに変わるので、見ている所が変わった時だけ動かす
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewKey, viewOk]);
+  // タブそのものを開いた時刻。締切と動画がそろってから書く（まだ届いていない分のバッジまで消さない）
+  const tabOk = layered && !!viewKey && fcStatus !== "loading" && ytStatus !== "loading";
+  useEffect(() => {
+    if (tabOk) setSeen((s) => markSeen(s, openedKey(tab.key), Date.now()));
+  }, [tabOk, tab.key]);
   const newSince = prevSeen.current[tab.key] ?? Date.now() - FIRST_LOOKBACK_MS;
   // 試作: タブ＋電車ごとの「前に見た時刻」。開くまでは端末に覚えた時刻（無ければ今の形で覚えたタブの時刻、それも無ければ24時間前）
   const sinceFor = (t: string, l: Line4) => isSampleLine(l) ? Infinity : prevSeen.current[lineKey(t, l)] ?? seen[lineKey(t, l)] ?? seen[t] ?? Date.now() - FIRST_LOOKBACK_MS;
@@ -390,7 +396,8 @@ export default function StationPage() {
     if (t.key === tab.key) return false;
     const it = perTab.get(t.key);
     if (!it) return false;
-    if (layered) return LINES4.some((l) => freshOf(it, l, seen[lineKey(t.key, l)] ?? seen[t.key] ?? now - FIRST_LOOKBACK_MS) > 0);
+    // タブのバッジは、どの電車の一覧からでもそのタブを開けば消える（完成の線 場面3-2）。電車の「新着」は、その電車の一覧を見るまで残る
+    if (layered) return LINES4.some((l) => freshOf(it, l, Math.max(seen[lineKey(t.key, l)] ?? seen[t.key] ?? now - FIRST_LOOKBACK_MS, seen[openedKey(t.key)] ?? 0)) > 0);
     const since = seen[t.key] ?? now - FIRST_LOOKBACK_MS;
     return it.fc.some((f) => f.enteredAt > since) || it.videos.some((v) => v.enteredAt > since);
   };
@@ -875,7 +882,7 @@ export default function StationPage() {
   }, [sheet]);
   // ─── 別のページへ移る ───
   // 読めたと分かってから移る。通信が切れている時は駅に残り、うさぎの吹き出しで知らせる【仮】（decisions.md 12-31）。
-  // 待つ間に振り向く・窓を開く・閉じる・ほかの電車や店へ払うと、移るのをやめる（後から急に画面が替わらないように）。
+  // 待つ間に、人が振り向く・窓を開く・閉じる・ほかの電車や店へ払うと、移るのをやめる（後から急に画面が替わらないように）。
   // 窓の中から押した時は、窓を開けたまま待つ（勝手に閉じると、やめるつもりの「戻る」が駅の外へ出る「戻る」になる）
   const [goSay, setGoSay] = useState<{ kind: "wait" | "fail"; to: string; external: boolean } | null>(null);
   const goRun = useRef(0);
@@ -887,7 +894,6 @@ export default function StationPage() {
   useEffect(() => {
     if (turning || sheet || contactOpen) stopGo();
   }, [turning, sheet, contactOpen, stopGo]);
-  useEffect(() => stopGo(), [center, stopGo]);
   useEffect(() => {
     // 失敗を知らせるために自分で窓を閉じる時（closeThen）は、やめた事にしない
     overlayClosing.tell = () => {
@@ -897,11 +903,6 @@ export default function StationPage() {
       overlayClosing.tell = null;
     };
   }, [stopGo]);
-  useEffect(() => {
-    if (goSay?.kind !== "fail") return;
-    const t = window.setTimeout(() => setGoSay(null), 20000);
-    return () => window.clearTimeout(t);
-  }, [goSay]);
   const goPage = async (to: string, external = false, retry = false) => {
     const run = ++goRun.current;
     const mine = () => goRun.current === run;
@@ -923,11 +924,13 @@ export default function StationPage() {
     if (r === "reload") closeThen(() => leave(() => window.location.assign(to)));
     else leave(() => navigate(to, { replace: !!sheetNow.current }));
   };
+  /** 失敗の知らせが出ている間に同じ所を押した時も、押した事がすぐ分かるようにする */
+  const openPage = (to: string, external = false) => void goPage(to, external, goSay?.kind === "fail");
   /** リンクの普通の押し方だけを受け取る（新しいタブで開く押し方などは、ブラウザに任せる） */
   const go = (to: string, external = false) => (e: MouseEvent) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    void goPage(to, external);
+    openPage(to, external);
   };
   const say = goSay && { ...(goSay.kind === "wait" ? GUIDE_GO.wait : GUIDE_GO.fail), again: goSay.kind === "fail" ? () => void goPage(goSay.to, goSay.external, true) : undefined, onSkip: stopGo };
   const sheetNotice = sheet && goSay?.kind === "wait" ? GUIDE_GO.wait.text : undefined;
@@ -1495,7 +1498,10 @@ export default function StationPage() {
             <MiageLayer
               heroRef={frontHeroRef}
               center={center}
-              onCenter={(i) => setCenter(Math.max(0, Math.min(LINES4.length - 1, i)))}
+              onCenter={(i) => {
+                stopGo();
+                setCenter(Math.max(0, Math.min(LINES4.length - 1, i)));
+              }}
               tsuri={tsuri}
               mejirushi={mejirushi}
               waki={waki}
@@ -1592,7 +1598,7 @@ export default function StationPage() {
             {omise !== 0 && flat && (showBack || backArtIdle) && <MiseArt shots={backSeen} omise={omise} />}
             {omise === 3 && flat && (showBack || backArtIdle) && <WaterArt />}
             {omise !== 0 && (
-              <MiseLayer ref={omiseLayer} omise={omise} reduced={reduced} quiet={overlayOpenNow || !!turning || side !== "back"} newsMark={newsMark} newsAria={newsAria} papers={PAPERS} onEnter={(to, external) => void goPage(to, external)} onMove={stopGo} onBoard={() => setSheet({ type: "back", tab: "bulletin" })} />
+              <MiseLayer ref={omiseLayer} omise={omise} reduced={reduced} quiet={overlayOpenNow || !!turning || side !== "back"} newsMark={newsMark} newsAria={newsAria} papers={PAPERS} onEnter={openPage} onMove={stopGo} onBoard={() => setSheet({ type: "back", tab: "bulletin" })} />
             )}
             {!omise && flat && (showBack || backArtIdle) && <HeroBackArt colors={SHOPS.map((s) => s.paint)} mise={an34 ? mise : 0} shots={backSeen ? SHOPS.map((s) => SHOP_SHOTS[s.key] ?? "") : null} />}
             <div className="st-concourse is-back" data-3d-off={turning ? "" : undefined}>

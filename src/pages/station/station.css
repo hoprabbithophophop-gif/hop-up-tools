@@ -1276,7 +1276,8 @@ button.st-plate, a.st-plate { cursor: pointer; }
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
   pointer-events: none;
 }
-.st-sheet-notice:empty { display: none; }
+/* 空の間も箱は残す（箱と字が同時に現れると、読み上げに届かない事があるため） */
+.st-sheet-notice:empty { opacity: 0; }
 
 /* 幅の狭いスマホ: 案内端末のグループ名（BEYOOOOONDS）が、最後の1字だけ次の行へ折れないようにする */
 @media (max-width: 374px) {
