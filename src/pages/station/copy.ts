@@ -15,7 +15,7 @@ const kari = (text: string): Copy => ({ text, kari: true });
 /** サイトの名前と一言（前側の一番上） */
 export const SITE = {
   name: kari("HOP-UP TOOLS"),
-  tagline: kari("ハロー！プロジェクトの新しい情報が、電車に乗って届く駅"),
+  tagline: kari("ハロー！プロジェクトの新しい情報が、電車で届きます"),
 };
 
 /** 間違いがあり得る断り（全部を出した画面の下の1行） */
@@ -25,7 +25,7 @@ export const DISCLAIMER_SHORT = kari("機械で集めた情報なので、間違
 export const DISCLAIMER_LONG = {
   title: kari("機械で集めた情報について"),
   body: [
-    kari("発車案内の情報は、公式のサイトと YouTube に出ている情報を、1日の決まった時間帯に機械で読み取って並べています。"),
+    kari("チケットと YouTube の電車には、公式のサイトと YouTube に出ている情報を、1日の決まった時間帯に機械で読み取って並べています。"),
     kari("読み取りと読み取りの間に出た情報は、次の読み取りまで出ません。題名の書き方によっては、日時や名前を読み違えることがあります。"),
     kari("推しメンで絞る時は、題名（YouTube は説明文の初めも）にフルネームが書いてある情報だけを拾っています。名前が書いていない情報は、グループ全体のタブで見てください。"),
     kari("申し込みやお支払いの前には、必ず公式のページで日時を確かめてください。"),
@@ -35,7 +35,7 @@ export const DISCLAIMER_LONG = {
 /** 店（後ろ側）。並びは推し転が先頭（すでに決まっている形） */
 /** nameParts: 狭い幅で折り返してよい所（その間でだけ折れる。つなげると name と同じ） */
 export const SHOPS: { key: string; name: string; nameParts?: string[]; fullName?: string; to: string; external?: boolean; line: Copy; color: string; colorDark: string; paint: string }[] = [
-  { key: "oshiten", name: "推し転", fullName: "推しに転生（一時的）したので、ヲタク知識でお見送り会300枚を乗り切る", to: "/oshiten/", external: true, line: kari("お見送り会を、アイドルの側から体験するゲーム"), color: "var(--st-rose)", colorDark: "var(--st-rose-d)", paint: "#6b1f2a" },
+  { key: "oshiten", name: "推し転", fullName: "推しに転生（一時的）したので、ヲタク知識でお見送り会300枚を乗り切る", to: "/oshiten/", external: true, line: kari("お見送り会を、アイドルの側から体験する"), color: "var(--st-rose)", colorDark: "var(--st-rose-d)", paint: "#6b1f2a" },
   { key: "hi-tension", name: "ハイ！テンション", nameParts: ["ハイ！", "テンション"], to: "/hi-tension", line: kari("曲の中で手を挙げる所を、動画に合わせて練習する"), color: "var(--st-lemon)", colorDark: "var(--st-lemon-d)", paint: "#6b4a1f" },
   { key: "hai-to-diamond", name: "灰toダイヤモンド", nameParts: ["灰to", "ダイヤモンド"], to: "/hai-to-diamond", line: kari("ライブ映像に合わせて、メンバーカラーの宝石を飛ばす"), color: "var(--st-lav)", colorDark: "var(--st-lav-d)", paint: "#3d2a5c" },
   { key: "arigato-beat", name: "ありがとビート", nameParts: ["ありがと", "ビート"], to: "/arigato-beat", line: kari("コールの中身とタイミングを、動画を見ながら練習する"), color: "var(--st-peach)", colorDark: "var(--st-peach-d)", paint: "#7a3a24" },
@@ -79,11 +79,12 @@ export const UI = {
   kioskLabel: "案内端末",
   kioskOpen: "推しメンを選ぶ",
   /** 名簿が読めない時 */
-  kioskError: "いまは使えません",
+  kioskError: "使えません",
   kioskChosen: (name: string) => `${name}を表示中`,
   kioskTitle: "推しメンを選ぶ",
   kioskClear: "選ぶのをやめて、全部の情報を見る",
   guideNext: "次の案内",
+  guideStop: "開くのをやめる",
   countUnit: "件",
   tabsPrev: "前の名前へ送る",
   tabsNext: "次の名前へ送る",
@@ -158,7 +159,7 @@ export const LAYER = {
   backTabsLabel: "店と掲示板",
   /** 後ろ側の壁際の板の名前（中身に合わせた仮の名前） */
   backBoard: kari("店と掲示板"),
-  backBoardState: (shops: number, papers: number) => `店${shops}・掲示板${papers}`,
+  backBoardState: (shops: number, papers: number) => `店${shops}・貼り紙${papers}`,
   backBoardAria: (shops: number, papers: number) => `店と掲示板を開く（店${shops}軒・掲示板${papers}件）`,
   /** 前側の案内端末の横の、振り向いた先を知らせる札 */
   turnChip: kari("後ろ"),
@@ -197,11 +198,11 @@ export const LAYER = {
   turnChipAria3: (shops: number, papers: number) => `後ろを向く（店${shops}軒・貼り紙${papers}枚）`,
   /** ?an=3 の読み上げ: うさぎのボタン（札と同じ名前が2つ並ばないよう、役が分かる名前） */
   rabbitBack: "駅員うさぎ 後ろを向く",
-  rabbitFront: "駅員うさぎ 改札の方を向く",
+  rabbitFront: "駅員うさぎ ホームの方を向く",
   /** ?an=3 のお店側の、前側へ戻る札（前側の「後ろ」の札と同じ形・同じ場所） */
   turnChipFront: TURN_FRONT,
   turnChipFrontState: (lines: number) => `電車${lines}本`,
-  turnChipFrontAria: (lines: number) => `${TURN_FRONT.text}へ 改札の方を向く（電車${lines}本）`,
+  turnChipFrontAria: (lines: number) => `${TURN_FRONT.text}へ ホームの方を向く（電車${lines}本）`,
   /** ?an=3 のお店側の掲示板を開く（並びの端）の読み上げ */
   backBoardOpenAria: (papers: number) => `掲示板を開く（貼り紙${papers}枚）`,
   /** ?an=3 の貼り紙・断りの文・窓の見出しの入口の、言葉の切れ目（「|」で折ってよい所。ここ以外では折らない） */
@@ -216,7 +217,7 @@ export const LAYER = {
   groupAllOf: (group: string) => `${group} グループ全体`,
   groupAllShort: "グループ全体",
   hints: {
-    fc: kari("FCの申し込み・入金、グッズまで"),
+    fc: kari("ファンクラブの申し込み・入金・通販の締切です"),
     media: kari("見本です。本物の情報はまだ入っていません"),
     youtube: null,
     sns: kari("見本です。本物の情報はまだ入っていません"),
@@ -233,7 +234,7 @@ export const GUIDE_LAYER: Record<string, GuideLine> = {
 
 /** ?an=5 の吹き出しで、折ってよい所（言葉の途中で折らない） */
 export const GUIDE_BREAKS: Record<string, string> = {
-  "横に払うか ‹ › を押すと、ほかの電車が手前に来るよ": "横に払うか |‹ › を|押すと、|ほかの|電車が|手前に|来るよ",
+  "横にスワイプするか ‹ › を押すと、ほかの電車が手前に来るよ": "横に|スワイプするか |‹\u00a0› を|押すと、|ほかの|電車が|手前に|来るよ",
   "ぼくを押すと後ろを向けるよ。後ろには遊べるお店があるよ": "ぼくを|押すと|後ろを|向けるよ。|後ろには|遊べる|お店が|あるよ",
   "左下の案内端末で推しメンを選ぶと、電車の一覧がその子の情報に絞れるよ": "左下の|案内端末で|推しメンを|選ぶと、|電車の|一覧が|その子の|情報に|絞れるよ",
   "推しメンを変える時は、左下の案内端末へどうぞ": "推しメンを|変える時は、|左下の|案内端末へ|どうぞ",
@@ -241,17 +242,17 @@ export const GUIDE_BREAKS: Record<string, string> = {
   "YouTube の電車に、新しい動画が来てるよ": "YouTube の|電車に、|新しい|動画が|来てるよ",
   "グループ全体の締切や動画は、電車の一覧の「グループ全体」で見られるよ": "グループ全体の|締切や|動画は、|電車の|一覧の|「グループ全体」で|見られるよ",
   "新しい情報を乗せた電車が着いたよ": "新しい|情報を|乗せた|電車が|着いたよ",
-  "お知らせと規約と道具の使い方は、後ろの掲示板から見られるよ": "お知らせと|規約と|道具の|使い方は、|後ろの|掲示板から|見られるよ",
-  "チケットの電車から、FC締切リマインダーへ行けるよ": "チケットの|電車から、|FC締切|リマインダーへ|行けるよ",
-  "YouTube の電車から、HELLO! VIDEO へ行けるよ": "YouTube の|電車から、|HELLO! VIDEO へ|行けるよ",
+  "道具の使い方は、後ろの掲示板の「サイトマップ」から見られるよ": "道具の|使い方は、|後ろの|掲示板の|「サイトマップ」から|見られるよ",
+  "チケットの電車を押すと、FC締切リマインダーへの入口があるよ": "チケットの|電車を|押すと、|FC締切|リマインダーへの|入口が|あるよ",
+  "YouTube の電車を押すと、HELLO! VIDEO への入口があるよ": "YouTube の|電車を|押すと、|HELLO! VIDEO への|入口が|あるよ",
   "チケットの電車に、新しい情報が来てるよ": "チケットの|電車に、|新しい|情報が|来てるよ",
   "いま開けているよ。少し待ってね": "いま|開けて|いるよ。|少し|待ってね",
-  "つながらなくて、開けなかったよ。電波を確かめて、もう一度押してね": "つながらなくて、|開けなかったよ。|電波を|確かめて、|もう一度|押してね",
+  "ページを開けなかったよ。ここを押すと、もう一度試せるよ": "ページを|開けなかったよ。|ここを|押すと、|もう一度|試せるよ",
   "お店は6軒。どれも押すと入れるよ": "お店は|6軒。|どれも|押すと|入れるよ",
   "掲示板には、お知らせと規約と問い合わせの貼り紙があるよ": "掲示板には、|お知らせと|規約と|問い合わせの|貼り紙が|あるよ",
-  "横に払うか ‹ › を押すと、ほかのお店が手前に来るよ": "横に払うか |‹ › を|押すと、|ほかの|お店が|手前に|来るよ",
-  "手前のお店に入れるよ。ここを押すと、6軒の一覧が開くよ": "手前の|お店に|入れるよ。|ここを|押すと、|6軒の|一覧が|開くよ",
-  "ぼくを押すと、改札の方へ戻れるよ": "ぼくを|押すと、|改札の|方へ|戻れるよ",
+  "横にスワイプするか ‹ › を押すと、ほかのお店が手前に来るよ": "横に|スワイプするか |‹\u00a0› を|押すと、|ほかの|お店が|手前に|来るよ",
+  "手前のお店は、押すと入れるよ。この吹き出しは6軒の一覧を開くよ": "手前の|お店は、|押すと|入れるよ。|この|吹き出しは|6軒の|一覧を|開くよ",
+  "ぼくを押すと、電車のホームへ戻れるよ": "ぼくを|押すと、|電車の|ホームへ|戻れるよ",
   "ぼくを押すか、横に払うと改札の方へ戻れるよ": "ぼくを|押すか、|横に|払うと|改札の|方へ|戻れるよ",
 };
 /** ?an=5&omise= のお店側（試作 2026-12-23）の言葉とうさぎの台詞【仮】 */
@@ -262,7 +263,7 @@ export const OMISE = {
   boardLine: kari("お知らせ・規約・問い合わせの貼り紙"),
   /** 狭い所で、言葉の途中で折れないようにする区切り（文は変えない） */
   breaks: {
-    "お見送り会を、アイドルの側から体験するゲーム": "お見送り会を、|アイドルの|側から|体験する|ゲーム",
+    "お見送り会を、アイドルの側から体験する": "お見送り会を、|アイドルの|側から|体験する",
     "曲の中で手を挙げる所を、動画に合わせて練習する": "曲の中で|手を|挙げる所を、|動画に|合わせて|練習する",
     "ライブ映像に合わせて、メンバーカラーの宝石を飛ばす": "ライブ映像に|合わせて、|メンバーカラーの|宝石を|飛ばす",
     "コールの中身とタイミングを、動画を見ながら練習する": "コールの|中身と|タイミングを、|動画を|見ながら|練習する",
@@ -277,19 +278,19 @@ export const OMISE = {
 /** ページを開けている間と、つながらなくて開けなかった時の知らせ【仮】 */
 export const GUIDE_GO = {
   wait: kari("いま開けているよ。少し待ってね"),
-  fail: kari("つながらなくて、開けなかったよ。電波を確かめて、もう一度押してね"),
+  fail: kari("ページを開けなかったよ。ここを押すと、もう一度試せるよ"),
 };
 export const GUIDE_OMISE: Record<string, GuideLine> = {
-  swipe: { ...kari("横に払うか ‹ › を押すと、ほかのお店が手前に来るよ"), to: "swipe" },
-  shops: { ...kari("手前のお店に入れるよ。ここを押すと、6軒の一覧が開くよ"), to: "shops" },
-  back: { ...kari("ぼくを押すと、改札の方へ戻れるよ"), to: "front" },
+  swipe: { ...kari("横にスワイプするか ‹ › を押すと、ほかのお店が手前に来るよ"), to: "swipe" },
+  shops: { ...kari("手前のお店は、押すと入れるよ。この吹き出しは6軒の一覧を開くよ"), to: "shops" },
+  back: { ...kari("ぼくを押すと、電車のホームへ戻れるよ"), to: "front" },
 };
 /** ?an=5 のうさぎの台詞（払うと電車が入れ替わる形に合わせた言い方。仮） */
 export const GUIDE_NARA: Record<string, GuideLine> = {
-  swipe: { ...kari("横に払うか ‹ › を押すと、ほかの電車が手前に来るよ"), to: "swipe" },
+  swipe: { ...kari("横にスワイプするか ‹ › を押すと、ほかの電車が手前に来るよ"), to: "swipe" },
   newTicket: { ...kari("チケットの電車に、新しい情報が来てるよ"), to: "board-fc" },
-  bulletin: { ...kari("お知らせと規約と道具の使い方は、後ろの掲示板から見られるよ"), to: "bulletin" },
-  toFc: { ...kari("チケットの電車から、FC締切リマインダーへ行けるよ"), to: "board-fc" },
-  toVideo: { ...kari("YouTube の電車から、HELLO! VIDEO へ行けるよ"), to: "board-youtube" },
+  bulletin: { ...kari("道具の使い方は、後ろの掲示板の「サイトマップ」から見られるよ"), to: "bulletin" },
+  toFc: { ...kari("チケットの電車を押すと、FC締切リマインダーへの入口があるよ"), to: "board-fc" },
+  toVideo: { ...kari("YouTube の電車を押すと、HELLO! VIDEO への入口があるよ"), to: "board-youtube" },
   turn: { ...kari("ぼくを押すと後ろを向けるよ。後ろには遊べるお店があるよ"), to: "turn" },
 };
