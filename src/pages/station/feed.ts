@@ -17,12 +17,16 @@ export interface Account {
 export interface Feed {
   /** 出どころが止まっていて（3日取れていない）、出せる物が無い電車 */
   down: { media: boolean; sns: boolean };
+  /** 自分で表示を止めている電車 */
+  stopped: Record<"media" | "sns" | "fc" | "youtube", boolean>;
+  /** 出どころごとの今。電車の説明の文を、実際に並ぶ物に合わせるため */
+  source: Record<"hp" | "blog" | "diary", "ok" | "stale" | "stopped">;
   media: MiniItem[];
   sns: MiniItem[];
   /** 公式の一般発売・配信・キャンペーン。チケットの電車に、FC締切と近い順に混ぜる */
   tickets: FcItem[];
   accounts: Account[];
-  /** 表示を止めた FC締切と動画（"fc"・"fc:記事の番号"・"youtube"・"youtube:動画の番号"） */
+  /** 表示を止めた FC締切と動画（"fc"・"fc:記事の番号か元ページの住所"・"youtube"・"youtube:動画の番号"） */
   stops: Set<string>;
 }
 
@@ -59,10 +63,21 @@ export function readFeed(raw: unknown): Feed {
   const d = raw as Raw | null;
   if (!d || typeof d !== "object" || d.v !== 1) throw new Error("station_feed");
   const now = Date.now();
-  const out: Feed = { down: { media: false, sns: false }, media: [], sns: [], tickets: [], accounts: [], stops: new Set(texts(d.stops)) };
   const state = new Map(rows(d.sources).map((s) => [s.key, s.state]));
-  const stale = (k: string) => state.get(k) !== "ok" && state.get(k) !== "stopped";
-  out.down = { media: stale("hp"), sns: stale("blog") && stale("diary") };
+  const of = (k: string) => (state.get(k) === "ok" ? "ok" : state.get(k) === "stopped" ? "stopped" : "stale");
+  const source: Feed["source"] = { hp: of("hp"), blog: of("blog"), diary: of("diary") };
+  const stops = new Set(texts(d.stops));
+  const sns = [source.blog, source.diary];
+  const out: Feed = {
+    down: { media: source.hp === "stale", sns: !sns.includes("ok") && sns.includes("stale") },
+    stopped: { media: source.hp === "stopped", sns: sns.every((s) => s === "stopped"), fc: stops.has("fc"), youtube: stops.has("youtube") },
+    source,
+    media: [],
+    sns: [],
+    tickets: [],
+    accounts: [],
+    stops,
+  };
   const ids = new Set<string>();
   for (const r of rows(d.items)) {
     const id = text(r.id);
@@ -103,12 +118,16 @@ async function sampleFeed(): Promise<Feed> {
     if (g.x[0]) accounts.push({ service: "x", account: g.x[0], url: xAccountUrl(g.x[0]), group, owner: null });
     if (g.ig[0]) accounts.push({ service: "instagram", account: g.ig[0], url: igAccountUrl(g.ig[0]), group, owner: null });
   }
-  return { down: { media: false, sns: false }, media: mihonMedia(), sns: mihonSns(), tickets: [], accounts, stops: new Set() };
+  return { down: { media: false, sns: false }, stopped: { media: false, sns: false, fc: false, youtube: false }, source: { hp: "ok", blog: "ok", diary: "ok" }, media: mihonMedia(), sns: mihonSns(), tickets: [], accounts, stops: new Set() };
 }
 
 export async function fetchFeed(): Promise<Feed> {
   if (feedIsSample()) return sampleFeed();
-  const { data, error } = await getSupabase().rpc("station_feed");
-  if (error) throw error;
-  return readFeed(data);
+  const read = async () => {
+    const { data, error } = await getSupabase().rpc("station_feed");
+    if (error) throw error;
+    return readFeed(data);
+  };
+  // 表示を止めた印もここで届くので、1回のつまずきであきらめない
+  return read().catch(() => new Promise((r) => setTimeout(r, 1500)).then(read));
 }

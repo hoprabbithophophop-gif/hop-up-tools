@@ -16,6 +16,9 @@ const ok = await feed();
 await db.query("select station_stop('fc:n1')"); await db.query("select station_stop('youtube:stopvideo01')");
 const stopped = await feed();
 globalThis.fetch = realFetch;
+const ticketsLost = { ...ok, items: ok.items.filter((i) => i.line === 'sns'), sources: ok.sources.map((s) => (s.key === 'hp' ? { ...s, state: 'stale' } : s)) };
+const noBlog = { ...ok, items: ok.items.filter((i) => i.kind !== 'ブログ'), sources: ok.sources.map((s) => (s.key === 'blog' ? { ...s, state: 'stopped' } : s)) };
+const lineOff = { ...ok, items: ok.items.filter((i) => i.line === 'sns'), sources: ok.sources.map((s) => (s.key === 'hp' ? { ...s, state: 'stopped' } : s)) };
 const zero = { ...ok, items: [], accounts: [] };
 const stale = { ...zero, sources: ok.sources.map((s) => ({ ...s, state: 'stale' })) };
 
@@ -25,7 +28,7 @@ const fc = ['n1', 'n2'].map((n, i) => ({ id: i + 1, news_uid: n, type: 'apply_en
 const videos = ['stopvideo01', 'keepvideo01'].map((v) => ({ video_id: v, title: `#見本 動画${v}`, channel_name: '見本', published_at: at(-1), scraped_at: at(-1), description_short: '', group_tags: [] }));
 
 const port = 4391 + (process.pid % 500);
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore' });
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--outDir', process.env.STATION_DIST || 'dist'], { stdio: 'ignore' });
 const base = `http://127.0.0.1:${port}/`;
 for (let i = 0; i < 60; i++) { try { if ((await fetch(base)).ok) break; } catch { await new Promise((r) => setTimeout(r, 250)); } }
 
@@ -33,11 +36,11 @@ const browser = await chromium.launch();
 let bad = 0;
 const check = (label, pass, got) => { if (!pass) bad++; console.log(`${pass ? '合' : '否'} ${label}${pass ? '' : ` → ${JSON.stringify(got)?.slice(0, 300)}`}`); };
 
-async function scene(label, { q = '?feed=live', reply, w = 375, h = 667, oshi } , look) {
+async function scene(label, { q = '?feed=live', reply, late = 0, w = 375, h = 667, oshi } , look) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'Asia/Tokyo', locale: 'ja-JP' });
   if (oshi) await ctx.addInitScript((o) => localStorage.setItem('hut-station-oshi', JSON.stringify(o)), oshi);
   const asked = [], leaked = [], errors = [];
-  await ctx.route((u) => !['127.0.0.1'].includes(u.hostname), (route) => {
+  await ctx.route((u) => !['127.0.0.1'].includes(u.hostname), async (route) => {
     const u = new URL(route.request().url());
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     if (!u.hostname.endsWith('.supabase.co')) return route.abort();
@@ -45,6 +48,7 @@ async function scene(label, { q = '?feed=live', reply, w = 375, h = 667, oshi } 
     const p = u.pathname.replace('/rest/v1/', '');
     asked.push(p + u.search);
     if (u.hostname !== 'placeholder.supabase.co') leaked.push(u.href);
+    if (p === 'rpc/station_feed' && late) await new Promise((r) => setTimeout(r, late));
     if (p === 'rpc/station_feed') return reply === 404 ? route.fulfill({ status: 404, headers: cors, json: { code: 'PGRST202' } }) : route.fulfill({ headers: cors, json: reply });
     return route.fulfill({ headers: cors, json: { hello_members: members, fc_deadlines: fc, youtube_videos: videos }[p] ?? [] });
   });
@@ -71,13 +75,13 @@ async function scene(label, { q = '?feed=live', reply, w = 375, h = 667, oshi } 
 }
 
 const oshi = { group: GROUPS[0], name: name(0) };
-await Promise.all([
-  scene('見本', { q: '' }, async ({ board, open, shot, asked }) => {
+const jobs = [
+  () => scene('見本', { q: '' }, async ({ board, open, shot, asked }) => {
     check('見本: 見本の札が付き、本物の棚は読まない', /見本/.test(await board('media')) && !asked.some((a) => a.includes('station_feed')), asked);
     check('見本: 一覧に「見本です」', /見本です/.test(await open('sns')));
     await shot('mihon-sns');
   }),
-  scene('本物の形', { reply: ok }, async ({ board, open, links, wide, shot }) => {
+  () => scene('本物の形', { reply: ok }, async ({ board, open, links, wide, shot }) => {
     const m = await board('media');
     check('本物: 見本の札が消え、件数と新着1件', !/見本/.test(m) && /新着1件/.test(m), m);
     await shot('live-top');
@@ -96,9 +100,10 @@ await Promise.all([
     const s = await open('sns');
     check('本物: アメブロと日記と、アカウントの入口', /アメブロ/.test(s) && /リハーサル日記/.test(s) && /公式アカウント/.test(s) && !/ひみつ/.test(s), s);
     check('本物: SNS も横にはみ出さない', (await wide()) <= 0);
+    check('本物: 行き先の言葉が、行き先に合う', /くわしいページへ/.test(t) && /公式の予定表へ/.test(t) && /ブログを読む/.test(s) && /日記を読む/.test(s), [t, s]);
     await shot('live-sns');
   }),
-  scene('推しを選んだ時 360', { reply: ok, w: 360, h: 640, oshi }, async ({ open, page, shot, wide }) => {
+  () => scene('推しを選んだ時 360', { reply: ok, w: 360, h: 640, oshi }, async ({ open, page, shot, wide }) => {
     const s = await open('sns');
     check('推し: その子のブログだけ', (s.match(/・アメブロ/g) ?? []).length === 1 && s.includes(oshi.name), s);
     check('推し: 個人のアカウントが入口に出る', new RegExp(`${oshi.name} Instagram`).test(s), s);
@@ -109,21 +114,46 @@ await Promise.all([
     const m = await open('media');
     check('推し: 名前の付いたラジオと、グループの物が出る', /ラジオ・/.test(m) && /テレビ東京/.test(m), m);
   }),
-  scene('棚がまだ無い', { reply: 404 }, async ({ board, open, shot }) => {
+  () => scene('棚がまだ無い', { reply: 404 }, async ({ board, open, shot }) => {
     check('棚が無い: メディアは「失敗」、締切は出る', /読み込めませんでした/.test(await board('media')) && /2件/.test(await board('fc')), [await board('media'), await board('fc')]);
     check('棚が無い: 一覧にも理由', /読み込めませんでした/.test(await open('sns')));
+    check('棚が無い: チケットに、公式分が読めていないと出る', /いま読み込めていません/.test(await open('fc')));
     await shot('no-shelf');
   }),
-  scene('空の返事', { reply: [] }, async ({ board }) => check('空の返事: 壊れず「失敗」', /読み込めませんでした/.test(await board('sns')), await board('sns'))),
-  scene('止まっている', { reply: stale }, async ({ board }) => check('3日止まった: 古い情報を出さず「失敗」', /読み込めませんでした/.test(await board('media')), await board('media'))),
-  scene('0件', { reply: zero }, async ({ open }) => { const t = await open('media'); check('0件: 何も無いと出る', /何もありません/.test(t), t); }),
-  scene('止める', { reply: stopped }, async ({ open }) => {
+  () => scene('空の返事', { reply: [] }, async ({ board }) => check('空の返事: 壊れず「失敗」', /読み込めませんでした/.test(await board('sns')), await board('sns'))),
+  () => scene('止まっている', { reply: stale }, async ({ board }) => check('3日止まった: 古い情報を出さず「失敗」', /読み込めませんでした/.test(await board('media')), await board('media'))),
+  () => scene('止めた印が遅れて届く', { reply: stopped, late: 7000 }, async ({ board, open, page }) => {
+    await page.waitForTimeout(3500);
+    check('遅れ: 印を待たずに締切を先に出す', /2件/.test(await board('fc')), await board('fc'));
+    await page.waitForTimeout(4000);
+    const f = await open('fc');
+    check('遅れ: 印が届いたら、止めた締切がその場で消える', !/申し込みn1/.test(f) && /申し込みn2/.test(f), f);
+    check('遅れ: 止めた動画も消える', !/stopvideo01/.test(await open('youtube')));
+  }),
+  () => scene('公式だけ止まっている', { reply: ticketsLost }, async ({ open }) => {
+    check('公式だけ止まる: チケットに、読み込めていないと出る', /一般発売・配信・キャンペーンの情報は、いま読み込めていません/.test(await open('fc')));
+    const m = await open('media');
+    check('公式だけ止まる: 読み直しをすすめず、公式のページへ案内する', /新しい情報を集められていません/.test(m), m);
+  }),
+  () => scene('アメブロを止めている', { reply: noBlog, w: 360, h: 640 }, async ({ open, shot }) => {
+    const t = await open('sns');
+    check('アメブロを止める: 説明が日記だけになり、入口は残る', /直近2週間の、研修生のリハーサル日記です/.test(t) && !/いま読み込めて/.test(t) && /公式アカウント/.test(t), t);
+    await shot('no-blog');
+  }),
+  () => scene('公式を止めている', { reply: lineOff }, async ({ open }) => {
+    check('公式を止める: 「いまは表示を止めています」', /いまは表示を止めています/.test(await open('media')));
+    const t = await open('fc');
+    check('公式を止める: チケットの説明が締切だけになる', /通販の締切です/.test(t) && !/一般発売/.test(t), t);
+  }),
+  () => scene('0件', { reply: zero }, async ({ open }) => { const t = await open('media'); check('0件: 何も無いと出る', /何もありません/.test(t), t); }),
+  () => scene('止める', { reply: stopped }, async ({ open }) => {
     const f = await open('fc');
     check('止める: 締切の1件が消え、ほかは残る', !/申し込みn1/.test(f) && /申し込みn2/.test(f), f);
     const y = await open('youtube');
     check('止める: 動画の1件が消え、ほかは残る', !/stopvideo01/.test(y) && /keepvideo01/.test(y), y);
   }),
-]);
+];
+await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()(); }));
 await browser.close();
 server.kill();
 console.log(bad ? `否 ${bad}件` : '全部合');

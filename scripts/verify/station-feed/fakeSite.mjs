@@ -28,7 +28,6 @@ export function site() {
     item({ category: 'EVENT', title: { content: 'シングル発売記念イベント' }, link: { link: 'javascript:alert(1)' } }),
     item({ category: 'EVENT', title: { content: 'ただのトーク出演' } }),
     item({ category: 'CONCERT', title: { content: '公演' } }),
-    item({ category: 'NEWKIND' }),
     ...Array.from({ length: 120 }, (_, i) => item({ category: 'BIRTHDAY', title: { content: `b${i}` } })),
   ];
 

@@ -4,7 +4,7 @@
 import { chromium } from '@playwright/test';
 
 const URL_ = process.env.STATION_URL || 'https://hop-up.dev/';
-const OLD_MS = 36 * 3600e3; // 1日1回なので、1回抜けたら気づく長さ
+const OLD_MS = 20 * 3600e3; // 朝5〜6時台に取れるはずの物が、その朝に抜けたら気づく長さ（見張りは7時台）
 
 export function judge(feed, now = Date.now()) {
   if (!feed || feed.v !== 1 || !Array.isArray(feed.sources)) return ['棚の返事の形が違う'];

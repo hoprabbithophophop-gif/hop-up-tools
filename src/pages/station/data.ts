@@ -243,7 +243,7 @@ async function fetchVideos(): Promise<VideoItem[]> {
 // 棚ごとに分けて読む。1つの棚が読めなくても、ほかの発車案内は出す
 /** 返事が来ない棚を、読めなかった事にするまで（後から届いたら、そこで出す） */
 const SHELF_WAIT_MS = 15000;
-/** 表示を止めた印を、締切と動画が待つ長さ。印の棚が遅い・読めない時は、待たずに出す */
+/** 表示を止めた印を、締切と動画が待つ長さ。遅い時は先に出し、印が届いたところで消す。読めない時は出したままにする【仮】 */
 const STOPS_WAIT_MS = 4000;
 /** 4つの棚を同時に読み始め、届いた物から順に渡す（1つが遅くても、ほかの電車は先に出す） */
 export function startStation(): { listen: (f: (d: StationData) => void) => () => void } {
@@ -264,14 +264,20 @@ export function startStation(): { listen: (f: (d: StationData) => void) => () =>
   shelf("members", fetchMembers());
   const feed = fetchFeed();
   shelf("feed", feed);
-  const none = new Set<string>();
-  const stops = Promise.race([feed.then((f) => f.stops, () => none), new Promise<Set<string>>((r) => setTimeout(() => r(none), STOPS_WAIT_MS))]);
-  const shown = async <T>(read: Promise<T[]>, line: "fc" | "youtube", idOf: (x: T) => string): Promise<T[]> => {
-    const [list, off] = await Promise.all([read, stops]);
-    return off.has(line) ? [] : list.filter((x) => !off.has(`${line}:${idOf(x)}`));
-  };
-  shelf("fc", shown(fetchFc(), "fc", (f) => f.uid));
-  shelf("videos", shown(fetchVideos(), "youtube", (v) => v.id));
+  let off = new Set<string>();
+  const fcShown = (l: FcItem[]) => (off.has("fc") ? [] : l.filter((f) => !off.has(`fc:${f.uid}`) && !off.has(`fc:${f.url}`)));
+  const videosShown = (l: VideoItem[]) => (off.has("youtube") ? [] : l.filter((v) => !off.has(`youtube:${v.id}`)));
+  const marked = feed.then(
+    (f) => {
+      off = f.stops;
+      if (off.size && got.fc?.ok) put({ fc: { ok: true, value: fcShown(got.fc.value) } });
+      if (off.size && got.videos?.ok) put({ videos: { ok: true, value: videosShown(got.videos.value) } });
+    },
+    () => undefined,
+  );
+  const wait = Promise.race([marked, new Promise((r) => setTimeout(r, STOPS_WAIT_MS))]);
+  shelf("fc", Promise.all([fetchFc(), wait]).then(([l]) => fcShown(l)));
+  shelf("videos", Promise.all([fetchVideos(), wait]).then(([l]) => videosShown(l)));
   return {
     listen(f) {
       tell = f;

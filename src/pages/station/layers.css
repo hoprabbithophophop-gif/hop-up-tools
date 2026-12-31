@@ -706,3 +706,5 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 .ly-accounts ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .ly-accounts a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 3px; background: var(--st-night-3); box-shadow: inset 0 0 0 1px rgba(201, 164, 92, 0.28); color: var(--st-ink); font-size: 14px; text-decoration: none; }
 .ly-accounts a:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
+/* 一部だけ取れていない時の1行 */
+.ly-hint.is-lost { color: #ff9f84; }

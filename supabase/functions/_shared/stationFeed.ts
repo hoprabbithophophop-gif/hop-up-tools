@@ -11,7 +11,7 @@ export interface FeedRow {
   id: string;
   line: Line;
   kind: string;
-  /** 名前。テレビとラジオは放送局名（番組名は残さない）。アメブロと日記はブログの呼び名（記事の題名は残さない） */
+  /** 名前。テレビ・ラジオ・WEB は放送局や配信先の名前（番組名は残さない）。アメブロと日記はブログの呼び名（記事の題名は残さない） */
   name: string;
   groups: string[];
   members: string[];
@@ -73,10 +73,10 @@ export function decode(s: string): string {
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&");
 }
-const cp = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "");
+const cp = (n: number) => (n > 0 && n <= 0x10ffff && (n < 0xd800 || n > 0xdfff) ? String.fromCodePoint(n) : "");
 // deno-lint-ignore no-control-regex
 const UNSEEN = /[\u0000-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
-const clean = (v: unknown, max = 120): string => (typeof v === "string" ? Array.from(v.replace(/<[^>]*>/g, " ").replace(UNSEEN, " ").replace(/\s+/g, " ").trim()).slice(0, max).join("") : "");
+const clean = (v: unknown, max = 120): string => (typeof v === "string" ? Array.from(v.slice(0, 5000).replace(/<[^>]{0,500}>/g, " ").replace(UNSEEN, " ").replace(/\p{Surrogate}/gu, "").replace(/\s+/g, " ").trim()).slice(0, max).join("") : "");
 async function hash(s: string): Promise<string> {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(b)].slice(0, 10).map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -119,20 +119,32 @@ export function robotsRules(text: string): Rule[] {
   }
   return rules;
 }
+/** 「*」は何でも、終わりの「$」はそこで終わり */
+function robotsHit(rule: string, p: string): boolean {
+  const end = rule.endsWith("$");
+  const parts = (end ? rule.slice(0, -1) : rule).split("*");
+  if (!p.startsWith(parts[0])) return false;
+  let at = parts[0].length;
+  for (const x of parts.slice(1)) {
+    const i = p.indexOf(x, at);
+    if (i < 0) return false;
+    at = i + x.length;
+  }
+  return !end || at === p.length || (parts.length > 1 && p.length - parts.at(-1)!.length >= at - parts.at(-1)!.length && p.endsWith(parts.at(-1)!));
+}
 /** 一番長く当たった決まりに従う。同じ長さなら許可 */
 export function robotsAllows(rules: Rule[], url: string): boolean {
   const u = new URL(url);
   const p = u.pathname + u.search;
   let best: Rule | null = null;
   for (const r of rules) {
-    const re = new RegExp("^" + r.path.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\\\$$/, "$"));
-    if (re.test(p) && (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow))) best = r;
+    if (robotsHit(r.path, p) && (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow))) best = r;
   }
   return !best || best.allow;
 }
 /** ページの中の「機械で集めないで」の印 */
 export const pageRefuses = (html: string): boolean =>
-  (html.slice(0, 200000).match(/<meta\b[^>]*>/gi) ?? []).some((t) => /name\s*=\s*["']?robots/i.test(t) && /\b(noindex|none|noarchive|nosnippet)\b/i.test(t));
+  (html.slice(0, 200000).match(/<meta\b[^>]{0,2000}>/gi) ?? []).some((t) => /name\s*=\s*["']?robots/i.test(t) && /\b(noindex|none|noarchive|nosnippet)\b/i.test(t));
 
 // ─── 公式サイト: スケジュールの画面から、版の名前と名簿 ───
 export interface Profiles {
@@ -159,7 +171,7 @@ function unwrap(v: Any): Any {
   return v;
 }
 export function readProfiles(html: string): Profiles {
-  const props = /<astro-island\b[^>]*?\bprops="([^"]*versionDir[^"]*)"/.exec(html)?.[1];
+  const props = /<astro-island\b[^>]{0,2000}?\bprops="([^"]*versionDir[^"]*)"/.exec(html)?.[1];
   if (!props) throw new FeedError("hp_no_island");
   let d: Any;
   try {
@@ -195,7 +207,7 @@ export function yearsToRead(p: Profiles, now: number): number[] {
 }
 
 // ─── 公式サイト: 予定 ───
-/** 行き先の住所 → 放送局の名前。無い住所は「テレビ」「ラジオ」とだけ出す（番組名は残さない） */
+/** 行き先の住所 → 放送局の名前。無い住所は「テレビ」「ラジオ」「WEB」とだけ出す（番組名は残さない） */
 const STATIONS: Record<string, string> = {
   "mbs.jp": "MBS", "mbs1179.com": "MBSラジオ", "tv-tokyo.co.jp": "テレビ東京", "bs4.jp": "BS日テレ", "tbs.co.jp": "TBS", "tbsradio.jp": "TBSラジオ",
   "ybs.jp": "山梨放送", "hbc.co.jp": "北海道放送", "tv-asahi.co.jp": "テレビ朝日", "ktv.jp": "カンテレ", "teletama.jp": "テレ玉", "tochigi-tv.jp": "とちぎテレビ",
@@ -203,6 +215,7 @@ const STATIONS: Record<string, string> = {
   "ytv.co.jp": "読売テレビ", "nihon-eiga.com": "日本映画専門チャンネル", "oab.co.jp": "大分朝日放送", "nib.jp": "長崎国際テレビ", "ibc.co.jp": "IBC岩手放送", "atv.jp": "青森テレビ",
   "akita-abs.co.jp": "秋田放送", "hicbc.com": "CBC", "jorf.co.jp": "ラジオ日本", "nack5.co.jp": "NACK5", "fmosaka.net": "FM大阪", "fmfuji.jp": "FM FUJI", "rkb.jp": "RKB", "rcc.jp": "RCC",
   "rnb.co.jp": "南海放送", "kbs-kyoto.co.jp": "KBS京都", "interfm.co.jp": "interfm", "stv.jp": "STV", "1242.com": "ニッポン放送", "air-g.co.jp": "AIR-G'", "e-radio.co.jp": "e-radio",
+  "youtube.com": "YouTube", "youtu.be": "YouTube", "abema.tv": "ABEMA", "tver.jp": "TVer", "nicovideo.jp": "ニコニコ", "radiko.jp": "radiko",
   "nbc-radio.jp": "NBC長崎放送", "fmokinawa.co.jp": "FM沖縄", "obs-oita.co.jp": "OBS大分放送", "rsk.co.jp": "RSK", "rokinawa.co.jp": "ラジオ沖縄", "nhk.jp": "NHK", "nhk.or.jp": "NHK",
 };
 export function stationName(url: string | null, kind: string): string {
@@ -240,8 +253,8 @@ function clock(v: unknown): number | null {
   return Number(m[1]) * HOUR + Number(m[2]) * 60000;
 }
 
-export async function readSchedule(files: unknown[], p: Profiles, now: number): Promise<{ rows: FeedRow[]; shape: Shape }> {
-  const shape: Shape = { all: 0, bad: 0, event_other: 0, no_station: 0, unknown_kind: [] };
+export async function readSchedule(files: unknown[], p: Profiles, roster: Map<string, string>, now: number): Promise<{ rows: FeedRow[]; shape: Shape }> {
+  const shape: Shape = { all: 0, bad: 0, event_other: 0, no_station: 0, no_group: 0, unknown_kind: [] };
   const unknown = new Set<string>();
   const today = dayOf(now);
   const picked = new Map<string, FeedRow>();
@@ -267,10 +280,13 @@ export async function readSchedule(files: unknown[], p: Profiles, now: number): 
       if (cat === "EVENT" && !CAMPAIGN.test(title)) { (shape.event_other as number)++; continue; }
       const link = safeUrl(it.link?.link, HP);
       const ids = (v: unknown) => (Array.isArray(v) ? v.map(Number) : []);
-      const groups = [...new Set(ids(it.artistsSearch).map((n) => p.groupOf.get(n)).filter((g): g is string => !!g))].sort((a, b) => GROUPS.indexOf(a) - GROUPS.indexOf(b));
+      let groups = [...new Set(ids(it.artistsSearch).map((n) => p.groupOf.get(n)).filter((g): g is string => !!g))].sort((a, b) => GROUPS.indexOf(a) - GROUPS.indexOf(b));
       const everyone = groups.length >= GROUPS.length;
       const members = everyone ? [] : [...new Set(ids(it.membersSearch).map((n) => p.memberOf.get(n)).filter((m): m is string => !!m))].sort();
-      const onAir = cat === "TV" || cat === "RADIO";
+      // グループの印が無い物は、人の印からグループを決める。それでも分からない物は、全体の物に見せないよう出さない
+      if (!groups.length) groups = [...new Set(members.map((m) => roster.get(norm(m))).filter((g): g is string => !!g && GROUPS.includes(g)))];
+      if (!groups.length) { (shape.no_group as number)++; continue; }
+      const onAir = SERIES.has(cat);
       const name = onAir ? stationName(link, k.kind) : title;
       if (onAir && name === k.kind) (shape.no_station as number)++;
       const key = [cat, title, link ?? "", groups.join(",")].join("|");
@@ -280,7 +296,7 @@ export async function readSchedule(files: unknown[], p: Profiles, now: number): 
       if (!had || had.at > row.at) picked.set(id, row);
     }
   }
-  if ((shape.all as number) < 100) throw new FeedError("hp_few_items");
+  if ((shape.all as number) < 20) throw new FeedError("hp_few_items");
   const rows = [...picked.values()].sort((a, b) => (a.at < b.at ? -1 : 1));
   if (!rows.length) throw new FeedError("hp_nothing_ahead");
   // 日付の欄の書き方が変わると、ほとんどの行が読めなくなる
@@ -323,13 +339,17 @@ export function readAccounts(html: string, p: Profiles, roster: Map<string, stri
     if (a) owners.set(accKey(a), { owner: o.owner, group: o.group ?? (o.owner ? roster.get(norm(o.owner)) ?? null : null) });
   }
   const out = new Map<string, AccountRow>();
-  for (const m of html.matchAll(/<a\b[^>]*?\bhref\s*=\s*["']([^"']+)["']/gi)) {
+  let seen = 0;
+  for (const m of html.matchAll(/<a\b[^>]{0,1000}?\bhref\s*=\s*["']([^"']{1,1000})["']/gi)) {
     const a = accountOf(decode(m[1]).trim());
     if (!a || out.has(accKey(a))) continue;
     const o = owners.get(accKey(a));
-    out.set(accKey(a), { ...a, group_name: o?.group ?? (a.service === "blog" ? groupOfBlog(a.account) : null), owner: o?.owner ?? null });
+    const group = o?.group ?? (a.service === "blog" ? groupOfBlog(a.account) : null);
+    seen++;
+    // どのグループの物か分からない入口は、残さない
+    if (group) out.set(accKey(a), { ...a, group_name: group, owner: o?.owner ?? null });
   }
-  if (out.size < 10) throw new FeedError("link_few_accounts");
+  if (seen < 10 || !out.size) throw new FeedError("link_few_accounts");
   return [...out.values()];
 }
 
@@ -344,11 +364,12 @@ export const blogFeedUrl = (id: string) => `https://rssblog.ameba.jp/${id}/rss20
 export const SNS_KEEP = 14 * DAY;
 export function readBlog(xml: string, id: string, group: string, owner: string | null, roster: Map<string, string>, display: Map<string, string>, now: number): { rows: FeedRow[]; oldest: number | null } {
   if (!/<rss\b|<channel\b/i.test(xml)) throw new FeedError("blog_not_feed");
-  const rows: FeedRow[] = [];
+  const rows = new Map<string, FeedRow>();
   let oldest: number | null = null;
-  for (const [, item] of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
+  for (const part of xml.split(/<item\b/i).slice(1, 101)) {
+    const item = part.slice(0, 200000).split(/<\/item>/i)[0];
     const pick = (tag: string) => {
-      const m = new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`, "i").exec(item);
+      const m = new RegExp(`<${tag}\\b[^>]{0,200}>([\\s\\S]{0,3000}?)</${tag}>`, "i").exec(item);
       return m ? decode(m[1].replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, "$1")).trim() : "";
     };
     const url = safeUrl(pick("link").replace(/^http:/, "https:"), "https://ameblo.jp");
@@ -356,22 +377,22 @@ export function readBlog(xml: string, id: string, group: string, owner: string |
     const title = pick("title");
     // 更新通知に差し込まれる広告（題名の頭が PR:）と、ほかの住所へ行く行は使わない
     if (!url || !Number.isFinite(at) || /^\s*PR\s*[:：]/i.test(title)) continue;
-    const entry = /^https:\/\/ameblo\.jp\/([^/]+)\/entry-(\d+)\.html/.exec(url);
+    const entry = /^https:\/\/ameblo\.jp\/([^/]+)\/entry-(\d{1,20})\.html/.exec(url);
     if (!entry || entry[1].toLowerCase() !== id.toLowerCase()) continue;
     oldest = Math.min(oldest ?? at, at);
     if (at < now - SNS_KEEP || at > now + HOUR) continue;
     // 個人のブログは持ち主。グループで書くブログは、題名にあるフルネーム（題名そのものは残さない）
     const members = owner ? [norm(owner)] : namesIn(title, roster);
-    rows.push({ id: `blog:${id}:${entry[2]}`, line: "sns", kind: "ブログ", name: "アメブロ", groups: [group], members: members.map((m) => display.get(m) ?? m), at: new Date(at).toISOString(), all_day: false, url: `https://ameblo.jp/${id}/entry-${entry[2]}.html` });
+    rows.set(entry[2], { id: `blog:${id}:${entry[2]}`, line: "sns", kind: "ブログ", name: "アメブロ", groups: [group], members: members.map((m) => display.get(m) ?? m), at: new Date(at).toISOString(), all_day: false, url: `https://ameblo.jp/${id}/entry-${entry[2]}.html` });
   }
-  return { rows, oldest };
+  return { rows: [...rows.values()], oldest };
 }
 
 // ─── 研修生のリハーサル日記（FCサイトの、誰でも見られる一覧） ───
 // 一覧の細かい形はまだ見ていない。「日記の1件へのリンク」と「その中か直前の日付」だけを手がかりにし、合わなければ失敗にして何も出さない
 export function readDiary(html: string, roster: Map<string, string>, display: Map<string, string>, now: number): { rows: FeedRow[]; shape: Shape } {
   if (/name\s*=\s*["']?(password|passwd|login_pw)/i.test(html) && !/trcontents/i.test(html)) throw new FeedError("diary_needs_login");
-  const links = [...html.matchAll(/<a\b[^>]*?\bhref\s*=\s*["']([^"']*trcontents[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)].filter((m) => !/trcontents_list/i.test(m[1]));
+  const links = [...html.matchAll(/<a\b[^>]{0,1000}?\bhref\s*=\s*["']([^"']{0,500}trcontents[^"']{0,500})["'][^>]{0,1000}>([\s\S]{0,5000}?)<\/a>/gi)].filter((m) => !/trcontents_list/i.test(m[1]));
   const rows = new Map<string, FeedRow>();
   let noDate = 0;
   let from = 0;

@@ -23,8 +23,8 @@ const KEY = env("SUPABASE_SERVICE_ROLE_KEY");
 const GAP_MS = Number(env("STATION_GAP_MS") || 1500);
 const MAX_BYTES = 12_000_000;
 const MAX_BLOGS = 70;
-/** 倉庫の受付係は150秒で切られる。その手前で新しい読み取りを始めるのをやめる */
-const BUDGET_MS = 120_000;
+/** 倉庫の受付係は150秒で切られる。読み取りはここまでに終え、残りを保存と知らせに使う */
+const BUDGET_MS = 105_000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -47,36 +47,43 @@ class Reader {
   private last = 0;
   private rules = new Map<string, ReturnType<typeof robotsRules>>();
   reads = 0;
-  private async get(url: string): Promise<{ status: number; text: string }> {
+  private until: number;
+  constructor(until: number) {
+    this.until = until;
+  }
+  private async get(url: string, rules: ReturnType<typeof robotsRules>, hops = 0): Promise<{ status: number; text: string }> {
     const wait = this.last + GAP_MS - Date.now();
+    if (Date.now() + Math.max(wait, 0) > this.until - 1000) throw new OutOfTime("out_of_time");
     if (wait > 0) await sleep(wait);
     this.last = Date.now();
     this.reads++;
-    let r: Response;
+    let next: string | null;
     try {
-      r = await fetch(url, { headers: { Accept: "text/html,application/json,application/xml;q=0.9,*/*;q=0.8" }, redirect: "follow", signal: AbortSignal.timeout(25000) });
-    } catch {
-      throw new FeedError("no_answer");
+      const r = await fetch(url, { headers: { Accept: "text/html,application/json,application/xml;q=0.9,*/*;q=0.8" }, redirect: "manual", signal: AbortSignal.timeout(Math.min(25000, this.until - Date.now())) });
+      next = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
+      if (!next) return { status: r.status, text: await bodyOf(r) };
+      await r.body?.cancel();
+    } catch (e) {
+      throw e instanceof FeedError ? e : new FeedError("no_answer");
     }
-    // 別のサイトへ送られた時は、そのサイトの決まりを読んでいないので使わない
-    if (r.url && new URL(r.url).hostname.replace(/^www\./, "") !== new URL(url).hostname.replace(/^www\./, "")) throw new FeedError("moved_away");
-    if (Number(r.headers.get("content-length") ?? 0) > MAX_BYTES) throw new FeedError("too_big");
-    const text = await r.text();
-    if (text.length > MAX_BYTES) throw new FeedError("too_big");
-    return { status: r.status, text };
+    // 転送は、行く前に確かめる。別のサイトへは行かない（そのサイトの決まりを読んでいないため）
+    const to = URL.canParse(next, url) ? new URL(next, url) : null;
+    if (!to || to.protocol !== "https:" || to.origin !== new URL(url).origin || hops >= 3) throw new FeedError("moved_away");
+    if (!robotsAllows(rules, to.href)) throw new FeedError("robots_refused");
+    return this.get(to.href, rules, hops + 1);
   }
   async read(url: string): Promise<string> {
     const origin = new URL(url).origin;
     let rules = this.rules.get(origin);
     if (!rules) {
-      const r = await this.get(`${origin}/robots.txt`);
+      const r = await this.get(`${origin}/robots.txt`, []);
       // 決まりの紙が無い（404）時だけ、決まり無しとして進む。読めない時は進まない
       if (r.status !== 200 && r.status !== 404 && r.status !== 410) throw new FeedError(`robots_${r.status}`);
       rules = r.status === 200 ? robotsRules(r.text) : [];
       this.rules.set(origin, rules);
     }
     if (!robotsAllows(rules, url)) throw new FeedError("robots_refused");
-    const r = await this.get(url);
+    const r = await this.get(url, rules);
     if (r.status === 403 || r.status === 429) throw new Refused(`refused_${r.status}`);
     if (r.status !== 200) throw new FeedError(`http_${r.status}`);
     if (pageRefuses(r.text)) throw new FeedError("page_refused");
@@ -84,9 +91,25 @@ class Reader {
   }
 }
 class Refused extends FeedError {}
+class OutOfTime extends FeedError {}
+/** 少しずつ読み、大きすぎたら途中でやめる */
+async function bodyOf(r: Response): Promise<string> {
+  if (!r.body) return "";
+  const d = new TextDecoder();
+  let text = "";
+  let size = 0;
+  for (const reader = r.body.getReader(); ; ) {
+    const { done, value } = await reader.read();
+    if (done) return text + d.decode();
+    size += value.byteLength;
+    if (size > MAX_BYTES) { await reader.cancel(); throw new FeedError("too_big"); }
+    text += d.decode(value, { stream: true });
+  }
+}
 
 type Prune = "all" | { prefix: string; from: string }[];
-interface Result { rows: FeedRow[]; prune: Prune; accounts?: unknown[]; shape: Shape }
+/** partial: 取れなかった所の札。保存はするが、前の回と違う時は知らせる */
+interface Result { rows: FeedRow[]; prune: Prune; accounts?: unknown[]; shape: Shape; partial: string[] }
 
 async function roster(): Promise<{ groupOf: Map<string, string>; display: Map<string, string> }> {
   const m = await db<{ name: string; group_name: string }[]>("hello_members?select=name,group_name&active=eq.true");
@@ -94,44 +117,72 @@ async function roster(): Promise<{ groupOf: Map<string, string>; display: Map<st
   return { groupOf: new Map(m.map((x) => [norm(x.name), x.group_name])), display: new Map(m.map((x) => [norm(x.name), x.name])) };
 }
 
-async function hp(reader: Reader, now: number): Promise<Result> {
+async function hp(reader: Reader, now: number, before: Shape): Promise<Result> {
   const { groupOf, display } = await roster();
   const p = readProfiles(await reader.read(HP_SCHEDULE));
   const files: unknown[] = [];
   for (const y of yearsToRead(p, now)) {
-    const t = await reader.read(scheduleUrl(p, y));
+    let t: string;
+    try {
+      t = await reader.read(scheduleUrl(p, y));
+    } catch (e) {
+      // 来年の分は、まだ置かれていない事がある
+      if (files.length && e instanceof FeedError && e.message === "http_404") continue;
+      throw e;
+    }
     try {
       files.push(JSON.parse(t));
     } catch {
       throw new FeedError("hp_json_broken");
     }
   }
-  const { rows, shape } = await readSchedule(files, p, now);
+  const { rows, shape } = await readSchedule(files, p, groupOf, now);
+  const partial: string[] = [];
+  if ((shape.unknown_kind as string[]).length) partial.push("new_kind");
+  if ((shape.no_group as number) > rows.length * 0.3) partial.push("no_group");
+  // 前の回はいくつもあった種類が、急に0件になった（分類の名前が変わったおそれ）
+  for (const k of ["TV", "RADIO", "MAGAZINE", "WEB", "RELEASE", "TICKET", "STREAM", "EVENT"]) if (Number(before[k] ?? 0) >= 3 && !shape[k]) partial.push(`gone_${k}`);
   for (const r of rows) r.members = r.members.map((m) => display.get(norm(m)) ?? m);
-  const accounts = readAccounts(await reader.read(HP_LINKS), p, groupOf);
-  for (const a of accounts) if (a.owner) a.owner = display.get(norm(a.owner)) ?? a.owner;
-  shape.accounts = accounts.length;
-  shape.accounts_known = accounts.filter((a) => a.group_name).length;
-  return { rows, prune: "all", accounts, shape };
+  // 入口の一覧が読めない時は、予定だけ入れて、入口は前の分を残す。止めてある時は読みにも行かない
+  let accounts: ReturnType<typeof readAccounts> | undefined;
+  if (!(await db<boolean>("rpc/station_is_stopped", { p_key: "links" }))) {
+    try {
+      accounts = readAccounts(await reader.read(HP_LINKS), p, groupOf);
+      for (const a of accounts) if (a.owner) a.owner = display.get(norm(a.owner)) ?? a.owner;
+      shape.accounts = accounts.length;
+    } catch (e) {
+      if (!(e instanceof FeedError)) throw e;
+      partial.push(`links_${e.message}`);
+    }
+  }
+  return { rows, prune: "all", accounts, shape, partial };
 }
 
-async function blog(reader: Reader, now: number, until: number): Promise<Result> {
+async function blog(reader: Reader, now: number): Promise<Result> {
   const { groupOf, display } = await roster();
-  const list = await db<{ account: string; group_name: string; owner: string | null }[]>(`station_accounts?select=account,group_name,owner&service=eq.blog&group_name=not.is.null&order=account&limit=${MAX_BLOGS}`);
+  const list = (await db<{ account: string; group_name: string; owner: string | null }[]>("rpc/station_blogs", {})).slice(0, MAX_BLOGS);
   if (!list.length) throw new FeedError("blog_no_list");
-  const out: Result = { rows: [], prune: [], shape: { blogs: list.length, failed: 0 } };
+  const out: Result = { rows: [], prune: [], shape: { blogs: list.length }, partial: [] };
+  let ok = 0;
   for (const b of list) {
-    if (Date.now() > until) { (out.shape.failed as number)++; continue; }
     try {
       const { rows, oldest } = readBlog(await reader.read(blogFeedUrl(b.account)), b.account, b.group_name, b.owner, groupOf, display, now);
+      ok++;
       out.rows.push(...rows);
       if (oldest !== null) (out.prune as { prefix: string; from: string }[]).push({ prefix: `blog:${b.account}:`, from: new Date(oldest).toISOString() });
     } catch (e) {
-      if (e instanceof Refused || !(e instanceof FeedError) || /^robots/.test(e.message)) throw e;
-      (out.shape.failed as number)++;
+      if (!(e instanceof FeedError)) throw e;
+      // 断られた・決まりで禁止・時間切れなら、そこで読むのをやめ、集め終えた分だけ入れる
+      if (e instanceof Refused || e instanceof OutOfTime || /^robots/.test(e.message)) {
+        if (!ok) throw e;
+        out.partial.push(e.message);
+        break;
+      }
     }
   }
-  if ((out.shape.failed as number) > list.length / 2) throw new FeedError("blog_many_failed");
+  out.shape.failed = list.length - ok;
+  if (!ok) throw new FeedError("blog_all_failed");
+  if (!out.partial.length && list.length - ok > list.length * 0.2) out.partial.push("many_blogs_failed");
   out.shape.named = out.rows.filter((r) => r.members.length).length;
   return out;
 }
@@ -139,17 +190,18 @@ async function blog(reader: Reader, now: number, until: number): Promise<Result>
 async function diary(reader: Reader, now: number): Promise<Result> {
   const { groupOf, display } = await roster();
   const { rows, shape } = readDiary(await reader.read(DIARY_LIST), groupOf, display, now);
-  return { rows, prune: "all", shape };
+  return { rows, prune: "all", shape, partial: [] };
 }
 
-const JOBS = { hp: (r: Reader, n: number) => hp(r, n), blog, diary: (r: Reader, n: number) => diary(r, n) } as const;
+const JOBS = { hp, blog, diary } as const;
 type Job = keyof typeof JOBS;
 
 async function tell(text: string) {
   const hook = env("DISCORD_WEBHOOK_URL");
   if (!hook) return;
   try {
-    await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: text, allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(10000) });
+    const r = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: text, allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(10000) });
+    if (!r.ok) console.error("station-collect: 知らせが断られた", r.status);
   } catch {
     console.error("station-collect: 知らせを送れなかった");
   }
@@ -178,15 +230,18 @@ export async function handle(req: Request): Promise<Response> {
   const job = q.get("job") as Job;
   if (!Object.hasOwn(JOBS, job)) return json({ error: "job" }, 400);
   const dry = q.get("dry") === "1";
-  const reader = new Reader();
   const now = Date.now();
+  const reader = new Reader(now + BUDGET_MS);
   let shape: Shape = {};
   try {
     // 止めた出どころは、表示だけでなく読みに行くのもやめる
     if (!dry && (await db<boolean>("rpc/station_is_stopped", { p_key: job }))) return json({ job, stopped: true });
-    const r = await JOBS[job](reader, now, now + BUDGET_MS);
-    shape = { ...r.shape, rows: r.rows.length };
-    if (!dry) await db("rpc/station_save", { p_source: job, p_rows: r.rows, p_prune: r.prune === "all" ? null : r.prune, p_accounts: r.accounts ?? null, p_shape: shape });
+    const before = dry ? {} : (await db<Shape | null>("rpc/station_begin", { p_source: job })) ?? {};
+    const r = await JOBS[job](reader, now, before);
+    shape = { ...r.shape, rows: r.rows.length, partial: r.partial };
+    const saved = dry ? "ok" : await db<string>("rpc/station_save", { p_source: job, p_rows: r.rows, p_prune: r.prune === "all" ? null : r.prune, p_accounts: r.accounts ?? null, p_shape: shape });
+    if (saved !== "ok") throw new FeedError(saved);
+    if (!dry && r.partial.length && r.partial.join() !== String(before.partial ?? "")) await tell(`駅の電車の集める係（${job}）が、一部だけ取れませんでした。理由の札: ${r.partial.join("・")}。取れた分は入れました。`);
     return json({ job, ok: true, dry, reads: reader.reads, shape });
   } catch (e) {
     const why = e instanceof FeedError ? e.message : "unexpected";

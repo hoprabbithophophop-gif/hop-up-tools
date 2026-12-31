@@ -1750,16 +1750,16 @@ export default function StationPage() {
             }} idPrefix="ly-sheet" filter={filter} autoFocus zentai={an34 ? zentai : 0} an3={an34} tellState={!!nara} />
           {/* 一覧の枠はキーボードでも止まれる（行に押せる物が無いメディアと SNS でも、矢印・PageDown で下まで読めるように） */}
           <div id="ly-sheet-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-sheet-tab-${sheet.line}`} className="ly-panel">
-            <LineHint line={sheet.line} />
+            <LineHint line={sheet.line} feed={feed} loading={feedStatus === "loading"} />
             {nameTabs && <div className="ly-nametabs">{nameTabs}</div>}
             {(() => {
               const l = sheet.line;
               const st = states4[l];
               if (st.status === "loading") return <p className="st-sheet-msg">{nara ? LAYER.sideLoading : UI.boardLoading}</p>;
-              if (st.status === "error") return <p className="st-sheet-msg">{LAYER.boardError}</p>;
-              if (st.count === 0) return <p className="st-sheet-msg">{emptyText}</p>;
+              if (st.status === "error") return <p className="st-sheet-msg">{feed && (l === "media" || l === "sns") && feed.down[l] ? LAYER.sourceDown : LAYER.boardError}</p>;
+              if (st.count === 0) return <p className="st-sheet-msg">{feed?.stopped[l] ? LAYER.lineStopped : emptyText}</p>;
               if (l === "fc" || l === "youtube") return <FullList line={l} fc={cur.fc} videos={cur.videos} now={now} newSince={newSinceOf(l)} kariFirstOnly soonMark={an34} />;
-              return <MiniList line={l} items={l === "media" ? cur.media : cur.sns} newSince={newSinceOf(l)} />;
+              return <MiniList line={l} items={l === "media" ? cur.media : cur.sns} newSince={newSinceOf(l)} group={tab.group} />;
             })()}
             {sheet.line === "sns" && feed && <AccountList accounts={feed.accounts} group={tab.group ?? null} name={tab.name ?? null} />}
             <p className="ly-unofficial">{UI.unofficial}</p>

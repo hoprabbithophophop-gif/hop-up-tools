@@ -27,7 +27,9 @@ export const DISCLAIMER_LONG = {
   body: [
     kari("電車には、公式のサイト・アメブロ・YouTube に出ている情報を、1日の決まった時間帯に機械で読み取って並べています。"),
     kari("読み取りと読み取りの間に出た情報は、次の読み取りまで出ません。題名の書き方によっては、日時や名前を読み違えることがあります。"),
-    kari("推しメンで絞る時は、題名（YouTube は説明文の初めも）にフルネームが書いてある情報だけを拾っています。名前が書いていない情報は、グループ全体のタブで見てください。"),
+    kari("推しメンで絞る時は、題名（YouTube は説明文の初めも）にあるフルネームか、公式の予定に付いている名前で選んでいます。個人のブログは、書いた人で選んでいます。メディアには、名前の付いていないグループの情報も出ます。"),
+    kari("名前が見つからなかった情報は、「グループ全体」のタブで見てください。"),
+    kari("テレビ・ラジオ・WEB は、番組名の代わりに放送局や配信先の名前を出しています。"),
     kari("申し込みやお支払いの前には、必ず公式のページで日時を確かめてください。"),
   ],
 };
@@ -51,8 +53,8 @@ export const FC_KIND: Record<string, { label: string; hint: Copy }> = {
   sale_end: { label: "販売締切", hint: kari("販売の受付") },
   // 公式スケジュールの分（締切ではなく、始まる日）
   general_sale: { label: "一般発売", hint: kari("チケットの一般発売が始まる日") },
-  stream: { label: "配信", hint: kari("配信の日") },
-  campaign: { label: "キャンペーン", hint: kari("CD などのイベントや受付の日") },
+  stream: { label: "配信", hint: kari("公演などをネットで配信する日") },
+  campaign: { label: "キャンペーン", hint: kari("発売記念イベントや特典会、予約受付などの日") },
 };
 
 /** うさぎの吹き出し。to は押した時に行く先（下の GuideTarget） */
@@ -66,7 +68,7 @@ export const GUIDE_FRONT: Record<string, GuideLine> = {
   fc: { ...kari("FC締切の発車案内で、もうすぐ来る締切を見てね"), to: "board-fc" },
   youtube: { ...kari("YouTube のホームには、新しい動画が来てるよ"), to: "board-youtube" },
   newTrain: { ...kari("新しい情報を乗せた電車が着いたよ"), to: "board-fc" },
-  groupTab: { ...kari("グループ全体の締切や動画は「グループ全体」のタブで見られるよ"), to: "tab-group" },
+  groupTab: { ...kari("グループ全体の情報は「グループ全体」のタブで見られるよ"), to: "tab-group" },
   turn: { ...kari("ぼくを押すか、横に払うと後ろを向けるよ。改札の外は遊べるお店だよ"), to: "turn" },
   bulletin: { ...kari("お知らせや規約は、改札の外の掲示板に貼ってあるよ"), to: "bulletin" },
 };
@@ -188,9 +190,23 @@ export const LAYER = {
   yesterday: "昨日",
   /** 見本の電車（メディア・SNS）の電光掲示板の見出しの札 */
   sampleTag: "見本",
+  /** 一部を止めている時の、電車の説明 */
+  hintFcOnly: kari("ファンクラブの申し込み・入金・通販の締切です"),
+  hintDiaryOnly: kari("直近2週間の、研修生のリハーサル日記です"),
+  hintBlogOnly: kari("直近2週間のアメブロです"),
+  /** 一部だけ取れていない時 */
+  lostTicket: kari("一般発売・配信・キャンペーンの情報は、いま読み込めていません。"),
+  lostBlog: kari("アメブロは、いま読み込めていません。"),
+  lostDiary: kari("リハーサル日記は、いま読み込めていません。"),
+  /** 出どころが3日止まっている時（読み直しても直らない）・自分で止めている時 */
+  sourceDown: "新しい情報を集められていません。公式のページで確かめてください。",
+  lineStopped: "いまは表示を止めています。",
   hintSample: kari("見本です。本物の情報はまだ入っていません"),
   /** メディアと SNS の一覧の各行の行き先 */
-  sheetSource: "元のページへ",
+  goDetail: "くわしいページへ",
+  goSchedule: "公式の予定表へ",
+  goBlog: "ブログを読む",
+  goDiary: "日記を読む",
   everyGroup: "ハロプロ全体",
   groupsMore: (first: string, n: number) => `${first} ほか${n}組`,
   /** SNS の一覧の終わりの、公式アカウントの入口 */
@@ -229,19 +245,22 @@ export const LAYER = {
   groupAllOf: (group: string) => `${group} グループ全体`,
   groupAllShort: "グループ全体",
   hints: {
-    fc: kari("ファンクラブの申し込み・入金・通販の締切と、公式の一般発売・配信・キャンペーンの日です"),
-    media: kari("テレビ・ラジオ・雑誌・WEB の出る日と、発売日です"),
+    fc: kari("ファンクラブの締切と、一般発売・配信・キャンペーンの日です"),
+    media: kari("テレビ・ラジオ・WEB に出る日と、雑誌や CD などの発売日です"),
     youtube: null,
-    sns: kari("アメブロと、研修生のリハーサル日記の新着です"),
+    sns: kari("直近2週間のアメブロと、研修生のリハーサル日記です"),
   } as Record<"fc" | "media" | "youtube" | "sns", Copy | null>,
 };
+
+/** 公式の予定の行き先。くわしいページが無い物は、公式の予定表へ行く */
+export const officialGo = (url: string | null) => (url === "https://helloproject.com/schedule/" ? LAYER.goSchedule : LAYER.goDetail);
 
 /** 試作（?an=1・2）のうさぎの台詞。発車案内が下に無い形に合わせた言い方（仮） */
 export const GUIDE_LAYER: Record<string, GuideLine> = {
   kiosk: { ...kari("左下の案内端末で推しメンを選ぶと、電車の一覧がその子の情報に絞れるよ"), to: "kiosk" },
   fc: { ...kari("チケットの電車を押すと、もうすぐ来る締切が見られるよ"), to: "board-fc" },
   youtube: { ...kari("YouTube の電車に、新しい動画が来てるよ"), to: "board-youtube" },
-  groupTab: { ...kari("グループ全体の締切や動画は、電車の一覧の「グループ全体」で見られるよ"), to: "tab-group" },
+  groupTab: { ...kari("グループ全体の情報は、電車の一覧の「グループ全体」で見られるよ"), to: "tab-group" },
 };
 
 /** ?an=5 の吹き出しで、折ってよい所（言葉の途中で折らない） */
@@ -252,7 +271,7 @@ export const GUIDE_BREAKS: Record<string, string> = {
   "推しメンを変える時は、左下の案内端末へどうぞ": "推しメンを|変える時は、|左下の|案内端末へ|どうぞ",
   "チケットの電車を押すと、もうすぐ来る締切が見られるよ": "チケットの|電車を|押すと、|もうすぐ|来る|締切が|見られるよ",
   "YouTube の電車に、新しい動画が来てるよ": "YouTube の|電車に、|新しい|動画が|来てるよ",
-  "グループ全体の締切や動画は、電車の一覧の「グループ全体」で見られるよ": "グループ全体の|締切や|動画は、|電車の|一覧の|「グループ全体」で|見られるよ",
+  "グループ全体の情報は、電車の一覧の「グループ全体」で見られるよ": "グループ全体の|情報は、|電車の|一覧の|「グループ全体」で|見られるよ",
   "新しい情報を乗せた電車が着いたよ": "新しい|情報を|乗せた|電車が|着いたよ",
   "道具の使い方は、後ろの掲示板の「サイトマップ」から見られるよ": "道具の|使い方は、|後ろの|掲示板の|「サイトマップ」から|見られるよ",
   "チケットの電車を押すと、FC締切リマインダーへの入口があるよ": "チケットの|電車を|押すと、|FC締切|リマインダーへの|入口が|あるよ",

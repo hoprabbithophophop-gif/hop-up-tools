@@ -20,7 +20,6 @@ async function fakeRest(url, init) {
   const reply = (v) => new Response(JSON.stringify(v ?? null), { status: 200 });
   if (p === 'hello_members') return reply(Array.from({ length: 32 }, (_, i) => ({ name: name(i), group_name: GROUPS[i % 8] })));
   if (p === 'station_keys') return reply((await db.query(KEYQ)).rows);
-  if (p === 'station_accounts') return reply((await db.query("select account, group_name, owner from station_accounts where service='blog' and group_name is not null order by account")).rows);
   const fn = /^rpc\/(\w+)$/.exec(p)?.[1];
   assert.ok(fn, `知らない読み書き: ${p}`);
   const a = JSON.parse(init.body);
@@ -42,6 +41,8 @@ export async function boot() {
     if (url.startsWith('https://db.test/')) return fakeRest(url, init);
     if (url.startsWith('https://discord.test/')) { told.push(JSON.parse(init.body).content); return new Response(''); }
     calls.push(url);
+    if (status[url]?.to) return new Response(null, { status: 302, headers: { location: status[url].to } });
+    if (status[url]?.cut) return new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('<rss>')); c.error(new Error('切れた')); } }));
     if (status[url]) return new Response('', { status: status[url] });
     return url in pages ? new Response(pages[url]) : new Response('', { status: 404 });
   };
@@ -52,6 +53,7 @@ export async function fresh() {
   await db.exec('create schema extensions; create extension pgcrypto schema extensions; create role anon; create role authenticated; create role service_role;');
   await db.exec(sql('20270101010000_station_feed.sql'));
   KEY = (await db.query(KEYQ)).rows[0].key;
+  await db.query("select station_stop('blog', false)"); // アメブロは止めた状態で始まる（扱いが決まるまで）
   pages = site(); clear(); calls = []; told = [];
 }
 export const clear = () => { for (const k of Object.keys(status)) delete status[k]; };

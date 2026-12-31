@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useDialog } from "../crossword/components/useDialog";
 import { cleanFcTitle } from "@/lib/icsCore";
 import { Rabbit } from "./art";
-import { DISCLAIMER_SHORT, FC_KIND, LAYER, UI, type Copy, type GuideLine } from "./copy";
+import { DISCLAIMER_SHORT, FC_KIND, UI, officialGo, type Copy, type GuideLine } from "./copy";
 import type { FcItem, Member, VideoItem } from "./data";
 
 /** 平面の絵を出している間 true（立体が使えない端末と、立体の準備が済むまでの間） */
@@ -632,7 +632,7 @@ export function FullList({ line, fc, videos, now, newSince, kariFirstOnly, soonM
                 {it.url ? (
                   <a className="st-full-row" href={it.url} target="_blank" rel="noopener noreferrer">
                     <FcRowBody item={it} now={now} isNew={it.enteredAt > newSince} kariMark={!kariFirstOnly || i === 0} soonMark={soonMark} />
-                    <span className="st-full-go">{it.official ? LAYER.sheetSource : UI.sheetOfficial}</span>
+                    <span className="st-full-go">{it.official ? officialGo(it.url) : UI.sheetOfficial}</span>
                   </a>
                 ) : (
                   <div className="st-full-row is-nolink">

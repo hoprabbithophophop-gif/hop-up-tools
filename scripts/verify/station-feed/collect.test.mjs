@@ -25,10 +25,10 @@ test('公式 → 棚 → 画面の返事。残すのは名前・日付・リン�
   assert.equal(by('一般発売')[0].url, 'https://helloproject.com/news/1/');
   assert.equal(by('キャンペーン').length, 1);
   assert.ok(by('キャンペーン')[0].url.startsWith('https://helloproject.com/'), '危ない住所は使わない');
-  assert.deepEqual(r.shape.unknown_kind, ['NEWKIND']);
   assert.ok(!/秘密|写しては/.test(JSON.stringify(f) + JSON.stringify(r)), '番組名と本文は残らない');
   assert.ok(f.items.every((i) => Date.parse(i.first_seen) < Date.now() - 6 * DAY), '初回は新着にしない');
-  assert.equal(f.accounts.length, 19);
+  assert.equal(f.accounts.length, 18, 'どのグループの物か分からない入口は残さない');
+  assert.equal(told.length, 0);
   assert.equal(f.accounts.find((a) => a.account === 'solo').owner, name(0));
 });
 test('2回目: 新しい物だけが新着。消えた物は消える', async () => {
@@ -98,7 +98,7 @@ test('断られた・決まりで禁止・決まりが読めない・ページ�
   assert.equal((await run('hp')).why, 'page_refused');
   remake(); await run('hp');
   status['https://rssblog.ameba.jp/grp3/rss20.xml'] = 429; forget();
-  assert.equal((await run('blog')).why, 'refused_429');
+  assert.deepEqual((await run('blog')).shape.partial, ['refused_429'], '断られたらそこでやめ、集め終えた分は入れる');
   assert.equal(calls.at(-1), 'https://rssblog.ameba.jp/grp3/rss20.xml');
 });
 test('試し読み（dry）は棚に書かない。返事は件数だけ', async () => {
@@ -113,15 +113,17 @@ test('合言葉の無い人は呼べない・外の人は棚に触れない', as
   assert.equal((await run('toString')).code, 400);
   const asAnon = (q) => db.transaction(async (x) => { await x.exec('set local role anon'); return x.query(q); });
   for (const t of ['items', 'sources', 'accounts', 'stops', 'keys']) await assert.rejects(asAnon(`select * from station_${t}`), /permission denied/);
-  for (const f of ["station_stop('hp')", 'station_sweep()', "station_save('hp','[]',null,null,'{}')", "station_fail('hp','x')", "station_is_stopped('hp')"]) await assert.rejects(asAnon(`select ${f}`), /permission denied/);
+  for (const f of ["station_stop('hp')", 'station_sweep()', "station_save('hp','[]',null,null,'{}')", "station_fail('hp','x')", "station_is_stopped('hp')", "station_call('hp')", "station_retry('hp')", 'station_blogs()', "station_begin('hp')"]) await assert.rejects(asAnon(`select ${f}`), /permission denied/);
   assert.equal((await asAnon('select station_feed() v')).rows[0].v.v, 1);
 });
 test('急に減った回は入れ替えない・過ぎた物の片付け・丸ごと戻せる', async () => {
   const row = (i) => ({ id: `hp:${i}`, line: 'media', kind: 'テレビ', name: 'x', groups: [], members: [], at: new Date(Date.now() + DAY).toISOString(), all_day: false, url: 'https://a.test/' });
   const save = (rows) => db.query("select station_save('hp',$1::jsonb,null,null,'{}')", [JSON.stringify(rows)]);
   await save(Array.from({ length: 30 }, (_, i) => row(i)));
-  await assert.rejects(save([row(1)]), /station_shrunk/);
+  assert.equal((await save([row(1)])).rows[0].station_save, 'station_shrunk');
   assert.equal((await feed()).items.length, 30);
+  await db.query("update station_sources set shrunk_since = now() - interval '47 hours' where key = 'hp'");
+  assert.equal((await save([row(1)])).rows[0].station_save, 'ok', '3回目の朝も同じなら、本当に減ったとみなす');
   await db.query("update station_items set at = now() - interval '2 days'");
   await db.query('select station_sweep()');
   assert.equal((await db.query('select count(*)::int n from station_items')).rows[0].n, 0);
@@ -140,7 +142,7 @@ test('大きい予定ファイル（1万件）でも計算が2秒に収まる', 
   console.log(`計算 ${ms} ミリ秒（${(pages[schedKey()].length / 1e6).toFixed(1)}百万字）`);
   assert.ok(ms < 2000);
 });
-test('時計: 1日1回ずつ4つ入り、鍵つきで呼び、丸ごと外せる', async () => {
+test('時計: 1日1回ずつ入り、取れなかった日だけもう1回、鍵つきで呼び、丸ごと外せる', async () => {
   await db.exec(`create schema cron; create table cron.job (jobname text primary key, schedule text, command text);
     create function cron.schedule(a text, b text, c text) returns bigint language sql as 'insert into cron.job values (a, b, c); select 1::bigint';
     create function cron.unschedule(a text) returns boolean language sql as 'delete from cron.job where jobname = a; select true';
@@ -148,13 +150,20 @@ test('時計: 1日1回ずつ4つ入り、鍵つきで呼び、丸ごと外せる
     create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 2000) returns bigint language sql as 'insert into net.sent values (url, headers); select 1::bigint';`);
   await db.exec(sql('20270101020000_station_clock.sql'));
   const jobs = (await db.query('select * from cron.job order by schedule')).rows;
-  assert.equal(jobs.length, 4);
-  assert.ok(jobs.every((j) => /^\d+ 20 \* \* \*$/.test(j.schedule)));
-  for (const j of jobs) await db.exec(j.command);
+  assert.equal(jobs.length, 7);
+  assert.ok(jobs.every((j) => /^\d+ 2[01] \* \* \*$/.test(j.schedule)));
+  const again = jobs.filter((j) => /again/.test(j.jobname));
+  for (const j of jobs) if (!again.includes(j)) await db.exec(j.command);
+  // 取れた物・断られた物は、もう1回呼ばない
+  await db.exec("create table net.kept as table net.sent; truncate net.sent; update station_sources set ok_at = now() where key = 'hp'; update station_sources set why = 'refused_403' where key = 'blog'");
+  for (const j of again) await db.exec(j.command);
+  assert.deepEqual((await db.query('select url from net.sent')).rows.map((s) => s.url.split('job=')[1]), ['diary']);
+  await db.exec('truncate net.sent; insert into net.sent table net.kept');
   const sent = (await db.query('select * from net.sent')).rows;
   assert.deepEqual(sent.map((s) => s.url.split('job=')[1]).sort(), ['blog', 'diary', 'hp']);
   assert.ok(sent.every((s) => /^[0-9a-f]{64}$/.test(s.headers['x-station-key'])));
   await assert.rejects(db.transaction(async (x) => { await x.exec('set local role anon'); await x.query("select station_call('hp')"); }), /permission denied/);
+  assert.match((await db.query("select station_call('hp', true); "), await db.query('select url from net.sent order by url desc limit 1')).rows[0].url, /job=hp(&dry=1)?$/);
   await db.exec(sql('rollback_station_clock.sql'));
   assert.equal((await db.query('select count(*)::int n from cron.job')).rows[0].n, 0);
 });
@@ -164,8 +173,114 @@ test('見張り: 新しければ黙り、1回抜けた・一度も無い・形�
   for (const j of ['hp', 'blog', 'diary']) await run(j);
   const f = await feed();
   assert.deepEqual(judge(f), []);
-  assert.equal(judge(f, Date.now() + 2 * DAY).length, 3);
+  assert.equal(judge(f, Date.now() + 26 * 3600e3).length, 3, '朝に1回抜けたら、その朝に気づく');
   await db.query("select station_stop('blog')");
   assert.equal(judge(await feed(), Date.now() + 2 * DAY).length, 2);
   assert.equal(judge([]).length, 1);
+});
+
+test('倉庫の安全装置: 条件の無い delete・update が無い', () => {
+  const text = sql('20270101010000_station_feed.sql').replace(/--.*$/gm, '');
+  const all = [...text.matchAll(/\b(delete\s+from|update)\s+station_\w+[^;]*;/gi)].map((m) => m[0]);
+  assert.ok(all.length >= 6);
+  assert.deepEqual(all.filter((s) => !/\bwhere\b/i.test(s)), []);
+});
+test('アメブロは止めた状態で始まる', async () => {
+  await db.exec(sql('rollback_station_feed.sql')); await db.exec(sql('20270101010000_station_feed.sql'));
+  assert.equal((await feed()).sources.find((s) => s.key === 'blog').state, 'stopped');
+});
+const stop = async (k, on = true) => (await db.query('select station_stop($1,$2) v', [k, on])).rows[0].v;
+test('止めた1件は、公式が見出し・リンク・日付・グループを直しても戻らない', async () => {
+  for (const change of [(i) => { i.title.content += '（訂正）'; }, (i) => { i.link = { link: '/new/' }; }, (i) => { i.date = iso(2); }, (i) => { i.artistsSearch.push(2); }]) {
+    await fresh(); await run('hp');
+    const j = JSON.parse(pages[schedKey()]);
+    j.items.find((i) => i.category === 'MAGAZINE').date = iso(1);
+    pages[schedKey()] = JSON.stringify(j); await run('hp');
+    const mag = async () => (await feed()).items.filter((i) => i.kind === '雑誌').length;
+    const id = (await feed()).items.find((i) => i.kind === '雑誌').id;
+    assert.match(await stop(id), /隠れたのは 1件/);
+    change(j.items.find((i) => i.category === 'MAGAZINE'));
+    pages[schedKey()] = JSON.stringify(j);
+    assert.equal((await run('hp')).ok, true);
+    assert.equal(await mag(), 0, String(change));
+    assert.ok((await feed()).items.length >= 4, 'ほかの物は残る');
+    assert.match(await stop(id, false), /戻した/);
+    assert.equal(await mag(), 1);
+  }
+});
+test('まとめて止める: 人・ブログ1つ・入口1つ・住所。当たらない時はそう返す', async () => {
+  await run('hp'); await run('blog'); await run('diary');
+  const has = async (f) => (await feed()).items.some(f);
+  assert.match(await stop('blog:solo'), /隠れたのは 2件/);
+  assert.equal(await has((i) => i.id.startsWith('blog:solo:')), false);
+  forget(); await run('blog');
+  assert.ok(!calls.some((u) => /\/solo\//.test(u)), '止めたブログは読みにも行かない');
+  await stop('blog:solo', false); await run('blog');
+  assert.match(await stop('person:架空 花子一'), /隠れたのは [3-9]件/);
+  const f = await feed();
+  assert.ok(!JSON.stringify([f.items, f.accounts]).includes(name(0)));
+  assert.match(await stop('links:x:grp1'), /1件/);
+  assert.match(await stop('https://ameblo.jp/grp2/entry-12.html'), /止めた: 1件/);
+  assert.equal(await has((i) => i.id === 'blog:grp2:12'), false);
+  assert.match(await stop('https://youtu.be/abcdefghijk'), /止めた/);
+  assert.match(await stop('https://www.upfc.jp/helloproject/news_detail.php?@uid=q'), /止めた/);
+  assert.deepEqual((await feed()).stops, ['fc:https://www.upfc.jp/helloproject/news_detail.php?@uid=q', 'youtube:abcdefghijk']);
+  for (const k of ['blog:nobody', 'hp:nothing', 'links:x:nobody', 'https://a.test/']) assert.match(await stop(k), /当たる物がありません/);
+  await stop('links'); forget(); await run('hp');
+  assert.ok(!calls.includes('https://helloproject.com/link/'), '入口を止めたら、一覧も読まない');
+});
+test('1つのつまずきで、その日の全部を失わない', async () => {
+  status['https://helloproject.com/link/'] = 500;
+  let j = JSON.parse(pages[schedKey()]);
+  j.items.push({ category: 'RELEASE', date: iso(3), title: { content: '半端な字&#xD83D;\ud83dの新曲' }, artistsSearch: [2] });
+  pages[schedKey()] = JSON.stringify(j);
+  delete pages[Object.keys(pages).filter((u) => /_schedules/.test(u))[1]];
+  const r = await run('hp');
+  assert.deepEqual([r.ok, r.shape.partial], [true, ['links_http_500']]);
+  assert.equal(told.length, 1);
+  await run('hp'); assert.equal(told.length, 1, '同じ欠け方を毎日は知らせない');
+  clear(); remake(); await run('hp');
+  const solo = 'https://rssblog.ameba.jp/solo/rss20.xml';
+  pages[solo] = pages[solo].replace(/<item>.*<\/item>/, (x) => x + x + x.replace('entry-1.', 'entry-' + '9'.repeat(200) + '.'));
+  status['https://rssblog.ameba.jp/grp1/rss20.xml'] = { cut: true };
+  const b = await run('blog');
+  assert.deepEqual([b.ok, b.shape.failed, b.shape.rows], [true, 1, 8]);
+});
+test('分類の名前が変わったら知らせる・グループが分からない物は全体に見せない', async () => {
+  const j = JSON.parse(pages[schedKey()]);
+  const add = (o) => j.items.push({ date: iso(4), title: { content: 'x' + j.items.length }, ...o });
+  for (let i = 0; i < 3; i++) add({ category: 'RELEASE', artistsSearch: [1] });
+  add({ category: 'WEB', title: { content: '秘密のウェブ番組' }, artistsSearch: [999] });
+  add({ category: 'WEB', title: { content: '秘密のウェブ番組2' }, artistsSearch: [], membersSearch: [101], link: { link: 'https://www.youtube.com/watch?v=abcdefghijk' } });
+  pages[schedKey()] = JSON.stringify(j);
+  const r = await run('hp');
+  assert.equal(r.shape.no_group, 1);
+  const web = (await feed()).items.filter((i) => i.kind === 'WEB');
+  assert.deepEqual(web.map((i) => [i.name, i.groups]), [['YouTube', ['アンジュルム']]], 'WEB も番組名を出さない。人の印からグループを決める');
+  for (const i of j.items) if (i.category === 'RELEASE') i.category = 'DISC';
+  pages[schedKey()] = JSON.stringify(j);
+  assert.deepEqual((await run('hp')).shape.partial, ['new_kind', 'gone_RELEASE']);
+  assert.equal(told.length, 1);
+});
+test('転送: 別のサイトと、決まりで禁止の場所へは行かない', async () => {
+  const s = 'https://helloproject.com/schedule/';
+  status[s] = { to: 'https://evil.test/x' };
+  assert.equal((await run('hp')).why, 'moved_away');
+  status[s] = { to: '/private/x' }; pages['https://helloproject.com/robots.txt'] = 'User-agent: *\nDisallow: /private/';
+  assert.equal((await run('hp')).why, 'robots_refused');
+  assert.ok(!calls.some((u) => /evil|private/.test(u)));
+});
+test('意地悪な形でも、読み取りがすぐ終わる', async () => {
+  const L = await import('../../../supabase/functions/_shared/stationFeed.ts');
+  const t0 = performance.now();
+  const tryIt = (f) => { try { f(); } catch (e) { assert.ok(e instanceof L.FeedError); } };
+  assert.equal(L.robotsAllows(L.robotsRules('User-agent: *\nDisallow: /*******X\nDisallow: /*.php$'), 'https://a.test/' + 'a'.repeat(3000)), true);
+  assert.equal(L.robotsAllows([{ allow: false, path: '/*.php$' }], 'https://a.test/b.php/c.php'), false);
+  tryIt(() => L.pageRefuses('<meta'.repeat(40000)));
+  tryIt(() => L.readAccounts('<a '.repeat(70000), { owned: [] }, new Map()));
+  tryIt(() => L.readDiary('<a '.repeat(70000), new Map(), new Map(), Date.now()));
+  tryIt(() => L.readBlog('<rss>' + '<item>'.repeat(170000), 'a', 'g', null, new Map(), new Map(), Date.now()));
+  const ms = performance.now() - t0;
+  console.log('意地悪な形', Math.round(ms), 'ミリ秒');
+  assert.ok(ms < 2000);
 });

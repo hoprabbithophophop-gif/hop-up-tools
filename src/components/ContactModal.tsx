@@ -240,7 +240,7 @@ export default function ContactModal({ onClose, initialTool, puzzleId, initialKi
 
       {/* 権利者向けの窓口の一文【仮】（docs/station-top/decisions.md 2026-12-31） */}
       <p style={{ fontSize: "0.75rem", color: "#585f6c", margin: 0, lineHeight: 1.6 }}>
-        掲載している情報について、権利者の方からのご連絡もこちらで受け付けています。確認後、すぐに対応します。
+        掲載している情報について、権利者の方からのご連絡もこちらで受け付けています。種類は「その他」を選び、返信先もご記入ください。内容を確認し、すぐに対応します。
       </p>
 
       {/* ハニーポット。目に見えず、支援技術からも読み上げない。 */}

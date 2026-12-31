@@ -17,7 +17,7 @@ export default function PrivacyPage() {
     <div style={{ background: "#f8f9fa", minHeight: "100vh" }}><div style={s.wrap}>
       <Link to="/" style={s.back}>← ホームに戻る</Link>
       <div style={s.header}>プライバシーポリシー</div>
-      <div style={s.updated}>最終更新日: 2026年12月16日</div>
+      <div style={s.updated}>最終更新日: 2026年12月31日</div>
 
       <p style={s.p}>
         hop-up-tools（以下「本サービス」）は、hop_rabbit（以下「運営者」）が提供するHello! Project ファン向けWebツール集です。
@@ -113,6 +113,7 @@ export default function PrivacyPage() {
       <ul style={s.ul}>
         <li>FC締切リマインダーの入力テキスト（再訪時の自動復元用）と、「気になる」「申込済み」「入金済み」に指定した公演のID一覧、同期用URLから引き継いだ当選・入金済みの公演のID一覧</li>
         <li>HELLO! VIDEO の再生待ちの一覧と、直近の再生履歴（最大3件）</li>
+        <li>トップページで選択したメンバーと、各タブおよび各一覧を最後に開いた日時</li>
         <li>各ツールで選択したメンバーや表示の設定、The Ballad の参戦記録など、各ツールの入力内容と設定</li>
         <li>ハイ！テンションと灰toダイヤモンドの記録に使用する識別番号</li>
         <li>クロスワードの作成途中の問題、解いている途中の答え・経過時間・回の番号、遊んだ問題の印、解き終えた問題の印とそのタイム、ご自身が作成した問題とその削除・組み直し・ヒントの差し替え用の合言葉、ランキングと遊ばれた回数の数え分けに使用する識別番号、送信できなかったランキングの記録と名前、案内を表示したかどうかの印、ヒントの検索時に選択したグループ・ブログ・公式アカウントと検索先</li>
@@ -140,7 +141,7 @@ export default function PrivacyPage() {
 
       <h2 style={s.h2}>3. YouTube API サービスの利用</h2>
       <p style={s.p}>
-        本サービスの「HELLO! VIDEO」機能とクロスワードのヒントは、YouTube API サービスを利用して動画情報を取得・表示しています。
+        本サービスの「HELLO! VIDEO」機能、トップページおよびクロスワードのヒントは、YouTube API サービスを利用して動画情報を取得・表示しています。
         灰toダイヤモンドは、YouTube API サービスを利用して、動画に投稿されたコメント（投稿者の表示名、本文、高評価の数など）を取得し、再生中の画面に表示名と本文を表示しています。取得したコメントは一時的に保持しますが、データベースには保存しません。
         YouTube API サービスの利用により、以下の規約が適用されます。
       </p>
@@ -188,7 +189,7 @@ export default function PrivacyPage() {
 
       <h2 style={s.h2}>6. 第三者サービスへのリンク</h2>
       <p style={s.p}>
-        本サービスはHello! Projectオフィシャルファンクラブ（UPFC、株式会社アップフロントインターナショナル）、YouTube、OFUSEなど外部サービスへのリンクを含みます。
+        本サービスはHello! Projectオフィシャルファンクラブ（UPFC、株式会社アップフロントインターナショナル）、ハロー！プロジェクトの公式サイト、アメーバブログ、YouTube、X、Instagram、TikTok、OFUSEなど外部サービスへのリンクを含みます。
         これら外部サービスのプライバシーポリシーについては、各サービスの規定をご確認ください。
         運営者は、リンク先サービスの内容・取り扱いについて責任を負いません。
       </p>

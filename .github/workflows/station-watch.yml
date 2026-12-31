@@ -8,6 +8,9 @@ on:
     - cron: '37 22 * * *'   # 07:37 JST
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   watch:
     runs-on: ubuntu-latest
