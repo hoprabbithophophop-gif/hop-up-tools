@@ -71,6 +71,8 @@ export function lineStates(
 }
 
 const countText = (s: LineState) => `${s.count}${s.capped ? "+" : ""}`;
+/** 推しの分が0件で、グループ全体に新着も間近も無い時は、全体の件数を出す（板が「何もありません」だけに見えないように【仮】2026-12-31） */
+export const allCountOnly = (s: LineState) => !!s.all && s.count === 0 && !s.all.fresh && !s.all.near;
 /** 全体の印の直し案1: 見出しの印と同じ順（間近 → 新着）で、グループ全体に間近があれば間近を先に出す */
 export const allNearFirst = (s: LineState) => !!s.all && s.all.near > s.near;
 
@@ -81,7 +83,7 @@ export function stateLabel(name: string, s: LineState, filter: FilterMark | null
   if (s.fresh) parts.push(`${UI.newMark}${s.fresh}${UI.countUnit}`);
   if (s.near) parts.push(`${LAYER.nearLong}${s.near}${UI.countUnit}`);
   if (zentai === 2 && filter && s.all) parts.push(LAYER.allCountLong(s.all.count));
-  else if (zentai === 1 && s.more && s.all) parts.push(allNearFirst(s) ? LAYER.allNearLong(s.all.near) : LAYER.allFreshLong(s.all.fresh));
+  else if (zentai === 1 && s.more && s.all) parts.push(allCountOnly(s) ? LAYER.allCountLong(s.all.count) : allNearFirst(s) ? LAYER.allNearLong(s.all.near) : LAYER.allFreshLong(s.all.fresh));
   else if (s.more) parts.push(LAYER.allMarkLong);
   return `${name}（${filter ? `${LAYER.filterOf(filter.label)} ` : ""}${parts.join("、")}）`;
 }
@@ -117,8 +119,8 @@ export function Marks({ s, one, zentai = 0 }: { s: LineState; one?: boolean; zen
     zentai === 1 && s.all ? (
       <>
         {LAYER.allMark}
-        <span className="ly-mark-w"> {allNearFirst(s) ? LAYER.near : UI.newMark}</span>
-        <span className="ly-mark-n">{allNearFirst(s) ? s.all.near : s.all.fresh}</span>
+        {!allCountOnly(s) && <span className="ly-mark-w"> {allNearFirst(s) ? LAYER.near : UI.newMark}</span>}
+        <span className="ly-mark-n">{allCountOnly(s) ? s.all.count : allNearFirst(s) ? s.all.near : s.all.fresh}</span>
       </>
     ) : (
       LAYER.allMark

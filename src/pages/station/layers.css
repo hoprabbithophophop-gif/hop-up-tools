@@ -608,11 +608,10 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
   .st-hero.is-mise .ly-aside .ly-turnchip { margin: 0; padding: 3px 5px; }
 }
 /* 一覧の窓の見出し: 電車の名前は折らず、道具への入口の方を折る（320 で名前が1字ずつ縦に折れていた） */
-.st-sheet.ly-sheet.is-an3 .st-sheet-title { flex: none; white-space: nowrap; }
-.st-sheet.ly-sheet.is-an3 .st-sheet-head { flex-wrap: wrap; row-gap: 0; }
-/* 端末の字が大きくて1段に入らない時は、「閉じる」が次の段の右へ回る（重ねない） */
-.st-sheet.ly-sheet.is-an3 .st-sheet-close { margin-left: auto; }
-.st-sheet.ly-sheet.is-an3 .ly-head-go { flex: 1 1 auto; justify-content: flex-end; }
+.st-sheet.ly-sheet.is-an3 .st-sheet-title { flex: none; margin-right: auto; white-space: nowrap; }
+.st-sheet.ly-sheet.is-an3 .st-sheet-head { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; }
+/* 端末の字が大きくて1段に入らない時は、「閉じる」が次の段の右へ回る（重ねない）。入口の押せる広さは字の分だけにする（見出しとの間の空きを押しても移らない） */
+.st-sheet.ly-sheet.is-an3 .ly-head-go { flex: 0 1 auto; margin-left: 0; justify-content: flex-end; }
 .st-sheet.ly-sheet.is-an3 .ly-head-go { white-space: normal; max-width: 100%; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.3; text-align: right; }
 /* 広い画面でも、左右の端を吹き出しの左右の端（最大 1096px の中）にそろえる: サイトの名前と一言・お店側の掲示板（景色の壁に掛かる幅） */
 @media (min-width: 700px) {

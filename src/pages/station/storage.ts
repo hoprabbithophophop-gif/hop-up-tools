@@ -63,7 +63,10 @@ export function readSeen(): Record<string, number> {
 }
 /** 1つのタブの時刻だけを書き足す。書く直前に読み直すので、別のブラウザのタブで書いた分を古い値で上書きしない。書いた後の全体を返す */
 export function markSeen(base: Record<string, number>, key: string, t: number): Record<string, number> {
-  const next = { ...base, ...readSeen(), [key]: t };
+  // 別のタブで見た分も残す。書き込めない端末では古い記録が残るので、新しい方を取る
+  const next = { ...base };
+  for (const [k, v] of Object.entries(readSeen())) next[k] = Math.max(v, next[k] ?? 0);
+  next[key] = t;
   write(KEY_SEEN, JSON.stringify(next));
   return next;
 }

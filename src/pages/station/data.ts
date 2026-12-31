@@ -113,10 +113,10 @@ const PAGE = 1000;
 
 // ─── 倉庫から来た値の守り（形のおかしい行は飛ばし、残りは出す） ───
 /** 幅の無い字と、字の向きを変える見えない字を取る（題名に混ざると、空の行や逆さの字になる）。絵文字をつなぐ字（200D）は残す */
-const seen0 = (v: string) => v.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "");
-const str = (v: unknown): string | null => (typeof v === "string" && seen0(v).trim() !== "" ? seen0(v) : null);
-/** 入った時刻が今より先なら今にする（先の時刻のままだと、見ても「新着」が消えない） */
-const entered = (t: number) => Math.min(t, Date.now());
+const seen0 = (v: string) => v.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\u2800\u3164\ufeff]/g, "");
+const str = (v: unknown): string | null => (typeof v === "string" && seen0(v).replace(/\u200d/g, "").trim() !== "" ? seen0(v) : null);
+/** 入った時刻が今より先の行は、その時刻が来るまで「新着」に数えない（今に丸めると、開き直すたびにまた「新着」が付く） */
+const entered = (t: number) => (t > Date.now() ? 0 : t);
 /** 色は「#」と6桁（3桁）の形だけ使う。それ以外は使わない（外の住所を読み込ませない） */
 const safeColor = (v: unknown): string | null => (typeof v === "string" && /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(v.trim()) ? v.trim() : null);
 /** 「公式のページへ」にしてよいのは、FCの公式サイトの https の住所だけ */
@@ -125,7 +125,7 @@ export function safeOfficialUrl(v: unknown): string | null {
   if (typeof v !== "string") return null;
   try {
     const u = new URL(v);
-    return u.protocol === "https:" && OFFICIAL_HOSTS.has(u.hostname) ? u.href : null;
+    return u.protocol === "https:" && OFFICIAL_HOSTS.has(u.hostname) && !u.port && !u.username && !u.password ? u.href : null;
   } catch {
     return null;
   }
@@ -215,7 +215,7 @@ async function fetchVideos(): Promise<VideoItem[]> {
       nTitle: norm(title),
       nHead: norm(desc.slice(0, DESC_HEAD)),
       title,
-      channel: typeof r.channel_name === "string" ? r.channel_name : "",
+      channel: str(r.channel_name) ?? "",
       publishedAt,
       enteredAt: entered(time(r.scraped_at) ?? publishedAt),
       desc,
@@ -230,8 +230,9 @@ async function fetchVideos(): Promise<VideoItem[]> {
 /** 返事が来ない棚を、読めなかった事にするまで（後から届いたら、そこで出す） */
 const SHELF_WAIT_MS = 15000;
 /** 3つの棚を同時に読み始め、届いた物から順に渡す（1つが遅くても、ほかの電車は先に出す） */
-export function startStation(): { listen: (f: (d: StationData) => void) => () => void } {
-  let got: StationData = {};
+/** had: もう届いている情報（読み直す時は、読めなかった分だけを取りに行く） */
+export function startStation(had: StationData = {}): { listen: (f: (d: StationData) => void) => () => void } {
+  let got: StationData = Object.fromEntries(Object.entries(had).filter(([, p]) => p?.ok));
   let tell: ((d: StationData) => void) | null = null;
   const put = (p: StationData) => {
     got = { ...got, ...p };
@@ -245,9 +246,9 @@ export function startStation(): { listen: (f: (d: StationData) => void) => () =>
       () => give({ ok: false }),
     ).finally(() => clearTimeout(t));
   };
-  shelf("members", fetchMembers());
-  shelf("fc", fetchFc());
-  shelf("videos", fetchVideos());
+  if (!got.members) shelf("members", fetchMembers());
+  if (!got.fc) shelf("fc", fetchFc());
+  if (!got.videos) shelf("videos", fetchVideos());
   return {
     listen(f) {
       tell = f;

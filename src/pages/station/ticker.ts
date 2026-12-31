@@ -1,4 +1,5 @@
 // 発車案内の題名を、駅の電光掲示板のように右から左へ流す（2026-12-26 Hop の決定）。1行に入る題名は止めたまま。
+// 3行の流れ始めは順にずらす（3行とも頭が見えず、誰の情報か分からない間を減らす【仮】2026-12-31）。
 // 頭を見せて止まる → 左へ流れて消える → 右から入って頭に戻る、の繰り返し。
 // 動きを減らす設定の人には滑らせず、同じ1行の中で、題名の続きへ数秒ごとに差し替える（まだ続く時は末尾に「…」）
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type RefObject } from "react";
@@ -6,6 +7,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type Ref
 /** 頭で止まる時間（ms）と、流れる速さ（px/秒。15px の字で、1秒に3字ほど） */
 const REST = 1800;
 const SPEED = 46;
+/** 次の行が流れ始めるまでのずれ（ms） */
+const STAGGER = 3500;
 /** 滑らせない時に、1回に見せる長さ（ms） */
 const TURN = 3000;
 
@@ -108,7 +111,7 @@ export function useTicker(box: RefObject<HTMLElement | null>, run: boolean, wait
     if (!root) return;
     const { run, hold, paged } = now.current;
     const seen = new Set<HTMLElement>();
-    root.querySelectorAll<HTMLElement>(".ly-flow").forEach((el) => {
+    root.querySelectorAll<HTMLElement>(".ly-flow").forEach((el, i) => {
       const view = el.parentElement!;
       // 板は縮めて描く事があるので、見た目の幅ではなく組んだ時の幅で比べる
       const w = el.offsetWidth;
@@ -138,7 +141,7 @@ export function useTicker(box: RefObject<HTMLElement | null>, run: boolean, wait
             { transform: `translateX(${vw}px)`, offset: (REST + out) / all },
             { transform: "translateX(0)", offset: 1 },
           ],
-          { duration: all, iterations: Infinity, easing: "linear" },
+          { duration: all, iterations: Infinity, easing: "linear", delay: i * STAGGER },
         );
         runs.current.set(el, { key, w, a, at: 0 });
       }

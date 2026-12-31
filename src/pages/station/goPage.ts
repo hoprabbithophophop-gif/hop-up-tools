@@ -23,20 +23,38 @@ async function reachable(to: string): Promise<boolean> {
   }
 }
 
+/** 行き先の今の版の、動かす部品の住所（読めなければ null） */
+async function mainOf(to: string): Promise<string | null> {
+  const stop = new AbortController();
+  const t = window.setTimeout(() => stop.abort(), PROBE_MS);
+  try {
+    const r = await fetch(to, { cache: "no-store", signal: stop.signal });
+    if (r.status >= 500) return null;
+    const src = new DOMParser().parseFromString(await r.text(), "text/html").querySelector('script[type="module"][src]')?.getAttribute("src");
+    return src ? new URL(src, window.location.origin).href : null;
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(t);
+  }
+}
+
 /** open: アプリの中で移れる ／ reload: 住所を開き直して移る ／ fail: 移れない。
  *  アプリの中の部品だけが読めない時（サイトが新しくなって古い部品が無くなった時など）は、住所を開き直せば入れる */
 export async function tryPage(to: string, external: boolean): Promise<"open" | "reload" | "fail"> {
-  if (!external) {
-    try {
-      await Promise.race([loadPage(to), late(GIVE_UP_MS)]);
-      return "open";
-    } catch {
-      /* 下で、つながるかを確かめる */
-    }
+  if (external) return (await reachable(to)) ? "reload" : "fail";
+  let lost: string | undefined;
+  try {
+    await Promise.race([loadPage(to), late(GIVE_UP_MS)]);
+    return "open";
+  } catch (e) {
+    // 届かなかった部品の住所（ブラウザの知らせの文に入っている時だけ分かる）
+    lost = /https?:\/\/[^\s"')]+/.exec(String((e as Error)?.message ?? ""))?.[0];
   }
-  if (!(await reachable(to))) return "fail";
-  if (external) return "reload";
-  // 住所には届くが部品だけ届かない時に開き直すと、真っ白の画面になる。動いている部品の置き場にも届くかを見てから開き直す
-  const main = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src;
-  return !main || (await reachable(main)) ? "reload" : "fail";
+  // 住所には届くが部品だけ届かない時に開き直すと、真っ白やエラーの画面になる。開き直して入れる見込みがある時だけ開き直す
+  const main = await mainOf(to);
+  if (!main || !(await reachable(main))) return "fail";
+  const cur = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src;
+  // サイトが新しくなっていれば、古い部品が無いのは当たり前。同じ版なら、届かなかった部品そのものに今届くかを見る
+  return main !== cur || !lost || (await reachable(lost)) ? "reload" : "fail";
 }

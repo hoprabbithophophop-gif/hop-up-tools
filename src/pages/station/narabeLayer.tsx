@@ -3,7 +3,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type Ref } from "react";
 import { CopyText } from "./parts";
 import { LAYER, UI } from "./copy";
-import { Count, LINES4, LINE_DOT, LINE_NAME, allNearFirst, hangRowList, stateLabel, stateWord, type FilterMark, type Items4, type Line4, type LineState, type Zentai } from "./layers";
+import { Count, LINES4, LINE_DOT, LINE_NAME, allCountOnly, allNearFirst, hangRowList, stateLabel, stateWord, type FilterMark, type Items4, type Line4, type LineState, type Zentai } from "./layers";
 import { LOCO_LEN, PULL, SWIPE, boardDims, findPlan, layoutAt, mod, stripPlan, warmPlan, type Layout, type Narabe, type Plan, type PlanInput, type Rect } from "./narabe";
 import { writeLayout } from "./narabeBus";
 import { plateBand } from "./plateLayout";
@@ -657,7 +657,7 @@ function Sign({ kind, hollow }: { kind: "new" | "near" | "error"; hollow?: boole
 /** 脇の小さい板。字は出さず、板がある事と印だけを見せる（名前と件数は、板の読み上げの名前に入っている） */
 function NaraMini({ s, zentai }: { s: LineState; zentai: Zentai }) {
   const own = s.status === "ok" && (s.fresh > 0 || s.near > 0);
-  const all = s.status === "ok" && !own && s.more && zentai !== 2;
+  const all = s.status === "ok" && !own && s.more && zentai !== 2 && !allCountOnly(s);
   return (
     <span className="nb-mini" aria-hidden="true">
       {s.status === "error" && <Sign kind="error" />}
@@ -697,9 +697,15 @@ function NaraMarks({ s, zentai }: { s: LineState; zentai: Zentai }) {
     <span className="nb-marks">
       <span className="ly-mark is-all">
         {LAYER.allMark}
-        <Sign kind={near ? "near" : "new"} hollow />
-        <span className="nb-w">{near ? LAYER.near : UI.newMark}</span>
-        {zentai === 1 && s.all && <span className="ly-mark-n">{near ? s.all.near : s.all.fresh}</span>}
+        {zentai === 1 && s.all && allCountOnly(s) ? (
+          <span className="ly-mark-n">{s.all.count}</span>
+        ) : (
+          <>
+            <Sign kind={near ? "near" : "new"} hollow />
+            <span className="nb-w">{near ? LAYER.near : UI.newMark}</span>
+            {zentai === 1 && s.all && <span className="ly-mark-n">{near ? s.all.near : s.all.fresh}</span>}
+          </>
+        )}
       </span>
     </span>
   );

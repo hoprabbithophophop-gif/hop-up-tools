@@ -234,7 +234,14 @@ export default function StationPage() {
   const loading = useRef<ReturnType<typeof startStation> | null>(null);
   if (!loading.current) loading.current = startStation();
   const [data, setData] = useState<StationData>({});
-  useEffect(() => loading.current?.listen(setData), []);
+  const [round, setRound] = useState(0);
+  useEffect(() => loading.current?.listen(setData), [round]);
+  /** 読めなかった分だけ、もう一度取りに行く */
+  const readAgain = () => {
+    loading.current = startStation(data);
+    setRound((n) => n + 1);
+    document.getElementById("ly-sheet-panel")?.focus();
+  };
   const allIn = !!(data.members && data.fc && data.videos);
 
   // 開いている間に締切を過ぎた物は、その場で消す（1分ごとに見直す）
@@ -415,7 +422,8 @@ export default function StationPage() {
     // YouTube は読む上限に当たった時だけ「300+」
     (l, count) => l === "youtube" && videosAll.length >= VIDEO_LIMIT && count >= VIDEO_LIMIT,
     // メンバーのタブを見ている時、グループ全体に推しの分より多い新着か間近があれば「全体」の印
-    (l, fresh, near) => tab.kind === "member" && !!groupTab && !!groupItems && (freshOf(groupItems, l, sinceFor(groupTab.key, l)) > fresh || nearOf(groupItems, l, now) > near),
+    // 推しの分が0件で、グループ全体には何かある時も付ける
+    (l, fresh, near) => tab.kind === "member" && !!groupTab && !!groupItems && ((l === "fc" ? !cur.fc.length && groupItems.fc.length > 0 : l === "youtube" && !cur.videos.length && groupItems.videos.length > 0) || freshOf(groupItems, l, sinceFor(groupTab.key, l)) > fresh || nearOf(groupItems, l, now) > near),
     // ?an=3 の「全体」の印の直し案で、グループ全体の数を添える
     (l) =>
       an34 && tab.kind === "member" && groupTab && groupItems
@@ -894,6 +902,12 @@ export default function StationPage() {
   useEffect(() => {
     if (turning || sheet || contactOpen) stopGo();
   }, [turning, sheet, contactOpen, stopGo]);
+  // 動きを減らす設定では、振り向きの途中が無く、すぐ向きが替わる
+  useEffect(() => stopGo(), [side, stopGo]);
+  const moveTrain = useCallback((i: number) => {
+    stopGo();
+    setCenter(i);
+  }, [stopGo]);
   useEffect(() => {
     // 失敗を知らせるために自分で窓を閉じる時（closeThen）は、やめた事にしない
     overlayClosing.tell = () => {
@@ -1055,18 +1069,15 @@ export default function StationPage() {
     }
   };
 
-  const fcCount = cur.fc.length;
   const frontLines: GuideLine[] = useMemo(() => {
     const L = layered ? { ...GUIDE_FRONT, ...GUIDE_LAYER, ...(nara ? GUIDE_NARA : null) } : GUIDE_FRONT;
-    // ?an=5: 払える事を最初に言う。チケットが0件の時は締切の台詞を飛ばす
+    // ?an=5: 払える事を最初に言う
     if (nara) {
       // 案内端末が押せない間（名簿の読み込み中・読めない時）は、案内端末の台詞を言わない
       const news = fcArrived ? [L.newTicket] : [];
-      const deadline = fcCount > 0 && !fcArrived ? [L.fc] : [];
       const video = ytArrived ? [L.youtube] : [];
-      const tools = nara ? [L.toFc, L.toVideo] : [];
-      if (!oshi) return [L.swipe, ...(groups.length ? [L.kiosk] : []), ...news, ...deadline, L.turn, ...video, ...tools, L.bulletin];
-      return [L.swipe, ...news, ...video, ...deadline, ...(tab.kind === "member" ? [L.groupTab] : []), L.turn, ...tools, L.kioskChange, L.bulletin];
+      if (!oshi) return [L.swipe, ...(groups.length ? [L.kiosk] : []), ...news, L.toFc, L.turn, ...video, L.toVideo, L.bulletin];
+      return [L.swipe, ...news, ...video, ...(tab.kind === "member" ? [L.groupTab] : []), L.toFc, L.turn, L.toVideo, L.kioskChange, L.bulletin];
     }
     if (!oshi) return [L.kiosk, L.fc, L.turn, ...(ytArrived ? [L.youtube] : []), L.bulletin];
     // 新しい電車の台詞は、電車が来ている方の発車案内へ案内する（FCが来ていなければ YouTube へ）
@@ -1074,7 +1085,7 @@ export default function StationPage() {
     // 推しメンのタブを見ている間は、グループ全体の締切がそこに出ないことを伝える
     const onMemberTab = tab.kind === "member";
     return [...(fcArrived || ytArrived ? [newTrain] : []), L.fc, ...(onMemberTab ? [L.groupTab] : []), ...(ytArrived ? [L.youtube] : []), L.kioskChange, L.turn, L.bulletin];
-  }, [oshi, fcArrived, ytArrived, tab.kind, layered, nara, fcCount, groups.length]);
+  }, [oshi, fcArrived, ytArrived, tab.kind, layered, nara, groups.length]);
   const backLines: GuideLine[] = useMemo(() => (omise ? [GUIDE_OMISE.swipe, GUIDE_OMISE.shops, GUIDE_BACK.bulletin, GUIDE_OMISE.back] : [GUIDE_BACK.shops, GUIDE_BACK.bulletin, GUIDE_BACK.back]), [omise]);
 
   const emptyText = tab.kind === "member" && tab.name ? UI.boardEmptyMember(tab.name) : UI.boardEmpty;
@@ -1468,7 +1479,7 @@ export default function StationPage() {
               ref={naraFrontLayer}
               narabe={narabe}
               center={center}
-              onCenter={setCenter}
+              onCenter={moveTrain}
               reduced={reduced}
               states={states4}
               cur={cur}
@@ -1741,13 +1752,18 @@ export default function StationPage() {
             }} idPrefix="ly-sheet" filter={filter} autoFocus zentai={an34 ? zentai : 0} an3={an34} tellState={!!nara} />
           {/* 一覧の枠はキーボードでも止まれる（行に押せる物が無いメディアと SNS でも、矢印・PageDown で下まで読めるように） */}
           <div id="ly-sheet-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-sheet-tab-${sheet.line}`} className="ly-panel">
-            <LineHint line={sheet.line} />
+            {states4[sheet.line].status !== "error" && <LineHint line={sheet.line} />}
             {nameTabs && <div className="ly-nametabs">{nameTabs}</div>}
             {(() => {
               const l = sheet.line;
               const st = states4[l];
               if (st.status === "loading") return <p className="st-sheet-msg">{nara ? LAYER.sideLoading : UI.boardLoading}</p>;
-              if (st.status === "error") return <p className="st-sheet-msg">{LAYER.boardError}</p>;
+              if (st.status === "error") return (
+                <div className="st-sheet-msg">
+                  <p>{UI.boardError}。</p>
+                  <button type="button" className="st-sheet-retry" onClick={readAgain}>{UI.sheetRetry}</button>
+                </div>
+              );
               if (st.count === 0) return <p className="st-sheet-msg">{emptyText}</p>;
               if (l === "fc" || l === "youtube") return <FullList line={l} fc={cur.fc} videos={cur.videos} now={now} newSince={newSinceOf(l)} kariFirstOnly soonMark={an34} />;
               return <MiniList line={l} items={l === "media" ? cur.media : cur.sns} newSince={newSinceOf(l)} />;

@@ -65,7 +65,7 @@ function FcRowBody({ item, now, isNew, kariMark = true, soonMark = false }: { it
 function VideoRowBody({ item, isNew }: { item: VideoItem; isNew: boolean }) {
   return (
     <>
-      <span className="st-row-top">
+      <span className="st-row-top is-video">
         <span className="st-row-time is-plain">{fmtPublished(item.publishedAt)}</span>
         <span className="st-row-channel">{item.channel}</span>
         {isNew && <span className="st-new">{UI.newMark}</span>}
@@ -312,7 +312,8 @@ export function RabbitLane({
   const tailX = Math.max(22, Math.min(laneW - 22, floorLeft + x + RABBIT_W / 2));
   const moveStyle = { transitionDuration: `${dur}s` };
 
-  const next = () => (say ? say.onSkip() : setIdx((i) => (i + 1) % Math.max(1, lines.length)));
+  // 開けなかった時は、吹き出しのどこを押してももう一度試す（▶だけが、試す口を消す物にならないように）
+  const next = () => (say ? (say.again ?? say.onSkip)() : setIdx((i) => (i + 1) % Math.max(1, lines.length)));
   return (
     <div className="st-lane" ref={laneRef}>
       <p className="st-visually-hidden" aria-live="polite">
@@ -357,7 +358,7 @@ export function RabbitLane({
         </button>
         {/* 止まっている間も、自分で次の台詞へ送れる（キーボード・読み上げ・読むのが早い人のため） */}
         {lines.length > 1 && (
-          <button type="button" className="st-bubble-next" onClick={next} aria-label={say && !say.again ? UI.guideStop : UI.guideNext}>
+          <button type="button" className="st-bubble-next" onClick={next} aria-label={!say ? UI.guideNext : say.again ? UI.guideRetry : UI.guideStop}>
             <span aria-hidden="true">▶</span>
           </button>
         )}
