@@ -390,3 +390,23 @@ test('画面が読む口は、1000件と止めた印100件でも軽い', async (
   console.log('# 返事1回', Math.round(ms), 'ms');
   assert.ok(ms < 150, String(ms));
 });
+test('毎週の番組が放送の後に別の題名で載ったら知らせる・消えた後に載った別の雑誌は隠さない', async () => {
+  const add = (over) => ({ category: 'MAGAZINE', date: iso(2), title: { content: 'x' }, artistsSearch: [2], ...over });
+  const show = (t, d) => add({ category: 'TV', date: iso(d), title: { content: t }, link: { link: 'https://www.tv-tokyo.co.jp/' }, artistsSearch: [3] });
+  const drop = (l, t) => l.splice(l.findIndex((i) => i.title.content === t), 1);
+  await edit((l) => { l.push(add({ title: { content: '止める雑誌' } }), show('第1回', 1)); });
+  const f = await feed();
+  await stop(f.items.find((i) => i.name === '止める雑誌').id);
+  const tv = f.items.find((i) => i.kind === 'テレビ' && i.url === 'https://www.tv-tokyo.co.jp/' && i.groups.length === 1).id;
+  await stop(tv);
+  await db.query("update station_items set at = now() - interval '8 hours' where id = $1", [tv]);
+  told.length = 0;
+  await edit((l) => { drop(l, '第1回'); l.push(show('第2回', 6)); });
+  assert.equal(told.filter((t) => /公式の一覧から消えました/.test(t)).length, 1);
+  await edit((l) => { drop(l, '止める雑誌'); });
+  await edit((l) => { l.push(add({ title: { content: '後から載った雑誌' } })); });
+  assert.equal(await seen((i) => i.name === '後から載った雑誌'), 1);
+  // 公式の予定表の住所では、止める事も戻す事もしない
+  const n = async () => (await db.query('select count(*)::int n from station_stops')).rows[0].n;
+  const had = await n(); assert.match(await stop('https://helloproject.com/schedule/', false), /当たる物がありません/); assert.equal(await n(), had);
+});

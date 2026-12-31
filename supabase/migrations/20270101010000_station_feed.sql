@@ -52,7 +52,7 @@ create table public.station_accounts (
   primary key (service, account)
 );
 
--- 表示を止める物の一覧。
+-- 表示を止める物の一覧。手で書き換えず、必ず station_stop() を使う（書き換えただけでは、次に集めるまで隠れ方が変わらない）
 --   出どころ: hp・links・blog・diary・fc・youtube
 --   1件: hp:… blog:名前:番号 diary:… fc:記事の番号（か元ページの住所） youtube:動画の番号
 --   まとめて: blog:名前（ブログ1つ） links:x:名前（入口1つ） person:氏名（その人の名前が付いたブログ・予定・入口。ほかの人と一緒の予定も隠れる。名前が付いていない記事、FC締切、動画は別）
@@ -172,14 +172,17 @@ create function public.station_stop(p_key text, p_on boolean default true) retur
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   k        text := btrim(p_key);
-  v_keys   text[] := array(select distinct station_keys_for(p_key));
-  v_before integer := station_mark();
+  v_keys   text[];
+  v_before integer;
   v_n      integer;
   v_screen boolean;
 begin
+  perform pg_advisory_xact_lock(hashtext('station'));  -- 集める係の保存と重ならないよう、順番に行う
+  v_keys := array(select distinct station_keys_for(p_key));
+  v_before := station_mark();
   if not p_on then
     with hit as (select key, origin from station_stops
-                  where key = k or lower(key) = any(select lower(x) from unnest(v_keys) x) or (k ~* '^https?://' and station_url(url) = station_url(k)))
+                  where key = k or lower(key) = any(select lower(x) from unnest(v_keys) x) or (k ~* '^https?://' and station_url(k) <> 'helloproject.com/schedule' and station_url(url) = station_url(k)))
     delete from station_stops d where d.key in (select key from hit) or d.origin in (select key from hit) or d.origin in (select origin from hit) or d.key in (select origin from hit);
     get diagnostics v_n = row_count;
     perform station_mark();
@@ -243,6 +246,7 @@ declare
   v_lost  integer := 0;
   v_hidden integer;
 begin
+  perform pg_advisory_xact_lock(hashtext('station'));
   select ok_at is null, shrunk_since into strict v_first, v_since from station_sources where key = p_source for update;
 
   -- 急に3割より少なくなったら、読み違いとみなして入れ替えない。3回目の朝も同じなら、本当に減ったとみなして受け入れる
@@ -279,10 +283,11 @@ begin
          and ((g.kind in ('テレビ', 'ラジオ', 'WEB')) = (i.kind in ('テレビ', 'ラジオ', 'WEB')))
          and ((station_url(g.url) = station_url(i.url) and station_url(g.url) like '%/%' and station_url(g.url) <> 'helloproject.com/schedule' and (g.groups && i.groups or g.groups = i.groups))
            or (g.name = i.name and (g.kind not in ('テレビ', 'ラジオ', 'WEB') or g.at = i.at))
-           or (g.kind = i.kind and (g.at = i.at or g.kind not in ('テレビ', 'ラジオ', 'WEB') and (g.at at time zone 'Asia/Tokyo')::date = (i.at at time zone 'Asia/Tokyo')::date) and (g.groups && i.groups or g.groups = i.groups)))
+           -- 種類と日付とグループだけが同じ物は、消えたその朝だけ引き継ぐ（後から載った別の物まで隠さない）
+           or (g.key = any(v_old) and g.kind = i.kind and (g.at = i.at or g.kind not in ('テレビ', 'ラジオ', 'WEB') and (g.at at time zone 'Asia/Tokyo')::date = (i.at at time zone 'Asia/Tokyo')::date) and (g.groups && i.groups or g.groups = i.groups)))
       on conflict (key) do nothing returning origin
     )
-    select count(*) into v_lost from gone g where g.key = any(v_old) and g.at > now() and not exists (select 1 from heir h where h.origin = coalesce(g.origin, g.key));
+    select count(*) into v_lost from gone g where g.key = any(v_old) and (g.at > now() or g.kind in ('テレビ', 'ラジオ', 'WEB')) and not exists (select 1 from heir h where h.origin = coalesce(g.origin, g.key));
   end if;
 
   -- 元のページから無くなった物を消す

@@ -244,7 +244,7 @@ export async function handle(req: Request): Promise<Response> {
     shape = { ...r.shape, rows: r.rows.length, partial: r.partial };
     const saved = dry ? "ok" : await db<string>("rpc/station_save", { p_source: job, p_rows: r.rows, p_prune: r.prune === "all" ? null : r.prune, p_accounts: r.accounts ?? null, p_shape: shape });
     if (!saved.startsWith("ok")) throw new FeedError(saved);
-    if (saved === "ok_stop_lost") await tell(`駅の電車（${job}）: 表示を止めてある物が、公式の一覧から消えました。大きく直されて別の物として載った時は隠せないので、画面で確かめてください。`);
+    if (saved === "ok_stop_lost") await tell(`駅の電車（${job}）: 表示を止めてある物が、公式の一覧から消えました。終わっただけなら何もしなくて大丈夫です。題名などを大きく変えて載った時は隠せないので、画面で確かめてください。`);
     // 一部だけ取れない時は、前に届いた知らせと札が違う時と、続いて1週間たった時に知らせる。届かなかった知らせは、次の回にもう1度送る
     const labels = r.partial.join("・");
     const lately = typeof before.told_at === "string" && now - Date.parse(before.told_at) < 7 * 86400000;
