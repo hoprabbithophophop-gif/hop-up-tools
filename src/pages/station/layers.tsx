@@ -22,6 +22,8 @@ export interface LineState {
   capped: boolean;
   fresh: number;
   near: number;
+  /** 自分で表示を止めている（0件とは言わない） */
+  off?: boolean;
   /** メンバーのタブを見ている時、グループ全体には推しの分より多い新着か間近がある */
   more: boolean;
   /** メンバーのタブを見ている時の、グループ全体の件数・新着・間近（?an=3 の「全体」の印の直し案で使う） */
@@ -78,6 +80,7 @@ export const allNearFirst = (s: LineState) => !!s.all && s.all.near > s.near;
 
 export function stateLabel(name: string, s: LineState, filter: FilterMark | null, zentai: Zentai = 0, an3 = false): string {
   if (s.status !== "ok") return name;
+  if (s.off) return `${name}（${LAYER.boardStopped}）`;
   // ?an=3 の読み上げは「300+件」でなく「300件以上」
   const parts = [an3 && s.capped ? LAYER.countAtLeast(s.count) : `${countText(s)}${UI.countUnit}`];
   if (s.fresh) parts.push(`${UI.newMark}${s.fresh}${UI.countUnit}`);
@@ -273,8 +276,8 @@ export function MiniRowBody({ item, line, isNew, compact, now, group }: { /** �
           ? fmtDay(item.at)
           : fmtPublished(item.at);
   const groups = groupsText(item.groups, group);
-  // 放送局の名前が分からない時は、札と同じ言葉をくり返さない
-  const sub = line === "media" ? (!compact && item.source === item.kind ? groups : `${item.source}・${groups}`) : `${item.names.join("・") || groups}・${item.source}`;
+  // 放送局の名前が分からない時は、札と同じ言葉をくり返さない。雑誌と発売は見出しが長いので、グループを先に書く（後ろだと「…」で消える）
+  const sub = line === "media" ? (!compact && item.source === item.kind ? groups : sale ? `${groups}・${item.source}` : `${item.source}・${groups}`) : `${item.names.join("・") || groups}・${item.source}`;
   if (compact)
     return (
       <>
@@ -329,6 +332,16 @@ const accountName = (a: Account) => {
   const blog = a.service === "blog" && !a.owner ? blogLabel(a.account) : a.account;
   return blog !== a.account ? `${LAYER.accountNames.blog} ${blog}` : LAYER.accountNames[a.service];
 };
+/** 開いた時に読込中だった一覧が、読み終わったか失敗したかを、読み上げにだけ1回知らせる */
+export function LoadedNote({ name, s }: { name: string; s: LineState }) {
+  const [waited] = useState(s.status === "loading");
+  return (
+    <p className="st-visually-hidden" role="status">
+      {!waited || s.status === "loading" ? "" : s.status === "error" ? `${name} ${LAYER.boardError}` : s.off ? `${name} ${LAYER.boardStopped}` : LAYER.listLoaded(name, `${countText(s)}${UI.countUnit}`)}
+    </p>
+  );
+}
+
 /** SNS の一覧の終わりの、公式アカウントの入口。グループごとに並べる（新着は出さない） */
 export function AccountList({ accounts, group, name }: { accounts: Account[]; /** 見ているタブのグループ。null は全部 */ group: string | null; /** メンバーのタブなら、その子の名前 */ name: string | null }) {
   const blocks = GROUP_ORDER.filter((g) => !group || g === group)
@@ -340,7 +353,7 @@ export function AccountList({ accounts, group, name }: { accounts: Account[]; /*
       <h3 id="ly-accounts-title" className="ly-accounts-title">{LAYER.accountsTitle}</h3>
       {blocks.map(({ g, list }) => (
         <div key={g} className="ly-accounts-group">
-          <p className="ly-accounts-name">{g}</p>
+          <h4 className="ly-accounts-name">{g}</h4>
           <ul>
             {list.map((a) => {
               // 同じ名前の入口が2つ以上ある時だけ、アカウント名で見分ける
@@ -363,6 +376,7 @@ export function AccountList({ accounts, group, name }: { accounts: Account[]; /*
  *  添える言葉の無い電車でも同じ高さを空けておく（電車を替えた時に1行目が上下しないように） */
 export function LineHint({ line, feed, loading }: { line: Line4; feed: Feed | null; loading: boolean }) {
   const src = feedIsSample() ? null : feed?.source;
+  if (feed?.stopped[line]) return <span className="ly-hint" aria-hidden="true" />;
   // 説明の文は、いま実際に並ぶ物に合わせる。一部が止まっている時は、その事も書く
   const c = isSampleLine(line)
     ? LAYER.hintSample

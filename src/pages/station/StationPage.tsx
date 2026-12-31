@@ -18,7 +18,7 @@ import { boardReturn, clearBoardReturn, leaveBoard, shopReturnAt } from "./shopR
 import { GO_WAIT_MS, tryPage } from "./goPage";
 import { MiseArt } from "./art/MiseArt";
 import { WaterArt } from "./art/WaterArt";
-import { AccountList, KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, isSampleLine, type FilterMark, type Line4, type LineState } from "./layers";
+import { AccountList, KeyTabs, LINE_NAME, LoadedNote, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, isSampleLine, type FilterMark, type Line4, type LineState } from "./layers";
 import "./layers.css";
 import {
   GROUP_ORDER,
@@ -431,6 +431,7 @@ export default function StationPage() {
         ? { count: (l === "fc" ? groupItems.fc : l === "youtube" ? groupItems.videos : l === "media" ? groupItems.media : groupItems.sns).length, fresh: freshOf(groupItems, l, sinceFor(groupTab.key, l)), near: nearOf(groupItems, l, now) }
         : undefined,
   );
+  for (const l of LINES4) if (feed?.stopped[l]) states4[l].off = true;
   // 電車のライト。?an=5 は新着の時だけ点く（2026-12-25 Hop の決定。間近は発車案内の印で伝える）。見比べ用の古い形は前のまま
   const lit4 = (l: Line4) => states4[l].status === "ok" && (states4[l].fresh > 0 || (!nara && states4[l].near > 0));
   // 推しで絞っている時の印: 今見ているタブの色の丸（メンバーの色か、グループの色）
@@ -1750,13 +1751,26 @@ export default function StationPage() {
             }} idPrefix="ly-sheet" filter={filter} autoFocus zentai={an34 ? zentai : 0} an3={an34} tellState={!!nara} />
           {/* 一覧の枠はキーボードでも止まれる（行に押せる物が無いメディアと SNS でも、矢印・PageDown で下まで読めるように） */}
           <div id="ly-sheet-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-sheet-tab-${sheet.line}`} className="ly-panel">
+            <LoadedNote key={sheet.line} name={LINE_NAME[sheet.line]} s={states4[sheet.line]} />
             <LineHint line={sheet.line} feed={feed} loading={feedStatus === "loading"} />
             {nameTabs && <div className="ly-nametabs">{nameTabs}</div>}
             {(() => {
               const l = sheet.line;
               const st = states4[l];
               if (st.status === "loading") return <p className="st-sheet-msg">{nara ? LAYER.sideLoading : UI.boardLoading}</p>;
-              if (st.status === "error") return <p className="st-sheet-msg">{feed && (l === "media" || l === "sns") && feed.down[l] ? LAYER.sourceDown : LAYER.boardError}</p>;
+              if (st.status === "error") 
+                return feed && (l === "media" || l === "sns") && feed.down[l] ? (
+                  <>
+                    <p className="st-sheet-msg">{LAYER.sourceDown}</p>
+                    {l === "media" && (
+                      <p className="ly-accounts">
+                        <a href="https://helloproject.com/schedule/" target="_blank" rel="noopener noreferrer">{LAYER.goSchedule}</a>
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p className="st-sheet-msg">{LAYER.boardError}</p>
+                );
               if (st.count === 0) return <p className="st-sheet-msg">{feed?.stopped[l] ? LAYER.lineStopped : emptyText}</p>;
               if (l === "fc" || l === "youtube") return <FullList line={l} fc={cur.fc} videos={cur.videos} now={now} newSince={newSinceOf(l)} kariFirstOnly soonMark={an34} />;
               return <MiniList line={l} items={l === "media" ? cur.media : cur.sns} newSince={newSinceOf(l)} group={tab.group} />;

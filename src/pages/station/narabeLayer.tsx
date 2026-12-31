@@ -746,7 +746,9 @@ function NaraBoard({ line, s, cur, now, newSince, filter, zentai, run, wait, pag
             {s.status === "ok" && <span className="nb-count">{sample ? <span className="ly-sample">{LAYER.sampleTag}</span> : <Count s={s} filter={filter} zentai={zentai} />}</span>}
           </span>
           <span className="nb-rows" id={`nb-rows-${line}`} ref={rowsRef}>
-            {s.status === "ok" ? (
+            {s.status === "ok" && s.off ? (
+              <span className="nb-msg">{LAYER.boardStopped}</span>
+            ) : s.status === "ok" ? (
               [0, 1, 2].map((i) => rows[i] ?? blankRow(i, i === 0 && rows.length === 0))
             ) : (
               <span className={`nb-msg${s.status === "error" ? " is-error" : ""}`}>{s.status === "loading" ? LAYER.sideLoading : LAYER.boardErrorWords.map((w) => <span key={w} className="nb-word">{w}</span>)}</span>

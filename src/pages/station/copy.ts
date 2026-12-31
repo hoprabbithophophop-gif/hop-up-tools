@@ -201,6 +201,9 @@ export const LAYER = {
   /** 出どころが3日止まっている時（読み直しても直らない）・自分で止めている時 */
   sourceDown: "新しい情報を集められていません。公式のページで確かめてください。",
   lineStopped: "いまは表示を止めています。",
+  boardStopped: "表示を止めています",
+  /** 開いた一覧の読み込みが終わった時の、読み上げだけの知らせ */
+  listLoaded: (name: string, n: string) => `${name} ${n}`,
   hintSample: kari("見本です。本物の情報はまだ入っていません"),
   /** メディアと SNS の一覧の各行の行き先 */
   goDetail: "くわしいページへ",

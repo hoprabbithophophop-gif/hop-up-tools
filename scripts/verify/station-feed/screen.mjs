@@ -19,6 +19,7 @@ globalThis.fetch = realFetch;
 const ticketsLost = { ...ok, items: ok.items.filter((i) => i.line === 'sns'), sources: ok.sources.map((s) => (s.key === 'hp' ? { ...s, state: 'stale' } : s)) };
 const noBlog = { ...ok, items: ok.items.filter((i) => i.kind !== 'ブログ'), sources: ok.sources.map((s) => (s.key === 'blog' ? { ...s, state: 'stopped' } : s)) };
 const lineOff = { ...ok, items: ok.items.filter((i) => i.line === 'sns'), sources: ok.sources.map((s) => (s.key === 'hp' ? { ...s, state: 'stopped' } : s)) };
+const many = { ...ok, items: [...ok.items, ...Array.from({ length: 12 }, (_, i) => ({ ...ok.items.find((x) => x.kind === 'ブログ'), id: `blog:x:${i}`, groups: [GROUPS[0]] }))] };
 const zero = { ...ok, items: [], accounts: [] };
 const stale = { ...zero, sources: ok.sources.map((s) => ({ ...s, state: 'stale' })) };
 
@@ -87,7 +88,7 @@ const jobs = [
     await shot('live-top');
     const t = await open('media');
     check('本物: 放送局名とグループが出て、番組名は出ない', /テレビ東京・モーニング娘。/.test(t) && !/秘密/.test(t), t);
-    check('本物: 雑誌は発売日だけ', /発売/.test(t) && /見本マガジン & 2月号/.test(t), t);
+    check('本物: 雑誌は発売日だけ', /発売/.test(t) && /モーニング娘。・見本マガジン & 2月号/.test(t), t);
     check('本物: 断りの文がある', /間違いや抜け/.test(t));
     check('本物: 行が元のページへのリンク', (await links()).includes('https://www.tv-tokyo.co.jp/x/'));
     check('本物: 横にはみ出さない', (await wide()) <= 0, await wide());
@@ -130,9 +131,10 @@ const jobs = [
     check('遅れ: 印が届いたら、止めた締切がその場で消える', !/申し込みn1/.test(f) && /申し込みn2/.test(f), f);
     check('遅れ: 止めた動画も消える', !/stopvideo01/.test(await open('youtube')));
   }),
-  () => scene('公式だけ止まっている', { reply: ticketsLost }, async ({ open }) => {
+  () => scene('公式だけ止まっている', { reply: ticketsLost }, async ({ open, links }) => {
     check('公式だけ止まる: チケットに、読み込めていないと出る', /一般発売・配信・キャンペーンの情報は、いま読み込めていません/.test(await open('fc')));
     const m = await open('media');
+    check('公式だけ止まる: 公式の予定表へ行ける', (await links()).includes('https://helloproject.com/schedule/'));
     check('公式だけ止まる: 読み直しをすすめず、公式のページへ案内する', /新しい情報を集められていません/.test(m), m);
   }),
   () => scene('アメブロを止めている', { reply: noBlog, w: 360, h: 640 }, async ({ open, shot }) => {
@@ -140,10 +142,30 @@ const jobs = [
     check('アメブロを止める: 説明が日記だけになり、入口は残る', /直近2週間の、研修生のリハーサル日記です/.test(t) && !/いま読み込めて/.test(t) && /公式アカウント/.test(t), t);
     await shot('no-blog');
   }),
-  () => scene('公式を止めている', { reply: lineOff }, async ({ open }) => {
+  () => scene('公式を止めている', { reply: lineOff }, async ({ open, board }) => {
+    check('公式を止める: 発車案内も「表示を止めています」', /表示を止めています/.test(await board('media')) && !/0件/.test(await board('media')), await board('media'));
     check('公式を止める: 「いまは表示を止めています」', /いまは表示を止めています/.test(await open('media')));
     const t = await open('fc');
     check('公式を止める: チケットの説明が締切だけになる', /通販の締切です/.test(t) && !/一般発売/.test(t), t);
+  }),
+  () => scene('読み込みを待つ読み上げ', { reply: many, late: 5000, oshi, w: 360, h: 640 }, async ({ open, page }) => {
+    await open('media');
+    const say = () => page.locator('#ly-sheet-panel [role=status]').innerText();
+    check('読み上げ: 待つ間は黙る', (await say()).trim() === '');
+    await page.waitForTimeout(4500);
+    check('読み上げ: 届いたら件数を1回言う', /メディア \d+件/.test(await say()), await say());
+    await page.locator('#ly-sheet-tab-sns').click();
+    await page.locator('.ly-nametabs [role=tab]').first().click();
+    await page.waitForTimeout(400);
+    const rows = page.locator('#ly-sheet-panel a.st-full-row');
+    await rows.last().focus();
+    let hid = 0;
+    for (let i = await rows.count(); i > 1; i--) {
+      await page.keyboard.press('Shift+Tab');
+      hid += await page.evaluate(() => document.activeElement.matches('.st-full-row') && document.activeElement.getBoundingClientRect().top < document.querySelector('.ly-nametabs').getBoundingClientRect().bottom - 1 ? 1 : 0);
+    }
+    check('キーボード: 上へ戻っても、行が名前タブの裏に入らない', (await rows.count()) > 5 && hid === 0, [await rows.count(), hid]);
+    check('入口: どれも44px以上', await page.locator('.ly-accounts a').evaluateAll((a) => a.length > 0 && a.every((x) => x.getBoundingClientRect().width >= 44 && x.getBoundingClientRect().height >= 44)));
   }),
   () => scene('0件', { reply: zero }, async ({ open }) => { const t = await open('media'); check('0件: 何も無いと出る', /何もありません/.test(t), t); }),
   () => scene('止める', { reply: stopped }, async ({ open }) => {

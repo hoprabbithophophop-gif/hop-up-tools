@@ -158,6 +158,8 @@
 .ly-nametabs { position: sticky; top: 0; z-index: 6; margin: 0 -12px 8px; }
 .ly-nametabs .st-tabs-wrap { position: relative; background: var(--st-night-2); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .ly-nametabs .st-tabs { padding: 4px 12px; }
+/* キーボードで上へ戻った時、選んだ行が張り付いた名前タブの裏に入らないように */
+.ly-nametabs ~ .st-full .st-full-row { scroll-margin-top: 68px; }
 .ly-unofficial { margin: 12px 2px 0; font-size: 12px; line-height: 1.6; color: var(--st-muted); }
 /* 閉じる時も0.2秒で下がる（動きを減らす設定では、すぐ閉じる。parts.tsx の Sheet） */
 /* 下がっていく窓の中の物は押せない（閉じてすぐ離れた所を押した時に、中のリンクに当たって駅の外へ出ないように） */
@@ -704,7 +706,7 @@ html:has(.station.is-layered) { scrollbar-gutter: auto; }
 .ly-accounts-group { padding: 8px 0; border-top: 1px solid rgba(201, 164, 92, 0.28); }
 .ly-accounts-name { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: #d8d0bf; }
 .ly-accounts ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.ly-accounts a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 3px; background: var(--st-night-3); box-shadow: inset 0 0 0 1px rgba(201, 164, 92, 0.28); color: var(--st-ink); font-size: 14px; text-decoration: none; }
+.ly-accounts a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 3px; background: var(--st-night-3); box-shadow: inset 0 0 0 1px rgba(201, 164, 92, 0.28); color: var(--st-ink); font-size: 14px; text-decoration: none; }
 .ly-accounts a:focus-visible { outline: 3px solid var(--st-focus); outline-offset: 2px; }
 /* 一部だけ取れていない時の1行 */
 .ly-hint.is-lost { color: #ff9f84; }
