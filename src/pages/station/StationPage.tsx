@@ -235,14 +235,16 @@ export default function StationPage() {
   if (!loading.current) loading.current = startStation();
   const [data, setData] = useState<StationData>({});
   const [round, setRound] = useState(0);
-  /** この窓で「もう一度読み込む」を押したか（窓を閉じたら忘れる。次に開いた時に前の結果を読み上げないため） */
-  const [reread, setReread] = useState(false);
+  /** 「もう一度読み込む」を押した電車（電車を替えるか窓を閉じたら忘れる。読み直していない電車の事を読み上げないため） */
+  const [reread, setReread] = useState<Line4 | null>(null);
   useEffect(() => loading.current?.listen(setData), [round]);
   /** 読めなかった分だけ、もう一度取りに行く */
   const readAgain = () => {
     loading.current = startStation(data);
     setRound((n) => n + 1);
-    setReread(true);
+    // 失敗の印を先に外し、結果が出るまで「読込中」にする
+    setData((d) => Object.fromEntries(Object.entries(d).filter(([, p]) => p?.ok)));
+    setReread(sheet?.type === "list" ? sheet.line : null);
     document.getElementById("ly-sheet-panel")?.focus();
   };
   const allIn = !!(data.members && data.fc && data.videos);
@@ -835,7 +837,7 @@ export default function StationPage() {
     e.preventDefault();
     const k = tabs[n].key;
     setTabKey(k);
-    requestAnimationFrame(() => tabsRef.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(k)}"]`)?.focus());
+    requestAnimationFrame(() => tabsRef.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }));
   };
 
   const [contactOpen, setContactOpen] = useState(false);
@@ -941,9 +943,8 @@ export default function StationPage() {
     if (r === "reload") closeThen(() => leave(() => window.location.assign(to)));
     else leave(() => navigate(to, { replace: !!sheetNow.current }));
   };
-  useEffect(() => {
-    if (!sheet) setReread(false);
-  }, [sheet]);
+  const sheetLine = sheet?.type === "list" ? sheet.line : null;
+  useEffect(() => setReread(null), [sheetLine]);
   /** 失敗の知らせが出ている間に同じ所を押した時も、押した事がすぐ分かるようにする */
   const openPage = (to: string, external = false) => void goPage(to, external, goSay?.kind === "fail");
   /** リンクの普通の押し方だけを受け取る（新しいタブで開く押し方などは、ブラウザに任せる） */
@@ -1760,7 +1761,7 @@ export default function StationPage() {
             }} idPrefix="ly-sheet" filter={filter} autoFocus zentai={an34 ? zentai : 0} an3={an34} tellState={!!nara} />
           {/* 一覧の枠はキーボードでも止まれる（行に押せる物が無いメディアと SNS でも、矢印・PageDown で下まで読めるように） */}
           {/* 「もう一度読み込む」を押した後の結果を、読み上げに届ける */}
-          <p className="st-visually-hidden" role="status">{reread ? (states4[sheet.line].status === "ok" ? UI.sheetRetryOk : states4[sheet.line].status === "error" ? UI.sheetRetryNg : UI.boardLoading) : ""}</p>
+          <p className="st-visually-hidden" role="status">{reread === sheet.line ? (states4[sheet.line].status === "ok" ? UI.sheetRetryOk : states4[sheet.line].status === "error" ? UI.sheetRetryNg : UI.boardLoading) : ""}</p>
           <div id="ly-sheet-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-sheet-tab-${sheet.line}`} className="ly-panel">
             {states4[sheet.line].status !== "error" && <LineHint line={sheet.line} />}
             {nameTabs && <div className="ly-nametabs">{nameTabs}</div>}
@@ -1770,7 +1771,7 @@ export default function StationPage() {
               if (st.status === "loading") return <p className="st-sheet-msg">{nara ? LAYER.sideLoading : UI.boardLoading}</p>;
               if (st.status === "error") return (
                 <div className="st-sheet-msg">
-                  <p>{reread ? UI.sheetRetryNg : `${UI.boardError}。`}</p>
+                  <p>{reread === sheet.line ? UI.sheetRetryNg : `${UI.boardError}。`}</p>
                   <button type="button" className="st-sheet-retry" onClick={readAgain}>{UI.sheetRetry}</button>
                 </div>
               );
