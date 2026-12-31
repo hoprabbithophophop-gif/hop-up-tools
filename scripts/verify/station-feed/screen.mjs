@@ -209,6 +209,10 @@ const jobs = [
     const t = await open('media');
     check('海外の時計: 雑誌の発売日が日本の日付のまま', t.includes(want), [want, t]);
   }),
+  () => scene('日記はグループ全体だけにある', { reply: noBlog, oshi }, async ({ open }) => {
+    const t = await open('sns');
+    check('推しだけ0件: 入口の上に断りが出る', !/日記を読む/.test(t) && /公式アカウント/.test(t) && /機械で集めた情報なので/.test(t), t);
+  }),
   () => scene('アメブロを止め、日記も無い', { reply: quiet, oshi, w: 360, h: 640 }, async ({ open, page, shot }) => {
     const t = await open('sns');
     check('日記も無い: 行き止まりへ案内せず、断りは出る', /アメブロの新着は、いまは出していません。下の「公式アカウント」から/.test(t) && !/グループ全体」も見て/.test(t) && /機械で集めた情報なので/.test(t), t);
