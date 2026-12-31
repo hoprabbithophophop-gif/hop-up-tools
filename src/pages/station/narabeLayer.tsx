@@ -751,7 +751,7 @@ function NaraBoard({ line, s, cur, now, newSince, filter, zentai, run, wait, pag
             ) : s.status === "ok" ? (
               [0, 1, 2].map((i) => rows[i] ?? blankRow(i, i === 0 && rows.length === 0))
             ) : (
-              <span className={`nb-msg${s.status === "error" ? " is-error" : ""}`}>{s.status === "loading" ? LAYER.sideLoading : LAYER.boardErrorWords.map((w) => <span key={w} className="nb-word">{w}</span>)}</span>
+              <span className={`nb-msg${s.status === "error" ? " is-error" : ""}`}>{s.status === "loading" ? LAYER.sideLoading : (s.down ? LAYER.boardDownWords : LAYER.boardErrorWords).map((w) => <span key={w} className="nb-word">{w}</span>)}</span>
             )}
           </span>
         </span>

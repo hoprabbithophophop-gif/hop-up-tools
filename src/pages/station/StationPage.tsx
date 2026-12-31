@@ -18,7 +18,7 @@ import { boardReturn, clearBoardReturn, leaveBoard, shopReturnAt } from "./shopR
 import { GO_WAIT_MS, tryPage } from "./goPage";
 import { MiseArt } from "./art/MiseArt";
 import { WaterArt } from "./art/WaterArt";
-import { AccountList, KeyTabs, LINE_NAME, LoadedNote, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, isSampleLine, type FilterMark, type Line4, type LineState } from "./layers";
+import { AccountList, KeyTabs, LINE_NAME, LateTickets, LoadedNote, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, isSampleLine, type FilterMark, type Line4, type LineState } from "./layers";
 import "./layers.css";
 import {
   GROUP_ORDER,
@@ -264,7 +264,9 @@ export default function StationPage() {
   const partStatus = (p: { ok: boolean } | undefined): "loading" | "ok" | "error" => (!p ? "loading" : p.ok ? "ok" : "error");
   const memberStatus = partStatus(data.members);
   const waitOshi = !!oshiRaw && memberStatus === "loading";
-  const fcStatus = waitOshi ? "loading" : partStatus(data.fc);
+  // 締切だけ読めない時も、公式の一般発売などが届いていれば出す（足りない事は一覧に1行書く）
+  const fcLost = layered && data.fc?.ok === false;
+  const fcStatus = waitOshi ? "loading" : fcLost && !data.feed ? "loading" : fcLost && feed?.tickets.length ? "ok" : partStatus(data.fc);
   const ytStatus = waitOshi ? "loading" : partStatus(data.videos);
   // 在籍中の名簿にいない子（卒業した・名前が変わった）は、選んでいない人と同じ見え方にする（覚えた中身は消さない）
   const oshi = useMemo(() => {
@@ -373,9 +375,14 @@ export default function StationPage() {
       : sheet?.type === "list"
         ? lineKey(tab.key, sheet.line)
         : null;
+  // 一覧を読んでいる途中に公式の分が届いても、行を動かさない（押そうとした行がずれるため）。ボタンで足す
+  const onFcList = layered && sheet?.type === "list" && sheet.line === "fc";
+  const [held, setHeld] = useState(false);
+  if (held && !onFcList) setHeld(false);
+  else if (!held && onFcList && fcStatus === "ok" && !data.feed) setHeld(true);
   // 中身が届いてから「見た」にする（読み込み中の一覧を開いて閉じただけでは、見た事にしない）
   const viewLine = sheet?.type === "list" ? sheet.line : null;
-  const viewOk = !layered ? allIn : viewLine === "fc" ? fcStatus === "ok" : viewLine === "youtube" ? ytStatus === "ok" : memberStatus !== "loading" && !!data.feed;
+  const viewOk = !layered ? allIn : viewLine === "fc" ? fcStatus === "ok" && !!data.feed && !held : viewLine === "youtube" ? ytStatus === "ok" : memberStatus !== "loading" && !!data.feed;
   useEffect(() => {
     if (!viewOk || !viewKey) return;
     const left = lastView.current;
@@ -391,7 +398,7 @@ export default function StationPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewKey, viewOk]);
   // タブそのものを開いた時刻。締切と動画がそろってから書く（まだ届いていない分のバッジまで消さない）
-  const tabOk = layered && !!viewKey && fcStatus !== "loading" && ytStatus !== "loading";
+  const tabOk = layered && !!viewKey && fcStatus !== "loading" && ytStatus !== "loading" && !!data.feed && !held;
   useEffect(() => {
     if (tabOk) setSeen((s) => markSeen(s, openedKey(tab.key), Date.now()));
   }, [tabOk, tab.key]);
@@ -431,7 +438,8 @@ export default function StationPage() {
         ? { count: (l === "fc" ? groupItems.fc : l === "youtube" ? groupItems.videos : l === "media" ? groupItems.media : groupItems.sns).length, fresh: freshOf(groupItems, l, sinceFor(groupTab.key, l)), near: nearOf(groupItems, l, now) }
         : undefined,
   );
-  for (const l of LINES4) if (feed?.stopped[l]) states4[l].off = true;
+  for (const l of LINES4) if (feed?.stopped[l] && states4[l].count === 0) states4[l].off = true;
+  for (const l of ["media", "sns"] as const) if (feed?.down[l]) states4[l].down = true;
   // 電車のライト。?an=5 は新着の時だけ点く（2026-12-25 Hop の決定。間近は発車案内の印で伝える）。見比べ用の古い形は前のまま
   const lit4 = (l: Line4) => states4[l].status === "ok" && (states4[l].fresh > 0 || (!nara && states4[l].near > 0));
   // 推しで絞っている時の印: 今見ているタブの色の丸（メンバーの色か、グループの色）
@@ -1752,7 +1760,8 @@ export default function StationPage() {
           {/* 一覧の枠はキーボードでも止まれる（行に押せる物が無いメディアと SNS でも、矢印・PageDown で下まで読めるように） */}
           <div id="ly-sheet-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-sheet-tab-${sheet.line}`} className="ly-panel">
             <LoadedNote key={sheet.line} name={LINE_NAME[sheet.line]} s={states4[sheet.line]} />
-            <LineHint line={sheet.line} feed={feed} loading={feedStatus === "loading"} />
+            <LineHint line={sheet.line} feed={feed} loading={feedStatus === "loading" || (held && sheet.line === "fc")} fcLost={fcLost} />
+            {held && sheet.line === "fc" && <LateTickets status={feedStatus} lost={feed?.source.hp === "stale"} count={cur.fc.filter((f) => f.official).length} onShow={() => setHeld(false)} />}
             {nameTabs && <div className="ly-nametabs">{nameTabs}</div>}
             {(() => {
               const l = sheet.line;
@@ -1771,8 +1780,9 @@ export default function StationPage() {
                 ) : (
                   <p className="st-sheet-msg">{LAYER.boardError}</p>
                 );
+              if (l === "fc" && held && !cur.fc.some((f) => !f.official)) return <p className="st-sheet-msg">{LAYER.noDeadlineYet}</p>;
               if (st.count === 0) return <p className="st-sheet-msg">{feed?.stopped[l] ? LAYER.lineStopped : emptyText}</p>;
-              if (l === "fc" || l === "youtube") return <FullList line={l} fc={cur.fc} videos={cur.videos} now={now} newSince={newSinceOf(l)} kariFirstOnly soonMark={an34} />;
+              if (l === "fc" || l === "youtube") return <FullList line={l} fc={held ? cur.fc.filter((f) => !f.official) : cur.fc} videos={cur.videos} now={now} newSince={newSinceOf(l)} kariFirstOnly soonMark={an34} />;
               return <MiniList line={l} items={l === "media" ? cur.media : cur.sns} newSince={newSinceOf(l)} group={tab.group} />;
             })()}
             {sheet.line === "sns" && feed && <AccountList accounts={feed.accounts} group={tab.group ?? null} name={tab.name ?? null} />}

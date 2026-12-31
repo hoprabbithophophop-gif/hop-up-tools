@@ -192,15 +192,23 @@ export const LAYER = {
   sampleTag: "見本",
   /** 一部を止めている時の、電車の説明 */
   hintFcOnly: kari("ファンクラブの申し込み・入金・通販の締切です"),
+  hintOfficialOnly: kari("一般発売・配信・キャンペーンの日です"),
   hintDiaryOnly: kari("直近2週間の、研修生のリハーサル日記です"),
   hintBlogOnly: kari("直近2週間のアメブロです"),
   /** 一部だけ取れていない時 */
   lostTicket: kari("一般発売・配信・キャンペーンの情報は、いま読み込めていません。"),
+  lostFc: kari("ファンクラブの締切は、いま読み込めていません。"),
+  /** 締切を先に出した時の、後から届く分 */
+  lateLoading: "一般発売・配信・キャンペーンは読込中です",
+  lateShow: (n: number) => `一般発売・配信・キャンペーンを${n}件足す`,
+  lateNone: "一般発売・配信・キャンペーンは、いまありません",
+  noDeadlineYet: "ファンクラブの締切は、いまありません。",
   lostBlog: kari("アメブロは、いま読み込めていません。"),
   lostDiary: kari("リハーサル日記は、いま読み込めていません。"),
   /** 出どころが3日止まっている時（読み直しても直らない）・自分で止めている時 */
   sourceDown: "新しい情報を集められていません。公式のページで確かめてください。",
   lineStopped: "いまは表示を止めています。",
+  boardDownWords: ["新しい情報を", "集められて", "いません。", "公式の", "ページで", "確かめて", "ください。"],
   boardStopped: "表示を止めています",
   /** 開いた一覧の読み込みが終わった時の、読み上げだけの知らせ */
   listLoaded: (name: string, n: string) => `${name} ${n}`,

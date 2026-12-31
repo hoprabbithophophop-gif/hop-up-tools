@@ -20,6 +20,7 @@ const ticketsLost = { ...ok, items: ok.items.filter((i) => i.line === 'sns'), so
 const noBlog = { ...ok, items: ok.items.filter((i) => i.kind !== 'ブログ'), sources: ok.sources.map((s) => (s.key === 'blog' ? { ...s, state: 'stopped' } : s)) };
 const lineOff = { ...ok, items: ok.items.filter((i) => i.line === 'sns'), sources: ok.sources.map((s) => (s.key === 'hp' ? { ...s, state: 'stopped' } : s)) };
 const many = { ...ok, items: [...ok.items, ...Array.from({ length: 12 }, (_, i) => ({ ...ok.items.find((x) => x.kind === 'ブログ'), id: `blog:x:${i}`, groups: [GROUPS[0]] }))] };
+const fcOff = { ...ok, stops: ['fc'] };
 const zero = { ...ok, items: [], accounts: [] };
 const stale = { ...zero, sources: ok.sources.map((s) => ({ ...s, state: 'stale' })) };
 
@@ -37,8 +38,8 @@ const browser = await chromium.launch();
 let bad = 0;
 const check = (label, pass, got) => { if (!pass) bad++; console.log(`${pass ? '合' : '否'} ${label}${pass ? '' : ` → ${JSON.stringify(got)?.slice(0, 300)}`}`); };
 
-async function scene(label, { q = '?feed=live', reply, late = 0, w = 375, h = 667, oshi } , look) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'Asia/Tokyo', locale: 'ja-JP' });
+async function scene(label, { q = '?feed=live', reply, late = 0, w = 375, h = 667, oshi, fcFail, tz = 'Asia/Tokyo' } , look) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: tz, locale: 'ja-JP' });
   if (oshi) await ctx.addInitScript((o) => localStorage.setItem('hut-station-oshi', JSON.stringify(o)), oshi);
   const asked = [], leaked = [], errors = [];
   await ctx.route((u) => !['127.0.0.1'].includes(u.hostname), async (route) => {
@@ -51,6 +52,7 @@ async function scene(label, { q = '?feed=live', reply, late = 0, w = 375, h = 66
     if (u.hostname !== 'placeholder.supabase.co') leaked.push(u.href);
     if (p === 'rpc/station_feed' && late) await new Promise((r) => setTimeout(r, late));
     if (p === 'rpc/station_feed') return reply === 404 ? route.fulfill({ status: 404, headers: cors, json: { code: 'PGRST202' } }) : route.fulfill({ headers: cors, json: reply });
+    if (p === 'fc_deadlines' && fcFail) return route.fulfill({ status: 500, headers: cors, json: {} });
     return route.fulfill({ headers: cors, json: { hello_members: members, fc_deadlines: fc, youtube_videos: videos }[p] ?? [] });
   });
   const page = await ctx.newPage();
@@ -122,7 +124,7 @@ const jobs = [
     await shot('no-shelf');
   }),
   () => scene('空の返事', { reply: [] }, async ({ board }) => check('空の返事: 壊れず「失敗」', /読み込めませんでした/.test(await board('sns')), await board('sns'))),
-  () => scene('止まっている', { reply: stale }, async ({ board }) => check('3日止まった: 古い情報を出さず「失敗」', /読み込めませんでした/.test(await board('media')), await board('media'))),
+  () => scene('止まっている', { reply: stale }, async ({ board }) => check('3日止まった: 古い情報を出さず「失敗」', /集められていません/.test(await board('media')), await board('media'))),
   () => scene('止めた印が遅れて届く', { reply: stopped, late: 7000 }, async ({ board, open, page }) => {
     await page.waitForTimeout(3500);
     check('遅れ: 印を待たずに締切を先に出す', /2件/.test(await board('fc')), await board('fc'));
@@ -131,9 +133,10 @@ const jobs = [
     check('遅れ: 印が届いたら、止めた締切がその場で消える', !/申し込みn1/.test(f) && /申し込みn2/.test(f), f);
     check('遅れ: 止めた動画も消える', !/stopvideo01/.test(await open('youtube')));
   }),
-  () => scene('公式だけ止まっている', { reply: ticketsLost }, async ({ open, links }) => {
+  () => scene('公式だけ止まっている', { reply: ticketsLost }, async ({ open, links, board }) => {
     check('公式だけ止まる: チケットに、読み込めていないと出る', /一般発売・配信・キャンペーンの情報は、いま読み込めていません/.test(await open('fc')));
     const m = await open('media');
+    check('公式だけ止まる: 発車案内も、読み直しをすすめない', /集められていません/.test(await board('media')) && !/再読み込み/.test(await board('media')), await board('media'));
     check('公式だけ止まる: 公式の予定表へ行ける', (await links()).includes('https://helloproject.com/schedule/'));
     check('公式だけ止まる: 読み直しをすすめず、公式のページへ案内する', /新しい情報を集められていません/.test(m), m);
   }),
@@ -166,6 +169,39 @@ const jobs = [
     }
     check('キーボード: 上へ戻っても、行が名前タブの裏に入らない', (await rows.count()) > 5 && hid === 0, [await rows.count(), hid]);
     check('入口: どれも44px以上', await page.locator('.ly-accounts a').evaluateAll((a) => a.length > 0 && a.every((x) => x.getBoundingClientRect().width >= 44 && x.getBoundingClientRect().height >= 44)));
+  }),
+  () => scene('締切だけ失敗', { reply: ok, fcFail: true }, async ({ open, board }) => {
+    const t = await open('fc');
+    check('締切だけ失敗: 公式の分は出て、足りない事も書く', /一般発売/.test(t) && /ファンクラブの締切は、いま読み込めていません/.test(t) && !/申し込みn/.test(t), t);
+    check('締切だけ失敗: 発車案内も失敗にならない', /[1-9]件/.test(await board('fc')), await board('fc'));
+  }),
+  () => scene('締切だけ止める', { reply: fcOff }, async ({ open, board }) => {
+    const t = await open('fc');
+    check('締切だけ止める: 公式の分は残り、説明も公式の分だけ', /一般発売・配信・キャンペーンの日です/.test(t) && !/申し込みn/.test(t) && !/表示を止めて/.test(await board('fc')), [t, await board('fc')]);
+  }),
+  () => scene('読んでいる途中に届く', { reply: ok, late: 8000 }, async ({ page, shot }) => {
+    await page.waitForTimeout(3800);
+    await page.locator('.nb-board[data-board="fc"]').evaluate((e) => e.click());
+    await page.waitForSelector('.ly-late');
+    await page.waitForTimeout(500);
+    const tops = () => page.locator('#ly-sheet-panel .st-full-row').evaluateAll((a) => a.map((x) => Math.round(x.getBoundingClientRect().top)));
+    const before = await tops();
+    check('途中: 待つ間は読込中と書く', /読込中です/.test(await page.locator('.ly-late').innerText()));
+    await page.waitForSelector('.ly-late button', { timeout: 9000 });
+    check('途中: 届いても行が動かない', before.length === 2 && JSON.stringify(before) === JSON.stringify(await tops()), [before, await tops()]);
+    await shot('late');
+    const seen = () => page.evaluate(() => localStorage.getItem('hut-station-seen') ?? '');
+    const s0 = await seen();
+    await page.locator('.ly-late button').click();
+    await page.waitForTimeout(400);
+    check('途中: 押すと足される', (await tops()).length > 2 && !(await page.locator('.ly-late').count()));
+    check('途中: 足すまでは「見た」にしない', s0 !== (await seen()), [s0, await seen()]);
+  }),
+  () => scene('海外の時計', { reply: ok, tz: 'America/Los_Angeles' }, async ({ open }) => {
+    const jst = new Date(Date.parse(ok.items.find((i) => i.kind === '雑誌').at) + 9 * 3600000);
+    const want = `${jst.getUTCMonth() + 1}/${jst.getUTCDate()}(`;
+    const t = await open('media');
+    check('海外の時計: 雑誌の発売日が日本の日付のまま', t.includes(want), [want, t]);
   }),
   () => scene('0件', { reply: zero }, async ({ open }) => { const t = await open('media'); check('0件: 何も無いと出る', /何もありません/.test(t), t); }),
   () => scene('止める', { reply: stopped }, async ({ open }) => {

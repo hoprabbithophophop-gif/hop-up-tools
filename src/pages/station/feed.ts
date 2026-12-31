@@ -59,6 +59,12 @@ const TICKET_KINDS = new Map([["一般発売", "general_sale"], ["配信", "stre
 /** 入口の並び */
 const SERVICES: string[] = ["x", "instagram", "tiktok", "blog"];
 
+/** 時刻の無い物は日本の日付。端末の時計がどの国でも同じ日付で出るよう、端末の側の0時に直す */
+const dayStart = (t: number) => {
+  const jst = new Date(t + 9 * 3600000);
+  return new Date(jst.getUTCFullYear(), jst.getUTCMonth(), jst.getUTCDate()).getTime();
+};
+
 export function readFeed(raw: unknown): Feed {
   const d = raw as Raw | null;
   if (!d || typeof d !== "object" || d.v !== 1) throw new Error("station_feed");
@@ -83,13 +89,14 @@ export function readFeed(raw: unknown): Feed {
     const id = text(r.id);
     const name = text(r.name);
     const kind = text(r.kind);
-    const at = time(r.at);
+    const raw = time(r.at);
+    const allDay = r.all_day === true;
+    const at = raw !== null && allDay ? dayStart(raw) : raw;
     if (!id || ids.has(id) || !name || !kind || at === null) continue;
     ids.add(id);
     const groups = texts(r.groups);
     const names = texts(r.members);
     const enteredAt = Math.min(time(r.first_seen) ?? 0, now);
-    const allDay = r.all_day === true;
     const url = https(r.url);
     const ticket = TICKET_KINDS.get(kind);
     if (r.line === "ticket" && ticket) out.tickets.push({ id, uid: id, n: "", kind: ticket, deadlineAt: at, enteredAt, title: name, url, official: { groups, names, allDay } });

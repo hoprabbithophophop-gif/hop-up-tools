@@ -24,6 +24,8 @@ export interface LineState {
   near: number;
   /** 自分で表示を止めている（0件とは言わない） */
   off?: boolean;
+  /** 出どころが3日止まっている（読み直しても直らない） */
+  down?: boolean;
   /** メンバーのタブを見ている時、グループ全体には推しの分より多い新着か間近がある */
   more: boolean;
   /** メンバーのタブを見ている時の、グループ全体の件数・新着・間近（?an=3 の「全体」の印の直し案で使う） */
@@ -92,7 +94,7 @@ export function stateLabel(name: string, s: LineState, filter: FilterMark | null
 }
 
 /** 失敗と読込中の時に、名前の後ろに続けて読み上げる言葉 */
-export const stateWord = (s: LineState) => (s.status === "error" ? ` ${UI.boardError}` : s.status === "loading" ? ` ${LAYER.sideLoading}` : "");
+export const stateWord = (s: LineState) => (s.status === "error" ? ` ${s.down ? LAYER.sourceDown : UI.boardError}` : s.status === "loading" ? ` ${LAYER.sideLoading}` : "");
 
 /** 件数（推しで絞っている時は、今見ているタブの色の丸を前に付ける）。zentai=2 の時は、メンバーのタブでグループ全体の件数を後ろに並べる */
 export function Count({ s, filter, zentai = 0 }: { s: LineState; filter: FilterMark | null; zentai?: Zentai }) {
@@ -270,7 +272,7 @@ export function MiniRowBody({ item, line, isNew, compact, now, group }: { /** �
         : item.allDay
           ? md(item.at)
           : fmtBoardTime(item.at, now)
-      : sale
+      : item.kind === "雑誌"
         ? `${fmtDay(item.at)} ${LAYER.onSale}`
         : item.allDay
           ? fmtDay(item.at)
@@ -332,6 +334,15 @@ const accountName = (a: Account) => {
   const blog = a.service === "blog" && !a.owner ? blogLabel(a.account) : a.account;
   return blog !== a.account ? `${LAYER.accountNames.blog} ${blog}` : LAYER.accountNames[a.service];
 };
+/** 締切を先に出した一覧の、後から届く分の札。待つ間も届いた後も同じ高さにして、下の行を動かさない */
+export function LateTickets({ status, lost, count, onShow }: { status: LineState["status"]; lost: boolean; count: number; onShow: () => void }) {
+  return (
+    <div className="ly-late" role="status">
+      {status === "loading" ? LAYER.lateLoading : status === "error" || lost ? LAYER.lostTicket.text : count ? <button type="button" onClick={onShow}>{LAYER.lateShow(count)}</button> : LAYER.lateNone}
+    </div>
+  );
+}
+
 /** 開いた時に読込中だった一覧が、読み終わったか失敗したかを、読み上げにだけ1回知らせる */
 export function LoadedNote({ name, s }: { name: string; s: LineState }) {
   const [waited] = useState(s.status === "loading");
@@ -374,20 +385,24 @@ export function AccountList({ accounts, group, name }: { accounts: Account[]; /*
 
 /** 一覧の見出しの下に添える、その電車で何が取れるかの短い言葉（decisions.md 12-20。言葉は Hop が直すまで仮）。
  *  添える言葉の無い電車でも同じ高さを空けておく（電車を替えた時に1行目が上下しないように） */
-export function LineHint({ line, feed, loading }: { line: Line4; feed: Feed | null; loading: boolean }) {
+export function LineHint({ line, feed, loading, fcLost }: { line: Line4; feed: Feed | null; loading: boolean; /** 締切だけ読めていない */ fcLost: boolean }) {
   const src = feedIsSample() ? null : feed?.source;
-  if (feed?.stopped[line]) return <span className="ly-hint" aria-hidden="true" />;
+  if (feed?.stopped[line] && !(line === "fc" && feed.tickets.length)) return <span className="ly-hint" aria-hidden="true" />;
   // 説明の文は、いま実際に並ぶ物に合わせる。一部が止まっている時は、その事も書く
   const c = isSampleLine(line)
     ? LAYER.hintSample
-    : line === "fc" && src?.hp === "stopped"
+    : line === "fc" && feed?.stopped.fc
+      ? LAYER.hintOfficialOnly
+      : line === "fc" && src?.hp === "stopped"
       ? LAYER.hintFcOnly
       : line === "sns" && src?.blog === "stopped"
         ? LAYER.hintDiaryOnly
         : line === "sns" && src?.diary === "stopped"
           ? LAYER.hintBlogOnly
           : LAYER.hints[line];
-  const lost = loading || feedIsSample()
+  const lost = line === "fc" && fcLost && feed?.tickets.length
+    ? LAYER.lostFc
+    : loading || feedIsSample()
     ? null
     : line === "fc" && (!src || src.hp === "stale")
       ? LAYER.lostTicket
