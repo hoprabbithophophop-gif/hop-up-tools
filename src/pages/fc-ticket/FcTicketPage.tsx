@@ -277,7 +277,6 @@ const TYPE_LABEL_EN: Record<string, string> = {
 // ─── メインコンポーネント ──────────────────────────────────
 
 export default function FcTicketPage() {
-  useEffect(() => { document.title = "FC 締切リマインダー | hop-up-tools"; }, []);
 
   // タブをURL(?tab=)に反映して履歴に積む → ブラウザの戻る/進むでタブ移動できる
   const [searchParams, setSearchParams] = useSearchParams();

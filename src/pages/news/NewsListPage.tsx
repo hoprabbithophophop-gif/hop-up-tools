@@ -1,14 +1,9 @@
 // お知らせの一覧（/news）。中身は src/data/news.json。
-import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { NEWS, formatDate } from "./news";
 import { s, LIST_CSS } from "./style";
 
 export default function NewsListPage() {
-  useEffect(() => {
-    document.title = "お知らせ | hop-up-tools";
-  }, []);
-
   return (
     <div style={{ background: "#f8f9fa", minHeight: "100vh" }}><div style={s.wrap}>
       <style>{LIST_CSS}</style>

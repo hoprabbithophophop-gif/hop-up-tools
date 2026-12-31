@@ -372,11 +372,6 @@ export default function HiTensionPage() {
   useEffect(() => { isRealtimePlayRef.current = isRealtimePlay; }, [isRealtimePlay]);
   useEffect(() => { screenRef.current = screen; }, [screen]);
 
-  // ページのタイトル（入口の幕をやめたので、幕が持っていたこの役目をページ側へ移した）。
-  useEffect(() => {
-    document.title = "ハイ！テンション✋ Practice ver. | hop-up-tools";
-  }, []);
-
   // 動画の器の下端を測る。回転・画面の大きさの変化と、器の置き方が変わる場面
   // （入口/再生中/完走後）で測り直す。設定の板をこの下だけに収めるのに使う。
   useEffect(() => {

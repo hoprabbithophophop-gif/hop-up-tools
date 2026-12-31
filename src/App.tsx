@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Comp
 import { BrowserRouter, Routes, Route, useLocation, useNavigationType, matchRoutes, type Location } from "react-router-dom";
 import TeloppOverlay from "./components/TeloppOverlay";
 import { pageDataReady } from "./lib/pageReady";
+import { titleFor } from "./lib/pageMeta";
 import ErrorBoundary from "./components/ErrorBoundary";
 import PortraitOnly, { sidewaysNote } from "./components/PortraitOnly";
 import { WAVE_COLOR, coverScreen, guardPlayers, hasEmbeddedPlayer, holdUntilReady, iconFontReady, isWaveExcluded, prefersReducedMotion, revealScreen, showAreaAfterWave, supportsWave } from "./lib/pageWave";
@@ -11,6 +12,7 @@ import { WAVE_COLOR, coverScreen, guardPlayers, hasEmbeddedPlayer, holdUntilRead
 const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[] = [
   { path: "/", load: () => import("./pages/TopPage") },
   { path: "/fc-ticket", load: () => import("./pages/fc-ticket/FcTicketPage") },
+  { path: "/fc-ticket/about", load: () => import("./pages/fc-ticket/FcTicketAboutPage") },
   { path: "/youtube", load: () => import("./pages/youtube/YouTubePage") },
   { path: "/youtube/pickup", load: () => import("./pages/youtube/YouTubePickupPage") },
   { path: "/youtube/about", load: () => import("./pages/youtube/YouTubeAboutPage") },
@@ -34,6 +36,8 @@ const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[
   { path: "/crossword/create", load: () => import("./pages/crossword/CrosswordPage") },
   { path: "/crossword/mine", load: () => import("./pages/crossword/MyPuzzlesPage") },
   { path: "/crossword/about", load: () => import("./pages/crossword/CrosswordAboutPage") },
+  // 推し転の説明のページだけ。遊び本体（/oshiten/）は React の外の public/oshiten/index.html
+  { path: "/oshiten/about", load: () => import("./pages/oshiten/OshitenAboutPage") },
   // 遊ばれた後の問題のヒントだけを差し替える（Hop 決定 2026-10-19。/crossword/:id より先に当てる）
   { path: "/crossword/hints/:id", load: () => import("./pages/crossword/HintsEditPage") },
   // 解く側の練習問題（棚に入れずコードの中に持つ。/crossword/:id より先に当てる）
@@ -45,6 +49,7 @@ const ROUTES: { path: string; load: () => Promise<{ default: ComponentType }> }[
   { path: "/news/:id", load: () => import("./pages/news/NewsArticlePage") },
   { path: "/privacy", load: () => import("./pages/PrivacyPage") },
   { path: "/terms", load: () => import("./pages/TermsPage") },
+  { path: "/sitemap", load: () => import("./pages/SitemapPage") },
   { path: "*", load: () => import("./pages/NotFoundPage") },
 ];
 const PAGES = ROUTES.map((r) => ({ ...r, Page: lazy(r.load) }));
@@ -87,6 +92,8 @@ function AnimatedRoutes() {
   latestType.current = navType;
   const shownRef = useRef(location);
   shownRef.current = shown;
+  // 題名は住所ごとの表（src/data/page-meta.json）から付ける。お知らせの記事のように中身で決まる題名は、ページの側が後から付ける
+  useLayoutEffect(() => { document.title = titleFor(shown.pathname); }, [shown.pathname]);
   const busy = useRef(false);
   const started = useRef(false);
   const [firstCover] = useState(() => supportsWave() && !prefersReducedMotion() && !isWaveExcluded(location.pathname));

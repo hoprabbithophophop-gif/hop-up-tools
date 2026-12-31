@@ -15,6 +15,7 @@ import YouTubePlayer, { type YouTubePlayerApi } from "./components/YouTubePlayer
 import { SIDEWAYS_EVENT } from "../../lib/sideways";
 import { ARIGATO_BEAT_CALLS, ARIGATO_BEAT_VIDEO, ARIGATO_BEAT_BPM, ARIGATO_BEAT_SECTIONS } from "./arigatoBeatCalls";
 import { accentColor, accentRgb } from "../../lib/accentColor";
+import { SHARE_SITE_ORIGIN } from "@/lib/siteUrl";
 
 // UIアクセント（通常ホットピンク／6月16日=高瀬くるみのメンカラ）。メンバーカラーは別管理。
 const PINK = accentColor();
@@ -43,7 +44,7 @@ const CHANT_FU = "Fu";
 
 // X(旧Twitter)シェア。文面・タグ・URLは hop 指定（勝手に足さない）。本編EndCardと同じ Web Intent 方式
 // （ログイン/API不要・URLは &url= でなく本文に独立行で入れる）。ハッシュタグは #ありがとビートpractice のみ。
-const SHARE_URL = "https://hop-up.dev/arigato-beat";
+const SHARE_URL = `${SHARE_SITE_ORIGIN}/arigato-beat`; // 公表までは古い住所（src/lib/siteUrl.ts）
 export function buildArigatoShareText(ok: number, total: number, perfect: number, good: number, level: 1 | 2): string {
   // 案A: 遊んだレベルで流れてた動画を載せる（Lv1=レクチャー / Lv2=ステージ練習）
   const video = level === 1 ? LECTURE_VIDEO : ARIGATO_BEAT_VIDEO;

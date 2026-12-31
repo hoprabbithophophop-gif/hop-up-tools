@@ -7,6 +7,7 @@
  * /crossword/<番号>（functions/crossword/[id].ts）と同じ決まり。問題は公開用の鍵で読む（RLS が隠された問題を返さない）。
  */
 import { notFound, pageShell } from './pageShell';
+import pageMeta from '../../src/data/page-meta.json';
 
 export interface CrosswordSubPageContext {
   request: Request;
@@ -46,5 +47,11 @@ export async function crosswordSubPage({ request, env, params }: CrosswordSubPag
   const url = new URL(request.url);
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
   if (!id || !ID_RE.test(id) || (await surelyMissing(env, id))) return notFound(env.ASSETS, url, '/app-shell');
-  return pageShell(env.ASSETS, url);
+  // 入口は全体の題名と説明文なので、道具の中の画面として、クロスワードの題名と説明文にする（Hop 決定 2026-12-16）
+  const { title, description } = pageMeta.pages['/crossword'];
+  // @ts-ignore HTMLRewriter は Cloudflare の実行環境にある
+  return new HTMLRewriter()
+    .on('title', { element(el: { setInnerContent(c: string): void }) { el.setInnerContent(title); } })
+    .on('meta[name="description"]', { element(el: { setAttribute(n: string, v: string): void }) { el.setAttribute('content', description); } })
+    .transform(await pageShell(env.ASSETS, url));
 }

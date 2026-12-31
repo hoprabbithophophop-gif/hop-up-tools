@@ -5,7 +5,7 @@
  * OGP 注入エントリポイント。ロジックは /youtube (index.ts) と同一。
  */
 
-import { formalUrl } from '../_shared/siteUrl';
+import { canonicalTo, formalUrl } from '../_shared/siteUrl';
 import { pageShell } from '../_shared/pageShell';
 import { fetchOgpData, buildMetaTags } from '../_shared/ogp';
 import { withoutAds } from '../_shared/stripAds';
@@ -49,6 +49,8 @@ export async function onRequest(context: {
 
     // @ts-ignore
     return new HTMLRewriter()
+      // /youtube/pickup は /youtube へ移る住所なので、どちらも /youtube の方を指す
+      .on('link[rel="canonical"]', canonicalTo(`/youtube?p=${encodeURIComponent(playlistId)}`))
       .on('head', {
         element(el: { append(c: string, o: { html: boolean }): void }) {
           el.append(metaHtml, { html: true });
