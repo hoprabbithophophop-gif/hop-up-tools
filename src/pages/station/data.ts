@@ -112,7 +112,11 @@ export function activeMembersOf(members: Member[], group: string): Member[] {
 const PAGE = 1000;
 
 // ─── 倉庫から来た値の守り（形のおかしい行は飛ばし、残りは出す） ───
-const str = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
+/** 幅の無い字と、字の向きを変える見えない字を取る（題名に混ざると、空の行や逆さの字になる）。絵文字をつなぐ字（200D）は残す */
+const seen0 = (v: string) => v.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "");
+const str = (v: unknown): string | null => (typeof v === "string" && seen0(v).trim() !== "" ? seen0(v) : null);
+/** 入った時刻が今より先なら今にする（先の時刻のままだと、見ても「新着」が消えない） */
+const entered = (t: number) => Math.min(t, Date.now());
 /** 色は「#」と6桁（3桁）の形だけ使う。それ以外は使わない（外の住所を読み込ませない） */
 const safeColor = (v: unknown): string | null => (typeof v === "string" && /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(v.trim()) ? v.trim() : null);
 /** 「公式のページへ」にしてよいのは、FCの公式サイトの https の住所だけ */
@@ -177,7 +181,7 @@ async function fetchFc(): Promise<FcItem[]> {
       n: norm(title),
       kind,
       deadlineAt,
-      enteredAt: time(r.created_at) ?? 0,
+      enteredAt: entered(time(r.created_at) ?? 0),
       title,
       url: safeOfficialUrl(news?.detail_url),
     });
@@ -213,7 +217,7 @@ async function fetchVideos(): Promise<VideoItem[]> {
       title,
       channel: typeof r.channel_name === "string" ? r.channel_name : "",
       publishedAt,
-      enteredAt: time(r.scraped_at) ?? publishedAt,
+      enteredAt: entered(time(r.scraped_at) ?? publishedAt),
       desc,
       tags: Array.isArray(r.group_tags) ? r.group_tags.filter((t: unknown): t is string => typeof t === "string") : [],
       url: `https://youtu.be/${id}`,

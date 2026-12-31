@@ -18,7 +18,7 @@ import { boardReturn, clearBoardReturn, leaveBoard, shopReturnAt } from "./shopR
 import { GO_WAIT_MS, tryPage } from "./goPage";
 import { MiseArt } from "./art/MiseArt";
 import { WaterArt } from "./art/WaterArt";
-import { KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, type FilterMark, type Line4, type LineState } from "./layers";
+import { KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, isSampleLine, type FilterMark, type Line4, type LineState } from "./layers";
 import "./layers.css";
 import {
   GROUP_ORDER,
@@ -36,7 +36,7 @@ import {
   type StationData,
   type VideoItem,
 } from "./data";
-import { Board, CopyText, FullList, KioskPicker, No3dContext, RabbitLane, Sheet, guardAfterTurn, overlayHandoff, useStationBackClose, type LineKey } from "./parts";
+import { Board, CopyText, FullList, KioskPicker, No3dContext, RabbitLane, Sheet, guardAfterTurn, overlayClosing, overlayHandoff, useStationBackClose, type LineKey } from "./parts";
 import Stage3D from "./three/Stage3D";
 import {
   FIRST_LOOKBACK_MS,
@@ -383,7 +383,7 @@ export default function StationPage() {
   }, [viewKey, viewOk]);
   const newSince = prevSeen.current[tab.key] ?? Date.now() - FIRST_LOOKBACK_MS;
   // 試作: タブ＋電車ごとの「前に見た時刻」。開くまでは端末に覚えた時刻（無ければ今の形で覚えたタブの時刻、それも無ければ24時間前）
-  const sinceFor = (t: string, l: Line4) => prevSeen.current[lineKey(t, l)] ?? seen[lineKey(t, l)] ?? seen[t] ?? Date.now() - FIRST_LOOKBACK_MS;
+  const sinceFor = (t: string, l: Line4) => isSampleLine(l) ? Infinity : prevSeen.current[lineKey(t, l)] ?? seen[lineKey(t, l)] ?? seen[t] ?? Date.now() - FIRST_LOOKBACK_MS;
   const newSinceOf = (l: Line4) => (layered ? sinceFor(tab.key, l) : newSince);
 
   const badgeOf = (t: Tab): boolean => {
@@ -434,7 +434,7 @@ export default function StationPage() {
     let alive = true;
     import("../news/news").then((m) => {
       if (alive) setNewsAt([...m.NEWS.map((n) => ({ at: Date.parse(`${n.date}T00:00:00+09:00`), mihon: false })), ...(isPreview() ? [{ at: mihonNewsAt(an34), mihon: true }] : [])]);
-    });
+    }).catch(() => {}); // 読めない時は、お知らせの「新着」の印が出ないだけ
     return () => {
       alive = false;
     };
@@ -831,7 +831,13 @@ export default function StationPage() {
     document.addEventListener("visibilitychange", hide);
     return () => document.removeEventListener("visibilitychange", hide);
   }, [nara, turning, overlayOpenNow, naraStop]);
-  useEffect(() => clearBoardReturn(), []);
+  useEffect(() => {
+    clearBoardReturn();
+    // 端末の「戻る」で、画面が丸ごと元のまま出てきた時も消す
+    const on = (e: PageTransitionEvent) => e.persisted && clearBoardReturn();
+    window.addEventListener("pageshow", on);
+    return () => window.removeEventListener("pageshow", on);
+  }, []);
   const navigate = useNavigate();
   const { hash } = useLocation();
   useEffect(() => {
@@ -853,7 +859,10 @@ export default function StationPage() {
   };
   // 窓の中から別のページへ移る時は、今の窓を閉じきって（履歴を戻しきって）から移る
   const afterClose = useRef<(() => void) | null>(null);
+  const sheetNow = useRef(sheet);
+  sheetNow.current = sheet;
   const closeThen = (fn: () => void) => {
+    if (!sheetNow.current) return fn();
     afterClose.current = fn;
     closeSheet();
   };
@@ -866,8 +875,9 @@ export default function StationPage() {
   }, [sheet]);
   // ─── 別のページへ移る ───
   // 読めたと分かってから移る。通信が切れている時は駅に残り、うさぎの吹き出しで知らせる【仮】（decisions.md 12-31）。
-  // 待つ間に振り向く・窓を開く・ほかの店へ払うと、移るのをやめる（後から急に画面が替わらないように）
-  const [goSay, setGoSay] = useState<{ kind: "wait" | "fail"; again: () => void } | null>(null);
+  // 待つ間に振り向く・窓を開く・閉じる・ほかの電車や店へ払うと、移るのをやめる（後から急に画面が替わらないように）。
+  // 窓の中から押した時は、窓を開けたまま待つ（勝手に閉じると、やめるつもりの「戻る」が駅の外へ出る「戻る」になる）
+  const [goSay, setGoSay] = useState<{ kind: "wait" | "fail"; to: string; external: boolean } | null>(null);
   const goRun = useRef(0);
   const stopGo = useCallback(() => {
     goRun.current++;
@@ -877,30 +887,41 @@ export default function StationPage() {
   useEffect(() => {
     if (turning || sheet || contactOpen) stopGo();
   }, [turning, sheet, contactOpen, stopGo]);
+  useEffect(() => stopGo(), [center, stopGo]);
+  useEffect(() => {
+    // 失敗を知らせるために自分で窓を閉じる時（closeThen）は、やめた事にしない
+    overlayClosing.tell = () => {
+      if (!afterClose.current) stopGo();
+    };
+    return () => {
+      overlayClosing.tell = null;
+    };
+  }, [stopGo]);
   useEffect(() => {
     if (goSay?.kind !== "fail") return;
     const t = window.setTimeout(() => setGoSay(null), 20000);
     return () => window.clearTimeout(t);
   }, [goSay]);
-  const goPage = async (to: string, external = false) => {
+  const goPage = async (to: string, external = false, retry = false) => {
     const run = ++goRun.current;
     const mine = () => goRun.current === run;
-    let shut: Promise<void> | null = null;
-    const close = () => (shut ??= sheet ? new Promise<void>((done) => closeThen(done)) : Promise.resolve());
-    const say = (kind: "wait" | "fail") => void close().then(() => mine() && setGoSay({ kind, again: () => void goPage(to, external) }));
-    const t = window.setTimeout(() => mine() && say("wait"), GO_WAIT_MS);
-    const r = await tryPage(to, external);
+    const wait = () => mine() && setGoSay({ kind: "wait", to, external });
+    // もう一度試す時は、押した事がすぐ分かるように、先に「開けている」を出す
+    if (retry) wait();
+    const t = window.setTimeout(wait, GO_WAIT_MS);
+    const [r] = await Promise.all([tryPage(to, external), retry ? new Promise((ok) => window.setTimeout(ok, GO_WAIT_MS)) : null]);
     window.clearTimeout(t);
     if (!mine()) return;
-    if (r === "fail") return say("fail");
-    // 窓の中から移る時は、窓を開いた時の履歴の1段を置き換える（戻るで窓の跡に止まらない）。窓をもう閉じ始めていたら、閉じきってから普通に移る
-    const inSheet = !!sheet && !shut;
-    if (r === "reload" || !inSheet) await close();
-    if (!mine()) return;
-    setGoSay(null);
-    if (side === "back" && !external) leaveBoard(to);
-    if (r === "reload") window.location.assign(to);
-    else navigate(to, { replace: inSheet });
+    if (r === "fail") return closeThen(() => mine() && setGoSay({ kind: "fail", to, external }));
+    const leave = (f: () => void) => {
+      if (!mine()) return;
+      setGoSay(null);
+      if (side === "back" && !external) leaveBoard(to);
+      f();
+    };
+    // 窓の中から移る時は、窓を開いた時の履歴の1段を置き換える（戻るで窓の跡に止まらない）
+    if (r === "reload") closeThen(() => leave(() => window.location.assign(to)));
+    else leave(() => navigate(to, { replace: !!sheetNow.current }));
   };
   /** リンクの普通の押し方だけを受け取る（新しいタブで開く押し方などは、ブラウザに任せる） */
   const go = (to: string, external = false) => (e: MouseEvent) => {
@@ -908,7 +929,8 @@ export default function StationPage() {
     e.preventDefault();
     void goPage(to, external);
   };
-  const say = goSay && { ...(goSay.kind === "wait" ? GUIDE_GO.wait : GUIDE_GO.fail), again: goSay.kind === "fail" ? goSay.again : undefined, onSkip: () => setGoSay(null) };
+  const say = goSay && { ...(goSay.kind === "wait" ? GUIDE_GO.wait : GUIDE_GO.fail), again: goSay.kind === "fail" ? () => void goPage(goSay.to, goSay.external, true) : undefined, onSkip: stopGo };
+  const sheetNotice = sheet && goSay?.kind === "wait" ? GUIDE_GO.wait.text : undefined;
 
   // 推しメンを選んだ直後は、絞った結果（名前タブと発車案内）が画面に入るところまで送る
   const showResultNext = useRef(false);
@@ -1039,8 +1061,9 @@ export default function StationPage() {
       const news = fcArrived ? [L.newTicket] : [];
       const deadline = fcCount > 0 && !fcArrived ? [L.fc] : [];
       const video = ytArrived ? [L.youtube] : [];
-      if (!oshi) return [L.swipe, ...(groups.length ? [L.kiosk] : []), ...news, ...deadline, L.turn, ...video, L.bulletin];
-      return [L.swipe, ...news, ...video, ...deadline, ...(tab.kind === "member" ? [L.groupTab] : []), L.turn, L.kioskChange, L.bulletin];
+      const tools = nara ? [L.toFc, L.toVideo] : [];
+      if (!oshi) return [L.swipe, ...(groups.length ? [L.kiosk] : []), ...news, ...deadline, L.turn, ...video, ...tools, L.bulletin];
+      return [L.swipe, ...news, ...video, ...deadline, ...(tab.kind === "member" ? [L.groupTab] : []), L.turn, ...tools, L.kioskChange, L.bulletin];
     }
     if (!oshi) return [L.kiosk, L.fc, L.turn, ...(ytArrived ? [L.youtube] : []), L.bulletin];
     // 新しい電車の台詞は、電車が来ている方の発車案内へ案内する（FCが来ていなければ YouTube へ）
@@ -1694,6 +1717,7 @@ export default function StationPage() {
           closerRef={sheetCloser}
           className={`ly-sheet${an34 ? " is-an3" : ""}`}
           layered
+          notice={sheetNotice}
           headExtra={
             // 道具への入口は見出しの横（窓を開いた時の履歴の1段を置き換えて移る。戻るで駅の窓の跡に止まらない）
             sheet.line === "fc" || sheet.line === "youtube" ? (
@@ -1727,7 +1751,7 @@ export default function StationPage() {
         </Sheet>
       )}
       {sheet?.type === "back" && (
-        <Sheet title={sheet.tab === "shops" ? UI.shopsTitle : UI.bulletinTitle} labelId="st-sheet-back" onClose={() => setSheet(null)} closerRef={sheetCloser} className="is-fit ly-sheet" layered>
+        <Sheet title={sheet.tab === "shops" ? UI.shopsTitle : UI.bulletinTitle} labelId="st-sheet-back" notice={sheetNotice} onClose={() => setSheet(null)} closerRef={sheetCloser} className="is-fit ly-sheet" layered>
           <KeyTabs
             items={(["shops", "bulletin"] as const).map((k) => {
               const n = k === "shops" ? SHOPS.length : PAPERS;

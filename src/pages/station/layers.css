@@ -177,7 +177,7 @@
 /* 色を強制する配色では、地の色と影が消える。押せる紙と札は実線の枠、選んでいる札は塗りで見分ける */
 @media (forced-colors: active) {
   .st-paper:not(.is-blank), .st-shopcard { border: 2px solid ButtonText; }
-  .ly-tab.is-on, .st-pick-btn.is-on, .st-tab.is-on { forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText; }
+  .ly-tab.is-on, .st-pick-btn.is-on.is-on, .st-tab.is-on.is-on { forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText; }
 }
 /* 貼り紙の幅はマスのまま（min-width: 0）。端末の字が大きくて入りきらない言葉だけ、途中で折る */
 .st-bulletin.is-sheet .st-paper { min-width: 0; word-break: keep-all; overflow-wrap: break-word; }

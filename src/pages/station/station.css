@@ -1258,6 +1258,26 @@ button.st-plate, a.st-plate { cursor: pointer; }
 }
 .st-shopcard .st-shop-line { max-width: none; background: transparent; padding-top: 2px; }
 
+/* 窓の中から別のページへ移る時の「いま開けている」。窓の下の端に浮かせる */
+.st-sheet-notice {
+  position: absolute;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: #f4ead2;
+  color: #1d2233;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+.st-sheet-notice:empty { display: none; }
+
 /* 幅の狭いスマホ: 案内端末のグループ名（BEYOOOOONDS）が、最後の1字だけ次の行へ折れないようにする */
 @media (max-width: 374px) {
   .st-pick-btn { padding: 8px 6px; gap: 6px; font-size: 14px; }

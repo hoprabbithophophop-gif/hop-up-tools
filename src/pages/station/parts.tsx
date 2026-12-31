@@ -469,6 +469,7 @@ export function useStationBackClose(onClose: () => void, layered: boolean): () =
         guardAfterClose(AFTER_BACK_MS, null);
       }
       closing.current = true;
+      overlayClosing.tell?.();
       cb.current();
     };
     // 次の窓が開いたら、前の窓の押し止めは終わり（同じ所にある、次の窓の「閉じる」を1回で効かせる）
@@ -485,12 +486,15 @@ export function useStationBackClose(onClose: () => void, layered: boolean): () =
   return useCallback(() => {
     if (closing.current) return;
     closing.current = true;
+    overlayClosing.tell?.();
     guardAfterClose(AFTER_CLOSE_MS, lastPress);
     window.history.back();
   }, []);
 }
 
 const SHEET_LEAVE_MS = 200;
+/** 窓が閉じ始めた時に知らせる口（別のページへ移るのを待つ間に自分で窓を閉じたら、移るのをやめるため） */
+export const overlayClosing: { tell: (() => void) | null } = { tell: null };
 export function Sheet({
   title,
   onClose,
@@ -500,6 +504,7 @@ export function Sheet({
   className,
   layered = false,
   headExtra,
+  notice,
 }: {
   title: ReactNode;
   onClose: () => void;
@@ -512,6 +517,8 @@ export function Sheet({
   layered?: boolean;
   /** 見出しの横（閉じるの左）に置く物 */
   headExtra?: ReactNode;
+  /** 窓の下の端に浮かせる、今だけの知らせ */
+  notice?: string;
 }) {
   const [leaving, setLeaving] = useState(false);
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -581,6 +588,7 @@ export function Sheet({
           </button>
         </div>
         <div className="st-sheet-body">{children}</div>
+        <p className="st-sheet-notice" role="status">{notice}</p>
       </div>
     </div>
   );

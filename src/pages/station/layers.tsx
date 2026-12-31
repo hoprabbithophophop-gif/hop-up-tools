@@ -46,7 +46,9 @@ export interface FilterMark {
 }
 
 const listOf = (it: Items4, l: Line4): { enteredAt: number }[] => (l === "fc" ? it.fc : l === "youtube" ? it.videos : l === "media" ? it.media : it.sns);
-export const freshOf = (it: Items4, l: Line4, since: number) => listOf(it, l).filter((x) => x.enteredAt > since).length;
+/** まだ見本の中身の電車。見本に「新着」を付けると偽の合図になるので付けない【仮】。本物の情報が入ったら外す */
+export const isSampleLine = (l: Line4) => l === "media" || l === "sns";
+export const freshOf = (it: Items4, l: Line4, since: number) => (isSampleLine(l) ? [] : listOf(it, l)).filter((x) => x.enteredAt > since).length;
 export const nearOf = (it: Items4, l: Line4, now: number) => (l === "fc" ? it.fc.filter((f) => f.deadlineAt - now < NEAR_MS).length : 0);
 
 export function lineStates(

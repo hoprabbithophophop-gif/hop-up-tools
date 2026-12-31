@@ -2,12 +2,12 @@ import { shopReturn } from "@/lib/shopReturn";
 import type { Omise } from "./anPrototype";
 import { SHOPS } from "./copy";
 
-// 掲示板の貼り紙から出かけたページ（お知らせ・規約・ポリシー）の「トップへ戻る」で帰ってきた時は、掲示板のあるお店側で開く【仮】。
-// 店の帰り道（お店側の同じ店に戻る。Hop 2026-12-24）にそろえた。サイトマップは別の道具へ行くための紙なので、覚えない。
+// 掲示板の貼り紙から出かけたページ（お知らせ・規約・ポリシー・サイトマップ）の「トップへ戻る」で帰ってきた時は、掲示板のあるお店側で開く【仮】。
+// 店の帰り道（お店側の同じ店に戻る。Hop 2026-12-24）にそろえた。
 // 出かけたまま別の道を回って来た人を後ろ向きで迎えないよう、30分で忘れる
 const KEY_BOARD = "hut-station-board";
 const FORGET_MS = 30 * 60000;
-const BOARD_PAGE = /^\/(news|terms|privacy)(\/|$)/;
+const BOARD_PAGE = /^\/(news|terms|privacy|sitemap)(\/|$)/;
 export function leaveBoard(to: string): void {
   if (!BOARD_PAGE.test(to)) return;
   try {

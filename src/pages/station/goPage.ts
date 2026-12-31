@@ -9,13 +9,13 @@ const PROBE_MS = 10000;
 
 const late = (ms: number) => new Promise<never>((_, no) => window.setTimeout(() => no(new Error("late")), ms));
 
-/** そのサイトに今つながるか。返事が来れば、番号は問わない */
+/** そこに今つながるか。無い（404 など）という返事でも、つながった事になる。相手が壊れている（500番台）時は移れない */
 async function reachable(to: string): Promise<boolean> {
   const stop = new AbortController();
   const t = window.setTimeout(() => stop.abort(), PROBE_MS);
   try {
-    await fetch(to, { method: "HEAD", cache: "no-store", signal: stop.signal });
-    return true;
+    const r = await fetch(to, { method: "HEAD", cache: "no-store", signal: stop.signal });
+    return r.status < 500;
   } catch {
     return false;
   } finally {
@@ -34,5 +34,9 @@ export async function tryPage(to: string, external: boolean): Promise<"open" | "
       /* 下で、つながるかを確かめる */
     }
   }
-  return (await reachable(to)) ? "reload" : "fail";
+  if (!(await reachable(to))) return "fail";
+  if (external) return "reload";
+  // 住所には届くが部品だけ届かない時に開き直すと、真っ白の画面になる。動いている部品の置き場にも届くかを見てから開き直す
+  const main = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src;
+  return !main || (await reachable(main)) ? "reload" : "fail";
 }
