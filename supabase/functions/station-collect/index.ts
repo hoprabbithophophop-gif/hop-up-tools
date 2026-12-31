@@ -196,14 +196,17 @@ async function diary(reader: Reader, now: number): Promise<Result> {
 const JOBS = { hp, blog, diary } as const;
 type Job = keyof typeof JOBS;
 
-async function tell(text: string) {
+/** 届いたら true */
+async function tell(text: string): Promise<boolean> {
   const hook = env("DISCORD_WEBHOOK_URL");
-  if (!hook) return;
+  if (!hook) return false;
   try {
     const r = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: text, allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(10000) });
     if (!r.ok) console.error("station-collect: 知らせが断られた", r.status);
+    return r.ok;
   } catch {
     console.error("station-collect: 知らせを送れなかった");
+    return false;
   }
 }
 
@@ -240,8 +243,14 @@ export async function handle(req: Request): Promise<Response> {
     const r = await JOBS[job](reader, now, before);
     shape = { ...r.shape, rows: r.rows.length, partial: r.partial };
     const saved = dry ? "ok" : await db<string>("rpc/station_save", { p_source: job, p_rows: r.rows, p_prune: r.prune === "all" ? null : r.prune, p_accounts: r.accounts ?? null, p_shape: shape });
-    if (saved !== "ok") throw new FeedError(saved);
-    if (!dry && r.partial.length && r.partial.join() !== String(before.partial ?? "")) await tell(`駅の電車の集める係（${job}）が、一部だけ取れませんでした。理由の札: ${r.partial.join("・")}。取れた分は入れました。`);
+    if (!saved.startsWith("ok")) throw new FeedError(saved);
+    if (saved === "ok_stop_lost") await tell(`駅の電車（${job}）: 表示を止めてある物が、公式の一覧から消えました。大きく直されて別の物として載った時は隠せないので、画面で確かめてください。`);
+    // 一部だけ取れない時は、前に届いた知らせと札が違う時と、続いて1週間たった時に知らせる。届かなかった知らせは、次の回にもう1度送る
+    const labels = r.partial.join("・");
+    const lately = typeof before.told_at === "string" && now - Date.parse(before.told_at) < 7 * 86400000;
+    if (!dry && labels && !(before.told === labels && lately)) {
+      if (await tell(`駅の電車の集める係（${job}）が、一部だけ取れませんでした。理由の札: ${labels}。取れた分は入れました。`)) await db("rpc/station_told", { p_source: job, p_told: labels }).catch(() => {});
+    }
     return json({ job, ok: true, dry, reads: reader.reads, shape });
   } catch (e) {
     const why = e instanceof FeedError ? e.message : "unexpected";

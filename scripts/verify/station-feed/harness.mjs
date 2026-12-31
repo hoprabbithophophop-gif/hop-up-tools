@@ -39,7 +39,7 @@ export async function boot() {
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url.startsWith('https://db.test/')) return fakeRest(url, init);
-    if (url.startsWith('https://discord.test/')) { told.push(JSON.parse(init.body).content); return new Response(''); }
+    if (url.startsWith('https://discord.test/')) { if (status.discord) return new Response('', { status: status.discord }); told.push(JSON.parse(init.body).content); return new Response(''); }
     calls.push(url);
     if (status[url]?.to) return new Response(null, { status: 302, headers: { location: status[url].to } });
     if (status[url]?.cut) return new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('<rss>')); c.error(new Error('切れた')); } }));

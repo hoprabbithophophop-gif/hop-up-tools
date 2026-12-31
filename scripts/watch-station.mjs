@@ -13,6 +13,7 @@ export function judge(feed, now = Date.now()) {
     if (!s) return [`${key}: 棚に無い`];
     if (s.state === 'stopped') return [];
     const at = Date.parse(s.ok_at);
+    if (now - at < OLD_MS && now - Date.parse(s.partial_since ?? '') > 7 * 86400e3) return [`${key}: 一部だけ取れない日が1週間続いている`];
     return now - at < OLD_MS ? [] : [`${key}: 最後に取れたのは ${s.ok_at ?? '一度も無い'}`];
   });
 }

@@ -56,6 +56,8 @@ const JST = 9 * HOUR;
 
 // ─── 小道具 ───
 const VARIANTS: [RegExp, string][] = [[/﨑/g, "崎"], [/髙/g, "高"], [/濵/g, "浜"], [/邊|邉/g, "辺"], [/澤/g, "沢"], [/𠮷/g, "吉"]];
+/** 文字か数だけを文字にする。箱などの変な値は空にする */
+const str = (v: unknown): string => (typeof v === "string" || typeof v === "number" ? String(v) : "");
 /** 名前の比べ方は画面（src/pages/station/data.ts の norm）と同じ */
 export function norm(s: string): string {
   let t = s.normalize("NFKC").replace(/[\s　]+/g, "");
@@ -268,18 +270,18 @@ export async function readSchedule(files: unknown[], p: Profiles, roster: Map<st
         if (!KNOWN_OTHERS.has(cat)) unknown.add(/^[A-Z_]{1,20}$/.test(cat) ? cat : "?");
         continue;
       }
-      const d = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(it.date ?? ""));
+      const d = /^(\d{4})-(\d\d)-(\d\d)/.exec(str(it.date));
       if (!d) { (shape.bad as number)++; continue; }
       const day = jst(Number(d[1]), Number(d[2]), Number(d[3]));
       const start = clock(it.schedule?.start);
       const at = day + (start ?? 0);
       if (start === null ? day < today : at < now) continue;
       if (at > now + (SERIES.has(cat) ? AHEAD.series : AHEAD.other)) continue;
-      const title = clean(decode(String(it.title?.content ?? "")));
+      const title = clean(decode(str(it.title?.content)));
       if (!title) { (shape.bad as number)++; continue; }
       if (cat === "EVENT" && !CAMPAIGN.test(title)) { (shape.event_other as number)++; continue; }
       const link = safeUrl(it.link?.link, HP);
-      const ids = (v: unknown) => (Array.isArray(v) ? v.map(Number) : []);
+      const ids = (v: unknown) => (Array.isArray(v) ? v.map((x) => Number(str(x) || NaN)) : []);
       let groups = [...new Set(ids(it.artistsSearch).map((n) => p.groupOf.get(n)).filter((g): g is string => !!g))].sort((a, b) => GROUPS.indexOf(a) - GROUPS.indexOf(b));
       const everyone = groups.length >= GROUPS.length;
       const members = everyone ? [] : [...new Set(ids(it.membersSearch).map((n) => p.memberOf.get(n)).filter((m): m is string => !!m))].sort();

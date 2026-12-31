@@ -220,11 +220,11 @@ test('まとめて止める: 人・ブログ1つ・入口1つ・住所。当た�
   const f = await feed();
   assert.ok(!JSON.stringify([f.items, f.accounts]).includes(name(0)));
   assert.match(await stop('links:x:grp1'), /1件/);
-  assert.match(await stop('https://ameblo.jp/grp2/entry-12.html'), /止めた: 1件/);
+  assert.match(await stop('https://ameblo.jp/grp2/entry-12.html'), /隠れたのは 1件/);
   assert.equal(await has((i) => i.id === 'blog:grp2:12'), false);
   assert.match(await stop('https://youtu.be/abcdefghijk'), /止めた/);
   assert.match(await stop('https://www.upfc.jp/helloproject/news_detail.php?@uid=q'), /止めた/);
-  assert.deepEqual((await feed()).stops, ['fc:https://www.upfc.jp/helloproject/news_detail.php?@uid=q', 'youtube:abcdefghijk']);
+  assert.deepEqual((await feed()).stops, ['fc:https://www.upfc.jp/helloproject/news_detail.php?@uid=q', 'fc:q', 'youtube:abcdefghijk']);
   for (const k of ['blog:nobody', 'hp:nothing', 'links:x:nobody', 'https://a.test/']) assert.match(await stop(k), /当たる物がありません/);
   await stop('links'); forget(); await run('hp');
   assert.ok(!calls.includes('https://helloproject.com/link/'), '入口を止めたら、一覧も読まない');
@@ -283,4 +283,110 @@ test('意地悪な形でも、読み取りがすぐ終わる', async () => {
   const ms = performance.now() - t0;
   console.log('意地悪な形', Math.round(ms), 'ミリ秒');
   assert.ok(ms < 2000);
+});
+
+// ─── 止める操作の抜け道（安全の再監査で見つかった形） ───
+const edit = async (f) => { const j = JSON.parse(pages[schedKey()]); f(j.items); pages[schedKey()] = JSON.stringify(j); return run('hp'); };
+const mag = (i) => i.category === 'MAGAZINE';
+const seen = async (f) => (await feed()).items.filter(f).length;
+test('FC の記事の住所: 公式の予定が同じ住所を指していても、締切の側の印も必ず付く', async () => {
+  const u = 'https://www.upfc.jp/helloproject/news_detail.php?@uid=q';
+  await edit((l) => { l.find(mag).date = iso(1); l.find(mag).link = { link: u }; });
+  for (const k of [u, 'https://upfc.jp/helloproject/news_detail.php?@uid=q#top', 'http://www.upfc.jp/helloproject/news_detail.php?%40uid=q&utm_source=x']) {
+    assert.match(await stop(k), /隠れたのは 1件/);
+    assert.deepEqual((await feed()).stops, [`fc:${u}`, 'fc:q'], k);
+    assert.match(await stop(k, false), /戻した/);
+    assert.deepEqual((await feed()).stops, []);
+  }
+});
+test('ブログの住所: 入口だけでなく記事も隠れ、同じ住所で戻せる', async () => {
+  await run('hp'); await run('blog');
+  const solo = () => seen((i) => i.id.startsWith('blog:solo:'));
+  assert.ok(await solo());
+  for (const k of ['https://ameblo.jp/solo/', 'https://s.ameblo.jp/SOLO?frm=theme']) {
+    await stop(k); assert.equal(await solo(), 0, k);
+    await stop(k, false); assert.ok(await solo(), k);
+  }
+  await stop('links:blog:solo'); assert.equal(await solo(), 0);
+});
+test('止めた後に2段階で直されても、分類が変わっても戻らない。元の番号で全部戻せる', async () => {
+  await edit((l) => { l.find(mag).date = iso(1); });
+  const id = (await feed()).items.find((i) => i.kind === '雑誌').id;
+  await stop(id);
+  await edit((l) => { l.find(mag).title.content = '直した見出し'; });
+  await edit((l) => { l.find((i) => i.title.content === '直した見出し').date = iso(3); });
+  assert.equal(await seen((i) => i.name === '直した見出し'), 0);
+  await edit((l) => { l.find((i) => i.title.content === '直した見出し').category = 'RELEASE'; });
+  assert.equal(await seen((i) => i.name === '直した見出し'), 0);
+  await stop(id, false);
+  assert.equal(await seen((i) => i.name === '直した見出し'), 1);
+});
+test('止めた物が消えても、前から並んでいた関係の無い物は隠さない', async () => {
+  const top = { link: 'https://www.tv-tokyo.co.jp/' };
+  const add = (over) => ({ category: 'MAGAZINE', date: iso(1), title: { content: 'x' }, artistsSearch: [2], ...over });
+  await edit((l) => { l.push(add({ title: { content: '止める雑誌' } }), add({ title: { content: '別の雑誌' } }), add({ category: 'TV', title: { content: '止める番組' }, link: top, artistsSearch: [3] }), add({ category: 'TV', title: { content: '別の番組' }, link: top, artistsSearch: [4] })); });
+  const before = (await feed()).items;
+  const tv = before.filter((i) => i.kind === 'テレビ' && i.url === top.link);
+  assert.equal(tv.length, 2);
+  await stop(before.find((i) => i.name === '止める雑誌').id); await stop(tv[0].id);
+  told.length = 0;
+  await edit((l) => { for (const t of ['止める雑誌', tv[0].groups[0] === tv[1].groups[0] ? '' : '止める番組']) { const n = l.findIndex((i) => i.title.content === t); if (n >= 0) l.splice(n, 1); } });
+  assert.equal(await seen((i) => i.name === '別の雑誌'), 1);
+  assert.equal(await seen((i) => i.kind === 'テレビ' && i.url === top.link), 1);
+  assert.ok(told.some((t) => /表示を止めてある物が、公式の一覧から消えました/.test(t)), '引き継ぐ先が無い時は知らせる');
+});
+test('毎週の番組は、翌週に題名が変わっても隠れたまま', async () => {
+  const show = (t, d) => ({ category: 'RADIO', date: iso(d), title: { content: t }, artistsSearch: [2], link: { link: 'https://radio.test/show/a' } });
+  await edit((l) => { l.push(show('第1回', 1)); });
+  await stop('https://radio.test/show/a/');
+  await edit((l) => { l.push(show('第2回', 3)); });
+  await edit((l) => { l.splice(l.findIndex((i) => i.title.content === '第1回'), 1); });
+  assert.equal(await seen((i) => i.url === 'https://radio.test/show/a'), 0);
+});
+test('人の名前: 漢字の違い・さん付け・空白でも当たり、当たらない時はそう返す', async () => {
+  await run('hp'); await run('blog');
+  const n = name(0);
+  for (const k of [`person:${n}さん`, `person:${n.slice(0, 2)}　${n.slice(2)}`]) {
+    assert.match(await stop(k), /隠れたのは [1-9]/); assert.match(await stop(`person:${n}`, false), /戻した/);
+  }
+  assert.equal((await db.query("select station_name('髙澤 﨑子') = station_name('高沢崎子') v")).rows[0].v, true);
+  assert.match(await stop('person:いない人'), /新しく隠れた物は0件/);
+});
+test('住所の少しの違いでも当たり、同じ住所で戻せる。動画でない11字は読み違えない', async () => {
+  await run('hp');
+  const x = (await feed()).accounts.find((a) => a.service === 'x');
+  for (const k of [`https://twitter.com/${x.account.toUpperCase()}?s=20`, `http://mobile.twitter.com/${x.account}/`]) {
+    assert.match(await stop(k), /隠れたのは 1件/, k); assert.match(await stop(k, false), /戻した/, k);
+  }
+  assert.match(await stop('https://www.youtube.com/abcdefghijk'), /当たる物がありません/);
+  assert.match(await stop('https://m.youtube.com/watch?v=abcdefghijk&t=3'), /止めた/); assert.match(await stop('https://youtu.be/abcdefghijk', false), /戻した/);
+});
+test('一部だけ取れない知らせ: 届くまで送り直し、続く間は週1回。見張りも1週間で気づく', async () => {
+  const { judge } = await import('../../watch-station.mjs');
+  status['https://helloproject.com/link/'] = 500; status.discord = 500;
+  await run('hp'); assert.equal(told.length, 0);
+  delete status.discord;
+  await run('hp'); assert.equal(told.length, 1);
+  await run('hp'); assert.equal(told.length, 1);
+  await db.query("update station_sources set told_at = now() - interval '8 days', partial_since = now() - interval '8 days' where key = 'hp'");
+  await run('hp'); assert.equal(told.length, 2);
+  await run('blog').catch(() => {}); await run('diary');
+  assert.ok(judge(await feed()).some((t) => /hp: 一部だけ/.test(t)));
+  delete status['https://helloproject.com/link/'];
+  await run('hp'); assert.ok(!judge(await feed()).some((t) => /hp/.test(t)));
+});
+test('変な値の1件があっても、ほかは入る。過ぎた控えは消える', async () => {
+  const r = await edit((l) => { l.push({ category: 'MAGAZINE', date: { toString: 1 }, title: { content: { toString: 1 } }, artistsSearch: [{ toString: 1 }] }, { category: 'MAGAZINE', date: iso(1), title: { content: { toString: 1 } }, artistsSearch: [{ valueOf: 1 }], membersSearch: [{ toString: 1 }] }); });
+  assert.equal(r.ok, true);
+  await stop((await feed()).items.find((i) => i.kind === '雑誌').id);
+  await db.query("update station_stops set at = now() - interval '15 days' where kind is not null"); await db.query('select station_sweep()');
+  assert.equal((await db.query('select count(*)::int n from station_stops')).rows[0].n, 0);
+});
+test('画面が読む口は、1000件と止めた印100件でも軽い', async () => {
+  await run('hp');
+  await db.query("insert into station_items (id, source, line, kind, name, groups, at, url) select 'hp:t' || g, 'hp', 'media', '雑誌', 'n' || g, '{a}', now() + interval '2 days', 'https://a.test/' || g from generate_series(1, 1000) g");
+  await db.query("insert into station_stops (key, kind, name, groups, at, url) select 'hp:s' || g, '雑誌', 's' || g, '{b}', now() + interval '2 days', 'https://b.test/' || g from generate_series(1, 100) g");
+  await feed(); const t = performance.now(); await feed(); const ms = performance.now() - t;
+  console.log('# 返事1回', Math.round(ms), 'ms');
+  assert.ok(ms < 150, String(ms));
 });
