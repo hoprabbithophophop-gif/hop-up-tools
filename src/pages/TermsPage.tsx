@@ -46,7 +46,7 @@ export default function TermsPage() {
 
       <h2 style={s.h2}>2. 情報の正確性・最新性について</h2>
       <p style={s.p}>
-        本サービスに表示される公演・締切・放送・発売・ブログの更新等の情報は、UPFC（<a href="https://www.upfc.jp/helloproject/" target="_blank" rel="noopener noreferrer" style={s.link}>https://www.upfc.jp/helloproject/</a>）、ハロー！プロジェクトの公式サイト（<a href="https://helloproject.com/" target="_blank" rel="noopener noreferrer" style={s.link}>https://helloproject.com/</a>）、アメーバブログの公開ページおよび更新通知から自動取得したものです。動画情報は YouTube（YouTube API サービス）から自動取得しています。動画をグループ別に分類するためのメンバー名は、運営者が登録しています。
+        本サービスに表示される公演・締切・放送・発売・日記の更新等の情報は、UPFC（<a href="https://www.upfc.jp/helloproject/" target="_blank" rel="noopener noreferrer" style={s.link}>https://www.upfc.jp/helloproject/</a>）、ハロー！プロジェクトの公式サイト（<a href="https://helloproject.com/" target="_blank" rel="noopener noreferrer" style={s.link}>https://helloproject.com/</a>）の公開ページから自動取得したものです。動画情報は YouTube（YouTube API サービス）から自動取得しています。動画をグループ別に分類するためのメンバー名は、運営者が登録しています。
       </p>
       <ul style={s.ul}>
         <li>情報の正確性・完全性・最新性を保証しません。</li>
@@ -86,7 +86,7 @@ export default function TermsPage() {
         本サービスのコード・デザインの著作権は運営者に帰属します。
         ハロー！プロジェクトおよび各アーティストに関する権利は、それぞれの権利者に帰属します。
         本サービスは公式の許諾を受けておらず、公式コンテンツ（画像・文章等）の無断転載は行っていません。
-        楽曲・映像の権利者からお申し出があった場合は、該当するツールの公開を直ちに停止します。掲載している情報の権利者からお申し出があった場合は、確認のうえ、該当する情報の表示を速やかに停止します。お申し出は<Link to="/#contact" style={s.link}>「お問い合わせ」</Link>からご連絡ください。
+        楽曲・映像の権利者からお申し出があった場合は、該当するツールの公開を直ちに停止します。掲載している情報の権利者からお申し出があった場合は、内容を確認し、該当する情報の表示を停止するなど、必要な対応を行います。お申し出は<Link to="/#contact" style={s.link}>「お問い合わせ」</Link>からご連絡ください。
         作成された問題の著作権は作成者に帰属します。作成者は運営者に対し、本サービスでの保存・表示・一覧への掲載・シェア画像の作成と、表示のための形式の調整（ひらがなをカタカナに、小さい文字を大きい文字に統一する等）を無償で行うことを許諾するものとします。
       </p>
 

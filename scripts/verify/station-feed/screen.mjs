@@ -21,6 +21,7 @@ const noBlog = { ...ok, items: ok.items.filter((i) => i.kind !== 'ブログ'), s
 const lineOff = { ...ok, items: ok.items.filter((i) => i.line === 'sns'), sources: ok.sources.map((s) => (s.key === 'hp' ? { ...s, state: 'stopped' } : s)) };
 const many = { ...ok, items: [...ok.items, ...Array.from({ length: 12 }, (_, i) => ({ ...ok.items.find((x) => x.kind === 'ブログ'), id: `blog:x:${i}`, groups: [GROUPS[0]] }))] };
 const fcOff = { ...ok, stops: ['fc'] };
+const quiet = { ...noBlog, items: noBlog.items.filter((i) => i.line !== 'sns') };
 const zero = { ...ok, items: [], accounts: [] };
 const stale = { ...zero, sources: ok.sources.map((s) => ({ ...s, state: 'stale' })) };
 
@@ -60,6 +61,8 @@ async function scene(label, { q = '?feed=live', reply, late = 0, w = 375, h = 66
   await page.goto(base + q);
   await page.waitForSelector('.nb-board', { timeout: 15000 });
   await page.waitForTimeout(1500);
+  // 返事が読めない時は1.5秒後に読み直すので、結果が出るまで待つ（わざと遅らせる場面は待たない）
+  if (!late) await page.waitForFunction(() => !/読込中/.test(document.querySelector('.nb-board[data-board="media"]').getAttribute('aria-label')), null, { timeout: 15000 });
   const board = (l) => page.locator(`.nb-board[data-board="${l}"]`).getAttribute('aria-label');
   const open = async (l) => {
     const tab = page.locator(`#ly-sheet-tab-${l}`);
@@ -134,7 +137,7 @@ const jobs = [
     check('遅れ: 止めた動画も消える', !/stopvideo01/.test(await open('youtube')));
   }),
   () => scene('公式だけ止まっている', { reply: ticketsLost }, async ({ open, links, board }) => {
-    check('公式だけ止まる: チケットに、読み込めていないと出る', /一般発売・配信・キャンペーンの情報は、いま読み込めていません/.test(await open('fc')));
+    check('公式だけ止まる: チケットに、集められていないと出る', /一般発売・配信・キャンペーンの新しい情報を集められていません/.test(await open('fc')));
     const m = await open('media');
     check('公式だけ止まる: 発車案内も、読み直しをすすめない', /集められていません/.test(await board('media')) && !/再読み込み/.test(await board('media')), await board('media'));
     check('公式だけ止まる: 公式の予定表へ行ける', (await links()).includes('https://helloproject.com/schedule/'));
@@ -142,11 +145,14 @@ const jobs = [
   }),
   () => scene('アメブロを止めている', { reply: noBlog, w: 360, h: 640 }, async ({ open, shot }) => {
     const t = await open('sns');
-    check('アメブロを止める: 説明が日記だけになり、入口は残る', /直近2週間の、研修生のリハーサル日記です/.test(t) && !/いま読み込めて/.test(t) && /公式アカウント/.test(t), t);
+    check('アメブロを止める: 説明が日記だけになり、入口は残る', /研修生のリハーサル日記の、直近2週間分です/.test(t) && !/いま読み込めて/.test(t) && /公式アカウント/.test(t), t);
     await shot('no-blog');
   }),
-  () => scene('公式を止めている', { reply: lineOff }, async ({ open, board }) => {
+  () => scene('公式を止めている', { reply: lineOff }, async ({ open, board, page }) => {
     check('公式を止める: 発車案内も「表示を止めています」', /表示を止めています/.test(await board('media')) && !/0件/.test(await board('media')), await board('media'));
+    check('公式を止める: 数字の0を出さない', (await page.locator('.nb-board[data-board="media"] .nb-count').innerText()).trim() === '');
+    await open('media');
+    check('公式を止める: 札は「停止中」', /停止中/.test(await page.locator('#ly-sheet-tab-media').innerText()) && !/0/.test(await page.locator('#ly-sheet-tab-media').innerText()));
     check('公式を止める: 「いまは表示を止めています」', /いまは表示を止めています/.test(await open('media')));
     const t = await open('fc');
     check('公式を止める: チケットの説明が締切だけになる', /通販の締切です/.test(t) && !/一般発売/.test(t), t);
@@ -202,6 +208,20 @@ const jobs = [
     const want = `${jst.getUTCMonth() + 1}/${jst.getUTCDate()}(`;
     const t = await open('media');
     check('海外の時計: 雑誌の発売日が日本の日付のまま', t.includes(want), [want, t]);
+  }),
+  () => scene('アメブロを止め、日記も無い', { reply: quiet, oshi, w: 360, h: 640 }, async ({ open, page, shot }) => {
+    const t = await open('sns');
+    check('日記も無い: 行き止まりへ案内せず、断りは出る', /アメブロの新着は、いまは出していません。下の「公式アカウント」から/.test(t) && !/グループ全体」も見て/.test(t) && /機械で集めた情報なので/.test(t), t);
+    await shot('quiet-sns');
+    await page.keyboard.press('Escape');
+  }),
+  () => scene('推しに当たる物が無いまま届く', { reply: ok, late: 8000, oshi: { group: GROUPS[7], name: name(31) } }, async ({ page }) => {
+    await page.waitForTimeout(3800);
+    await page.locator('.nb-board[data-board="fc"]').evaluate((e) => e.click());
+    await page.waitForSelector('#ly-sheet-panel');
+    await page.waitForTimeout(6000);
+    const t = await page.locator('#ly-sheet-panel').innerText();
+    check('推しに当たる物が無い: 「いまありません」を重ねず、グループ全体へ案内する', /の名前が入った情報は/.test(t) && !/いまありません/.test(t) && !(await page.locator('.ly-late').count()), t);
   }),
   () => scene('0件', { reply: zero }, async ({ open }) => { const t = await open('media'); check('0件: 何も無いと出る', /何もありません/.test(t), t); }),
   () => scene('止める', { reply: stopped }, async ({ open }) => {

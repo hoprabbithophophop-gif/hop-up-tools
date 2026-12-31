@@ -98,7 +98,7 @@ export const stateWord = (s: LineState) => (s.status === "error" ? ` ${s.down ? 
 
 /** 件数（推しで絞っている時は、今見ているタブの色の丸を前に付ける）。zentai=2 の時は、メンバーのタブでグループ全体の件数を後ろに並べる */
 export function Count({ s, filter, zentai = 0 }: { s: LineState; filter: FilterMark | null; zentai?: Zentai }) {
-  if (s.status !== "ok") return null;
+  if (s.status !== "ok" || s.off) return null;
   return (
     <>
       {filter && <span className="st-dot ly-filter-dot" style={{ background: filter.color }} />}
@@ -240,6 +240,7 @@ export function LineTabs({ current, states, onPick, idPrefix, filter, autoFocus,
         <Count s={states[l]} filter={filter} zentai={zentai} />
         <Marks s={states[l]} zentai={zentai} />
         {tellState && states[l].status === "error" && <span className="ly-mark is-stat is-error">{LAYER.sideError}</span>}
+        {states[l].status === "ok" && states[l].off && <span className="ly-mark is-stat">{LAYER.tabStopped}</span>}
         {tellState && states[l].status === "loading" && <span className="ly-mark is-stat">{LAYER.sideLoading}</span>}
       </>
     ),
@@ -335,10 +336,10 @@ const accountName = (a: Account) => {
   return blog !== a.account ? `${LAYER.accountNames.blog} ${blog}` : LAYER.accountNames[a.service];
 };
 /** 締切を先に出した一覧の、後から届く分の札。待つ間も届いた後も同じ高さにして、下の行を動かさない */
-export function LateTickets({ status, lost, count, onShow }: { status: LineState["status"]; lost: boolean; count: number; onShow: () => void }) {
+export function LateTickets({ status, down, count, name, onShow }: { /** メンバーのタブなら、その子の名前 */ name: string | null; status: LineState["status"]; down: boolean; count: number; onShow: () => void }) {
   return (
     <div className="ly-late" role="status">
-      {status === "loading" ? LAYER.lateLoading : status === "error" || lost ? LAYER.lostTicket.text : count ? <button type="button" onClick={onShow}>{LAYER.lateShow(count)}</button> : LAYER.lateNone}
+      {status === "loading" ? LAYER.lateLoading : down ? LAYER.downTicket.text : status === "error" ? LAYER.lostTicket.text : count ? <button type="button" onClick={onShow}>{LAYER.lateShow(count)}</button> : LAYER.lateNone(name)}
     </div>
   );
 }
@@ -353,14 +354,23 @@ export function LoadedNote({ name, s }: { name: string; s: LineState }) {
   );
 }
 
-/** SNS の一覧の終わりの、公式アカウントの入口。グループごとに並べる（新着は出さない） */
-export function AccountList({ accounts, group, name }: { accounts: Account[]; /** 見ているタブのグループ。null は全部 */ group: string | null; /** メンバーのタブなら、その子の名前 */ name: string | null }) {
-  const blocks = GROUP_ORDER.filter((g) => !group || g === group)
+/** 見ているタブに出す入口。グループごとに分ける */
+export const accountBlocks = (accounts: Account[], group: string | null, name: string | null) =>
+  GROUP_ORDER.filter((g) => !group || g === group)
     .map((g) => ({ g, list: accounts.filter((a) => a.group === g && (a.owner === null || (name ? a.owner === name : !!group))) }))
     .filter((b) => b.list.length > 0);
+
+/** SNS の一覧の終わりの、公式アカウントの入口。グループごとに並べる（新着は出さない） */
+export function AccountList({ accounts, group, name, disclaimer }: { /** 上に並ぶ物が無い時は、断りもここに出す（入口も機械で集めた物のため） */ disclaimer: boolean; accounts: Account[]; /** 見ているタブのグループ。null は全部 */ group: string | null; /** メンバーのタブなら、その子の名前 */ name: string | null }) {
+  const blocks = accountBlocks(accounts, group, name);
   if (!blocks.length) return null;
   return (
     <section className="ly-accounts" aria-labelledby="ly-accounts-title">
+      {disclaimer && (
+        <p className="st-disclaimer">
+          <CopyText c={DISCLAIMER_SHORT} />
+        </p>
+      )}
       <h3 id="ly-accounts-title" className="ly-accounts-title">{LAYER.accountsTitle}</h3>
       {blocks.map(({ g, list }) => (
         <div key={g} className="ly-accounts-group">
@@ -405,7 +415,7 @@ export function LineHint({ line, feed, loading, fcLost }: { line: Line4; feed: F
     : loading || feedIsSample()
     ? null
     : line === "fc" && (!src || src.hp === "stale")
-      ? LAYER.lostTicket
+      ? (src ? LAYER.downTicket : LAYER.lostTicket)
       : line === "sns" && src?.blog === "stale" && src.diary === "ok"
         ? LAYER.lostBlog
         : line === "sns" && src?.diary === "stale" && src.blog === "ok"

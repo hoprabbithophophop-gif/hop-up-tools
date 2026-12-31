@@ -18,7 +18,7 @@ import { boardReturn, clearBoardReturn, leaveBoard, shopReturnAt } from "./shopR
 import { GO_WAIT_MS, tryPage } from "./goPage";
 import { MiseArt } from "./art/MiseArt";
 import { WaterArt } from "./art/WaterArt";
-import { AccountList, KeyTabs, LINE_NAME, LateTickets, LoadedNote, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, isSampleLine, type FilterMark, type Line4, type LineState } from "./layers";
+import { AccountList, accountBlocks, KeyTabs, LINE_NAME, LateTickets, LoadedNote, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, isSampleLine, type FilterMark, type Line4, type LineState } from "./layers";
 import "./layers.css";
 import {
   GROUP_ORDER,
@@ -378,7 +378,8 @@ export default function StationPage() {
   // 一覧を読んでいる途中に公式の分が届いても、行を動かさない（押そうとした行がずれるため）。ボタンで足す
   const onFcList = layered && sheet?.type === "list" && sheet.line === "fc";
   const [held, setHeld] = useState(false);
-  if (held && !onFcList) setHeld(false);
+  // 閉じた時と、届いても足す物も締切も無い時は、ふだんの出し方に戻す
+  if (held && (!onFcList || (data.feed && !cur.fc.length))) setHeld(false);
   else if (!held && onFcList && fcStatus === "ok" && !data.feed) setHeld(true);
   // 中身が届いてから「見た」にする（読み込み中の一覧を開いて閉じただけでは、見た事にしない）
   const viewLine = sheet?.type === "list" ? sheet.line : null;
@@ -1095,6 +1096,8 @@ export default function StationPage() {
   }, [oshi, fcArrived, ytArrived, tab.kind, layered, nara, fcCount, groups.length]);
   const backLines: GuideLine[] = useMemo(() => (omise ? [GUIDE_OMISE.swipe, GUIDE_OMISE.shops, GUIDE_BACK.bulletin, GUIDE_OMISE.back] : [GUIDE_BACK.shops, GUIDE_BACK.bulletin, GUIDE_BACK.back]), [omise]);
 
+  const memberName = tab.kind === "member" ? tab.name ?? null : null;
+  const snsEmpty = LAYER.blogOff + (feed && accountBlocks(feed.accounts, tab.group ?? null, memberName).some((b) => b.list.some((a) => a.service === "blog")) ? LAYER.blogOffGo : "");
   const emptyText = tab.kind === "member" && tab.name ? UI.boardEmptyMember(tab.name) : UI.boardEmpty;
   // 振り向きの途中は、出ていく面を押せなくする（入ってくる面だけが生きている）
   const frontLive = turning ? turning.to === "front" : side === "front";
@@ -1761,7 +1764,7 @@ export default function StationPage() {
           <div id="ly-sheet-panel" role="tabpanel" tabIndex={0} aria-labelledby={`ly-sheet-tab-${sheet.line}`} className="ly-panel">
             <LoadedNote key={sheet.line} name={LINE_NAME[sheet.line]} s={states4[sheet.line]} />
             <LineHint line={sheet.line} feed={feed} loading={feedStatus === "loading" || (held && sheet.line === "fc")} fcLost={fcLost} />
-            {held && sheet.line === "fc" && <LateTickets status={feedStatus} lost={feed?.source.hp === "stale"} count={cur.fc.filter((f) => f.official).length} onShow={() => setHeld(false)} />}
+            {held && sheet.line === "fc" && <LateTickets status={feedStatus} down={feed?.source.hp === "stale"} name={memberName} count={cur.fc.filter((f) => f.official).length} onShow={() => setHeld(false)} />}
             {nameTabs && <div className="ly-nametabs">{nameTabs}</div>}
             {(() => {
               const l = sheet.line;
@@ -1780,12 +1783,12 @@ export default function StationPage() {
                 ) : (
                   <p className="st-sheet-msg">{LAYER.boardError}</p>
                 );
-              if (l === "fc" && held && !cur.fc.some((f) => !f.official)) return <p className="st-sheet-msg">{LAYER.noDeadlineYet}</p>;
-              if (st.count === 0) return <p className="st-sheet-msg">{feed?.stopped[l] ? LAYER.lineStopped : emptyText}</p>;
+              if (l === "fc" && held && !cur.fc.some((f) => !f.official)) return <p className="st-sheet-msg">{LAYER.noDeadlineYet(memberName)}</p>;
+              if (st.count === 0) return <p className="st-sheet-msg">{feed?.stopped[l] ? LAYER.lineStopped : l === "sns" && feed?.source.blog === "stopped" ? snsEmpty : emptyText}</p>;
               if (l === "fc" || l === "youtube") return <FullList line={l} fc={held ? cur.fc.filter((f) => !f.official) : cur.fc} videos={cur.videos} now={now} newSince={newSinceOf(l)} kariFirstOnly soonMark={an34} />;
               return <MiniList line={l} items={l === "media" ? cur.media : cur.sns} newSince={newSinceOf(l)} group={tab.group} />;
             })()}
-            {sheet.line === "sns" && feed && <AccountList accounts={feed.accounts} group={tab.group ?? null} name={tab.name ?? null} />}
+            {sheet.line === "sns" && feed && <AccountList accounts={feed.accounts} group={tab.group ?? null} name={memberName} disclaimer={states4.sns.status !== "ok" || states4.sns.count === 0} />}
             <p className="ly-unofficial">{UI.unofficial}</p>
           </div>
         </Sheet>
@@ -1842,7 +1845,7 @@ export default function StationPage() {
       {sheet?.type === "about-data" && (
         <Sheet title={<CopyText c={DISCLAIMER_LONG.title} />} labelId="st-sheet-about" onClose={() => setSheet(null)} closerRef={sheetCloser} layered={layered}>
           <div className="st-about">
-            {DISCLAIMER_LONG.body.map((p, i) => (
+            {DISCLAIMER_LONG.body(!!feed && feed.source.blog !== "stopped").map((p, i) => (
               <p key={i}>
                 <CopyText c={p} />
               </p>
