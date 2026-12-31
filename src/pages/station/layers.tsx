@@ -1,10 +1,12 @@
 // 「縦に伸ばさない。1画面の中で重ねる」（軸5・Hop が固定 2026-12-20）の試作の部品。
 // 電車4本の行き先表示（件数と印つき）・重ねて開く一覧の切り替え・メディアと SNS の行・景色の中に吊る発車案内（?an=2）
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { blogLabel } from "@/data/officialBlogs";
 import { cleanFcTitle } from "@/lib/icsCore";
 import { NEAR_MS, type MiniItem } from "./anPrototype";
-import { DISCLAIMER_SHORT, LAYER, UI } from "./copy";
-import type { FcItem, VideoItem } from "./data";
+import { feedIsSample, type Account } from "./feed";
+import { DISCLAIMER_SHORT, FC_KIND, LAYER, UI } from "./copy";
+import { GROUP_ORDER, type FcItem, type VideoItem } from "./data";
 import { CopyText, fmtDeadline, fmtPublished } from "./parts";
 
 export type Line4 = "fc" | "media" | "youtube" | "sns";
@@ -46,10 +48,10 @@ export interface FilterMark {
 }
 
 const listOf = (it: Items4, l: Line4): { enteredAt: number }[] => (l === "fc" ? it.fc : l === "youtube" ? it.videos : l === "media" ? it.media : it.sns);
-/** まだ見本の中身の電車。見本に「新着」を付けると偽の合図になるので付けない【仮】。本物の情報が入ったら外す */
-export const isSampleLine = (l: Line4) => l === "media" || l === "sns";
+/** 見本の中身の電車。見本に「新着」を付けると偽の合図になるので付けない【仮】。本物の棚を読む時は、どの電車も見本ではない */
+export const isSampleLine = (l: Line4) => (l === "media" || l === "sns") && feedIsSample();
 export const freshOf = (it: Items4, l: Line4, since: number) => (isSampleLine(l) ? [] : listOf(it, l)).filter((x) => x.enteredAt > since).length;
-export const nearOf = (it: Items4, l: Line4, now: number) => (l === "fc" ? it.fc.filter((f) => f.deadlineAt - now < NEAR_MS).length : 0);
+export const nearOf = (it: Items4, l: Line4, now: number) => (l === "fc" ? it.fc.filter((f) => !f.official && f.deadlineAt - now < NEAR_MS).length : 0);
 
 export function lineStates(
   cur: Items4,
@@ -246,20 +248,27 @@ const fmtDay = (t: number) => {
   const d = new Date(t);
   return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`;
 };
+/** グループの並び。空はハロプロ全体、3組より多い時は先頭と残りの数 */
+const groupsText = (g: string[]) => (g.length === 0 ? LAYER.everyGroup : g.length > 3 ? LAYER.groupsMore(g[0], g.length - 1) : g.join("・"));
 export function MiniRowBody({ item, line, isNew, compact, now }: { item: MiniItem; line: "media" | "sns"; isNew: boolean; compact?: boolean; /** 電光掲示板の短い日時の書き方にする時の今の時刻 */ now?: number }) {
   // 雑誌は発売日だけ、テレビ・ラジオは放送の日時
+  // 発売日・日記のように時刻の無い物は、日付だけ
+  const sale = item.kind === "雑誌";
   const md = (t: number) => `${new Date(t).getMonth() + 1}/${new Date(t).getDate()}`;
   const time =
     now !== undefined
-      ? line === "media" && item.kind === "雑誌"
+      ? sale
         ? `${md(item.at)} ${LAYER.onSale}`
-        : fmtBoardTime(item.at, now)
-      : line === "media"
-        ? item.kind === "雑誌"
-          ? `${fmtDay(item.at)} ${LAYER.onSale}`
-          : fmtPublished(item.at)
-        : fmtPublished(item.at);
-  const sub = line === "media" ? `${item.source}・${item.group}` : `${item.name ?? item.group}・${item.source}`;
+        : item.allDay
+          ? md(item.at)
+          : fmtBoardTime(item.at, now)
+      : sale
+        ? `${fmtDay(item.at)} ${LAYER.onSale}`
+        : item.allDay
+          ? fmtDay(item.at)
+          : fmtPublished(item.at);
+  const groups = groupsText(item.groups);
+  const sub = line === "media" ? `${item.source}・${groups}` : `${item.names.join("・") || groups}・${item.source}`;
   if (compact)
     return (
       <>
@@ -288,9 +297,16 @@ export function MiniList({ line, items, newSince }: { line: "media" | "sns"; ite
       <ul className="st-full">
         {items.map((it) => (
           <li key={it.id}>
-            <div className="st-full-row is-nolink">
-              <MiniRowBody item={it} line={line} isNew={it.enteredAt > newSince} />
-            </div>
+            {it.url ? (
+              <a className="st-full-row" href={it.url} target="_blank" rel="noopener noreferrer">
+                <MiniRowBody item={it} line={line} isNew={it.enteredAt > newSince} />
+                <span className="st-full-go">{LAYER.sheetSource}</span>
+              </a>
+            ) : (
+              <div className="st-full-row is-nolink">
+                <MiniRowBody item={it} line={line} isNew={it.enteredAt > newSince} />
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -302,15 +318,45 @@ export function MiniList({ line, items, newSince }: { line: "media" | "sns"; ite
   );
 }
 
+/** 入口の名前。1つのグループにブログがいくつもあるので、期などの呼び名があれば添える */
+const accountName = (a: Account) => {
+  const blog = a.service === "blog" && !a.owner ? blogLabel(a.account) : a.account;
+  return blog !== a.account ? `${LAYER.accountNames.blog} ${blog}` : LAYER.accountNames[a.service];
+};
+/** SNS の一覧の終わりの、公式アカウントの入口。グループごとに並べる（新着は出さない） */
+export function AccountList({ accounts, group, name }: { accounts: Account[]; /** 見ているタブのグループ。null は全部 */ group: string | null; /** メンバーのタブなら、その子の名前 */ name: string | null }) {
+  const blocks = GROUP_ORDER.filter((g) => !group || g === group)
+    .map((g) => ({ g, list: accounts.filter((a) => a.group === g && (a.owner === null || (name ? a.owner === name : !!group))) }))
+    .filter((b) => b.list.length > 0);
+  if (!blocks.length) return null;
+  return (
+    <section className="ly-accounts" aria-labelledby="ly-accounts-title">
+      <h3 id="ly-accounts-title" className="ly-accounts-title">{LAYER.accountsTitle}</h3>
+      {blocks.map(({ g, list }) => (
+        <div key={g} className="ly-accounts-group">
+          <p className="ly-accounts-name">{g}</p>
+          <ul>
+            {list.map((a) => {
+              const label = a.owner ? `${a.owner} ${accountName(a)}` : accountName(a);
+              return (
+                <li key={a.url}>
+                  <a href={a.url} target="_blank" rel="noopener noreferrer" aria-label={a.owner ? label : `${g} ${label}`}>{label}</a>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 /** 一覧の見出しの下に添える、その電車で何が取れるかの短い言葉（decisions.md 12-20。言葉は Hop が直すまで仮）。
  *  添える言葉の無い電車でも同じ高さを空けておく（電車を替えた時に1行目が上下しないように） */
 export function LineHint({ line }: { line: Line4 }) {
-  const c = LAYER.hints[line];
+  const c = isSampleLine(line) ? LAYER.hintSample : LAYER.hints[line];
   return c ? <CopyText c={c} className="ly-hint" /> : <span className="ly-hint" aria-hidden="true" />;
 }
-
-/** 吊った発車案内の1行の題名: 頭に並ぶハッシュタグは省く（狭い1行で中身が見えるように） */
-const dropLeadingTags = (t: string) => t.replace(/^(?:\s*[#＃][^\s#＃]+)+\s*/, "") || t;
 
 /** 電光掲示板の短い日時（?an=3 だけ）: 今日は「14:00」、明日・昨日は「明日 7:00」、それより先と前は「12/22」 */
 /** near: 締切が近い行。日付だけだと何時までか分からないので、時刻も出す */
@@ -330,16 +376,18 @@ export function fmtBoardTime(t: number, now: number, near = false): string {
   return `${d.getMonth() + 1}/${d.getDate()}${near ? ` ${hm}` : ""}`;
 }
 
+const fmtBoardDay = (t: number) => `${new Date(t).getMonth() + 1}/${new Date(t).getDate()}`;
 /** 発車案内の行。short は電光掲示板（?an=3）の短い日時の書き方 */
 export function hangRowList(line: Line4, cur: Items4, now: number, newSince: number, short = false): ReactNode[] {
   if (line === "fc")
     return cur.fc.map((it) => {
-      const near = it.deadlineAt - now < NEAR_MS;
+      const near = !it.official && it.deadlineAt - now < NEAR_MS;
       return (
         <span className="ly-hang-row" key={it.id}>
-          <span className={`ly-hang-time${near ? " is-soon" : ""}`}>{short ? fmtBoardTime(it.deadlineAt, now, near) : fmtDeadline(it.deadlineAt, now)}</span>
+          <span className={`ly-hang-time${near ? " is-soon" : ""}`}>{short ? (it.official?.allDay ? fmtBoardDay(it.deadlineAt) : fmtBoardTime(it.deadlineAt, now, near)) : fmtDeadline(it.deadlineAt, now, it.official?.allDay)}</span>
           <span className="ly-hang-text">
-            <span className="ly-flow">{cleanFcTitle(it.title)}</span>
+            {/* 締切でない公式の物は、何の日かを題名の前に書く */}
+            <span className="ly-flow">{it.official ? `${FC_KIND[it.kind]?.label ?? ""} ${it.title}` : cleanFcTitle(it.title)}</span>
           </span>
           {/* 電光掲示板の行: 間近は色だけでなく小さい印でも出す（新着と両方の時は、見出しの順に合わせて間近を出す） */}
           {short && near ? <span className="st-soon-mark">{UI.soonMark}</span> : it.enteredAt > newSince && <span className="st-new">{UI.newMark}</span>}
@@ -352,7 +400,7 @@ export function hangRowList(line: Line4, cur: Items4, now: number, newSince: num
       <span className="ly-hang-row" key={it.id}>
         <span className="ly-hang-time">{short ? fmtBoardTime(it.publishedAt, now) : fmtPublished(it.publishedAt)}</span>
         <span className="ly-hang-text">
-          <span className="ly-flow">{dropLeadingTags(it.title)}</span>
+          <span className="ly-flow">{it.title}</span>
         </span>
         {it.enteredAt > newSince && <span className="st-new">{UI.newMark}</span>}
         {short && <span className="st-visually-hidden">。</span>}
@@ -488,7 +536,7 @@ export function TrainBoard({
 }) {
   const name = LINE_NAME[line];
   const lit = s.status === "ok" && (s.fresh > 0 || s.near > 0);
-  const sample = line === "media" || line === "sns";
+  const sample = isSampleLine(line);
   const has = (n: number) => nige.includes(n);
   const flip = rows === undefined && has(2) && !reduced;
   const rowsN = rows ?? (has(1) || (has(2) && reduced) ? 2 : 3);

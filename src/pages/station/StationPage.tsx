@@ -9,7 +9,7 @@ import IconCredit from "@/components/IconCredit";
 import { SHOP_SHOTS } from "./shopShots";
 import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
 import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_BREAKS, GUIDE_FRONT, GUIDE_GO, GUIDE_LAYER, GUIDE_NARA, GUIDE_OMISE, LAYER, OMISE, SHOPS, SITE, UI, type GuideLine } from "./copy";
-import { anMode, autoBoards, isPreview, wakiMode, ikiMode, mejirushiMode, miseGiven, miseMode, narabeMode, omiseGiven, omiseMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, tsuriMode, zentaiMode, type MiniItem } from "./anPrototype";
+import { anMode, autoBoards, isPreview, wakiMode, ikiMode, mejirushiMode, miseGiven, miseMode, narabeMode, omiseGiven, omiseMode, mihonNewsAt, nigeMode, tonariMode, tsuriMode, zentaiMode, type MiniItem } from "./anPrototype";
 import { MiageLayer } from "./miageLayer";
 import { NarabeLayer, type NaraHandle } from "./narabeLayer";
 import { NarabeArt } from "./art/NarabeArt";
@@ -18,7 +18,7 @@ import { boardReturn, clearBoardReturn, leaveBoard, shopReturnAt } from "./shopR
 import { GO_WAIT_MS, tryPage } from "./goPage";
 import { MiseArt } from "./art/MiseArt";
 import { WaterArt } from "./art/WaterArt";
-import { KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, isSampleLine, type FilterMark, type Line4, type LineState } from "./layers";
+import { AccountList, KeyTabs, LINE_NAME, LINES4, LineHint, LineTabs, MiniList, TrainBoard, TrainPlate4, freshOf, lineStates, nearOf, isSampleLine, type FilterMark, type Line4, type LineState } from "./layers";
 import "./layers.css";
 import {
   GROUP_ORDER,
@@ -245,10 +245,18 @@ export default function StationPage() {
   }, []);
 
   const members = useMemo(() => (data.members?.ok ? data.members.value : []), [data]);
-  const fcAll = useMemo(() => (data.fc?.ok ? data.fc.value : []).filter((f) => f.deadlineAt > now), [data, now]);
+  const feed = data.feed?.ok ? data.feed.value : null;
+  // 過ぎた物は、その場で消す。時刻の無い物は、その日が終わるまで出す
+  const ahead = useCallback((at: number, allDay?: boolean) => at + (allDay ? 86400000 : 0) > now, [now]);
+  const fcAll = useMemo(
+    () =>
+      [...(data.fc?.ok ? data.fc.value : []), ...(layered && feed ? feed.tickets : [])]
+        .filter((f) => ahead(f.deadlineAt, f.official?.allDay))
+        .sort((a, b) => a.deadlineAt - b.deadlineAt),
+    [data, feed, ahead, layered],
+  );
   const videosAll = useMemo(() => (data.videos?.ok ? data.videos.value : []), [data]);
-  // メディアと SNS の電車は、試作の間は見本の文だけ（倉庫には読みに行かない）
-  const mediaAll = useMemo<MiniItem[]>(() => (layered ? mihonMedia(an34) : []), [layered]);
+  const mediaAll = useMemo<MiniItem[]>(() => (layered && feed ? feed.media.filter((m) => ahead(m.at, m.allDay)) : []), [layered, feed, ahead]);
 
   // ─── 推しメン（端末の中だけに覚える） ───
   const [oshiRaw, setOshiRaw] = useState<Oshi | null>(() => readOshi());
@@ -290,7 +298,7 @@ export default function StationPage() {
   // グループ全体に倒すと、開いていないのにグループ全体の「見た時刻」が書き換わり、バッジが付かなくなる
   const tab = tabs.find((t) => t.key === tabKey) ?? tabs.find((t) => t.key === defaultTab) ?? tabs[0];
 
-  const snsAll = useMemo<MiniItem[]>(() => (layered ? mihonSns(an34) : []), [layered]);
+  const snsAll = useMemo<MiniItem[]>(() => (layered && feed ? feed.sns : []), [layered, feed]);
   const groupAllMembers = useCallback((g: string) => members.filter((m) => m.group === g), [members]);
   const itemsFor = useCallback(
     (t: Tab): { fc: FcItem[]; videos: VideoItem[]; media: MiniItem[]; sns: MiniItem[] } => {
@@ -300,17 +308,17 @@ export default function StationPage() {
         return {
           fc: fcAll.filter((f) => fcInGroup(f, t.group!, gm) || fcUnclaimed(f, members)),
           videos: videosAll.filter((v) => videoInGroup(v, t.group!, gm) || videoUnclaimed(v, members)),
-          media: mediaAll.filter((m) => m.group === t.group),
-          sns: snsAll.filter((m) => m.group === t.group),
+          media: mediaAll.filter((m) => m.groups.length === 0 || m.groups.includes(t.group!)),
+          sns: snsAll.filter((m) => m.groups.includes(t.group!)),
         };
       }
       const name = t.name ?? "";
       return {
         fc: fcAll.filter((f) => fcHasName(f, name)),
         videos: videosAll.filter((v) => videoHasName(v, name)),
-        // 【仮】メディアの行は名前を持たない（番組名も出さない決まり）ので、メンバーのタブにはそのグループの分を出す
-        media: mediaAll.filter((m) => m.group === t.group),
-        sns: snsAll.filter((m) => m.name === name),
+        // 【仮】メディアは、その子の名前が付いた物と、誰の名前も付いていないグループの物
+        media: mediaAll.filter((m) => m.names.includes(name) || (m.names.length === 0 && m.groups.includes(t.group!))),
+        sns: snsAll.filter((m) => m.names.includes(name)),
       };
     },
     [fcAll, videosAll, mediaAll, snsAll, groupAllMembers, members],
@@ -367,7 +375,7 @@ export default function StationPage() {
         : null;
   // 中身が届いてから「見た」にする（読み込み中の一覧を開いて閉じただけでは、見た事にしない）
   const viewLine = sheet?.type === "list" ? sheet.line : null;
-  const viewOk = !layered ? allIn : viewLine === "fc" ? fcStatus === "ok" : viewLine === "youtube" ? ytStatus === "ok" : memberStatus !== "loading";
+  const viewOk = !layered ? allIn : viewLine === "fc" ? fcStatus === "ok" : viewLine === "youtube" ? ytStatus === "ok" : memberStatus !== "loading" && !!data.feed;
   useEffect(() => {
     if (!viewOk || !viewKey) return;
     const left = lastView.current;
@@ -403,15 +411,16 @@ export default function StationPage() {
   };
   const fcArrived = fcStatus === "ok" && cur.fc.some((f) => f.enteredAt > newSinceOf("fc"));
   const ytArrived = ytStatus === "ok" && cur.videos.some((v) => v.enteredAt > newSinceOf("youtube"));
-  // 試作（電車4本）の、電車ごとの件数と印。メディアと SNS は見本だが、名簿と一緒に読み込みが済むまでは読み込み中にする
-  const miniStatus: LineState["status"] = memberStatus === "loading" ? "loading" : "ok";
+  // メディアと SNS は、返事が読めない時と、出どころが止まっている時に「読み込めません」にする（古い情報を新しい物のように見せない）
+  const feedStatus = partStatus(data.feed);
+  const miniStatus = (l: "media" | "sns"): LineState["status"] => (memberStatus === "loading" || feedStatus === "loading" ? "loading" : !feed || feed.down[l] ? "error" : "ok");
   const groupTab = tabs.find((t) => t.kind === "group");
   const groupItems = groupTab ? perTab.get(groupTab.key) : undefined;
   const states4 = lineStates(
     cur,
     newSinceOf,
     now,
-    { fc: fcStatus, youtube: ytStatus, media: miniStatus, sns: miniStatus },
+    { fc: fcStatus, youtube: ytStatus, media: miniStatus("media"), sns: miniStatus("sns") },
     // YouTube は読む上限に当たった時だけ「300+」
     (l, count) => l === "youtube" && videosAll.length >= VIDEO_LIMIT && count >= VIDEO_LIMIT,
     // メンバーのタブを見ている時、グループ全体に推しの分より多い新着か間近があれば「全体」の印
@@ -1752,6 +1761,7 @@ export default function StationPage() {
               if (l === "fc" || l === "youtube") return <FullList line={l} fc={cur.fc} videos={cur.videos} now={now} newSince={newSinceOf(l)} kariFirstOnly soonMark={an34} />;
               return <MiniList line={l} items={l === "media" ? cur.media : cur.sns} newSince={newSinceOf(l)} />;
             })()}
+            {sheet.line === "sns" && feed && <AccountList accounts={feed.accounts} group={tab.group ?? null} name={tab.name ?? null} />}
             <p className="ly-unofficial">{UI.unofficial}</p>
           </div>
         </Sheet>

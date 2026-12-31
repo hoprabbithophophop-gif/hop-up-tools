@@ -3,7 +3,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type Ref } from "react";
 import { CopyText } from "./parts";
 import { LAYER, UI } from "./copy";
-import { Count, LINES4, LINE_DOT, LINE_NAME, allNearFirst, hangRowList, stateLabel, stateWord, type FilterMark, type Items4, type Line4, type LineState, type Zentai } from "./layers";
+import { Count, LINES4, LINE_DOT, LINE_NAME, allNearFirst, hangRowList, isSampleLine, stateLabel, stateWord, type FilterMark, type Items4, type Line4, type LineState, type Zentai } from "./layers";
 import { LOCO_LEN, PULL, SWIPE, boardDims, findPlan, layoutAt, mod, stripPlan, warmPlan, type Layout, type Narabe, type Plan, type PlanInput, type Rect } from "./narabe";
 import { writeLayout } from "./narabeBus";
 import { plateBand } from "./plateLayout";
@@ -721,7 +721,7 @@ const blankRow = (i: number, word: boolean) => (
 /** 発車案内1枚。主役の時の中身（名前・件数・印・いつも3行）と、脇の時の印を重ねて持ち、どちらを見せるかは paintBoard が決める */
 function NaraBoard({ line, s, cur, now, newSince, filter, zentai, run, wait, paged, onOpen }: { line: Line4; s: LineState; cur: Items4; now: number; newSince: number; filter: FilterMark | null; zentai: Zentai; /** 主役で、窓も開いていない（題名を流してよい） */ run: boolean; /** 板そのものが動いている間は、題名をその場で待たせる */ wait: boolean; /** 滑らせずに続きへ差し替える（動きを減らす設定） */ paged: boolean; onOpen: () => void }) {
   const name = LINE_NAME[line];
-  const sample = line === "media" || line === "sns";
+  const sample = isSampleLine(line);
   const lit = s.status === "ok" && s.fresh > 0;
   const rows = s.status === "ok" && s.count > 0 ? hangRowList(line, cur, now, newSince, true).slice(0, 3) : [];
   const rowsRef = useRef<HTMLSpanElement>(null);

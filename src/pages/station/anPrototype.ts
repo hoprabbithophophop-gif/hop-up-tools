@@ -5,11 +5,11 @@
 // ?an=4 1階のホームから見上げる形（電車の間に吊った発車案内・魚眼レンズ風。見比べ用の試作 2026-12-21）
 // ?an=5 1階のホームから見上げる形・ゆがめない版（電車が止まる奥行きの違いで大小を作り、払うと入れ替わる。2026-12-22）
 // ?an=2（吊った案内。2026-12-21 Hop の言葉でやめた）は 3 として開く
-// 倉庫には何も読みに行かない・書かない。メディアと SNS の電車の中身は、見本の文だけで作る。
+// ここは倉庫に何も読みに行かない・書かない。メディアと SNS の電車の見本もここで作る（本物との切り替えは feed.ts の &feed=live）。
 
 import type { Narabe } from "./narabe";
 
-export const PREVIEW_HOSTS = ["feature-station-top.hop-up-tools.pages.dev", "localhost", "127.0.0.1"];
+export const PREVIEW_HOSTS = ["feature-station-top.hop-up-tools.pages.dev", "feature-station-live.hop-up-tools.pages.dev", "localhost", "127.0.0.1"];
 // 印を付けて開いた形を、そのブラウザのタブの中だけ覚える（アプリの中の「←」で戻っても同じ形で開くように）
 const KEY_AN = "hut-station-an";
 const KEY_NARABE = "hut-station-narabe";
@@ -124,19 +124,22 @@ export const autoBoards = (): boolean => {
   return !okT && nigeMode().length === 0;
 };
 
-/** メディアと SNS の電車の1行（見本） */
+/** メディアと SNS の電車の1行（見本も本物も同じ形） */
 export interface MiniItem {
   id: string;
   /** メディア: 放送日・発売日。SNS: 更新した時刻 */
   at: number;
+  /** 時刻が無く、日付だけの物 */
+  allDay?: boolean;
   enteredAt: number;
   /** メディア: テレビ・ラジオ・雑誌。SNS: ブログ・日記 */
   kind: string;
   /** メディア: 放送局・出版社。SNS: ブログの名前 */
   source: string;
-  group: string;
-  /** SNS の書いた人（メディアは名前を持たない） */
-  name?: string;
+  /** 空はハロプロ全体 */
+  groups: string[];
+  /** 出る人・書いた人。分からない時は空 */
+  names: string[];
   url: string | null;
 }
 
@@ -173,9 +176,11 @@ export function mihonMedia(fixed = true): MiniItem[] {
     id: `m${i}`,
     at: DAY0 + d * D + h * H,
     enteredAt: enteredOf(MIHON_BASE, ago, fixed),
+    allDay: kind === "雑誌",
     kind,
     source,
-    group,
+    groups: [group],
+    names: [],
     url: null,
   }));
 }
@@ -200,8 +205,8 @@ export function mihonSns(fixed = true): MiniItem[] {
     enteredAt: enteredOf(MIHON_BASE, ago, fixed),
     kind,
     source,
-    group,
-    name,
+    groups: [group],
+    names: [name],
     url: null,
   }));
 }

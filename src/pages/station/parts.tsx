@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useDialog } from "../crossword/components/useDialog";
 import { cleanFcTitle } from "@/lib/icsCore";
 import { Rabbit } from "./art";
-import { DISCLAIMER_SHORT, FC_KIND, UI, type Copy, type GuideLine } from "./copy";
+import { DISCLAIMER_SHORT, FC_KIND, LAYER, UI, type Copy, type GuideLine } from "./copy";
 import type { FcItem, Member, VideoItem } from "./data";
 
 /** 平面の絵を出している間 true（立体が使えない端末と、立体の準備が済むまでの間） */
@@ -33,12 +33,13 @@ function dayStart(t: number): number {
 }
 const hm = (d: Date) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
 /** 締切: 今日・明日はそう書く。それ以外は 12/20(日) 23:59 */
-export function fmtDeadline(t: number, now: number): string {
+export function fmtDeadline(t: number, now: number, allDay = false): string {
   const d = new Date(t);
   const days = Math.round((dayStart(t) - dayStart(now)) / 86400000);
-  if (days === 0) return `今日 ${hm(d)}`;
-  if (days === 1) return `明日 ${hm(d)}`;
-  return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]}) ${hm(d)}`;
+  const at = allDay ? "" : ` ${hm(d)}`;
+  if (days === 0) return `今日${at}`;
+  if (days === 1) return `明日${at}`;
+  return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})${at}`;
 }
 export function fmtPublished(t: number): string {
   const d = new Date(t);
@@ -48,17 +49,17 @@ export function fmtPublished(t: number): string {
 // ─── 発車案内の1行 ───────────────────────────────
 function FcRowBody({ item, now, isNew, kariMark = true, soonMark = false }: { item: FcItem; now: number; isNew: boolean; kariMark?: boolean; /** 試作 ?an=3: 間近の行に、色だけでなく小さい印も付ける */ soonMark?: boolean }) {
   const kind = Object.prototype.hasOwnProperty.call(FC_KIND, item.kind) ? FC_KIND[item.kind] : undefined;
-  const soon = item.deadlineAt - now < 86400000 * 2;
+  const soon = !item.official && item.deadlineAt - now < 86400000 * 2;
   return (
     <>
       <span className="st-row-top">
-        <span className={`st-row-time${soon ? " is-soon" : ""}`}>{fmtDeadline(item.deadlineAt, now)}</span>
+        <span className={`st-row-time${soon ? " is-soon" : ""}`}>{fmtDeadline(item.deadlineAt, now, item.official?.allDay)}</span>
         {soon && soonMark && <span className="st-soon-mark">{UI.soonMark}</span>}
         <span className="st-kind">{kind?.label ?? item.kind}</span>
         {isNew && <span className="st-new">{UI.newMark}</span>}
       </span>
       {kind && <CopyText c={kariMark ? kind.hint : { ...kind.hint, kari: false }} className="st-row-hint" />}
-      <span className="st-row-title">{cleanFcTitle(item.title)}</span>
+      <span className="st-row-title">{item.official ? item.title : cleanFcTitle(item.title)}</span>
     </>
   );
 }
@@ -631,7 +632,7 @@ export function FullList({ line, fc, videos, now, newSince, kariFirstOnly, soonM
                 {it.url ? (
                   <a className="st-full-row" href={it.url} target="_blank" rel="noopener noreferrer">
                     <FcRowBody item={it} now={now} isNew={it.enteredAt > newSince} kariMark={!kariFirstOnly || i === 0} soonMark={soonMark} />
-                    <span className="st-full-go">{UI.sheetOfficial}</span>
+                    <span className="st-full-go">{it.official ? LAYER.sheetSource : UI.sheetOfficial}</span>
                   </a>
                 ) : (
                   <div className="st-full-row is-nolink">

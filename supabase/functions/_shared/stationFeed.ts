@@ -302,6 +302,17 @@ export function accountOf(raw: string): { service: AccountRow["service"]; accoun
   if ((m = /^https?:\/\/(?:s\.)?ameblo\.jp\/([A-Za-z0-9_-]{1,40})(?:[/?#]|$)/i.exec(u))) return { service: "blog", account: m[1], url: `https://ameblo.jp/${m[1]}/` };
   return null;
 }
+/** グループで書いているブログ。公式の名簿の欄で持ち主が分からない時に使う（src/data/officialBlogs.ts の名簿と同じ。更新が止まった物も、入口としては並べる） */
+const GROUP_BLOGS: Record<string, string[]> = {
+  "モーニング娘。": ["morningmusume-9ki", "morningmusume-10ki", "mm-12ki", "morningm-13ki", "morningmusume15ki", "morningmusume16ki"],
+  "アンジュルム": ["angerme-new", "angerme-ss-shin", "angerme-amerika", "smileage-submember"],
+  "Juice=Juice": ["juicejuice-official"],
+  "つばきファクトリー": ["tsubaki-factory", "tsubaki-factory-new"],
+  "BEYOOOOONDS": ["beyooooonds", "beyooooonds-blog", "beyooooonds-chicatetsu", "beyooooonds-rfro"],
+  "OCHA NORMA": ["ocha-norma"],
+  "ロージークロニクル": ["rosychronicle"],
+};
+const groupOfBlog = (id: string) => Object.keys(GROUP_BLOGS).find((g) => GROUP_BLOGS[g].includes(id.toLowerCase())) ?? null;
 const accKey = (a: { service: string; account: string }) => `${a.service}:${a.account.toLowerCase()}`;
 /** roster: 名簿の棚の「メンバー名（そろえた字）→ グループ」 */
 export function readAccounts(html: string, p: Profiles, roster: Map<string, string>): AccountRow[] {
@@ -316,7 +327,7 @@ export function readAccounts(html: string, p: Profiles, roster: Map<string, stri
     const a = accountOf(decode(m[1]).trim());
     if (!a || out.has(accKey(a))) continue;
     const o = owners.get(accKey(a));
-    out.set(accKey(a), { ...a, group_name: o?.group ?? null, owner: o?.owner ?? null });
+    out.set(accKey(a), { ...a, group_name: o?.group ?? (a.service === "blog" ? groupOfBlog(a.account) : null), owner: o?.owner ?? null });
   }
   if (out.size < 10) throw new FeedError("link_few_accounts");
   return [...out.values()];

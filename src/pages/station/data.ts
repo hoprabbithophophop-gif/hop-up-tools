@@ -1,6 +1,7 @@
 // 駅のトップページの情報の読み込みと、推しメン・グループでの絞り方。
-// 読むのは今ある倉庫の棚だけ（fc_deadlines + fc_news / youtube_videos / hello_members）。書き込みはしない。
+// 読むのは今ある倉庫の棚（fc_deadlines + fc_news / youtube_videos / hello_members）と、駅の電車の棚の返事（feed.ts）。書き込みはしない。
 import { getSupabase } from "@/lib/supabase";
+import { fetchFeed, type Feed } from "./feed";
 
 export interface Member {
   name: string;
@@ -12,6 +13,8 @@ export interface Member {
 
 export interface FcItem {
   id: string;
+  /** 記事の番号（表示を止める時の目印） */
+  uid: string;
   /** 名前を探すための、そろえた題名 */
   n: string;
   kind: string;
@@ -20,6 +23,8 @@ export interface FcItem {
   title: string;
   /** FCの公式サイトの住所。確かめられない時は null（その行は公式へのリンクにしない） */
   url: string | null;
+  /** 公式スケジュールの一般発売・配信・キャンペーン。締切ではなく始まる日で、グループと名前は公式の印に従う（groups が空はハロプロ全体） */
+  official?: { groups: string[]; names: string[]; allDay: boolean };
 }
 
 export interface VideoItem {
@@ -42,6 +47,8 @@ export interface StationData {
   members?: Part<Member[]>;
   fc?: Part<FcItem[]>;
   videos?: Part<VideoItem[]>;
+  /** メディア・SNS・チケットの公式分 */
+  feed?: Part<Feed>;
 }
 
 /** FC締切の発車案内に出す種類（docs/station-top/decisions.md） */
@@ -70,6 +77,7 @@ export function norm(s: string): string {
 const DESC_HEAD = 200;
 
 export function fcHasName(item: FcItem, name: string): boolean {
+  if (item.official) return item.official.names.some((n) => norm(n) === norm(name));
   return item.n.includes(norm(name));
 }
 export function videoHasName(item: VideoItem, name: string): boolean {
@@ -79,6 +87,7 @@ export function videoHasName(item: VideoItem, name: string): boolean {
 
 /** グループ全体: グループの書き方が題名にある・YouTube はグループの印がある・在籍中でも卒業していても、そのグループのメンバーのフルネームがある */
 export function fcInGroup(item: FcItem, group: string, groupMembers: Member[]): boolean {
+  if (item.official) return item.official.groups.includes(group);
   if (groupWords(group).some((w) => item.n.includes(norm(w)))) return true;
   return groupMembers.some((m) => fcHasName(item, m.name));
 }
@@ -93,6 +102,7 @@ export function videoInGroup(item: VideoItem, group: string, groupMembers: Membe
 // 推しメンを選んだ人にも黙って欠けないよう、どのグループの「グループ全体」にも出す（docs/station-top/decisions.md）
 const ALL_GROUP_WORDS = GROUP_ORDER.flatMap(groupWords);
 export function fcUnclaimed(item: FcItem, members: Member[]): boolean {
+  if (item.official) return item.official.groups.length === 0;
   if (ALL_GROUP_WORDS.some((w) => item.n.includes(norm(w)))) return false;
   return !members.some((m) => fcHasName(item, m.name));
 }
@@ -178,6 +188,7 @@ async function fetchFc(): Promise<FcItem[]> {
     seen.add(key);
     out.push({
       id: String(r.id),
+      uid: String(r.news_uid),
       n: norm(title),
       kind,
       deadlineAt,
@@ -191,12 +202,15 @@ async function fetchFc(): Promise<FcItem[]> {
 
 /** 動画は新しい順に、直近の300本まで（だいたい2か月分） */
 export const VIDEO_LIMIT = 300;
+/** 倉庫に入ってから30日を超えた動画は出さない（YouTube の開発者の決まり III.E.4。題名などを取り直していないため） */
+const VIDEO_DAYS = 30;
 
 async function fetchVideos(): Promise<VideoItem[]> {
   const { data, error } = await getSupabase()
     .from("youtube_videos")
     .select("video_id, title, channel_name, published_at, scraped_at, description_short, group_tags")
     .eq("is_active_content", true)
+    .gt("scraped_at", new Date(Date.now() - VIDEO_DAYS * 86400000).toISOString())
     .order("published_at", { ascending: false })
     .limit(VIDEO_LIMIT);
   if (error) throw error;
@@ -229,7 +243,9 @@ async function fetchVideos(): Promise<VideoItem[]> {
 // 棚ごとに分けて読む。1つの棚が読めなくても、ほかの発車案内は出す
 /** 返事が来ない棚を、読めなかった事にするまで（後から届いたら、そこで出す） */
 const SHELF_WAIT_MS = 15000;
-/** 3つの棚を同時に読み始め、届いた物から順に渡す（1つが遅くても、ほかの電車は先に出す） */
+/** 表示を止めた印を、締切と動画が待つ長さ。印の棚が遅い・読めない時は、待たずに出す */
+const STOPS_WAIT_MS = 4000;
+/** 4つの棚を同時に読み始め、届いた物から順に渡す（1つが遅くても、ほかの電車は先に出す） */
 export function startStation(): { listen: (f: (d: StationData) => void) => () => void } {
   let got: StationData = {};
   let tell: ((d: StationData) => void) | null = null;
@@ -246,8 +262,16 @@ export function startStation(): { listen: (f: (d: StationData) => void) => () =>
     ).finally(() => clearTimeout(t));
   };
   shelf("members", fetchMembers());
-  shelf("fc", fetchFc());
-  shelf("videos", fetchVideos());
+  const feed = fetchFeed();
+  shelf("feed", feed);
+  const none = new Set<string>();
+  const stops = Promise.race([feed.then((f) => f.stops, () => none), new Promise<Set<string>>((r) => setTimeout(() => r(none), STOPS_WAIT_MS))]);
+  const shown = async <T>(read: Promise<T[]>, line: "fc" | "youtube", idOf: (x: T) => string): Promise<T[]> => {
+    const [list, off] = await Promise.all([read, stops]);
+    return off.has(line) ? [] : list.filter((x) => !off.has(`${line}:${idOf(x)}`));
+  };
+  shelf("fc", shown(fetchFc(), "fc", (f) => f.uid));
+  shelf("videos", shown(fetchVideos(), "youtube", (v) => v.id));
   return {
     listen(f) {
       tell = f;

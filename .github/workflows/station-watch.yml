@@ -1,0 +1,24 @@
+# 本番のトップ（駅）を毎日1回開き、電車の棚が新しいかを見る見張り。
+# 落ちると GitHub が持ち主へ失敗を知らせる。DISCORD_WEBHOOK_URL を Secrets に置けば Discord にも届く（無くても動く）。
+# 集める係（日本時間 5時台）の後に走らせる。cron は UTC。
+name: station watch
+
+on:
+  schedule:
+    - cron: '37 22 * * *'   # 07:37 JST
+  workflow_dispatch:
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/watch-station.mjs
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}

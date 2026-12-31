@@ -25,7 +25,7 @@ export const DISCLAIMER_SHORT = kari("機械で集めた情報なので、間違
 export const DISCLAIMER_LONG = {
   title: kari("機械で集めた情報について"),
   body: [
-    kari("チケットと YouTube の電車には、公式のサイトと YouTube に出ている情報を、1日の決まった時間帯に機械で読み取って並べています。"),
+    kari("電車には、公式のサイト・アメブロ・YouTube に出ている情報を、1日の決まった時間帯に機械で読み取って並べています。"),
     kari("読み取りと読み取りの間に出た情報は、次の読み取りまで出ません。題名の書き方によっては、日時や名前を読み違えることがあります。"),
     kari("推しメンで絞る時は、題名（YouTube は説明文の初めも）にフルネームが書いてある情報だけを拾っています。名前が書いていない情報は、グループ全体のタブで見てください。"),
     kari("申し込みやお支払いの前には、必ず公式のページで日時を確かめてください。"),
@@ -49,6 +49,10 @@ export const FC_KIND: Record<string, { label: string; hint: Copy }> = {
   payment: { label: "入金締切", hint: kari("当選したチケットのお支払い") },
   goods_sale_end: { label: "通販締切", hint: kari("グッズの通信販売") },
   sale_end: { label: "販売締切", hint: kari("販売の受付") },
+  // 公式スケジュールの分（締切ではなく、始まる日）
+  general_sale: { label: "一般発売", hint: kari("チケットの一般発売が始まる日") },
+  stream: { label: "配信", hint: kari("配信の日") },
+  campaign: { label: "キャンペーン", hint: kari("CD などのイベントや受付の日") },
 };
 
 /** うさぎの吹き出し。to は押した時に行く先（下の GuideTarget） */
@@ -184,6 +188,14 @@ export const LAYER = {
   yesterday: "昨日",
   /** 見本の電車（メディア・SNS）の電光掲示板の見出しの札 */
   sampleTag: "見本",
+  hintSample: kari("見本です。本物の情報はまだ入っていません"),
+  /** メディアと SNS の一覧の各行の行き先 */
+  sheetSource: "元のページへ",
+  everyGroup: "ハロプロ全体",
+  groupsMore: (first: string, n: number) => `${first} ほか${n}組`,
+  /** SNS の一覧の終わりの、公式アカウントの入口 */
+  accountsTitle: "公式アカウント",
+  accountNames: { x: "X", instagram: "Instagram", tiktok: "TikTok", blog: "ブログ" },
   newsFreshAria: (n: number) => `新しいお知らせ${n}件`,
   /** ?an=3 の読み上げ: 貼り紙の数え方 */
   paperUnit: "枚",
@@ -217,10 +229,10 @@ export const LAYER = {
   groupAllOf: (group: string) => `${group} グループ全体`,
   groupAllShort: "グループ全体",
   hints: {
-    fc: kari("ファンクラブの申し込み・入金・通販の締切です"),
-    media: kari("見本です。本物の情報はまだ入っていません"),
+    fc: kari("ファンクラブの申し込み・入金・通販の締切と、公式の一般発売・配信・キャンペーンの日です"),
+    media: kari("テレビ・ラジオ・雑誌・WEB の出る日と、発売日です"),
     youtube: null,
-    sns: kari("見本です。本物の情報はまだ入っていません"),
+    sns: kari("アメブロと、研修生のリハーサル日記の新着です"),
   } as Record<"fc" | "media" | "youtube" | "sns", Copy | null>,
 };
 

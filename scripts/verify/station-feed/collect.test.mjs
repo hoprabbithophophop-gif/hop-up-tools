@@ -1,65 +1,13 @@
 // 集める係の通しの試し。作り物の公式ページ → 集める係 → 手元の小さな倉庫 → 画面が読む返事。外へは1件も出ない。
-//   node --test scripts/verify/station-feed/collect.test.mjs <@electric-sql/pglite を入れたフォルダ>
+//   node scripts/verify/station-feed/collect.test.mjs <@electric-sql/pglite を入れたフォルダ>
+//   （--test-name-pattern で分けて、同時に流せる）
 import { test, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
-import { GROUPS, SLUGS, person, site, iso, DAY } from './fakeSite.mjs';
+import { iso, DAY } from './fakeSite.mjs';
+import { boot, fresh, clear, remake, forget, db, pages, status, calls, told, name, run, feed, sql, schedKey } from './harness.mjs';
 
-const lib = (p) => import(new URL(`node_modules/@electric-sql/pglite/dist/${p}`, pathToFileURL(`${process.argv.at(-1)}/`)).href);
-const { PGlite } = await lib('index.js');
-const { pgcrypto } = await lib('contrib/pgcrypto.js');
-const sql = (f) => readFileSync(new URL(`../../../supabase/migrations/${f}`, import.meta.url), 'utf8');
-
-let db, handle, pages, status, calls, told, KEY;
-const KEYQ = "select key from station_keys where name='collect'";
-const name = (i) => person(i).replace(' ', '');
-
-async function fakeRest(url, init) {
-  const p = new URL(url).pathname.replace('/rest/v1/', '');
-  const reply = (v) => new Response(JSON.stringify(v ?? null), { status: 200 });
-  if (p === 'hello_members') return reply(Array.from({ length: 32 }, (_, i) => ({ name: name(i), group_name: GROUPS[i % 8] })));
-  if (p === 'station_keys') return reply((await db.query(KEYQ)).rows);
-  if (p === 'station_accounts') return reply((await db.query("select account, group_name, owner from station_accounts where service='blog' and group_name is not null order by account")).rows);
-  const fn = /^rpc\/(\w+)$/.exec(p)?.[1];
-  assert.ok(fn, `知らない読み書き: ${p}`);
-  const a = JSON.parse(init.body);
-  const names = Object.keys(a);
-  const list = names.map((n, i) => `${n} => $${i + 1}${/rows|prune|accounts|shape/.test(n) ? '::jsonb' : ''}`).join(',');
-  try {
-    const r = await db.query(`select ${fn}(${list}) as v`, names.map((n) => (a[n] && typeof a[n] === 'object' ? JSON.stringify(a[n]) : a[n])));
-    return reply(r.rows[0]?.v);
-  } catch (e) {
-    return new Response(JSON.stringify({ message: e.message }), { status: 400 });
-  }
-}
-
-before(async () => {
-  const settings = { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'dummy', STATION_GAP_MS: '1', DISCORD_WEBHOOK_URL: 'https://discord.test/h' };
-  globalThis.Deno = { env: new Map(Object.entries(settings)), serve: () => {} };
-  globalThis.fetch = async (input, init) => {
-    const url = String(input);
-    if (url.startsWith('https://db.test/')) return fakeRest(url, init);
-    if (url.startsWith('https://discord.test/')) { told.push(JSON.parse(init.body).content); return new Response(''); }
-    calls.push(url);
-    if (status[url]) return new Response('', { status: status[url] });
-    return url in pages ? new Response(pages[url]) : new Response('', { status: 404 });
-  };
-  ({ handle } = await import('../../../supabase/functions/station-collect/index.ts'));
-});
-beforeEach(async () => {
-  db = new PGlite({ extensions: { pgcrypto } });
-  await db.exec('create schema extensions; create extension pgcrypto schema extensions; create role anon; create role authenticated; create role service_role;');
-  await db.exec(sql('20270101010000_station_feed.sql'));
-  KEY = (await db.query(KEYQ)).rows[0].key;
-  pages = site(); status = {}; calls = []; told = [];
-});
-const run = async (job, q = '', key = KEY) => {
-  const r = await handle(new Request(`https://f.test/?job=${job}${q}`, { method: 'POST', headers: { 'x-station-key': key } }));
-  return { code: r.status, ...(await r.json()) };
-};
-const feed = async () => (await db.query('select station_feed() v')).rows[0].v;
-const schedKey = () => Object.keys(pages).find((u) => /_schedules/.test(u));
+before(boot);
+beforeEach(fresh);
 
 test('公式 → 棚 → 画面の返事。残すのは名前・日付・リンクだけ', async () => {
   const r = await run('hp');
@@ -120,7 +68,7 @@ test('止める: 出どころごと・1件ごと・戻す', async () => {
   assert.equal(f.accounts.length, 0);
   assert.deepEqual(f.stops, ['fc:123']);
   assert.equal(f.sources.find((s) => s.key === 'hp').state, 'stopped');
-  calls = [];
+  forget();
   assert.equal((await run('hp')).stopped, true);
   assert.equal(calls.length, 0, '止めたら読みにも行かない');
   await db.query("select station_stop('hp', false)");
@@ -142,14 +90,14 @@ test('断られた・決まりで禁止・決まりが読めない・ページ�
   status['https://helloproject.com/schedule/'] = 403;
   assert.equal((await run('hp')).why, 'refused_403');
   assert.equal(calls.length, 2, '断られたら続きを読まない');
-  status = {}; pages['https://helloproject.com/robots.txt'] = 'User-agent: *\nDisallow: /json/';
+  clear(); pages['https://helloproject.com/robots.txt'] = 'User-agent: *\nDisallow: /json/';
   assert.equal((await run('hp')).why, 'robots_refused');
-  for (const s of [403, 503]) { status = { 'https://helloproject.com/robots.txt': s }; assert.equal((await run('hp')).why, `robots_${s}`); }
-  status = {}; pages = site();
+  for (const s of [403, 503]) { status['https://helloproject.com/robots.txt'] = s; assert.equal((await run('hp')).why, `robots_${s}`); }
+  clear(); remake();
   pages['https://helloproject.com/schedule/'] = '<meta name="robots" content="noindex">' + pages['https://helloproject.com/schedule/'];
   assert.equal((await run('hp')).why, 'page_refused');
-  pages = site(); await run('hp');
-  status['https://rssblog.ameba.jp/grp3/rss20.xml'] = 429; calls = [];
+  remake(); await run('hp');
+  status['https://rssblog.ameba.jp/grp3/rss20.xml'] = 429; forget();
   assert.equal((await run('blog')).why, 'refused_429');
   assert.equal(calls.at(-1), 'https://rssblog.ameba.jp/grp3/rss20.xml');
 });
@@ -191,4 +139,33 @@ test('大きい予定ファイル（1万件）でも計算が2秒に収まる', 
   const ms = Math.round((u.user + u.system) / 1000);
   console.log(`計算 ${ms} ミリ秒（${(pages[schedKey()].length / 1e6).toFixed(1)}百万字）`);
   assert.ok(ms < 2000);
+});
+test('時計: 1日1回ずつ4つ入り、鍵つきで呼び、丸ごと外せる', async () => {
+  await db.exec(`create schema cron; create table cron.job (jobname text primary key, schedule text, command text);
+    create function cron.schedule(a text, b text, c text) returns bigint language sql as 'insert into cron.job values (a, b, c); select 1::bigint';
+    create function cron.unschedule(a text) returns boolean language sql as 'delete from cron.job where jobname = a; select true';
+    create schema net; create table net.sent (url text, headers jsonb);
+    create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 2000) returns bigint language sql as 'insert into net.sent values (url, headers); select 1::bigint';`);
+  await db.exec(sql('20270101020000_station_clock.sql'));
+  const jobs = (await db.query('select * from cron.job order by schedule')).rows;
+  assert.equal(jobs.length, 4);
+  assert.ok(jobs.every((j) => /^\d+ 20 \* \* \*$/.test(j.schedule)));
+  for (const j of jobs) await db.exec(j.command);
+  const sent = (await db.query('select * from net.sent')).rows;
+  assert.deepEqual(sent.map((s) => s.url.split('job=')[1]).sort(), ['blog', 'diary', 'hp']);
+  assert.ok(sent.every((s) => /^[0-9a-f]{64}$/.test(s.headers['x-station-key'])));
+  await assert.rejects(db.transaction(async (x) => { await x.exec('set local role anon'); await x.query("select station_call('hp')"); }), /permission denied/);
+  await db.exec(sql('rollback_station_clock.sql'));
+  assert.equal((await db.query('select count(*)::int n from cron.job')).rows[0].n, 0);
+});
+test('見張り: 新しければ黙り、1回抜けた・一度も無い・形が違う時は知らせ、自分で止めた物は黙る', async () => {
+  const { judge } = await import('../../watch-station.mjs');
+  assert.equal(judge(await feed()).length, 3);
+  for (const j of ['hp', 'blog', 'diary']) await run(j);
+  const f = await feed();
+  assert.deepEqual(judge(f), []);
+  assert.equal(judge(f, Date.now() + 2 * DAY).length, 3);
+  await db.query("select station_stop('blog')");
+  assert.equal(judge(await feed(), Date.now() + 2 * DAY).length, 2);
+  assert.equal(judge([]).length, 1);
 });
