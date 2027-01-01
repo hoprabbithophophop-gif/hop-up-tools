@@ -757,7 +757,7 @@ function buildRun(total,seed,day,part=1){
     if(!slots.has(i))return;
     const e={last:false};g.eng=e;const rep=g.lap>=2,lap=g.lap,ap=!g.bonus/* 手を振った分だけ増える人は 話しかけないことがあるので、来た回数に数えない */;if(ap)per.vc=(per.vc||0)+1;const vc=ap?per.vc:0;
     if(g.bonus)e.first=false;else{e.first=firstE;firstE=false}e.repeat=rep;
-    e.tone=W([['軽',3],['ネタ',2],['深',1.5],['静',2],['推し',2],['CD',4],['感謝',4],['遠征',1.5],['記念',1.5]]);e.pace=W([['normal',80],['fast',15],['slow',5]]);e.staller=!!g.stall;e.inner='';
+    e.tone=W([['軽',3],['ネタ',2],['深',1.5],['静',part===3?0:2],['推し',2],['CD',4],['感謝',4],['遠征',1.5],['記念',1.5]]);e.pace=W([['normal',80],['fast',15],['slow',5]]);e.staller=!!g.stall;e.inner='';
     const put=(t,say)=>{e.tone=t;e.say=say;e.fix=1};
     if(per.tl==='bd'&&!rep)put('記念','今日ちょっと特別な日で');
     else if(per.tl==='pm'&&!rep)put('軽','ギリ間に合った…');
@@ -765,17 +765,17 @@ function buildRun(total,seed,day,part=1){
     else if(g.grp){put('ネタ',bag('grp',GRPSAY));e.kind='grp';e.pace='normal'}
     else if(per.k==='late')put('軽',DL.LATE.l[per.x.n]);
     else if(per.k==='story'&&(part===3?i===per.lastV:vc===1)&&was(per)){const s=X.story(per.x);put(s.t[part-1],s.l[part-1]);if(part>1&&!per.feat&&r()<.5)e.inner='（前の部でも 話した人だ）'}
-    else if(per.k==='trait'&&vc&&was(per)&&(vc===1||part===3&&vc<=3)&&X.trait(per.x).l[part-2+vc])put(X.trait(per.x).t,X.trait(per.x).l[part-2+vc]);
+    else if(per.k==='trait'&&vc&&was(per)&&(vc===1||part===3&&(vc<=3||X.trait(per.x).s))&&X.trait(per.x).l[part-2+vc])put(X.trait(per.x).t,X.trait(per.x).l[part-2+vc]);
     else if(per.k==='friend'&&vc){const q=per.x.pair,sd=per.x.side,c=part>1?clash(q):null,ask=(w,o)=>Object.assign(e,{q:'ask',w,say:w.q,tone:'ask',fix:1,nosc:1,pace:'normal'},o);
       if(both(q)&&vc===1&&!tsu.has(q)&&(c==='xy'||c==='yx')){tsu.add(q);const t=X.topicOf(q,part-1),v=sd?(c==='xy'?'yx':'xy'):c;ask(DL.TSUKKOMI[t][v],{tsu:t})}
       else if(both(q)&&vc===1&&!tsu.has(q)&&c==='same'){tsu.add(q);put('軽',DL.ATTA[X.topicOf(q,part-1)])}
       else if(both(q)&&part<3&&(part===1?vc===1:!per.asked)&&(part===1||vc===2||!c||tsu.has(q))){per.asked=1;const t=X.topicOf(q,part),T=DL.TOPIC[t];ask({q:T.q[sd],a:T.a[sd]},{tp:[q,sd]})}
       else if(vc<=2){const pos=j=>seq.some((y,n)=>y.per.k==='friend'&&y.per.x.pair===q&&y.per.x.side!==sd&&(j>0?n>i:n<i)),l=DL.FRIEND[q].l.slice(part-1,part<3?part:4).find(t=>!per.said.has(t)&&(!DL.FRIENDPOS[t]||pos(DL.FRIENDPOS[t])));if(l)put('軽',l)}}
-    if(!e.say&&per.k==='trait'&&X.trait(per.x).s){const t=X.trait(per.x),c=[...(t.id==='shizuka'?t.l:[]),...SAY.静];e.fix=1;e.tone='静';e.say=c.map((s,j)=>c[(j+part)%c.length]).find(s=>!per.said.has(s))||c[(vc+part)%c.length]}
+    if(!e.say&&per.k==='trait'&&X.trait(per.x).s){const t=X.trait(per.x),c=[...(t.id==='shizuka'?t.l:[]),...SAY.静],w=part===3&&t.id!=='shizuka'&&t.l.slice(2).find(s=>!per.said.has(s));e.fix=1;e.tone=w?t.t:'静';e.say=w||c.map((s,j)=>c[(j+part)%c.length]).find(s=>!per.said.has(s))||c[(vc+part)%c.length]}
     if(!e.say){const go=(t,a)=>{const s=take(t,a,per,lap);if(s==null)return false;e.tone=t;e.say=s;X.take(per,s);return true};
       if(per.k==='one'&&per.first&&!rep){if(e.tone==='静')e.say='（緊張した顔で 小さく会釈）';else{const w=bag('new',[...NEWSAY.map(t=>['軽',t]),...Object.entries(SAY).flatMap(([t,a])=>a.filter(s=>X.F[s]&&X.F[s].first).map(s=>[t,s]))]);e.tone=w[0];e.say=w[1]}e.kind='new'}
       else if(rep&&e.tone!=='静'&&r()<.4&&(e.say=take('rep',REP,per,lap)))e.ann=1;
-      else if(!go(e.tone,SAY[e.tone]))['軽','ネタ','感謝','CD','静'].some(t=>go(t,SAY[t]))||(e.tone='静',e.say=SAY.静[0])}
+      else if(!go(e.tone,SAY[e.tone]))['軽','ネタ','感謝','CD',...(part===3?['推し','深','遠征','記念']:[]),'静'].some(t=>go(t,SAY[t]))||(e.tone='静',e.say=SAY.静[0])}
     per.said.add(e.say);
     e.kind=e.first||e.staller?null:e.kind||(per.feat&&vc===1&&e.tone!=='静'?'cast':null);
     if(e.kind==='cast'&&e.tone==='深')e.tone='ネタ';

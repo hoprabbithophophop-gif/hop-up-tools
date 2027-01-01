@@ -10,7 +10,7 @@ window.__ENDING = async (K) => {
   const desk = (e) => { const d = document.createElement('div'); d.className = 'edk'; d.style.top = e.offsetTop + e.offsetHeight - 14 + 'px'; sc.appendChild(d); };
   const fig = (p, cls) => { const e = document.createElement('div'); e.className = 'edf ' + (cls || ''); for (const q in p.mvars || {}) e.style.setProperty(q, p.mvars[q]); e.innerHTML = `<div class="stp"><svg viewBox="37 4 126 180" aria-hidden="true">${person(p, 1)}</svg></div>`; sc.appendChild(e); return e; };
   // 本人の手：遊んでいる間の自分の手と同じ絵（同じ衣装）で振る
-  const te = (e) => e.insertAdjacentHTML('afterbegin', `<svg class="edh" viewBox="0 0 100 140" aria-hidden="true"><path d="M24,118 L76,118 Q74,190 30,232 Q-20,262 -70,240 L-60,180 Q0,190 24,118Z" fill="${MC}"/>${$('#hands .hl').innerHTML}</svg>`);
+  const te = (e) => e.insertAdjacentHTML('afterbegin', `<svg class="edh" viewBox="0 0 100 140" aria-hidden="true"><path d="M20,112 L82,112 Q80,190 30,232 Q-20,262 -70,240 L-60,180 Q0,190 24,118Z" fill="${MC}"/>${$('#hands .hl').innerHTML}</svg>`);
   const go = (e, a, b, ms, ease) => { e.style.left = b + '%'; return e.animate([{ left: a + '%' }, { left: b + '%' }], { duration: ms, easing: ease || 'linear', fill: 'forwards' }).finished.catch(() => {}); };
   const wipe = (c) => { sc.textContent = ''; sc.className = c || ''; }, tell = (who, t) => story([].concat(t).map((x) => ({ who, t: x })), { bg: 'mall' });
   const bub = (e, t) => { const b = document.createElement('div'); b.className = 'edb'; K.phr(b, t); sc.appendChild(b); return b; };
