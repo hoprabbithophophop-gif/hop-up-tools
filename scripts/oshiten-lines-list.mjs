@@ -8,6 +8,10 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const load = (f) => { const sb = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(root, "public/oshiten", f), "utf8"), sb); return sb.window; };
 const L = load("lines.js").__LINES;
+// 1日3部のセリフ（day-lines.js）。訳の抜けを調べる時は、画面に出ない名前や札を除いた、日本語の文を全部拾う
+const D = load("day-lines.js").__DAYLINES;
+const TONES = new Set(["軽", "ネタ", "深", "静", "推し", "CD", "感謝", "遠征", "記念"]);
+const dayText = (o) => typeof o === "string" ? (/[぀-ヿ一-鿿]/.test(o) && !TONES.has(o) ? [o] : []) : o && typeof o === "object" ? Object.entries(o).flatMap(([k, v]) => (k === "FRIENDPOS" ? [] : dayText(v))) : [];
 const all = [...Object.values(L.SAY).flat(), ...L.NEW, ...L.GRP, ...L.REP, ...L.ASK.flatMap((x) => [x.q, ...x.a]), ...L.DRIFT.flatMap((x) => [x.b, x.t]), ...L.SLIP.flatMap((x) => [x.q, x.f]), ...Object.values(L.MORE), ...L.STALL.flatMap((x) => [x.a, x.b])];
 if (process.argv[2] === "--check") {
   let bad = 0;
@@ -15,11 +19,11 @@ if (process.argv[2] === "--check") {
   if (new Set(say).size !== say.length) { console.error("同じセリフが2回入っている"); bad++; }
   for (const k of Object.keys(L.MORE)) if (!L.SAY.ネタ.includes(k)) { console.error("続きの元のセリフが無い: " + k); bad++; }
   for (const f of ["en", "ko", "th", "tw"]) {
-    const d = load(`lang/${f}.js`).__DICT, miss = [...new Set(all)].filter((x) => !d[x]);
+    const d = load(`lang/${f}.js`).__DICT, miss = [...new Set([...all, ...dayText(D)])].filter((x) => !d[x]);
     if (miss.length) { bad++; console.error(`${f}: 訳が無い ${miss.length}件\n  ` + miss.join("\n  ")); }
   }
   if (bad) process.exit(1);
-  console.log(`セリフ ${say.length}種類。4つの言葉とも訳の抜けなし`);
+  console.log(`セリフ ${say.length}種類と、1日3部の文 ${new Set(dayText(D)).size}。4つの言葉とも訳の抜けなし`);
 } else {
   const n = { say: Object.values(L.SAY).flat().length };
   const total = n.say + L.NEW.length + L.GRP.length + L.REP.length + L.ASK.length + L.DRIFT.length + L.SLIP.length + L.STALL.length;
