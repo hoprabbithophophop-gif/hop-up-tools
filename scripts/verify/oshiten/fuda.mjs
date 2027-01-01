@@ -121,8 +121,8 @@ export const FUDA = {
     ['重そうで 似合ってます！', { 直前: ['衣装 重そうですね！ …あ 似合ってます！'] }], ['先輩って呼ばせてください！', { 直前: ['年上だと思ってました！ …しっかりしてて！'] }],
     ['緊張で 全部飛びました！', { 直前: ['名前なんでしたっけ！ …うそです 知ってます！'] }], ['本物でした〜！', { 直前: ['近くで見ると 本物っぽいですね！ …本物！'] }],
   ],
-  'STALL.a': [['ずっと言いたかったんですけど──', null], ['ひとつだけ いいですか──', null]],
-  'STALL.b': [['──それでね 去年の秋のあの現場が最後で──', { 初: false, 直前: ['ずっと言いたかったんですけど──'] }], ['──えっと 長くなるんですけど──', { 直前: ['ひとつだけ いいですか──'] }]],
+  'STALL.a': [['ずっと 言いたかったんですけど──', null], ['ひとつだけ いいですか──', null]],
+  'STALL.b': [['──それでね 去年の秋のあの現場が最後で──', { 初: false, 直前: ['ずっと 言いたかったんですけど──'] }], ['──えっと 長くなるんですけど──', { 直前: ['ひとつだけ いいですか──'] }]],
   MORE: [
     ['顔の賞 全部あげます！', { 直前: ['今日も顔が天才'] }], ['笑ってくれた…！ もう十分です！', { 直前: ['結婚してください！'] }], ['あと80年 通います！', { 直前: ['寿命のびました'], 気: { 属性: { 年: ['若い', '大人'] } } }],
     ['メガネ もういりません！', { 直前: ['視力よくなった気がする'], 気: { 属性: { メガネ: ['手放した'] } } }], ['一生 渋滞しててください！', { 直前: ['かわいいの渋滞です'] }], ['今 一回止まりました！', { 直前: ['心臓もちません'] }],
@@ -228,6 +228,17 @@ export const FUDA = {
   'KIDS.kazu': [['ぼくね 5さい！', null], ['（指を5本 ちゃんと出してくれた）', { 直前: ['ぼくね 5さい！'] }], ['先月 誕生日だったんです──', null]],
   'KIDS.kakureru': [['（親御さんの後ろに 隠れている）', null], ['（顔を半分だけ出して 手を振ってくれた）', { 直前: ['（親御さんの後ろに 隠れている）'] }], ['ほら ずっと会いたかったって──', null]],
   'KIDS.shitsumon': [['どうして おうたうたうの？', null], ['（答えを聞いて「ふーん！」って笑った）', { 直前: ['どうして おうたうたうの？'] }], ['変なこと聞いて すみません──', { 直前: ['どうして おうたうたうの？'] }]],
+  'KIDS.nigaoe': [['これ かいたの！', null], ['（似顔絵を 両手で見せてくれた）', { 直前: ['これ かいたの！'] }], ['朝から ずっと描いてまして──', null]],
+  'KIDS.tewofuru': [['（見よう見まねで 手を振っている）', null], ['（手を振り返したら 両手になった）', { 直前: ['（見よう見まねで 手を振っている）'] }], ['うちで 練習してきたんです──', null]],
+  'KIDS.nemui': [['（目をこすっている）', null], ['（目が合ったら ぱっと起きた）', { 直前: ['（目をこすっている）'] }], ['お昼寝の時間でして──', null]],
+  'KIDS.namae': [['ぼくのなまえ しってる？', null], ['（「ひみつ！」って 自分で言って笑った）', { 直前: ['ぼくのなまえ しってる？'] }], ['いつもは 人見知りで──', null]],
+  'KIDS.kutsu': [['くつ みて！ ひかるの！', null], ['（その場で足ぶみして 光らせてくれた）', { 直前: ['くつ みて！ ひかるの！'] }], ['今日のために 選んだ靴で──', null]],
+  'KIDS.shourai': [['おおきくなったら アイドルになる！', null], ['（マイクを持つ手を してくれた）', { 直前: ['おおきくなったら アイドルになる！'] }], ['テレビの前で いつも──', null]],
+  'KIDS.ha': [['は ぬけたの！', null], ['（前歯のすきまを 見せてくれた）', { 直前: ['は ぬけたの！'] }], ['昨日 やっと抜けまして──', null]],
+  'KIDS.janken': [['じゃんけん しよ！', null], ['（あいこだったけど 勝った顔をしてる）', { 直前: ['じゃんけん しよ！'] }], ['誰にでも 言うんです──', null]],
+  'KIDS.baibai': [['バイバイ！ …バイバイ！', null], ['（ふり返りながら 何回も言ってくれた）', { 直前: ['バイバイ！ …バイバイ！'] }], ['帰りたくないみたいで──', null]],
+  'KIDS.seeno': [['せーの だいすき！', { 見られない: 'きょうだいで来ている' }], ['だいすき！', { 見られない: 'きょうだいで来ている' }], ['（せーのが ぜんぜん合ってなかった）', { 見られない: 'きょうだいで来ている' }], ['家では 合ってたんですけど──', null]],
+  'KIDS.sabi': [['（大きく息を すいこんだ）', null], ['（サビの出だしだけ 大きな声で歌ってくれた）', { 直前: ['（大きく息を すいこんだ）'] }], ['そこしか 覚えてなくて──', null]],
 
   // 往復する人。番号は表の並び（0から）
   'SHUTTLE.1.0': [['券 まだまだあるので！ お願いします！', 往復(1, { 残り: [3, 999] })], ['すぐ戻ります！', 往復(1, { 残り: [1, 999] })], ['まだまだ来ます！', 往復(1, { 残り: [3, 999] })]],
@@ -295,7 +306,7 @@ export function 取り出す({ L, D, G }) {
   Object.values(L.MORE).forEach((t) => put('MORE', t));
   // BLOG・KIDSAY・PART は客の言葉ではない
   keys(D, ['STORY', 'TRAIT', 'FRIEND', 'TOPIC', 'TSUKKOMI', 'ATTA', 'TSUJI', 'NEXT', 'LATE', 'KIDS', 'KIDSAY', 'BLOG', 'SHUTTLE', 'PART', 'ENDING', 'FRIENDPOS'], 'day-lines.js'); // FRIENDPOS は作った側の札なので使わない
-  for (const k of ['STORY', 'TRAIT']) D[k].forEach((x) => { keys(x, ['id', 'look', 't', 'l'], k); x.l.forEach((t) => put(k + '.' + x.id, t)); });
+  for (const k of ['STORY', 'TRAIT']) D[k].forEach((x) => { keys(x, ['id', 'look', 's', 't', 'l'], k); x.l.forEach((t) => put(k + '.' + x.id, t)); });
   D.FRIEND.forEach((x) => { keys(x, ['topic', 't', 'l'], 'FRIEND'); x.l.forEach((t) => put('FRIEND.' + x.topic, t)); });
   for (const [k, x] of Object.entries(D.TOPIC)) { keys(x, ['q', 'a'], 'TOPIC'); x.q.forEach((t) => put('TOPIC.' + k, t)); }
   for (const [k, x] of Object.entries(D.TSUKKOMI)) { keys(x, ['xy', 'yx'], 'TSUKKOMI'); for (const y of Object.values(x)) put('TSUKKOMI.' + k, y.q); }
@@ -303,7 +314,7 @@ export function 取り出す({ L, D, G }) {
   keys(D.TSUJI, ['guide', 'ok', 'ng', 'ok3', 'ng3', 'okm', 'ngm', 'sus'], 'TSUJI'); for (const k of ['ok', 'ng', 'ok3', 'ng3', 'okm', 'ngm']) put('TSUJI', D.TSUJI[k]);
   keys(D.NEXT, ['prev', 'next', 'ok', 'guide'], 'NEXT'); [...D.NEXT.prev, ...D.NEXT.next, D.NEXT.ok].forEach((t) => put('NEXT', t));
   keys(D.LATE, ['l', 'suit', 'staff', 'staffok'], 'LATE'); [...D.LATE.l, D.LATE.suit].forEach((t) => put('LATE', t));
-  D.KIDS.forEach((x) => { keys(x, ['id', 'c', 'q', 'r', 'p', 'd'], 'KIDS'); [...x.q, x.r, x.p].forEach((t) => put('KIDS.' + x.id, t)); });
+  D.KIDS.forEach((x) => { keys(x, ['id', 'c', 'b', 'h', 'q', 'r', 'p', 'd'], 'KIDS'); [...x.q, x.r, x.p].forEach((t) => put('KIDS.' + x.id, t)); });
   keys(D.SHUTTLE, ['hint', '1', '2'], 'SHUTTLE');
   for (const p of [1, 2]) D.SHUTTLE[p].forEach((x, i) => {
     const seen = new Set(), at = `SHUTTLE.${p}.${i}`;

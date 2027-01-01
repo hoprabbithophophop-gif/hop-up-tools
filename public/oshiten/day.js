@@ -49,7 +49,7 @@ window.__DAY = (() => {
     pals[0].forEach(add); [...T.slice(0, 2), ...S.slice(0, 2)].forEach(add); pals[1].forEach(add); pals[2].forEach(add);
     const a = S.slice(2), b = T.slice(2); while (a.length || b.length) { if (b.length) add(b.shift()); if (a.length) add(a.shift()); }
     // 何回も並ぶ人・1日で10枚持っている人・推しの色を着ている人
-    const reg = P.filter((x) => !x.feat), cd = reg.find((q) => q.k === 'trait' && q.id !== 't:shizuka' && q.id !== 't:hitokoto'); cd.cd10 = 1;
+    const reg = P.filter((x) => !x.feat), cd = reg.find((q) => q.k === 'trait' && !trait(q).s); cd.cd10 = 1;
     shf(reg.slice(4, 30).filter((x) => x.k !== 'friend' && !x.cd10), r).slice(0, 7).forEach((x) => (x.heavy = 1));
     shf(reg.slice(0, 24).filter((x) => { const p = gen(x.face); return x.k !== 'friend' && !x.cd10 && (!p.female || p.age === 'y'); }), r).slice(0, 2).forEach((x, i) => (x.mc = i ? 'acc' : 'wear'));
     const N = [], nx = (i, t) => N.push({ id: 'n:' + i, k: 'next', tgt: t, first: 0, pt: [1, 2, 3].filter((q) => SIDE[q].includes(t)), face: face(70000 + Math.floor(r() * 9000)) });
@@ -65,7 +65,8 @@ window.__DAY = (() => {
       const d = JSON.parse(s); if (!d || d.v !== VER || ![1, 2, 3].includes(d.next) || !Number.isInteger(d.seed) || !Array.isArray(d.ppl) || d.ppl.length < 20 || d.ppl.length > 60 || !Array.isArray(d.near) || !Array.isArray(d.late) || !d.sh || !d.ans || typeof d.ans !== 'object' || !Array.isArray(d.rg)) return null;
       for (const x of [...d.ppl, ...d.near, ...d.late, d.sh]) if (!x || typeof x.id !== 'string' || !Number.isInteger(x.face) || !Array.isArray(x.pt)) return null;
       if (d.near.length < 8 || d.late.length < 4 || !d.late.some((x) => x.suit) || d.ppl.filter((x) => x.feat).length !== 5) return null;
-      for (const x of d.ppl) if (x.k === 'story' ? !story(x) : x.k === 'trait' ? !trait(x) : !(x.k === 'friend' && D.FRIEND[x.pair])) return null;
+      for (const x of d.ppl) if (x.k === 'story' ? !story(x) : x.k === 'trait' ? !trait(x) : !(x.k === 'friend' && [0, 1, 2].includes(x.pair) && [0, 1].includes(x.side))) return null;
+      for (const [a, k] of [[d.near, 'next'], [d.late, 'late']]) for (const x of a) if (x.k !== k || (k === 'late' && !x.suit && ![0, 1, 2].includes(x.n))) return null;
       return d;
     } catch (e) { return null; }
   }

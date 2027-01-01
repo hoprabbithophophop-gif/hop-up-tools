@@ -5,7 +5,9 @@ window.__ENDING = async (K) => {
   // 推し本人：服は推しの色。目を少し大きく、いつも笑っている顔にする【仮】
   let f = 31000, idol = gen(f);
   while (!(idol.female && idol.age === 'y' && idol.style === 'long' && !idol.glasses && !idol.hat && idol.hairT !== 'wavy') && f < 31900) idol = gen(++f);
-  Object.assign(idol, { top: 'tee', cloth: MC, pc: '#fff', print: 0, short: 0, inn: 0, collarIn: 0, acc: 0, exp: 'smile', cA: -1, cB: -1, ea: 5.3, eo: 2.6, eti: .2, browAr: 1.3, browTail: .6, browTh: 1.1 });
+  Object.assign(idol, { top: 'tee', cloth: MC, pc: '#fff', print: 0, short: 0, inn: 0, collarIn: 0, acc: 0, skin: '#F1D3BC', exp: 'smile', cA: -1, cB: -1, ea: 5.3, eo: 2.6, eti: .2, browAr: 1.3, browTail: .6, browTh: 1.1 });
+  // 机：人の体の下の端を隠す。本編のお見送りの机と同じ色
+  const desk = (e) => { const d = document.createElement('div'); d.className = 'edk'; d.style.top = e.offsetTop + e.offsetHeight - 14 + 'px'; sc.appendChild(d); };
   const fig = (p, cls) => { const e = document.createElement('div'); e.className = 'edf ' + (cls || ''); for (const q in p.mvars || {}) e.style.setProperty(q, p.mvars[q]); e.innerHTML = `<div class="stp"><svg viewBox="37 4 126 180" aria-hidden="true">${person(p, 1)}</svg></div>`; sc.appendChild(e); return e; };
   const go = (e, a, b, ms, ease) => { e.style.left = b + '%'; return e.animate([{ left: a + '%' }, { left: b + '%' }], { duration: ms, easing: ease || 'linear', fill: 'forwards' }).finished.catch(() => {}); };
   const wipe = (c) => { sc.textContent = ''; sc.className = c || ''; }, tell = (who, t) => story([].concat(t).map((x) => ({ who, t: x })), { bg: 'mall' });
@@ -19,7 +21,7 @@ window.__ENDING = async (K) => {
   if (!await tell('', E.snap) || !live()) return false;
   if (!await tell('スタッフ', E.staff)) return false;
   // 前のほうに 本人がいる
-  wipe('far'); { const e = fig(idol, 'id'); e.style.left = '50%'; react(e, 'good'); others.slice(3, 5).forEach((x, i) => { const g = fig(Object.assign({}, x.p, { back: 1, hat: 0, acc: 0, glasses: 0 }), 'bk'); g.style.left = [16, 84][i] + '%'; }); }
+  wipe('far'); { const e = fig(idol, 'id'); e.style.left = '50%'; desk(e); react(e, 'good'); (others.length > 4 ? others.slice(3, 5) : others.slice(0, 2)).forEach((x, i) => { const g = fig(Object.assign({}, x.p, { back: 1, hat: 0, acc: 0, glasses: 0 }), 'bk'); g.style.left = [16, 84][i] + '%'; }); }
   if (!await tell('', E.near)) return false;
   // 本人の前を1回だけ通る。止まらない。選ばなくても 通り過ぎる
   wipe('meet'); $('#sdlg').hidden = true;
@@ -30,14 +32,15 @@ window.__ENDING = async (K) => {
   box.innerHTML = ''; $('#sdlg').hidden = false; b.remove();
   if (!await tell('', E.after)) return false;
   // 外から見ている：滑り込んだスーツの人 → 往復してくる人 → 最後の1人
-  wipe('side'); const id = fig(idol, 'id'); id.style.left = '24%'; react(id, 'good');
+  wipe('side'); const id = fig(idol, 'id'); id.style.left = '24%'; desk(id); react(id, 'good');
   const come = async (p) => { const e = fig(p, 'fn'); await go(e, 125, 62, 900 / K.speed, 'ease-out'); return e; }, leave = async (e) => { await go(e, 62, -30, 1100 / K.speed, 'ease-in'); e.remove(); };
   let e = await come(run.suit.p); if (!live() || !await tell('スーツの人', '「' + E.suit + '」')) return false; react(id, 'good'); react(e, 'good', true); if (!await tell('推し', E.suitr)) return false; await leave(e);
   for (const [q, a] of pan ? E.pan : E.els) { if (!live()) return false; e = await come(last.p); if (!await tell('最後の人', q)) return false; react(id, 'good'); react(e, 'good', true); if (!await tell('推し', a)) return false; await leave(e); }
   if (!await tell('', E.loop)) return false;
   react(id, 'good'); if (!await tell('', E.look)) return false;
   e = await come(last.p); if (!live() || !await tell('最後の人', E.last)) return false; react(id, 'good', true); react(e, 'good', true); if (!await tell('推し', E.lastr)) return false; await leave(e);
-  id.classList.add('bow'); if (!await tell('', E.bow)) return false;
+  // 深いおじぎ：頭が下がって 頭のてっぺんの髪が見える形に描き替える
+  id.querySelector('.stp').innerHTML = `<svg viewBox="37 4 126 180" aria-hidden="true">${person(Object.assign({}, idol, { back: 1, bl: 0, tail: 0, style: 'bob' }))}</svg>`; id.classList.add('bow'); if (!await tell('', E.bow)) return false;
   wipe('home'); if (!await story([{ t: E.home }], { bg: 'out' })) return false;
   await blog(pan ? D.BLOG.endPan : D.BLOG.endEls); wipe();
   return live();
