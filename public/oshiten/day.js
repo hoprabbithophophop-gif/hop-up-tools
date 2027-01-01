@@ -15,15 +15,15 @@ window.__DAY = (() => {
   const L = window.__LINES, D = window.__DAYLINES, VER = 1;
   const F = {
     '今日が初めてです！': { first: 1 }, 'いつもありがとう！': { reg: 1 }, '前に言ってた ほら あの映画…': { reg: 1 }, '前の髪型のほうが… いや今も！ 今も！': { reg: 1 },
-    '受験おわって来ました': { occ: 1, stu: 1, age: 'y' }, '就職決まりました！': { occ: 1, stu: 1, age: 'y' }, '明日 誕生日なんです！': { occ: 1 }, '結婚しました！ 推しは別です！': { occ: 1, age2: 1 },
+    '受験おわって来ました': { occ: 1, stu: 1, age: 'y' }, '就職決まりました！': { occ: 1, stu: 1, age: 'y' }, '明日 誕生日なんです！': { occ: 1 }, '結婚しました！ 推しは別です！': { occ: 1, age2: 1, wed: 3 }, '結婚してください！': { wed: 2 },
     '転職しました！': { occ: 1, job: 1, age2: 1 }, 'やっと有休取れました！': { occ: 1, job: 1 }, '仕事つらいけど また頑張れます': { job: 1 },
-    '5年間ずっと好きです': { since: 1, reg: 1, me: 1 }, 'デビューの時から見てます': { since: 1, reg: 1 }, '箱推しでしたが 今日決めました': { since: 1, me: 1, old: 1 }, 'ずっと推してます': { since: 1, me: 1, old: 1 }, 'ずっと支えにしてます': { old: 1 }, '友達に誘われて来ました': { inv: 1 },
-    '一番好きです！': { me: 1 }, '推しててよかった': { me: 1, one: 2, old: 1 }, '一生ついていきます': { me: 1 }, '生まれ変わっても推します': { me: 1 }, '名前 覚えてもらいたいです': { me: 1 }, '推しが尊くて無理': { me: 1 }, 'うちら全員推しです！': { me: 1 },
+    '5年間ずっと好きです': { since: 1, reg: 1, me: 1 }, 'デビューの時から見てます': { since: 1, reg: 1 }, '箱推しでしたが 今日決めました': { since: 1, me: 1, rel: 3 }, 'ずっと推してます': { since: 1, me: 1, rel: 9 }, 'ずっと支えにしてます': { rel: 9 }, '友達に誘われて来ました': { rel: 2 },
+    '一番好きです！': { me: 1 }, '推しててよかった': { me: 1, one: 2, rel: 9 }, '一生ついていきます': { me: 1 }, '生まれ変わっても推します': { me: 1 }, '名前 覚えてもらいたいです': { me: 1 }, '推しが尊くて無理': { me: 1 }, 'うちら全員推しです！': { me: 1 },
     'ライブ あっという間でした！': { saw: 1 }, '最前で見てました！': { saw: 1, seat: 1 }, '声が枯れました！': { saw: 1 }, '今日のMC めっちゃ笑いました': { saw: 1 }, 'アンコール 泣きました': { saw: 1 }, 'ダンスきれっきれでした': { saw: 1 }, '今日のBメロの表情 最高でした': { saw: 1 }, '今日も最高でした！': { saw: 1, reg: 1 },
     '今日 一番後ろだったけど 見えた？': { saw: 1, seat: 2 }, '今日の2曲目の、あの、あそこの…': { saw: 1 }, 'あのね 最後の曲でね 目が…': { saw: 1 }, 'ダンスの あの くるって回るとこ…': { saw: 1 },
     'CD10枚買いました！': { cd10: 1 }, '前にも来たの 覚えてる？': { reg: 1 }, 'あと80年 通います！': { one: 2, age: 'y' },
     // 初めて会った時だけの言い方。1つの部だけに来る人が 1周目に言う。初めて来た人だけの物には first も付ける
-    '本物だ…！ 動いてる！': { first: 1 }, '近くで見ると 本物っぽいですね！ …本物！': { first: 1 }, '年上だと思ってました！ …しっかりしてて！': { first: 1, inv: 1 }, 'テレビで見るより普通！ …あ いい意味で！': { first: 1 }, '思ってたより 声ひくいんですね！ …あっ': { first: 1 }, '会えるのを ずっと待ってました': { one: 1 }, 'また この街に来てくれる？': { local: 1 }, 'こっちの名物 もう食べた？': { local: 1 }
+    '本物だ…！ 動いてる！': { first: 1 }, '近くで見ると 本物っぽいですね！ …本物！': { first: 1 }, '年上だと思ってました！ …しっかりしてて！': { first: 1, rel: 4 }, 'テレビで見るより普通！ …あ いい意味で！': { first: 1 }, '思ってたより 声ひくいんですね！ …あっ': { first: 1 }, '会えるのを ずっと待ってました': { one: 1 }, 'また この街に来てくれる？': { local: 1 }, 'こっちの名物 もう食べた？': { local: 1 }
   };
   for (const t of L.SAY.遠征) F[t] = { home: 1 };
   // 続き物の人の話と ぶつかる文は、その人には言わせない（最近推し始めた人・結婚している人）
@@ -82,7 +82,7 @@ window.__DAY = (() => {
     if (NOT[x.id] && NOT[x.id].includes(t)) return false;
     const f = F[t]; if (!f) return true; if (f.one && !(one0 && (f.one > 1 || lap === 1))) return false; if (f.first && !(x.first && lap === 1)) return false; if (f.reg && x.first) return false; if (f.me && x.tgt !== 'me') return false; if (f.saw && x.k === 'late') return false; if (f.cd10 && !x.cd10) return false;
     const mem = x.mem || {}, one = x.k === 'one'; for (const q of ['home', 'occ', 'since']) if (f[q] && (!one || mem[q])) return false;
-    if (f.old && mem.inv) return false; // 誘われて来た人・今日初めて知った人は、長いファンの文を言わない
+    if (f.wed && mem.wed && mem.wed !== f.wed) return false; if (f.rel && mem.rel && mem.rel !== f.rel) return false; // ファンになった時の話は 1人に1種類だけ。9＝前からずっと、2＝友達に誘われた、3＝今日決めた、4＝今日初めて会った
     if (f.seat && (!one || (mem.seat && mem.seat !== f.seat))) return false; if (f.job && (!one || mem.stu)) return false; if (f.stu && (!one || mem.job)) return false;
     if (f.local && (!one || mem.home)) return false; if (f.home && mem.local) return false; if (f.age && x.p.age !== f.age) return false; if (f.age2 && x.p.age === 'y') return false; return true;
   };
