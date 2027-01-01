@@ -2,6 +2,7 @@
 // 中身: 白地に、答えを伏せた盤の枠（解く画面の盤 PuzzleGridRetro と同じ実線・破線）、題名、下の帯に英大文字のラベルで「HOP-UP TOOLS / CROSSWORD」（帯と文言は Hop 決定 2026-10-03）。非公式の表記は描かない（DESIGN.md §1 の例外）。
 // 色は DESIGN.md（文字は on-surface・secondary、盤の線は PuzzleGridRetro と同じ灰色）。
 import type { GridCell, PuzzleData } from "./types";
+import { loadTextFont } from "../webFonts";
 
 export const SHARE_W = 1200;
 export const SHARE_H = 630;
@@ -62,7 +63,7 @@ export async function drawShareImage(puzzle: PuzzleData, title: string): Promise
   try {
     if (document.fonts?.load) {
       await Promise.race([
-        Promise.all([document.fonts.load(`700 56px ${FONT}`, title), document.fonts.load(`700 20px ${FONT}`, BAND_LEFT)]),
+        loadTextFont().then(() => Promise.all([document.fonts.load(`700 56px ${FONT}`, title), document.fonts.load(`700 20px ${FONT}`, BAND_LEFT)])),
         new Promise((r) => setTimeout(r, 1500)),
       ]).catch(() => {});
     }

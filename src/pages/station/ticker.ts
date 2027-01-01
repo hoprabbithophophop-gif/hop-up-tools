@@ -3,6 +3,7 @@
 // 頭を見せて止まる → 左へ流れて消える → 右から入って頭に戻る、の繰り返し。
 // 動きを減らす設定の人には滑らせず、同じ1行の中で、題名の続きへ数秒ごとに差し替える（まだ続く時は末尾に「…」）
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type RefObject } from "react";
+import { loadTextFont } from "@/lib/webFonts";
 
 /** 頭で止まる時間（ms）と、流れる速さ（px/秒。15px の字で、1秒に3字ほど） */
 const REST = 1800;
@@ -179,7 +180,9 @@ export function useTicker(box: RefObject<HTMLElement | null>, run: boolean, wait
     const ro = new ResizeObserver(() => sync.current());
     ro.observe(root);
     let alive = true;
-    void document.fonts?.ready.then(() => alive && sync.current());
+    void loadTextFont()
+      .then(() => document.fonts?.ready)
+      .then(() => alive && sync.current());
     const all = runs.current;
     return () => {
       alive = false;

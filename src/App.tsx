@@ -6,6 +6,7 @@ import { titleFor } from "./lib/pageMeta";
 import { setPageLoader } from "./lib/pagePreload";
 import ErrorBoundary from "./components/ErrorBoundary";
 import PortraitOnly, { sidewaysNote } from "./components/PortraitOnly";
+import { loadTextFont } from "./lib/webFonts";
 import { WAVE_COLOR, coverScreen, guardPlayers, hasEmbeddedPlayer, holdUntilReady, iconFontReady, isWaveExcluded, prefersReducedMotion, revealScreen, showAreaAfterWave, supportsWave } from "./lib/pageWave";
 
 // ルートごとにコード分割（初期バンドルサイズを削減して LCP を改善）。
@@ -104,6 +105,7 @@ function AnimatedRoutes() {
   const mountedKey = useRef<string | null>(null);
   const waiters = useRef(new Map<string, () => void>());
   const onPageMount = () => {
+    void loadTextFont();
     const key = shownRef.current.key;
     mountedKey.current = key;
     waiters.current.get(key)?.();
@@ -159,7 +161,8 @@ function AnimatedRoutes() {
       const cover = await coverScreen(layer, true);
       setStaticCover(false);
       setFade(false);
-      await holdUntilReady(layer, pageShown(location.key).then(() => Promise.all([iconFontReady(), pageDataReady()])).then(nextFrames), DATA_WAIT_CAP_MS);
+      // 駅のトップはアイコンの字を使っていないので、届くのを待たない
+      await holdUntilReady(layer, pageShown(location.key).then(() => Promise.all([location.pathname === "/" ? null : iconFontReady(), pageDataReady()])).then(nextFrames), DATA_WAIT_CAP_MS);
       await revealScreen(layer, cover);
       stopGuard();
       showAreaAfterWave(area);

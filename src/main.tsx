@@ -4,6 +4,11 @@ import "./index.css";
 import App from "./App";
 import "./utils/demoRecorderGlobal";
 import { reportIncidentThrottled } from "./utils/debugLog";
+import { loadIconFont, loadTextFont } from "./lib/webFonts";
+
+// 駅のトップは、駅が出てから本文の字を取りに行く（App.tsx の onPageMount。遅い回線で、駅の部品と取り合わないように）
+void loadIconFont();
+if (location.pathname !== "/") void loadTextFont();
 
 // ?debug=1 でオンデバイスのデバッグコンソール(eruda)を起動。iPhone等で画面上にログを表示できる。
 // 一度付けると localStorage に記憶し、画面内遷移でクエリが消えても継続する（?debug=0 で解除）。

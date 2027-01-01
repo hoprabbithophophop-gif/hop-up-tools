@@ -126,7 +126,7 @@ export function materialSymbolsSubset({ srcDir }) {
     name: "material-symbols-subset",
     transformIndexHtml() {
       const url = buildFontUrl(collectIconNames(srcDir));
-      return [{ tag: "link", attrs: { rel: "stylesheet", href: url }, injectTo: "head" }];
+      return [{ tag: "meta", attrs: { name: "web-font", "data-kind": "icon", content: url }, injectTo: "head" }];
     },
   };
 }

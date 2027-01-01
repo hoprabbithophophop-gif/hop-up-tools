@@ -731,6 +731,13 @@ function NaraBoard({ line, s, cur, now, newSince, filter, zentai, run, wait, pag
   const lit = s.status === "ok" && s.fresh > 0;
   const rows = s.status === "ok" && s.count > 0 ? hangRowList(line, cur, now, newSince, true).slice(0, 3) : [];
   const rowsRef = useRef<HTMLSpanElement>(null);
+  // 時刻の列は、その板のいちばん長い時刻に合わせる。「明日 7:00」のような長い物が無い板は詰めて、題名を長く見せる（題名の幅を測る useTicker より先に決める）
+  useLayoutEffect(() => {
+    const box = rowsRef.current;
+    if (!box) return;
+    const times = [...box.querySelectorAll(".ly-hang-time")];
+    box.dataset.when = times.every((t) => (t.textContent ?? "").trim().length <= 5) ? "short" : "long";
+  });
   const hold = useTicker(rowsRef, run, wait, paged);
   return (
     <button

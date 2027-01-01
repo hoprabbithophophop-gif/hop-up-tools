@@ -65,6 +65,8 @@ html:has(.station.is-naramode) { overscroll-behavior-x: none; }
 .nb-rows .ly-hang-row:first-child { border-top-color: transparent; }
 /* 光る点の色: 日時は緑、題名は橙、締切間近は赤 */
 .nb-rows .ly-hang-time { flex: none; box-sizing: border-box; min-width: 76px; font-size: 15px; font-weight: 700; line-height: 26px; color: #8dff9a; text-shadow: 0 0 5px rgba(110, 255, 130, 0.45); white-space: nowrap; }
+/* 「明日 7:00」のような長い時刻が1つも無い板は、時刻の列を詰めて題名を長く見せる */
+.nb-rows[data-when="short"] .ly-hang-time { min-width: 45px; }
 .nb-rows .ly-hang-time.is-soon { color: #ff8b78; text-shadow: 0 0 5px rgba(255, 90, 70, 0.55); }
 .nb-rows .st-new, .nb-rows .st-soon-mark { position: relative; z-index: 1; flex: none; font-size: 12px; padding: 0 4px; line-height: 16px; text-shadow: none; }
 /* 題名は1行。入りきらない物は ticker.ts が横へ流す（動きを減らす設定では、滑らせずに続きへ差し替える。まだ続く時は末尾に「…」） */
@@ -84,12 +86,15 @@ html:has(.station.is-naramode) { overscroll-behavior-x: none; }
 .nb-layer[data-lines="0"] .nb-marks .ly-mark, .nb-layer[data-lines="0"] .nb-count .ly-count { height: 15px; line-height: 15px; }
 .nb-layer[data-lines="0"] .nb-rows .ly-hang-row { height: 19px; }
 .nb-layer[data-lines="0"] .nb-rows .ly-hang-time { min-width: 62px; font-size: 12px; line-height: 18px; }
+.nb-layer[data-lines="0"] .nb-rows[data-when="short"] .ly-hang-time { min-width: 37px; }
 .nb-layer[data-lines="0"] .nb-rows .ly-hang-text { height: 18px; font-size: 13px; line-height: 18px; }
 .nb-layer[data-lines="0"] .nb-rows .st-new, .nb-layer[data-lines="0"] .nb-rows .st-soon-mark { height: 15px; line-height: 15px; }
 .nb-msg { display: block; overflow: hidden; padding-top: 6px; font-size: 14px; font-weight: 700; line-height: 22px; color: #ffbe5c; }
 .nb-msg.is-error { color: #ff8b78; }
 .nb-layer[data-lines="0"] .nb-msg { padding-top: 2px; font-size: 12px; line-height: 17px; }
 .nb-word { display: inline-block; }
+/* 高さは一番長い台詞に合わせてある。短い台詞の時は真ん中に置き、下だけが空いて見えないようにする */
+.is-nara .st-bubble-stack { align-items: center; }
 .st-bubble-text.is-words { word-break: keep-all; overflow-wrap: anywhere; }
 /* 狭い画面: 「仮」の印は「▶」の上の空きに置く（字の行に入れると吹き出しが1行高くなり、駅が低くなる） */
 @media (max-width: 374px) {
@@ -143,7 +148,7 @@ html:has(.station.is-naramode) { overscroll-behavior-x: none; }
 }
 /* 幅360 前後では「推しメンを選ぶ」が切れるので、うさぎとの間の空きへ少しはみ出させる */
 @media (max-width: 374px) {
-  .st-hero.is-boards.is-nara .ly-aside { margin-right: -14px; }
+  .st-hero.is-boards.is-nara .ly-aside, .st-hero.is-omise-3 .ly-aside { margin-right: -14px; }
 }
 /* 上の吹き出しも、下の2枚と右の端をそろえる（お店側も同じ幅）。広げた分、うさぎの歩く床を右へ寄せて、押す所に重ならないようにする */
 @media (min-width: 360px) and (max-width: 374px) {
@@ -152,6 +157,14 @@ html:has(.station.is-naramode) { overscroll-behavior-x: none; }
   /* 広げて2行に収まっても、高さは3行分のまま（低くなると「仮」の印が「▶」に重なる） */
   .st-hero.is-omise-3 .st-bubble { box-sizing: border-box; min-height: 73px; }
 }
+/* お店側の「前」の札も、電車側の「後ろ」の札と同じ幅にする（吹き出しの半分） */
+@media (max-width: 699px) {
+  .st-hero.is-omise-3 .ly-aside .ly-turnchip.is-front { box-sizing: border-box; width: calc((100% - 4px) / 2); }
+}
+/* 窓の中の文は、言葉の途中で折らない（この決まりを知らないブラウザでは、今までどおり折れる） */
+.is-naramode .st-sheet { word-break: auto-phrase; }
+/* 題名は2行までなので、詰めて折る（言葉で折ると、2行に収まらず終わりが省かれる題名が出る） */
+.is-naramode .st-sheet .st-row-title { word-break: normal; }
 /* 幅700以上でも、2つの札は同じ幅 */
 @media (min-width: 700px) {
   .st-hero.is-boards.is-nara .ly-aside .st-kioskbtn, .st-hero.is-boards.is-nara .ly-aside .ly-turnchip { box-sizing: border-box; width: 124px; }
@@ -166,6 +179,7 @@ html:has(.station.is-naramode) { overscroll-behavior-x: none; }
 .st-face.is-in.from-left .st-hero > .nb-art { animation: st-strip-from-left 640ms cubic-bezier(0.65, 0, 0.35, 1) both; }
 @media (max-width: 359px) {
   .nb-rows .ly-hang-time { min-width: 72px; font-size: 14px; }
+  .nb-rows[data-when="short"] .ly-hang-time { min-width: 42px; }
 }
 /* 1行だけの一言になる横長の画面でも、押せる高さを44pxにする */
 @media (min-width: 600px) and (max-width: 699px) {

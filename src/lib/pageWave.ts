@@ -2,6 +2,8 @@
 // 覆う → 裏でページを入れ替える → 次のページとアイコンの準備を待つ → 引く、の順で App.tsx から使う。
 // 形は毎回ランダム（同じ形は続けない）、色は薄いグレーで固定。
 
+import { loadIconFont } from "./webFonts";
+
 export const WAVE_COLOR = "#d2d4d8";
 const LABEL_COLOR = "#585f6c";
 
@@ -246,5 +248,5 @@ export async function holdUntilReady(layer: HTMLElement, ready: Promise<unknown>
 // アイコンのフォントの準備。読み込み済みならすぐ終わる
 export function iconFontReady(): Promise<unknown> {
   if (typeof document === "undefined" || !document.fonts) return Promise.resolve();
-  return document.fonts.load('24px "Material Symbols Outlined"');
+  return loadIconFont().then(() => document.fonts.load('24px "Material Symbols Outlined"'));
 }

@@ -105,6 +105,31 @@ function firstShot(route) {
   }).join("");
 }
 
+// 駅のトップは、画面の部品をページを開いた瞬間に読み始める。
+// 前は、入口のプログラムが届いてから部品を取りに行き、それが届いてから倉庫へ情報を取りに行く順番待ちになっていた（2027-01-01）。
+// 急ぐ度合いは低くして、真っ白を終わらせる入口のプログラムを先に通す。
+function topParts() {
+  const assets = readdirSync(join(DIST, "assets"));
+  const one = (ext) => {
+    const hit = assets.filter((f) => new RegExp(`^TopPage-[\\w-]+\\.${ext}$`).test(f));
+    if (hit.length !== 1) fail(`dist/assets に駅のトップの部品（TopPage-*.${ext}）が1つだけになっていません: ${hit.join(", ") || "なし"}`);
+    return hit[0];
+  };
+  const js = [];
+  const walk = (f) => {
+    if (js.includes(f)) return;
+    js.push(f);
+    for (const m of readFileSync(join(DIST, "assets", f), "utf8").matchAll(/\b(?:from|import)\s*"\.\/([\w.-]+\.js)"/g)) walk(m[1]);
+  };
+  walk(one("js"));
+  // 入口がもう読んでいる物は、重ねて書かない
+  const more = js.filter((f) => !base.includes(`/assets/${f}"`));
+  return [
+    ...more.map((f) => `    <link rel="modulepreload" crossorigin fetchpriority="low" href="/assets/${f}" />\n`),
+    `    <link rel="preload" as="style" crossorigin fetchpriority="low" href="/assets/${one("css")}" />\n`,
+  ].join("");
+}
+
 // ---- 題名・説明文・正式な住所の印 ----
 const META = JSON.parse(readFileSync(join(ROOT, "src", "data", "page-meta.json"), "utf8"));
 // 正式な住所。画面の側（src/lib/siteUrl.ts）と同じ物を使う
@@ -138,7 +163,8 @@ function withMeta(html, route) {
 }
 
 function page(snap, route = "") {
-  return withMeta(withText(snap, route), route);
+  const html = withMeta(withText(snap, route), route);
+  return route === "/" ? html.replace("  </head>", () => `${topParts()}  </head>`) : html;
 }
 
 function withText(snap, route) {
