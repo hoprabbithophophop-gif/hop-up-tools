@@ -10,7 +10,7 @@ window.__ENDING = async (K) => {
   const desk = (e) => { const d = document.createElement('div'); d.className = 'edk'; d.style.top = e.offsetTop + e.offsetHeight - 14 + 'px'; sc.appendChild(d); };
   const fig = (p, cls) => { const e = document.createElement('div'); e.className = 'edf ' + (cls || ''); for (const q in p.mvars || {}) e.style.setProperty(q, p.mvars[q]); e.innerHTML = `<div class="stp"><svg viewBox="37 4 126 180" aria-hidden="true">${person(p, 1)}</svg></div>`; sc.appendChild(e); return e; };
   // 本人の手：遊んでいる間の自分の手と同じ絵（同じ衣装）で振る
-  const te = (e) => e.insertAdjacentHTML('afterbegin', `<svg class="edh" viewBox="0 0 100 140" aria-hidden="true"><path d="M20,112 L82,112 Q80,190 30,232 Q-20,262 -70,240 L-60,180 Q0,190 24,118Z" fill="${MC}"/>${$('#hands .hl').innerHTML}</svg>`);
+  const te = (e) => e.insertAdjacentHTML('afterbegin', `<svg class="edh" viewBox="0 0 100 140" aria-hidden="true"><path d="M23.7,112 L76.3,112 C82,178 62,214 30,232 Q-20,262 -70,240 L-60,180 Q12,190 23.7,112Z" fill="${MC}"/>${$('#hands .hl').innerHTML}<path d="M76.3,112 C82,178 62,214 30,232 Q-20,262 -70,240 L-68,228 Q-16,246 22,222 Q62,196 66,112Z" fill="#000" opacity=".12"/></svg>`);
   const go = (e, a, b, ms, ease) => { e.style.left = b + '%'; return e.animate([{ left: a + '%' }, { left: b + '%' }], { duration: ms, easing: ease || 'linear', fill: 'forwards' }).finished.catch(() => {}); };
   const wipe = (c) => { sc.textContent = ''; sc.className = c || ''; }, tell = (who, t) => story([].concat(t).map((x) => ({ who, t: x })), { bg: 'mall' });
   const bub = (e, t) => { const b = document.createElement('div'); b.className = 'edb'; K.phr(b, t); sc.appendChild(b); return b; };
@@ -45,8 +45,8 @@ window.__ENDING = async (K) => {
   {
     const svg = (p) => { const d = document.createElement('div'); d.innerHTML = `<svg viewBox="37 4 126 180" aria-hidden="true">${person(Object.assign({}, idol, { bl: 0, tail: 0 }, p))}</svg>`; return d; };
     const cap = svg({ back: 1 }), hair = [...cap.querySelectorAll('.head > path')].slice(-2), b = svg({ mw: 3 }), h = b.querySelector('.head'), hc = idol.hair;
-    h.insertAdjacentHTML('afterbegin', [-1, 1].map((s) => `<path d="M${100 + s * 30},72 L${100 + s * 34},124 Q${100 + s * 28},131 ${100 + s * 21},124 L${100 + s * 20},70Z" fill="${hc}"/>`).join(''));
-    h.insertAdjacentHTML('beforeend', `${cap.querySelector('defs').outerHTML}<clipPath id="bowc"><path d="M50,0 H150 V86 Q100,74 50,86Z"/></clipPath><g clip-path="url(#bowc)">${hair.map((x) => x.outerHTML).join('')}<path d="M100,31 Q101,46 100,58" stroke="${idol.skin}" stroke-width="1.5" stroke-linecap="round" opacity=".85" fill="none"/></g>`);
+    h.insertAdjacentHTML('afterbegin', [-1, 1].map((s) => `<path d="M${100 + s * 30},72 L${100 + s * 33},132 Q${100 + s * 27},140 ${100 + s * 17},131 L${100 + s * 14},70Z" fill="${hc}"/>`).join(''));
+    h.insertAdjacentHTML('beforeend', `${cap.querySelector('defs').outerHTML}<clipPath id="bowc"><path d="M50,0 H150 V92 Q132,118 100,120 Q68,118 50,92Z"/></clipPath><g clip-path="url(#bowc)">${hair.map((x) => x.outerHTML).join('')}<path d="M100,31 Q102,54 100,84" stroke="${idol.skin}" stroke-width="1.5" stroke-linecap="round" opacity=".85" fill="none"/></g>`);
     id.querySelector('.stp').innerHTML = b.innerHTML;
   }
   id.classList.add('bow'); if (!await tell('', E.bow)) return false;
