@@ -1176,7 +1176,7 @@ function child(r,base,mom){const v=r()<.34?'a':r()<.5?'b':'c',girl=v==='b'||(v==
 async function doKids(run){const o=$('#over'),R=G,K=DL.KIDSAY,gone=()=>R!==G||R.id!==runId;R.soft=1;/* 1組ずつゆっくり来る間は、続けて手を振っても怪しまれない */inner('');memo('');
   o.className='show soft';$('#ochoices').innerHTML='';await osay(R,'スタッフ',K.in);await osay(R,'',K.slow);o.className='';
   for(let j=0;j<run.kidsN;j++){const i=run.kidsAt+j,g=run.seq[i],F=g.fam;R.i=i;setLine(run,i);went(g);
-    const a=spawn({per:{p:g.per.p},i}),bs=g.kids.map(p=>spawn({per:{p},i},'kid'));a.style.zIndex=1;if(F.h)bs[0].style.zIndex=0;/* 親御さんの後ろに隠れる子 */
+    const a=spawn({per:{p:g.per.p},i}),bs=g.kids.map(p=>spawn({per:{p},i},'kid'));a.style.zIndex=1;if(F.h){a.style.zIndex=2;bs[0].style.zIndex=1}/* 親御さんの後ろに隠れる子 */
     await Promise.all([sleep(700/SPEED).then(()=>move(a,112,76,1500,'ease-out')),...bs.map((b,q)=>sleep(q*260/SPEED).then(()=>move(b,125,(bs.length>1?[24,54]:[F.h?53:38])[q],1700,'ease-out')))]);if(gone())return stuck();
     if(!j)guide('kid',K.guide);
     if(F.d){bs[0].classList.add('dance')}
@@ -1184,12 +1184,12 @@ async function doKids(run){const o=$('#over'),R=G,K=DL.KIDSAY,gone=()=>R!==G||R.
     const T={g,e:{q:'',say:F.q[0],kid:1},el:bs[0],b:null,done:false};TALK.push(T);const pk=new Promise(r=>T.res=r);let T2=null;
     talkSay(T,F.q[0]);hear(R,F.q[0],g);if(F.q[1]){T2={g,e:{say:F.q[1],kid:1},el:bs[1],b:null,done:true,up2:T};TALK.push(T2);await sleep(420/SPEED);if(gone())return stuck();talkSay(T2,F.q[1]);hear(R,F.q[1],g)}
     await sleep((F.d?1900:900)/SPEED);if(gone())return stuck();talkSync();const v=await pk;if(gone())return stuck();
-    T.done=true;talkSync();hands(v==='n'?'one':'two');if(v==='s')stars();OTO.play('good',.12);bs.forEach(b=>{b.classList.remove('dance');react(b,'good',true)});react(a,'mid');memo(F.r);if(F.h)move(bs[0],null,50,500,'ease-out');
+    T.done=true;talkSync();hands(v==='n'?'one':'two');if(v==='s')stars();OTO.play('good',.12);bs.forEach(b=>{b.classList.remove('dance');react(b,'good',true)});react(a,'mid');memo(F.r);if(F.h)move(bs[0],null,44,500,'ease-out');
     await sleep(1900/SPEED);if(gone())return stuck();
     for(const t of [T,T2])if(t){const k=TALK.indexOf(t);if(k>=0)TALK.splice(k,1);talkHush(t)}
-    // 親御さんも話そうとするが、親御さんは スタッフに肩を叩かれる
-    const P={g,e:{say:F.p},el:a,b:null,done:true};TALK.push(P);talkSay(P,F.p);await sleep(1300/SPEED);if(gone())return stuck();
-    a.insertAdjacentHTML('beforeend','<i class="tap" aria-hidden="true"></i>');a.style.transform='translateX(-50%) rotate(-3deg)';memo(K.tap);await sleep(800/SPEED);if(gone())return stuck();{const k=TALK.indexOf(P);if(k>=0)TALK.splice(k,1)}talkHush(P);react(a,'mid');
+    // 親御さんも話そうとする組は、親御さんが スタッフに肩を叩かれる。全組が同じ終わり方にならないよう、話そうとするのは部ごとに2組だけ
+    const ts=[run.kidsAt%run.kidsN,(run.kidsAt+2)%run.kidsN].indexOf(j);if(ts<0){memo(K.bye[j%3]);react(a,'mid');await sleep(700/SPEED);if(gone())return stuck()}else{const P={g,e:{say:F.p},el:a,b:null,done:true};TALK.push(P);talkSay(P,F.p);await sleep(1300/SPEED);if(gone())return stuck();
+    a.insertAdjacentHTML('beforeend','<i class="tap" aria-hidden="true"></i>');a.style.transform='translateX(-50%) rotate(-3deg)';memo(K.tap[ts]);await sleep(800/SPEED);if(gone())return stuck();{const k=TALK.indexOf(P);if(k>=0)TALK.splice(k,1)}talkHush(P);react(a,'mid')}
     const out=Promise.all([move(a,null,-46,2300,'ease-in'),...bs.map(b=>move(b,null,-34,2100,'ease-in'))]).then(()=>{a.remove();bs.forEach(b=>b.remove())});await(j<run.kidsN-1?sleep(1300/SPEED):out);if(gone())return stuck()}
   R.soft=0;inner(K.out);await sleep(700/SPEED);if(gone())return stuck()}
 // ---- 前の人・後ろの人のメンバー（2027-01-01）：人は右から来て左へ抜けるので、前の人は画面の右端、後ろの人は左端。手だけが少し見切れる。服の色は部ごとの並びで替わる
@@ -1307,6 +1307,7 @@ async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();yoiOff(
   if(!await story([{bg:'room',who:'マネージャー',t:line},{t:'（…バレてないよな）'},...DL.PART['end'+part]]))return;
   dayDone();/* ここで閉じても 次は続きの部から始められる */
   $('#sdlg .nx').hidden=true;const ans=await choose($('#schoices'),[{t:'引き受ける',v:'yes',pri:1},{t:'少し考えさせて',v:'later'}]);$('#sdlg .nx').hidden=false;if(id!==runId)return;
+  if(!await story([{bg:'out',who:'推しの声',t:ans==='yes'?'「…ありがとう 次も お願いね」':'「…うん 待ってるね」'}])||id!==runId)return;
   result(ans)}
 // 部を隠し通した時だけ、答えた事と次の部を1回でまとめて端末に残す。3部まで終えたら 記録を消す
 function dayDone(){const d=G.day,p=G.part;d.ans[p]=G.ans;d.pan=G.pan?1:0;d.rg=(d.rg||[]).slice(0,p-1).concat(G.run.regN);if(p<3){d.next=p+1;G.kept=daySave(d)}else{daySave(null);DAY=null}}
@@ -1470,7 +1471,7 @@ async function makeClip(){CLIP.none=false;const tok=++CLIP.tok,cv=$('#shcv'),st=
   CLIP.type=mt.split(';')[0];CLIP.blob=bl;st.hidden=true;shBtns();
   for(;;){if(!await loop(performance.now()))return}}
 function clipFile(){return new File([CLIP.blob],'oshiten.'+(CLIP.type.includes('mp4')?'mp4':'webm'),{type:CLIP.type})}
-const leadOf=()=>G.busted?'今日は 最後まで隠し通せなかった':['1部を バレずに やりきった','2部を バレずに やりきった','推し本人に 無事に返せた'][G.part-1];
+const leadOf=()=>G.busted?'この部は 最後まで隠し通せなかった':['1部を バレずに やりきった','2部を バレずに やりきった','推し本人に 無事に体を返せた'][G.part-1];
 function shareText(){if(G.quit){const l=String(tr(`${G.seen}人 お見送りしました`));return `${DICT&&DICT.__title?DICT.__title:document.title}\n${l}`}const ld=leadOf();/* ほかの言葉では 題名・結びの文・点を訳だけで書く（日本語の時は今までどおり） */const pt=G.pt==null?'':` ${G.pt}${tr('点')}`;/* 点がまだ無い時は 点を書かない */if(DICT&&DICT.__title)return `${DICT.__title}\n${tr(ld)}${pt}`;return `${document.title}\n${ld}${pt}`}
 /* 訳の言葉では 札だけに効く印（?c=th など）を付ける。開いた人の画面の言葉は変えない */const shareURL=()=>(location.origin==='https://hop-up-tools.pages.dev'||location.origin==='https://hop-up.dev'?'https://hop-up-tools.pages.dev':location.origin)+'/oshiten/'+(['th','ko','tw','en'].includes(window.__LANG)?'?c='+window.__LANG:'');
 // この端末で 動画を共有の画面に渡せるか。できない端末（PC など）では「動画を保存」を主役にして、つくっている間の進み具合もそこに出す
