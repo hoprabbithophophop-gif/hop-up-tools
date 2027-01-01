@@ -696,7 +696,7 @@ window.__DICT = {
   '言葉を 失いました！': 'I\'m lost for words!',
   '語彙が 帰ってきません！': 'My vocabulary won\'t come back!',
   '日本語 忘れました！': 'I forgot how to talk!',
-  '語彙 まだ帰ってきません！': 'Vocabulary still missing!', '言葉 まだ探してます！': 'Still searching for words!', '国語辞典 持ってくればよかった！': 'Should have brought a dictionary!', 'あいうえお しか言えません！': 'I can only say A-B-C!', '語彙 置いてきました！': 'Left my vocabulary at home!',
+  '語彙が 迷子です！': 'My vocabulary is lost!', '言葉 まだ探してます！': 'Still searching for words!', '国語辞典 持ってくればよかった！': 'Should have brought a dictionary!', 'あいうえお しか言えません！': 'I can only say A-B-C!', '語彙 置いてきました！': 'Left my vocabulary at home!',
   '拙者 楽しんでおる！': 'This humble samurai is having fun!',
   '拙者 ふたたび参上！': 'This samurai returns!',
   'かたじけない！': 'Much obliged, milady!',

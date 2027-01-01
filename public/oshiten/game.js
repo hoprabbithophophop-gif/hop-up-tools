@@ -710,14 +710,21 @@ function buildRun(total,seed,day,part=1){
   const N=seq.length,shAt=N-S.sh,snapAt=part===3?Math.min(Math.round(N*.9),shAt-4):-1,end=part===3?snapAt:shAt,s1=part===3?Math.min(12,Math.round(N*.06)):Math.round(N/(part===2?4:3)),s2=part===3?Math.round(N*.5):Math.min(Math.round(N*5/6),shAt-2);
   const breakAt=gBreak?seq.indexOf(gBreak):-1,break2At=gBreak2?seq.indexOf(gBreak2):-1,kidsAt=seq.findIndex(g=>g.fam);
   // 3部：帰る前の一言を言う人（続き物の常連）は、入れ替わりが解けた後の列には並ばせない。その分は 特徴のある常連に回す
-  if(part===3){const ty=regs.filter(x=>x.k==='trait');for(let i=end;i<shAt;i++){const x=seq[i].per;if(x.k!=='story'||!ty.length)continue;let y=pick(ty);for(let t=0;t<20&&(y===seq[i-1].per||seq[i+1]&&y===seq[i+1].per||y.cd10);t++)y=pick(ty);if(y.cd10)continue;seq[i].per=y;y.laps++;x.laps--}
+  if(part===3){const ty=regs.filter(x=>x.k==='trait'&&!x.cd10&&!X.trait(x.x).s),own=new Map();if(!ty.length)ty.push(...people.filter(x=>x.k==='one'&&!x.tl&&!x.pal&&!x.stall));
+    // 話し方に決まりのある常連は 自分の文の数（6つ）までしか来ない。多い分も 同じように回す
+    for(let i=0;i<shAt;i++){const x=seq[i].per;if(x.k!=='trait'||!X.trait(x.x).s||x.id==='t:shizuka')continue;const c=(own.get(x)||0)+1;own.set(x,c);if(c<=6||!ty.length)continue;const a=ty.filter(y=>y!==seq[i-1].per&&(!seq[i+1]||y!==seq[i+1].per));if(!a.length)continue;const y=a[i%a.length];seq[i].per=y;y.laps++;x.laps--}
+    for(let i=end;i<shAt;i++){const x=seq[i].per;if(x.k!=='story'||!ty.length)continue;let y=pick(ty);for(let t=0;t<20&&(y===seq[i-1].per||seq[i+1]&&y===seq[i+1].per);t++)y=pick(ty);seq[i].per=y;y.laps++;x.laps--}
     const c=new Map();seq.forEach(g=>{const n=(c.get(g.per)||0)+1;c.set(g.per,n);g.lap=n})}
   // 人数が少ない回の列の終わりで、同じ人が続けて来ないように入れ替える
-  {const fx=g=>!g||g.fam||g.sh!=null||g.stall||g.per.suit||g.per.pal||g.per.tl||g.per.k==='story'||g.per.layer==='near',P=i=>seq[i]&&seq[i].per;let mv=0;
+  {const fx=g=>!g||g.fam||g.sh!=null||g.stall||g.per.suit||g.per.pal||g.per.tl||part===3&&g.per.k==='story'||g.per.layer==='near',P=i=>seq[i]&&seq[i].per;let mv=0;
     for(let i=1;i<shAt;i++){if(P(i)!==P(i-1))continue;const a=fx(seq[i])?i-1:i;if(fx(seq[a]))continue;for(let j=a-3;j>5;j--){if(fx(seq[j])||P(j)===P(a)||[j-1,j+1].some(q=>P(q)===P(a))||[a-1,a+1].some(q=>P(q)===P(j)))continue;const t=seq[j].per;seq[j].per=seq[a].per;seq[a].per=t;mv=1;break}}
     if(mv){const c=new Map();seq.forEach(g=>{const n=(c.get(g.per)||0)+1;c.set(g.per,n);g.lap=n})}}
   // 友達と来た組は 全員が話しかけてくる（Hop 決定 2026-12-22）。tight＝次の連れがすぐ後ろに続く
   const can=i=>{const g=seq[i];return g&&i<end&&!g.fam&&g.sh==null&&g.per.layer!=='near'},slots=new Set(),add=i=>{if(can(i))slots.add(i)};
+  // 続き物の人が 話せる所に1回も来ない時は、1回だけ来る人と場所を替わる（1部の話が抜けて 2部で続きだけ言うのを防ぐ）
+  {const at=i=>i>4&&can(i)&&i!==breakAt&&i!==break2At;let mv=0;for(const x of regs){if(x.k!=='story'||seq.some((q,i)=>q.per===x&&at(i)))continue;const a=seq.findLastIndex?seq.findLastIndex(q=>q.per===x):seq.map(q=>q.per).lastIndexOf(x);if(a<0)continue;
+     const c=seq.map((q,i)=>i).filter(i=>at(i)&&!seq[i].stall&&seq[i].per.k==='one'&&!seq[i].per.tl&&!seq[i].per.pal&&seq[i].per.laps===1&&seq[i-1].per!==x&&(!seq[i+1]||seq[i+1].per!==x));if(!c.length)continue;const b=c[X.hash(x.id+seed)%c.length],t=seq[b].per;seq[b].per=x;seq[a].per=t;mv=1}
+   if(mv){const c=new Map();seq.forEach(g=>{const n=(c.get(g.per)||0)+1;c.set(g.per,n);g.lap=n})}}
   seq.forEach((x,i)=>{const q=x.per.pal;if(x.stall)add(i);if(!q)return;x.pm=1;x.grp=1;add(i);const nx=seq[i+1];if(nx&&nx.per.pal===q)x.tight=1});
   for(let i=3;i<end;i++)if(can(i)){add(i);break}
   const feat=people.filter(x=>x.feat);
@@ -773,7 +780,7 @@ function buildRun(total,seed,day,part=1){
       else if(vc<=2){const pos=j=>seq.some((y,n)=>y.per.k==='friend'&&y.per.x.pair===q&&y.per.x.side!==sd&&(j>0?n>i:n<i)),l=DL.FRIEND[q].l.slice(part-1,part<3?part:4).find(t=>!per.said.has(t)&&(!DL.FRIENDPOS[t]||pos(DL.FRIENDPOS[t])));if(l)put('軽',l)}}
     if(!e.say&&per.k==='trait'&&X.trait(per.x).s){const t=X.trait(per.x),c=[...(t.id==='shizuka'?t.l:[]),...SAY.静],w=part===3&&t.id!=='shizuka'&&t.l.slice(2).find(s=>!per.said.has(s));e.fix=1;e.tone=w?t.t:'静';e.say=w||c.map((s,j)=>c[(j+part)%c.length]).find(s=>!per.said.has(s))||c[(vc+part)%c.length]}
     if(!e.say){const go=(t,a)=>{const s=take(t,a,per,lap);if(s==null)return false;e.tone=t;e.say=s;X.take(per,s);return true};
-      if(per.k==='one'&&per.first&&!rep){if(e.tone==='静')e.say='（緊張した顔で 小さく会釈）';else{const w=bag('new',[...NEWSAY.map(t=>['軽',t]),...Object.entries(SAY).flatMap(([t,a])=>a.filter(s=>X.F[s]&&X.F[s].first).map(s=>[t,s]))]);e.tone=w[0];e.say=w[1]}e.kind='new'}
+      if(per.k==='one'&&per.first&&!rep){if(e.tone==='静')e.say='（緊張した顔で 小さく会釈）';else{const w=bag('new',[...NEWSAY.map(t=>['軽',t]),...Object.entries(SAY).flatMap(([t,a])=>a.filter(s=>X.F[s]&&X.F[s].first).map(s=>[t,s]))]);e.tone=w[0];e.say=w[1];X.take(per,e.say)}e.kind='new'}
       else if(rep&&e.tone!=='静'&&r()<.4&&(e.say=take('rep',REP,per,lap)))e.ann=1;
       else if(!go(e.tone,SAY[e.tone]))['軽','ネタ','感謝','CD',...(part===3?['推し','深','遠征','記念']:[]),'静'].some(t=>go(t,SAY[t]))||(e.tone='静',e.say=SAY.静[0])}
     per.said.add(e.say);
