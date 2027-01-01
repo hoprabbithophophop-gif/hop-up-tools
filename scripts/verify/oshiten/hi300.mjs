@@ -1,12 +1,12 @@
 // 推し転：1日（1部→2部→3部）を何日分も自動で遊ばせ、並びと 実際に出たセリフを 1日1行で書き出す。手元だけで動き、外へは行かない。音は鳴らさない。
 //   node scripts/verify/oshiten/hi300.mjs <何日分> <始めの番号> <書き出す先.jsonl>   → 調べるのは mujun.mjs
 // 部ごとにページを開き直すので、続きの保存も毎回通る。人数と遊び方（上手・でたらめ・てきとう・だまる）は番号で変わる。隠し通せなかった部は やり直す
-import { chromium } from "playwright"; import fs from "node:fs"; import path from "node:path";
+import { chromium } from "playwright"; import { readPlay } from "../../../functions/_shared/oshitenScore.ts"; import fs from "node:fs"; import path from "node:path";
 const root = process.cwd(), [days = "10", from = "1", out = "hi.jsonl"] = process.argv.slice(2), T = { ".js": "text/javascript", ".html": "text/html", ".mp3": "audio/mpeg" }, cache = new Map();
-const b = await chromium.launch({ args: ["--mute-audio"] }); let stop = 0, err = 0, parts = 0, redo = 0; fs.writeFileSync(out, "");
+const b = await chromium.launch({ args: ["--mute-audio"] }); let stop = 0, err = 0, parts = 0, redo = 0, sent = 0; fs.writeFileSync(out, "");
 for (let d = +from; d < +from + +days; d++) {
   const n = [300, 300, 50, 300, 500, 300, 100, 300, 150, 300][d % 10], n3 = d % 7 === 0 ? 200 : n, cx = await b.newContext({ viewport: { width: 375, height: 548 } });
-  await cx.route("**/*", (r) => { const u = new URL(r.request().url()); if (u.host !== "t.test") return r.abort(); if (u.pathname.startsWith("/api/")) return r.fulfill({ status: 200, contentType: "application/json", body: '{"score":50}' }); const f = path.join(root, "public", u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: "" }); if (!cache.has(f)) cache.set(f, fs.readFileSync(f)); r.fulfill({ body: cache.get(f), contentType: T[path.extname(f)] || "application/octet-stream" }); });
+  await cx.route("**/*", (r) => { const u = new URL(r.request().url()); if (u.host !== "t.test") return r.abort(); if (u.pathname.endsWith("oshiten-score")) { sent++; let v = null; try { v = readPlay(JSON.parse(r.request().postData())); } catch (e) { } if (!v) { err++; console.log("点の受付が断る数を送った", d, r.request().postData()); } } if (u.pathname.startsWith("/api/")) return r.fulfill({ status: 200, contentType: "application/json", body: '{"score":50}' }); const f = path.join(root, "public", u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: "" }); if (!cache.has(f)) cache.set(f, fs.readFileSync(f)); r.fulfill({ body: cache.get(f), contentType: T[path.extname(f)] || "application/octet-stream" }); });
   for (const s of ["tokei.js", "asobu.js"]) await cx.addInitScript({ path: path.join(root, "scripts/verify/oshiten", s) });
   await cx.addInitScript(() => { try { localStorage.setItem("oshiten_tut", "1"); localStorage.setItem("oshiten_seen", "1"); localStorage.setItem("oshiten_lang", "ja"); } catch (e) { } window.__hl = []; window.__kiroku = (R, t, g) => window.__hl.push({ i: g ? g.i : R.i, id: g && g.per.id, t }); });
   const rec = { seed: d, n, parts: [] }; let tries = 0;
@@ -23,4 +23,4 @@ for (let d = +from; d < +from + +days; d++) {
   }
   fs.appendFileSync(out, JSON.stringify(rec) + "\n"); await cx.close();
 }
-await b.close(); console.log(`${days}日・${parts}部を遊んだ。やり直し ${redo}、着かない ${stop}、失敗 ${err}`); process.exit(stop || err ? 1 : 0);
+await b.close(); console.log(`${days}日・${parts}部を遊んだ。やり直し ${redo}、着かない ${stop}、失敗 ${err}、点の受付へ送った数 ${sent}`); process.exit(stop || err ? 1 : 0);
