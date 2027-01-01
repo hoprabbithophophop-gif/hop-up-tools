@@ -1,9 +1,8 @@
 // お店側（形3）の店1軒: 石の柱と、その面の電照の広告。灯りは足さない（灯りの数が替わると全部の描き方が作り直しになる）
 import * as THREE from "three";
 import { PANEL_H, PANEL_W, PILLAR, panelMid, panelScale } from "../pillarShape";
-import { SHOP_SHOT_BY_PAINT } from "../shopShots";
+import { SHOP_SHOT_BY_PAINT, loadShot } from "../shopShots";
 import { Bag, makeContactShadow, makeHalo, setColorSafe, type Shared } from "./common";
-import { loadShot } from "./shop";
 import { CH, GH, GW, LOOK, type Water } from "../water";
 
 export interface Pillar {

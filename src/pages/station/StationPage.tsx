@@ -6,11 +6,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, Fra
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import ContactModal from "@/components/ContactModal";
 import IconCredit from "@/components/IconCredit";
-import { SHOP_SHOTS } from "./shopShots";
+import { SHOP_SHOTS, loadShot } from "./shopShots";
 import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
 import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_BREAKS, GUIDE_FRONT, GUIDE_GO, GUIDE_LAYER, GUIDE_NARA, GUIDE_OMISE, LAYER, OMISE, SHOPS, SITE, UI, type GuideLine } from "./copy";
 import { anMode, autoBoards, isPreview, wakiMode, ikiMode, mejirushiMode, miseGiven, miseMode, narabeMode, omiseGiven, omiseMode, mihonMedia, mihonNewsAt, mihonSns, nigeMode, tonariMode, tsuriMode, zentaiMode, type MiniItem } from "./anPrototype";
 import { MiageLayer } from "./miageLayer";
+import { readLayout } from "./narabeBus";
 import { NarabeLayer, type NaraHandle } from "./narabeLayer";
 import { NarabeArt } from "./art/NarabeArt";
 import { MiseLayer } from "./miseLayer";
@@ -1099,18 +1100,38 @@ export default function StationPage() {
   // 振り向きの途中は、出ていく面を押せなくする（入ってくる面だけが生きている）
   const frontLive = turning ? turning.to === "front" : side === "front";
   useEffect(() => {
-    if (stageReady && !turning && !shown3d && !no3d) setShown3d(true);
+    if (!stageReady || turning || shown3d || no3d) return;
+    // 電車が横へ動いている途中では替えない（止まるまで待つ。待つのは長くて 3 秒）
+    const t0 = performance.now();
+    let raf = 0;
+    const step = () => {
+      const f = frontHeroRef.current ? (readLayout(frontHeroRef.current)?.L.f ?? 0) : 0;
+      if (Math.abs(f - Math.round(f)) > 0.01 && performance.now() - t0 < 3000) raf = requestAnimationFrame(step);
+      else setShown3d(true);
+    };
+    step();
+    return () => cancelAnimationFrame(raf);
   }, [stageReady, turning, shown3d, no3d]);
   const flat = no3d || !shown3d;
   // 平面の絵から立体へ替わる時は、平面の絵の写しを 0.4 秒かけて薄くしてから外す（一度に切り替わって見えないように）。
   // 写しは包みの中に置くので、札の位置は書き換えない（札は立体が書く）
-  const [flatFade, setFlatFade] = useState(false);
+  // 立体を出すのと同じ描画で写しも出す（後から足すと、立体が1コマ出た後に平面の絵が戻って、ちらつく）
+  const [fadeOver, setFadeOver] = useState(false);
+  const flatFade = shown3d && !no3d && !reduced && !fadeOver;
   useEffect(() => {
     if (!shown3d || no3d || reduced) return;
-    setFlatFade(true);
-    const t = window.setTimeout(() => setFlatFade(false), 450);
-    return () => window.clearTimeout(t);
+    const t = window.setTimeout(() => setFadeOver(true), 450);
+    return () => {
+      window.clearTimeout(t);
+      setFadeOver(false);
+    };
   }, [shown3d, no3d, reduced]);
+  // お店の写真は、立体が出て落ち着いた後に先に取っておく（振り向いた時に、広告が無地のまま見えないように。6枚で約 56KB）
+  useEffect(() => {
+    if (!shown3d || no3d || flatFade) return;
+    const t = window.setTimeout(() => Object.values(SHOP_SHOTS).forEach((u) => void loadShot(u)), 300);
+    return () => window.clearTimeout(t);
+  }, [shown3d, no3d, flatFade]);
   // 平面の絵の後ろ側は、見える時か、立体を描けない端末で手の空いた時に組み立てる（立体の準備中に、隠れた面の絵を組み立てない）
   const [backArtIdle, setBackArtIdle] = useState(false);
   useEffect(() => {

@@ -15,3 +15,20 @@ export const SHOP_SHOTS: Record<string, string> = {
 export const SHOP_SHOT_BY_PAINT: Record<string, string> = Object.fromEntries(
   SHOPS.filter((s) => SHOP_SHOTS[s.key]).map((s) => [s.paint.toLowerCase(), SHOP_SHOTS[s.key]]),
 );
+
+// ショーウィンドウの写真：画像は店ごとに1回だけ取る。取れなければ null（今の看板のまま）
+const shotImages = new Map<string, Promise<HTMLImageElement | null>>();
+export function loadShot(url: string): Promise<HTMLImageElement | null> {
+  let p = shotImages.get(url);
+  if (!p) {
+    p = new Promise((resolve) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+    shotImages.set(url, p);
+  }
+  return p;
+}

@@ -17,7 +17,7 @@ import {
   type FrameInfo,
   type Shared,
 } from "./common";
-import { SHOP_SHOT_BY_PAINT } from "../shopShots";
+import { SHOP_SHOT_BY_PAINT, loadShot } from "../shopShots";
 
 const W = 1.6;
 const H = 1.5; // 160:150
@@ -25,23 +25,6 @@ const FLOOR = 0.05; // 下5%は床（影を落とす）
 const BASE_DIR = new THREE.Vector3(0, 0.12, 1).normalize();
 // 上からの割合 t を高さ y に
 const Y = (t: number) => H - t * H;
-
-// ショーウィンドウの写真：画像は店ごとに1回だけ取る。取れなければ null（今の看板のまま）
-const shotImages = new Map<string, Promise<HTMLImageElement | null>>();
-export function loadShot(url: string): Promise<HTMLImageElement | null> {
-  let p = shotImages.get(url);
-  if (!p) {
-    p = new Promise((resolve) => {
-      const img = new Image();
-      img.decoding = "async";
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(null);
-      img.src = url;
-    });
-    shotImages.set(url, p);
-  }
-  return p;
-}
 
 export const SHOP_W = W;
 export const SHOP_H = H;
