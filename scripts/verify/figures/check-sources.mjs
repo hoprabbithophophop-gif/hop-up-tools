@@ -18,9 +18,11 @@ const TOOLS = {
   "arigato-beat": ["src/pages/hi-tension/ArigatoBeatQuizPage.tsx", "src/components/PortraitOnly.tsx"],
   "hai-to-diamond": ["src/pages/hai-to-diamond"],
   crossword: ["src/pages/crossword", "src/components/PortraitOnly.tsx"],
+  "fc-ticket": ["src/pages/fc-ticket"],
+  oshiten: ["public/oshiten/index.html", "public/oshiten/game.js"],
 };
 const files = (p) => (/\.\w+$/.test(p) ? [p] : readdirSync(join(ROOT, p), { withFileTypes: true }).flatMap((e) => files(`${p}/${e.name}`)))
-  .filter((f) => /\.(tsx?|css|json)$/.test(f) && !/About(Page|Figures)\.tsx$|aboutFigures\.tsx$|\.test\./.test(f)).sort();
+  .filter((f) => /\.(tsx?|css|json|js|html)$/.test(f) && !/About(Page|Figures)\.tsx$|aboutFigures\.tsx$|\.test\./.test(f)).sort();
 // 説明だけの行と改行の違いは、画面に出ないので数えない
 const code = (f) => readFileSync(join(ROOT, f), "utf8").split(/\r?\n/).filter((l) => !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(l)).join("\n");
 

@@ -6,9 +6,10 @@
 //   export const shots = { 図の名前: { views: ["p","l","d"], open: async (ctx) => page, marks: [{ n, label, at, side }], clip, masks } }
 //     open   ctx = { view, real, open(path, 選択) }。開いて、撮る状態まで動かした page を返す
 //     marks  n=本文の番号 / label=短い説明 / at=囲む物（CSS の選び方の文字列、または (page, view) => Locator や Locator の配列）
-//            side=札を置く所（ts t te bs b be r l、囲みの中は is ie ibs ibe i。省くと、画面の字を一番隠さない所を選ぶ） / views=その向きにだけ出す時 / pad=囲みの余白 / padR=囲みの右だけの余白 / gap=囲みと札のすき間
+//            side=札を置く所（ts t te bs b be r l、囲みの中は is ie ibs ibe i ib。ib（中の下の真ん中）は名指しした時だけ。省くと、画面の字を一番隠さない所を選ぶ） / views=その向きにだけ出す時 / pad=囲みの余白 / padR=囲みの右だけの余白 / gap=囲みと札のすき間
 //     clip   (page, view) => [上, 下] か null（画面の一部だけ見せる時。左右は切らない）
 //     size   { d: { width: 1280, height: 900 } } のように、その向きの画面の大きさを変える時（800 では画面の外に出て見えない物がある時だけ）
+//     still  true なら、止めてある動きをその位置のまま撮る（ふつうは、動きを終わらせてから撮る）
 //     masks  (page, view) => Locator の配列。差し替えた字や動く物（ずれを測る時に、絵の比較から外す所）
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -63,11 +64,11 @@ const READ = () => {
   return o.filter((b) => b.y < innerHeight && b.y + b.h > 0 && b.x < innerWidth && b.x + b.w > 0);
 };
 
-/** 札を置く所の候補。囲みの外の8か所と、中の5か所 */
+/** 札を置く所の候補。囲みの外の8か所と、中の6か所 */
 function places(b, w, h, V) {
   const g = b.gap ?? 2, mid = b.x + b.w / 2 - w / 2, right = b.x + b.w - w, up = b.y - h - g, down = b.y + b.h + g, half = b.y + b.h / 2 - h / 2;
   return [["ts", b.x, up], ["t", mid, up], ["te", right, up], ["bs", b.x, down], ["b", mid, down], ["be", right, down], ["r", b.x + b.w + g, half], ["l", b.x - w - g, half],
-    ["is", b.x + g, b.y + g], ["ie", right - g, b.y + g], ["ibs", b.x + g, b.y + b.h - h - g], ["ibe", right - g, b.y + b.h - h - g], ["i", mid, half]]
+    ["is", b.x + g, b.y + g], ["ie", right - g, b.y + g], ["ibs", b.x + g, b.y + b.h - h - g], ["ibe", right - g, b.y + b.h - h - g], ["i", mid, half], ["ib", mid, b.y + b.h - h - g]]
     .map(([side, x, y]) => ({ side, x: Math.min(Math.max(1, x), V.width - w - 1), y, w, h, off: y < 0 || y + h > V.H || (side === "r" && x + w > V.width) || (side === "l" && x < 0) }));
 }
 
@@ -93,14 +94,14 @@ async function take(id, s, view) {
     for (const b of boxes) {
       const c = places(b, f * 1.7 + (b.label ? textW(b.label, f) + f * 0.7 : 0), f * 1.7, { width: V.width, H });
       const score = (q) => (q.off ? 1e7 : 0) + c.indexOf(q) + put.reduce((a, p) => a + over(q, p) * 50, 0) + boxes.reduce((a, o) => a + over(q, o) * (o === b ? 1.5 : 6), 0) + small.reduce((a, r) => a + over(q, r) * 4, 0);
-      const best = b.side ? c.find((q) => q.side === b.side) : [...c].sort((a, z) => score(a) - score(z))[0];
+      const best = b.side ? c.find((q) => q.side === b.side) : c.filter((q) => q.side !== "ib").sort((a, z) => score(a) - score(z))[0];
       put.push(best);
       const hid = [...new Set(small.filter((r) => over(best, r) > r.w * r.h * 0.35).map((r) => r.t).filter(Boolean))];
       if (hid.length && !real) console.log(`  札${b.n}（${best.side}）が隠している物: ${hid.slice(0, 4).join(" / ")}`);
       marks.push({ n: b.n, label: b.label, box: [pc(b.x, V.width), pc(b.y, H), pc(b.w, V.width), pc(b.h, H)], tag: [pc(best.x, V.width), pc(best.y, H)] });
     }
     const raw = join(RAW, `${tool}-${id}-${view}`);
-    await page.screenshot({ path: `${raw}.png`, clip: { x: 0, y: top, width: V.width, height: H }, animations: "disabled" });
+    await page.screenshot({ path: `${raw}.png`, clip: { x: 0, y: top, width: V.width, height: H }, animations: s.still ? "allow" : "disabled" });
     const masks = [];
     for (const l of (await s.masks?.(page, view)) ?? []) for (const x of await l.all()) { const b = await x.boundingBox(); if (b) masks.push([b.x, b.y - top, b.width, b.height].map(Math.round)); }
     writeFileSync(`${raw}.json`, JSON.stringify({ w: V.width, h: H, rects, masks }));

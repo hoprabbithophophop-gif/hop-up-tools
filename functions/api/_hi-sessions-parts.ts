@@ -89,44 +89,37 @@ export function segmentCount(maxBucket: number): number {
   return Math.floor(maxBucket / BUCKETS_PER_SEGMENT_10) + 1;
 }
 
-/** 昇順に並んだ配列から [lo, hi) に入る部分だけを取り出す。 */
-function sliceRange(values: number[] | null | undefined, lo: number, hi: number): number[] {
-  if (!values || values.length === 0) return [];
-  const out: number[] = [];
-  for (const v of values) {
-    if (v >= lo && v < hi) out.push(v);
-  }
-  return out;
-}
-
 /**
- * seg 番目の 60 秒区間を切り出す。
- * 0.1 秒刻みの列は [seg*600, (seg+1)*600)、0.05 秒刻みの列は [seg*1200, (seg+1)*1200)。
- * どちらの区切りも同じ実時間を指しているので、2つの列の中身は食い違わない。
+ * 全部の 60 秒区間を、配る形（JSON の文字）で一度に作る。返り値の N 番目 = N 番目の区間。
+ * 0.1 秒刻みの列は 600 目盛りずつ、0.05 秒刻みの列は 1200 目盛りずつ。どちらの区切りも同じ実時間を指す。
+ * 目盛りは小さい順に並んでいるので（倉庫の表がその順で持つ）、1人ぶんを頭から1回なめるだけで切り分けられる。
+ * 窓口の計算時間には上限があるので、区間ごとに全員の表を見直す作りには戻さない。
  *
  * その 60 秒に 1 回も手を挙げていない人は行ごと落とす（大半の人は曲の一部でしか叩かない）。
  * 回（お祝い等）での絞り込みはここではしない。曲の終わりのリズム判定が全員のタップを
  * 使って拍の位置を推定するため、サーバー側で間引くとその物差しが狂う。
  * 画面に出す／出さないの選り分けは、今までどおりクライアントがやる。
  */
-export function buildSegment(rows: HiFullRow[], seg: number): HiSegmentRow[] {
-  const lo10 = seg * BUCKETS_PER_SEGMENT_10;
-  const hi10 = lo10 + BUCKETS_PER_SEGMENT_10;
-  const lo20 = seg * BUCKETS_PER_SEGMENT_20;
-  const hi20 = lo20 + BUCKETS_PER_SEGMENT_20;
-
-  const out: HiSegmentRow[] = [];
+export function buildSegments(rows: HiFullRow[], count: number): string[] {
+  const out: string[][] = Array.from({ length: count }, () => []);
   for (const row of rows) {
-    const cut10 = sliceRange(row.bucket_indices, lo10, hi10);
-    const has20 = row.bucket_indices_20 != null;
-    const cut20 = has20 ? sliceRange(row.bucket_indices_20, lo20, hi20) : [];
-    // 両方とも空＝この 60 秒には居なかった人。行ごと落として転送量を減らす。
-    if (cut10.length === 0 && cut20.length === 0) continue;
-    const entry: HiSegmentRow = { session_hash: row.session_hash, bucket_indices: cut10 };
-    // 細かい列を持っていない古い行には、こちらでも足さない。空配列を入れてしまうと
-    // クライアントが「細かい列がある」と誤解して、粗い列からの読み替えをしなくなる。
-    if (has20) entry.bucket_indices_20 = cut20;
-    out.push(entry);
+    const b10 = row.bucket_indices ?? [];
+    const b20 = row.bucket_indices_20;
+    let i = 0;
+    let j = 0;
+    for (let seg = 0; seg < count && (i < b10.length || (b20 && j < b20.length)); seg++) {
+      const i0 = i;
+      const j0 = j;
+      const end10 = (seg + 1) * BUCKETS_PER_SEGMENT_10;
+      const end20 = (seg + 1) * BUCKETS_PER_SEGMENT_20;
+      while (i < b10.length && b10[i] < end10) i++;
+      if (b20) while (j < b20.length && b20[j] < end20) j++;
+      if (i === i0 && j === j0) continue;
+      // 細かい列を持っていない古い行には、こちらでも足さない。空配列を入れてしまうと
+      // クライアントが「細かい列がある」と誤解して、粗い列からの読み替えをしなくなる。
+      const fine = b20 ? `,"bucket_indices_20":[${b20.slice(j0, j).join(',')}]` : '';
+      out[seg].push(`{"session_hash":${row.session_hash},"bucket_indices":[${b10.slice(i0, i).join(',')}]${fine}}`);
+    }
   }
-  return out;
+  return out.map((rowsOfSeg) => `[${rowsOfSeg.join(',')}]`);
 }

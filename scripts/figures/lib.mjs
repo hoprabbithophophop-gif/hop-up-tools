@@ -5,6 +5,7 @@
 //     real  true なら差し替えをしない（ずれを測る時だけ使う。写しは外に出さない）
 //     embed "real"=再生前の本物の YouTube の枠を出し、中の絵だけ差し替える（動画の題名は、1つの動画で遊ぶ道具 TITLED では本物のまま、ほかでは見本の字にする） / "fake"=再生中や再生後の画面を出すための代わりの部品
 //     mock  (url, json) => json  データベースの返事を書き換える（YouTube の題名・みんなが作った問題の名前を見本の字にする）。null を返すとそのまま
+//     fixture (url, method) => 作り物の返事。渡すと、データベースと /api/ 宛ての通信を全部これで返し、本物へは1件も行かない（人ごとの記録が中心で、本物の中身を写せない FC 締切リマインダー用）
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
@@ -88,7 +89,7 @@ export async function again(go) {
 }
 
 export const open = (path, o) => again(() => openOnce(path, o));
-async function openOnce(path, { view = "p", real = false, storage, mock, embed = "real", now, settle = 5500, seed = 1, size } = {}) {
+async function openOnce(path, { view = "p", real = false, storage, mock, fixture, embed = "real", now, settle = 5500, seed = 1, size } = {}) {
   // 写真だけを本物にして字は見本のままにする時は SAME_TEXT=1（絵の差し替えで位置が動かないかだけを測る）
   const plain = real && !process.env.SAME_TEXT;
   browser ??= await chromium.launch();
@@ -108,6 +109,10 @@ async function openOnce(path, { view = "p", real = false, storage, mock, embed =
       if (u.pathname.includes("iframe_api")) return r.fulfill({ contentType: "text/javascript", body: FAKE });
       if (u.pathname.startsWith("/embed/")) return r.fulfill({ contentType: "text/html", body: patternPage(u.pathname.split("/")[2] || u.pathname) });
       return r.abort();
+    }
+    if (fixture && (/supabase/.test(u.host) || (u.origin === new URL(PROD).origin && u.pathname.startsWith("/api/")))) {
+      const out = m === "OPTIONS" ? [] : fixture(u, m), n = Array.isArray(out) ? out.length : 0;
+      return r.fulfill({ status: 200, headers: { ...cors, "access-control-allow-headers": q.headers()["access-control-request-headers"] ?? "*", "access-control-allow-methods": "GET, HEAD, POST, OPTIONS", "access-control-expose-headers": "content-range", "content-range": n ? `0-${n - 1}/${n}` : "*/0" }, json: out });
     }
     const api = u.origin === new URL(PROD).origin && u.pathname.startsWith("/api/") && m === "GET";
     if (/supabase/.test(u.host) || api) {

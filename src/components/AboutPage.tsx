@@ -1,7 +1,8 @@
-// 道具の説明のページ6枚の器。見た目の定義は src/pages/news/style.ts。
+// 道具の説明のページの器。見た目の定義は src/pages/news/style.ts。
 import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { s } from "../pages/news/style";
+import { PLAY_COUNT } from "../data/playCount";
 import { PlayCountSection } from "./PlayCount";
 
 // 薄い字は、地の色との濃さの差が 4.5:1 を超える #585f6c にする
@@ -10,8 +11,10 @@ const SUB = "#585f6c";
 const { color: _c, ...backBase } = s.back;
 const back: CSSProperties = { ...backBase, padding: "11px 0", margin: "-11px 0 calc(1.5rem - 11px)" };
 const footLink: CSSProperties = { ...s.link, display: "inline-block", padding: "10px 0" };
+const lowLink: CSSProperties = { ...footLink, padding: "11px 0" }; // 字が一回り小さい所で使う分
 
-// その道具の写しで、見本に差し替えてある物（Hop 2026-12-14「そうしてください」）。動画の題名は、決まった動画で遊ぶ3つ（scripts/figures/lib.mjs の TITLED）では本物のまま
+// その道具の写しで、見本に差し替えてある物（Hop 2026-12-14「そうしてください」）。動画の題名は、決まった動画で遊ぶ3つ（scripts/figures/lib.mjs の TITLED）では本物のまま。
+// ここに無い道具（図がまだ無い道具）では、図の断り書きごと出さない
 const SAMPLES: Record<string, string> = {
   "hello-video": "YouTube の動画の絵・題名・チャプターの名前",
   "the-ballad": "YouTube の動画の絵と題名",
@@ -19,17 +22,17 @@ const SAMPLES: Record<string, string> = {
   "arigato-beat": "YouTube の動画の絵",
   "hai-to-diamond": "YouTube の動画の絵と、コメントの本文や書いた人の名前",
   crossword: "YouTube の動画の絵と題名、問題の中身、作った人の名前やランキングの名前",
+  "fc-ticket": "公演の名前・日時と、貼り付けた申込状況",
+  oshiten: "", // 差し替えた物が無い。1文目だけを出す
 };
 
-const SITE_TITLE = "hop-up-tools | ハロプロファン向けツール集";
-
-/** reload は、道具の画面へ移る時にページごと読み直すか（/youtube だけ。広告の読み込みを持ち込まないため。functions/_shared/stripAds.ts）。tool は状態表（src/data/play-count.json）の道具の名前。name は道具の名前、path は道具の住所。justInCase は、ハロプロに限らない道具（クロスワード）だけに付ける。公式サイトへのリンクを出さず、最後の非公式の一文を「念の為書いておきますが」で始める（Hop 2026-12-14・docs/decisions.md） */
-export default function AboutPage({ tool, name, path, justInCase = false, reload = false, children }: { tool: string; name: string; path: string; justInCase?: boolean; reload?: boolean; children: ReactNode }) {
+/** reload は、道具の画面へ移る時にページごと読み直すか（/youtube だけ。広告の読み込みを持ち込まないため。functions/_shared/stripAds.ts）。tool は状態表（src/data/play-count.json）の道具の名前。name は道具の名前、path は道具の住所。justInCase は、ハロプロに限らない道具（クロスワード）だけに付ける。公式サイトへのリンクを出さず、最後の非公式の一文を「念の為書いておきますが」で始める（Hop 2026-12-14・docs/decisions.md）。
+ *  outside は、道具が React の外の静的なページか（推し転だけ）。/oshiten/ の下の住所は、直接開くと推し転専用の通行のきまり（public/_headers の /oshiten/*）が付き、そのまま画面の中で移ると、行き先の道具で動画やデータベースの読み込みが止められる。だから、器のリンクは全部ページごと読み直す。本文に足すリンクも同じにする。
+ *  noAgency は、特定の事務所の名前を表に出さない道具（推し転だけ）。公式サイトへのリンクと非公式の一文を出さず、代わりに、遊びの結果の画面と同じ「利用規約」「プライバシーポリシー」を並べる【仮】。
+ *  official は、「関連するページ」の最後に足す公式のページ（FC だけ）。
+ *  再生回数の段落は、状態表に載っている道具だけに出す */
+export default function AboutPage({ tool, name, path, justInCase = false, reload = false, outside = false, noAgency = false, official, children }: { tool: string; name: string; path: string; justInCase?: boolean; reload?: boolean; outside?: boolean; noAgency?: boolean; official?: { href: string; label: string }; children: ReactNode }) {
   const label = /[A-Za-z]$/.test(name) ? `${name} ` : name;
-  useEffect(() => {
-    document.title = `${label}について | hop-up-tools`;
-    return () => { document.title = SITE_TITLE; };   // 題名を持たない画面へ移った時に、このページの題名が残らないように
-  }, [label]);
   // 「#play-count」の付いた住所を直接開いた時・開き直した時は、本文が描かれて先頭に戻された後に、その段落へ動かす。キーボードの位置も見出しへ移す。先に人が触った時は動かさない
   useEffect(() => {
     if (window.location.hash !== "#play-count") return;
@@ -83,30 +86,38 @@ export default function AboutPage({ tool, name, path, justInCase = false, reload
   }, []);
   return (
     <div style={{ background: "#f8f9fa", minHeight: "100vh" }}><main style={{ ...s.wrap, overflowWrap: "anywhere" }}>
-      <Link to={path} reloadDocument={reload} className="about-back" style={back}><span aria-hidden="true">← </span>{label}へ</Link>
+      <Link to={path} reloadDocument={reload || outside} className="about-back" style={back}><span aria-hidden="true">← </span>{label}へ</Link>
       <h1 style={s.header}>{label}について</h1>
 
       {children}
 
-      <PlayCountSection tool={tool} />
+      {PLAY_COUNT.tools.some((t) => t.id === tool) && <PlayCountSection tool={tool} />}
 
       <h2 style={s.h2}>関連するページ</h2>
       <ul style={{ listStyle: "disc", paddingLeft: "1.25rem", margin: "0 0 0.8rem" }}>
-        <li><Link to={path} reloadDocument={reload} style={footLink}>{label}を開く</Link></li>
-        <li><Link to={`/rules${path}`} style={footLink}>使い方の決まりと守ってほしいこと</Link></li>
-        <li><Link to="/" style={footLink}>hop-up-tools のトップ</Link></li>
-        {!justInCase && <li><a href="https://www.helloproject.com/" target="_blank" rel="noopener noreferrer" style={footLink}>ハロー！プロジェクトの公式サイト</a></li>}
+        <li><Link to={path} reloadDocument={reload || outside} style={footLink}>{label}を開く</Link></li>
+        <li><Link to={`/rules${path}`} reloadDocument={outside} style={footLink}>使い方の決まりと守ってほしいこと</Link></li>
+        <li><Link to="/" reloadDocument={outside} style={footLink}>hop-up-tools のトップ</Link></li>
+        {!justInCase && !noAgency && <li><a href="https://www.helloproject.com/" target="_blank" rel="noopener noreferrer" style={footLink}>ハロー！プロジェクトの公式サイト</a></li>}
+        {official && <li><a href={official.href} target="_blank" rel="noopener noreferrer" style={{ ...footLink, display: "inline-flex" /* 2行に折れた時も「・」を1行目に置く */ }}>{official.label}</a></li>}
       </ul>
       <p style={s.p}>
-        うまく動かない時の連絡や要望は、トップページの一番下の<Link to="/#contact" style={s.link}>「お問い合わせ」</Link>から送れます。連絡には、使っている端末と起きた日時も書いてください。
+        うまく動かない時の連絡や要望は、トップページの一番下の<Link to="/#contact" reloadDocument={outside} style={s.link}>「お問い合わせ」</Link>から送れます。連絡には、使っている端末と起きた日時も書いてください。
       </p>
 
-      <p style={{ ...s.note, color: SUB, marginTop: "2.5rem" }}>
-        このページの図は実際の画面の写しです。{SAMPLES[tool]}は、見本に差し替えています。
-      </p>
-      <p style={{ ...s.note, color: SUB, marginTop: "0.4rem" }}>
-        {justInCase && "念の為書いておきますが"}非公式のファンツールです。株式会社アップフロントグループとは関係がありません。
-      </p>
+      {tool in SAMPLES && <p style={{ ...s.note, color: SUB, marginTop: "2.5rem" }}>
+        このページの図は実際の画面の写しです。{SAMPLES[tool] && `${SAMPLES[tool]}は、見本に差し替えています。`}
+      </p>}
+      {noAgency ? (
+        <p style={{ ...s.note, color: SUB, marginTop: tool in SAMPLES ? "0.4rem" : "2.5rem", display: "flex", flexWrap: "wrap", gap: "0 1.6rem" }}>
+          <Link to="/terms" reloadDocument={outside} style={lowLink}>利用規約</Link>
+          <Link to="/privacy" reloadDocument={outside} style={lowLink}>プライバシーポリシー</Link>
+        </p>
+      ) : (
+        <p style={{ ...s.note, color: SUB, marginTop: tool in SAMPLES ? "0.4rem" : "2.5rem" }}>
+          {justInCase && "念の為書いておきますが"}非公式のファンツールです。株式会社アップフロントグループとは関係がありません。
+        </p>
+      )}
     </main></div>
   );
 }

@@ -40,7 +40,6 @@ const CONTACT_HASH = "#contact";
 
 export default function TopPage() {
   const [contactOpen, setContactOpen] = useState(false);
-  useEffect(() => { document.title = "hop-up-tools"; }, []);
   // 規約・プライバシーポリシー・道具の画面の案内の「お問い合わせ」は /#contact へ来る。その印があれば、お問い合わせの小窓を開いておく
   const { hash } = useLocation();
   useEffect(() => { if (hash === CONTACT_HASH) setContactOpen(true); }, [hash]);
@@ -140,6 +139,7 @@ export default function TopPage() {
           <Link to="/news"        style={{ color: "#777", textDecoration: "none", fontSize: "0.6875rem" }}>お知らせ</Link>
           <Link to="/privacy"     style={{ color: "#777", textDecoration: "none", fontSize: "0.6875rem" }}>プライバシーポリシー</Link>
           <Link to="/terms"       style={{ color: "#777", textDecoration: "none", fontSize: "0.6875rem" }}>利用規約</Link>
+          <Link to="/sitemap"     style={{ color: "#777", textDecoration: "none", fontSize: "0.6875rem" }}>サイトマップ</Link>
           <button onClick={() => setContactOpen(true)}
              style={{ background: "transparent", border: "none", padding: 0, fontFamily: "inherit", cursor: "pointer", color: "#777", fontSize: "0.6875rem" }}>お問い合わせ</button>
         </div>

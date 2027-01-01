@@ -75,7 +75,7 @@ for (const vid of ['ImXkCr22kCU', '_56xLKRcVYM']) {
   judge(hit.includes('hirai') && hit.includes('eguchi'), `灰toダイヤモンドの再生の口（${vid}）に、試しの手が出る（${hit.join(',')}）`);
 }
 
-// 画面が実際に使う読み口（Cloudflare 側。ふだんは45秒控えを返すので、鍵の違う住所で控えを通さずに読む）
+// 画面が実際に使う読み口（Cloudflare 側。ふだんは数分に1回だけ確かめる写しを返す。check を付けると、必ず倉庫に確かめてから返す）
 const viaApi = await (await fetch(`${site}/api/hi-sessions?video_id=mn1wkO0Ysbw&check=${stamp}`)).json();
 const apiKeys = viaApi.filter((x) => (x.bucket_indices_20 || []).includes(B)).map((x) => x.special_event_key ?? null);
 judge(apiKeys.includes(null), '画面が使う読み口 /api/hi-sessions に、ふだんの試しの手が出る');

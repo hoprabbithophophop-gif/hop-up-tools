@@ -71,10 +71,6 @@ export default function TheBalladPage() {
       return next;
     });
 
-  useEffect(() => {
-    document.title = "The Balladデータベース | hop-up-tools";
-  }, []);
-
   const placeholder =
     tab === "songs" ? "曲名・アーティスト・メンバーで検索"
     : tab === "members" ? "メンバー・曲名で検索"
