@@ -1550,11 +1550,11 @@ $('#start').onclick=()=>{OTO.wake();runGame(TUNE.n)};$('#redo').onclick=()=>{OTO
 {const m=gen(777,'bony');Object.assign(m,{female:1,old:0,bags:0,stubble:0,glasses:1,grx:1.6,gsw:1.7,top:'blazer',cloth:'#33383F',collarIn:1,inn:'#F4F0EA',short:0,print:0,h:166,exp:'neutral',grin:0,cA:.4,cB:.4,browTail:-.9,browAr:.5,hairT:'gen',hl:'chin',fr:'center',hv:9.2,hs:3,flip:0});
  $('#mgr').innerHTML=`<svg viewBox="37 4 126 180" aria-hidden="true">${person(m)}</svg>`}
 $('#title').addEventListener('click',e=>{if(e.target.closest('button'))return;if(TM.playing())TM.skip()});
-// タイトルの5人は 押すと口角が上がり、たまに 目を見開いて 頬を染めて 飛び上がる（Hop 2026-12-26）。4回に1回くらい。3回続けて出なかったら 次は必ず出す
+// タイトルの5人は 押すと口角が上がり、たまに 目を見開いて 頬を染めて 飛び上がる（Hop 2026-12-26）。めずらしく感じるよう 50回に1回（Hop 2027-01-02）。続けて出なくても 必ず出す決まりは付けない
 // 5人は題名の字の後ろに居るので、押した場所と体の場所を比べて当てる。click ではなく pointerdown で受けるのは、続けて押した時の click には 押した場所が入っていない事があるため
-{let miss=0;$('#title').addEventListener('pointerdown',e=>{if(e.button>0||TM.playing()||!$('#scat').classList.contains('show')||e.target.closest('button,a,select,input,label'))return;
+{$('#title').addEventListener('pointerdown',e=>{if(e.button>0||TM.playing()||!$('#scat').classList.contains('show')||e.target.closest('button,a,select,input,label'))return;
  let el=null,near=1,up=26;for(const i of document.querySelectorAll('#scat i')){const b=i.getBoundingClientRect(),d=Math.max(Math.abs(e.clientX-b.left-b.width/2)/(b.width/2),Math.abs(e.clientY-b.top-b.height/2)/(b.height/2));if(d<=near){near=d;el=i;up=clamp(b.top/b.height*100+11,8,26)}}
- if(!el||el.classList.contains('r-good'))return;const joy=miss>=3||Math.random()<.25;miss=joy?0:miss+1;react(el,joy?'good':'mid');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('r-good','r-mid'),joy?1500:1200);
+ if(!el||el.classList.contains('r-good'))return;const joy=Math.random()<.02;react(el,joy?'good':'mid');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('r-good','r-mid'),joy?1500:1200);
  const m=TUNE.mv;if(!joy||!m||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  // 跳ねるのは体の箱ごと。中の絵だけを動かすと 頭が箱の上で切れる。画面の上の端に近い人は 頭が切れない高さまでにする（up）
  const f=(y,x,s,o)=>({translate:`0 ${(y*m).toFixed(1)}%`,scale:`${1+x*m} ${1+s*m}`,offset:o});el.animate([f(0,0,0,0),f(3,.05,-.08,.1),f(-up,-.03,.05,.34),f(0,.05,-.06,.58),f(-up*.42,0,.02,.78),f(0,0,0,1)],{duration:640,easing:'ease-out'})})}
