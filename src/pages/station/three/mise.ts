@@ -103,10 +103,18 @@ export function createMiseBackType(shared: Shared): ElementType {
       const n = 0.1;
       pro.makePerspective((-L.W / 2 / F) * n, (L.W / 2 / F) * n, (L.yh / F) * n, (-(L.H - L.yh) / F) * n, n, 400);
     };
+    const paint = () => {
+      if (pillars) (el.dataset.shopColors ?? "").split(",").forEach((x, i) => pillars[i]?.applyColor(x.trim()));
+    };
     return {
       ...inner,
+      async ahead() {
+        paint();
+        const sent = await Promise.all((pillars ?? []).map((p) => p.ahead()));
+        return { objects: (pillars ?? []).map((p) => p.group), textures: sent.flat() };
+      },
       update(f: FrameInfo) {
-        if (pillars) (el.dataset.shopColors ?? "").split(",").forEach((x, i) => pillars[i]?.applyColor(x.trim()));
+        paint();
         const w = readWater(el);
         const L = readMise(el);
         pillars?.forEach((p, i) => p.water(w && w.i === i ? w : null, w && L ? seenPower(w, L.f) : 0));

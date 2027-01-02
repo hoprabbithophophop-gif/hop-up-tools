@@ -43,6 +43,8 @@ export interface ElementInstance {
   place?(): void;
   // ?an=4: 描いた絵を一度別の紙に描いてから曲げて貼る時の決まり（null の時は今の描き方。式は src/pages/station/miage.ts）
   warp?(): WarpSpec | null;
+  // 初めて見える前に、描く物と写真を用意しておく（stage.ts が手の空いた時に呼ぶ）。用意した物と、先に送る模様を返す
+  ahead?(): Promise<{ objects: THREE.Object3D[]; textures: THREE.Texture[] }>;
   dispose(): void;
 }
 

@@ -1,9 +1,10 @@
 // 駅のトップページの部品（発車案内・ホーム・うさぎ・窓）。絵そのものは ./art にある。
-import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import { useDialog } from "../crossword/components/useDialog";
 import { cleanFcTitle } from "@/lib/icsCore";
 import { Rabbit } from "./art";
+import { cutAt } from "./cutAt";
 import { DISCLAIMER_SHORT, FC_KIND, UI, type Copy, type GuideLine } from "./copy";
 import type { FcItem, Member, VideoItem } from "./data";
 
@@ -332,25 +333,20 @@ export function RabbitLane({
           onFocus={(e) => setHold(e.currentTarget.matches(":focus-visible"))}
           onBlur={() => setHold(false)}
         >
-          {/* 台詞を全部同じ場所に重ねて置き、今の1つだけを見せる。吹き出しの高さは一番長い台詞で決まり、切り替わっても下の物が動かない */}
+          {/* 台詞を全部同じ場所に重ねて置き、今の1つだけを見せる（key は文。情報が届いて台詞の並びが替わっても、出ている台詞は出し直さない）。吹き出しの高さは一番長い台詞で決まり、切り替わっても下の物が動かない */}
           <span className="st-bubble-stack">
-            {[...lines, ...keep.filter((k) => !lines.some((l) => l.text === k.text))].map((l, i) => (
+            {[...lines, ...keep.filter((k) => !lines.some((l) => l.text === k.text))].map((l) => (
               breaks?.[l.text] ? (
-                <span key={i + linesKey} className={`st-bubble-text is-words${l.text === line?.text ? " is-on" : ""}`}>
+                <span key={l.text} className={`st-bubble-text is-words${l.text === line?.text ? " is-on" : ""}`}>
                   {l.kari && (
                     <span className="st-kari" aria-hidden="true">
                       {UI.kariMark}
                     </span>
                   )}
-                  {breaks[l.text].split("|").map((w, k) => (
-                    <Fragment key={k}>
-                      {k > 0 && <wbr />}
-                      {w}
-                    </Fragment>
-                  ))}
+                  {cutAt(breaks[l.text])}
                 </span>
               ) : (
-                <CopyText c={l} key={i + linesKey} className={`st-bubble-text${l.text === line?.text ? " is-on" : ""}`} />
+                <CopyText c={l} key={l.text} className={`st-bubble-text${l.text === line?.text ? " is-on" : ""}`} />
               )
             ))}
           </span>

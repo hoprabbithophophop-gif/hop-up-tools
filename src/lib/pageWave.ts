@@ -218,6 +218,7 @@ export async function coverScreen(layer: HTMLElement, instant = false): Promise<
   lastEffect = name;
   const effect = EFFECTS[name];
   layer.style.pointerEvents = "auto";
+  layer.style.display = "block"; // 何も出していない間は消してある（index.css）。大きさを測る前に出す
   const pending = effect.cover(layer, layer.clientWidth, coverHeight(layer), WAVE_COLOR);
   if (instant) layer.getAnimations({ subtree: true }).forEach((a) => a.finish());
   return { effect, els: await pending };
@@ -227,6 +228,7 @@ export async function revealScreen(layer: HTMLElement, cover: WaveCover): Promis
   await cover.effect.reveal(layer, layer.clientWidth, coverHeight(layer), cover.els);
   layer.replaceChildren();
   layer.style.pointerEvents = "none";
+  layer.style.display = "";
 }
 
 // 覆っている間、準備（ready）が済むまで待つ。0.4秒を超えたら LOADING を出す。最長 capMs で打ち切る

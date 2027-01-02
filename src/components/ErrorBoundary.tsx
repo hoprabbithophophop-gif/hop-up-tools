@@ -11,6 +11,7 @@ export default class ErrorBoundary extends React.Component<{ children: React.Rea
 
   componentDidCatch(error: unknown, info: React.ErrorInfo) {
     console.error("[ErrorBoundary]", error, info);
+    document.getElementById("boot")?.remove(); // トップの待ち画面が、この知らせの上に残らないように
   }
 
   render() {

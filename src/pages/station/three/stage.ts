@@ -614,7 +614,7 @@ export function createStationStage(
           if (e.inst.under && !warmed.has(e.inst.under.scene)) jobs.push([e.inst.under.scene, e.inst.under.camera]);
         }
         if (!warmed.has(backdrop.scene)) jobs.push([backdrop.scene, backdrop.camera]);
-        void warmScenes(jobs);
+        void warmScenes(jobs).then(warmHidden);
       };
       if ("requestIdleCallback" in window) warmJobs.push({ id: requestIdleCallback(go, { timeout: 2000 }), idle: true });
       else warmJobs.push({ id: globalThis.setTimeout(go, 600) as unknown as number, idle: false });
@@ -666,7 +666,7 @@ export function createStationStage(
   }
 
   /** 場面の描き方の部品を小分けで用意し、模様も先に送っておく。KHR_parallel_shader_compile がある所では、出来上がりを待つ間も手を止めない */
-  async function warmScenes(jobs: [THREE.Object3D, THREE.Camera][]): Promise<boolean> {
+  async function warmScenes(jobs: [THREE.Object3D, THREE.Camera, THREE.Scene?][], more: THREE.Texture[] = []): Promise<boolean> {
     let t0 = performance.now();
     const breathe = async () => {
       if (performance.now() - t0 < SLICE_MS) return alive();
@@ -674,11 +674,11 @@ export function createStationStage(
       t0 = performance.now();
       return alive();
     };
-    const textures = new Set<THREE.Texture>();
-    for (const [sc, cam] of jobs) {
+    const textures = new Set<THREE.Texture>(more);
+    for (const [sc, cam, home] of jobs) {
       if (warmed.has(sc)) continue;
       warmed.add(sc);
-      const target = sc as THREE.Scene;
+      const target = home ?? (sc as THREE.Scene);
       for (const o of drawables(sc)) {
         if (!(await breathe())) return false;
         // 1つずつ用意する（光の数は元の場面のものを使う）
@@ -730,6 +730,24 @@ export function createStationStage(
       } else if (!(await breathe())) return false;
     }
     return alive();
+  }
+
+  /** まだ見えていない面（振り向いた先のお店側）の場面を、手の空いた時に作って用意しておく。
+   *  前は初めて振り向いた途中に作っていて、iPhone で 0.6 秒止まっていた（2027-01-02）。最初の1画面の後にだけ動く */
+  async function warmHidden(ok: boolean) {
+    if (!ok) return;
+    // 平らな絵から立体へ替わる間（約 0.5 秒）は重ねない
+    await new Promise((r) => window.setTimeout(r, 700));
+    for (const el of root.querySelectorAll<HTMLElement>("[hidden] [data-3d]")) {
+      if (!alive()) return;
+      // 駅の世界を借りる面だけ（うさぎや案内端末は、見えた時に作っても止まらない）
+      if (el.dataset["3d"] !== "mise-back" || byEl.has(el)) continue;
+      const e = entryFor(el, "mise-back");
+      await yieldTask();
+      const got = alive() && live.has(e!) ? await e!.inst.ahead?.() : undefined;
+      if (!got || !alive() || !live.has(e!)) continue;
+      await warmScenes(got.objects.map((o) => [o, e!.inst.camera, e!.inst.scene]), got.textures);
+    }
   }
 
   async function prepare() {

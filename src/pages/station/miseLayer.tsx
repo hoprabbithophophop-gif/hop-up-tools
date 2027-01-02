@@ -7,6 +7,7 @@ import type { Omise } from "./anPrototype";
 import type { NaraHandle } from "./narabeLayer";
 import { bubbleCeil } from "./plateLayout";
 import { countOf, miseLayout, writeMise, type MiseLayout } from "./miseLayout";
+import { cutAt } from "./cutAt";
 import { shopReturnAt } from "./shopReturnAt";
 import { panelMid, panelScale, PILLAR } from "./pillarShape";
 import { calm, drip, leave, rippling, soothe, swipeDrop } from "./water";
@@ -33,13 +34,7 @@ const AGAIN = { ms: 500, px: 48 };
 /** 主役の度合い k から、名札（形1・2だけ）と一言の濃さを決める。形3は、払いの真ん中を過ぎたらすぐ次の店の一言を出し、主役が分からない所を残さない */
 const capFade = (omise: Omise, k: number) => (omise === 3 ? clamp01((k - 0.5) / 0.05) : clamp01((k - 0.55) / 0.3));
 const plateFade = (k: number) => 1 - clamp01((k - 0.55) / 0.3);
-const ph = (text: string) =>
-  (OMISE.breaks[text] ?? text).split("|").map((p, i) => (
-    <Fragment key={i}>
-      {i > 0 && <wbr />}
-      {p}
-    </Fragment>
-  ));
+const ph = (text: string) => cutAt(OMISE.breaks[text] ?? text);
 const Line = ({ c }: { c: Copy }) => (
   <>
     {c.kari && (

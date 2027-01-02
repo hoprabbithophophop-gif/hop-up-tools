@@ -73,6 +73,9 @@ const DATA_WAIT_CAP_MS = 5000;
 
 const nextFrames = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 
+// トップの入口のファイルに入れてある待ち画面（scripts/prerender/apply.mjs）。ページが出たら外す
+const dropBoot = () => document.getElementById("boot")?.remove();
+
 // ページの中身が実際に画面に描かれたら知らせる（読み込み待ちの間は描かれないので呼ばれない）
 function MountSignal({ onMount }: { onMount: () => void }) {
   useLayoutEffect(() => { onMount(); });
@@ -100,11 +103,12 @@ function AnimatedRoutes() {
   useLayoutEffect(() => { document.title = titleFor(shown.pathname); }, [shown.pathname]);
   const busy = useRef(false);
   const started = useRef(false);
-  const [firstCover] = useState(() => supportsWave() && !prefersReducedMotion() && !isWaveExcluded(location.pathname));
+  const [firstCover] = useState(() => location.pathname !== "/" && supportsWave() && !prefersReducedMotion() && !isWaveExcluded(location.pathname));
   const [staticCover, setStaticCover] = useState(firstCover);
   const mountedKey = useRef<string | null>(null);
   const waiters = useRef(new Map<string, () => void>());
   const onPageMount = () => {
+    dropBoot();
     void loadTextFont();
     const key = shownRef.current.key;
     mountedKey.current = key;
@@ -149,7 +153,8 @@ function AnimatedRoutes() {
     })();
   };
 
-  // サイトを開いた最初の1回：覆った状態から始め、準備ができたら引く
+  // サイトを開いた最初の1回：覆った状態から始め、準備ができたら引く。
+  // 駅のトップは覆わない（夜の色の待ち画面 #boot から、そのまま駅が出る。scripts/prerender/apply.mjs）
   useLayoutEffect(() => {
     if (!firstCover || started.current || !layerRef.current || !pageAreaRef.current) return;
     started.current = true;
@@ -161,8 +166,7 @@ function AnimatedRoutes() {
       const cover = await coverScreen(layer, true);
       setStaticCover(false);
       setFade(false);
-      // 駅のトップはアイコンの字を使っていないので、届くのを待たない
-      await holdUntilReady(layer, pageShown(location.key).then(() => Promise.all([location.pathname === "/" ? null : iconFontReady(), pageDataReady()])).then(nextFrames), DATA_WAIT_CAP_MS);
+      await holdUntilReady(layer, pageShown(location.key).then(() => Promise.all([iconFontReady(), pageDataReady()])).then(nextFrames), DATA_WAIT_CAP_MS);
       await revealScreen(layer, cover);
       stopGuard();
       showAreaAfterWave(area);
@@ -194,7 +198,7 @@ function AnimatedRoutes() {
         ref={layerRef}
         className="page-wave"
         aria-hidden="true"
-        style={staticCover ? { background: WAVE_COLOR, pointerEvents: "auto" } : undefined}
+        style={staticCover ? { display: "block", background: WAVE_COLOR, pointerEvents: "auto" } : undefined}
       />
     </>
   );

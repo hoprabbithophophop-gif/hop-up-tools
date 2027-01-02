@@ -14,6 +14,8 @@ export interface Pillar {
   water(w: Water | null, power: number): void;
   /** 箱の高さ（柱の幅 1.6 に対して） */
   fit(h: number): void;
+  /** 写真を先に貼っておく。送っておく模様を返す */
+  ahead(): Promise<THREE.Texture[]>;
 }
 
 const HERO_LIGHT = 0.86;
@@ -82,6 +84,11 @@ export function createPillars(shared: Shared, bag: Bag, n: number): Pillar[] {
   waterMap.minFilter = waterMap.magFilter = THREE.LinearFilter;
   waterMap.needsUpdate = true;
   let wrote = -1;
+  // 写真が届くまでの1点の模様。初めから模様ありの材質にしておくと、写真を貼った時に描き方を作り直さずに済む
+  // （作り直しが初めて振り向いた途中に重なって、iPhone で 0.6 秒止まっていた。2027-01-02）
+  const blank = bag.add(new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1));
+  blank.colorSpace = THREE.SRGBColorSpace;
+  blank.needsUpdate = true;
 
   return Array.from({ length: n }, () => {
     const group = new THREE.Group();
@@ -115,7 +122,7 @@ export function createPillars(shared: Shared, bag: Bag, n: number): Pillar[] {
     back.position.z = 0.0715;
     back.scale.set(PW + MAT * 2, PH + MAT * 2, 1);
     ad.add(back);
-    const shot = bag.add(new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveIntensity: HERO_LIGHT, roughness: 0.6 }));
+    const shot = bag.add(new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: blank, emissiveIntensity: HERO_LIGHT, roughness: 0.6 }));
     const waterPower = { value: 0 };
     shot.onBeforeCompile = (sh) => {
       sh.uniforms.waterMap = { value: waterMap };
@@ -134,22 +141,25 @@ export function createPillars(shared: Shared, bag: Bag, n: number): Pillar[] {
     ad.add(glow);
 
     let color = "-";
-    let started = false;
-    // 広告が初めて画面に描かれる時（振り向いて見えた時）に、写真を取りに行く。最初の1画面の読み込みには載せない
-    back.onBeforeRender = () => {
-      const url = started ? "" : SHOP_SHOT_BY_PAINT[color.toLowerCase()];
-      if (!url) return;
-      started = true;
-      void loadShot(url).then((img) => {
-        if (!img) return;
+    let asked: Promise<THREE.Texture | null> | null = null;
+    const paste = () => {
+      const url = SHOP_SHOT_BY_PAINT[color.toLowerCase()];
+      if (!url) return null;
+      asked ??= loadShot(url).then((img) => {
+        if (!img) return null;
         const t = bag.add(new THREE.Texture(img));
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = 4;
         t.needsUpdate = true;
         shot.emissiveMap = t;
-        shot.needsUpdate = true;
         pic.visible = true;
+        return t;
       });
+      return asked;
+    };
+    // 先に用意する前に振り向いた時は、広告が初めて描かれる時に写真を取りに行く
+    back.onBeforeRender = () => {
+      if (!asked) void paste();
     };
     let tall = 0;
     let lit = -1;
@@ -171,6 +181,10 @@ export function createPillars(shared: Shared, bag: Bag, n: number): Pillar[] {
         wrote = w.n;
         for (let k = 0; k < half.length; k++) half[k] = THREE.DataUtils.toHalfFloat(w.field[k]);
         waterMap.needsUpdate = true;
+      },
+      async ahead() {
+        const t = await paste();
+        return t ? [t, waterMap] : [waterMap];
       },
       fit(h) {
         if (Math.abs(h - tall) < 1e-3) return;

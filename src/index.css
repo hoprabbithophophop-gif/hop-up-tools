@@ -152,6 +152,10 @@ body {
   overflow: hidden;
   pointer-events: none;
 }
+/* 何も出していない間は層ごと消す（iPhone の Safari は、画面の端に貼り付いた層の色を下の帯に写すため、灰色が残る） */
+.page-wave:empty {
+  display: none;
+}
 
 /* アコーディオン開閉（高さを滑らかに伸縮）。開いてる間だけ中身をマウント */
 .acc-grid {

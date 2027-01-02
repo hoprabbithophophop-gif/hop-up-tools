@@ -130,6 +130,27 @@ function topParts() {
   ].join("");
 }
 
+// 駅のトップの待ち画面。プログラムが届くまでの間、真っ白の代わりに夜の色と名前を出す（iPhone で約8秒真っ白だった。2027-01-02）。
+// #root の外に置き、ページが出た時に src/App.tsx が外す。見た目の部品の行（stylesheet）は待ち画面の後ろへ移し、届く前に描けるようにする。
+// 地の色は src/pages/station/station.css の html:has(.station) と同じ
+const BOOT_STYLE = `<style>
+      html:has(#boot) { background-color: #0b1222; color-scheme: dark; }
+      #boot { position: fixed; inset: 0; z-index: 1; display: grid; place-content: center; gap: 10px; text-align: center; background: linear-gradient(#0c1426, #18213a 75%, #2a2622); color: #cfc7b6; font: 13px/1.5 "Hiragino Sans", "Noto Sans JP", sans-serif; }
+      #boot svg { display: block; margin: 0 auto 4px; }
+      #boot b { font: 600 24px/1.2 Georgia, "Times New Roman", serif; letter-spacing: 0.08em; color: #e4c88a; }
+    </style>`;
+// 絵は飾りだけでなく、Safari に早く描かせる役目がある。Safari は、字だけの短いページだと、プログラムが全部届くまで何も描かない
+// （32×32 より大きい絵が1つあると描き始める。手元の Safari 系で 8.1秒 → 1.0秒。外さない事）
+const BOOT = `<div id="boot"><svg viewBox="0 0 72 72" width="72" height="72" aria-hidden="true"><rect x="13" y="64" width="46" height="4" rx="2" fill="#05070b"/><path d="M8 62V22Q8 6 36 6T64 22V62Z" fill="#2c5c46"/><path d="M10 20Q12 8 36 8T62 20" fill="none" stroke="#1b3a2d" stroke-width="4"/><path d="M16 24h18v16H16zM38 24h18v16H38z" fill="#0b1222" stroke="#c9a45c"/><path d="M8 46h56" stroke="#c9a45c" stroke-width="2"/><circle cx="18" cy="54" r="4" fill="#ffcf8a"/><circle cx="54" cy="54" r="4" fill="#ffcf8a"/></svg><b>HOP-UP TOOLS</b><span>読込中</span></div>`;
+function withBoot(html) {
+  const css = html.match(/ *<link rel="stylesheet" crossorigin href="\/assets\/index-[\w-]+\.css">\n/)?.[0];
+  if (!css) fail("dist/index.html に見た目の部品の行（/assets/index-*.css）が見つかりません");
+  return html
+    .replace(css, "")
+    .replace("  </head>", () => `    ${BOOT_STYLE}\n    <noscript><style>#boot{display:none}</style></noscript>\n  </head>`)
+    .replace(/<body([^>]*)>\n/, (m) => `${m}    ${BOOT}\n${css}`);
+}
+
 // ---- 題名・説明文・正式な住所の印 ----
 const META = JSON.parse(readFileSync(join(ROOT, "src", "data", "page-meta.json"), "utf8"));
 // 正式な住所。画面の側（src/lib/siteUrl.ts）と同じ物を使う
@@ -164,7 +185,7 @@ function withMeta(html, route) {
 
 function page(snap, route = "") {
   const html = withMeta(withText(snap, route), route);
-  return route === "/" ? html.replace("  </head>", () => `${topParts()}  </head>`) : html;
+  return route === "/" ? withBoot(html.replace("  </head>", () => `${topParts()}  </head>`)) : html;
 }
 
 function withText(snap, route) {

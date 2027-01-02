@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, Fra
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import ContactModal from "@/components/ContactModal";
 import IconCredit from "@/components/IconCredit";
+import { cutAt } from "./cutAt";
 import { SHOP_SHOTS, loadShot } from "./shopShots";
 import { HeroBackArt, HeroFrontArt, Kiosk, Rabbit } from "./art";
 import { DISCLAIMER_LONG, GUIDE_BACK, GUIDE_BREAKS, GUIDE_FRONT, GUIDE_GO, GUIDE_LAYER, GUIDE_NARA, GUIDE_OMISE, LAYER, OMISE, SHOPS, SITE, UI, type GuideLine } from "./copy";
@@ -81,15 +82,6 @@ type SheetState = { type: "list"; line: Line4 } | { type: "back"; tab: "shops" |
 /** 後で出る事がある台詞（ページを開けている間の知らせと、名簿が届いてから言う案内端末の台詞） */
 const KEEP_BACK = [GUIDE_GO.wait, GUIDE_GO.fail];
 const KEEP_FRONT = [{ ...GUIDE_FRONT, ...GUIDE_LAYER, ...GUIDE_NARA }.kiosk, ...KEEP_BACK];
-
-/** 「|」の所でだけ折れる文にする */
-const cutAt = (text: string) =>
-  text.split("|").map((w, i) => (
-    <Fragment key={i}>
-      {i > 0 && <wbr />}
-      {w}
-    </Fragment>
-  ));
 
 /** お問い合わせの小窓も、戻るボタンで閉じられるようにする（ほかの窓と同じ。試作では窓から移る時に履歴の1段を引き継ぐ） */
 function ContactWithBack({ onClose, layered }: { onClose: () => void; layered: boolean }) {
@@ -1229,8 +1221,9 @@ export default function StationPage() {
       onClick={() => setSheet({ type: "kiosk" })}
       disabled={groups.length === 0}
     >
-      <span className="st-kiosk-art" aria-hidden="true" data-3d="kiosk" data-glow={oshi ? "false" : "true"}>
-        {flat && <Kiosk glow={!oshi} />}
+      {/* 今の形の札は小さく、立体の端末だと暗くて何の絵か分からないので、平らな絵のまま見せる */}
+      <span className="st-kiosk-art" aria-hidden="true" data-3d={nara ? undefined : "kiosk"} data-glow={oshi ? "false" : "true"}>
+        {(flat || nara) && <Kiosk glow={!oshi} />}
       </span>
       <span className="st-kiosk-label">{UI.kioskLabel}</span>
       {/* 試作: 一覧の中でグループ全体に替えて閉じた時も、今どちらを見ているかが前側で分かるように */}
