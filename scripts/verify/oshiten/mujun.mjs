@@ -12,7 +12,7 @@ const put = (m, k, t) => { const s = where + '　' + t; if (seen.has(m === soft 
 const ng = (k, t) => put(found, k, t), ki = (k, t) => put(soft, k, t);
 
 // 検査が何件を見たか。記録の形が変わって黙って素通りした時に気づくため
-const 見た = Object.fromEntries(['常連（部をまたぐ人）', '並び順を比べた組', '初めての人', '隣が目当ての人', '隣が目当ての人のしぐさ', '子ども連れの組', '往復の回', '滑り込むスーツの人', '仕事を抜けてきた人', '友達の組の答え', '前の話がある続き', '突っ込み・同じ答えの一言', '予定のセリフ', '画面に出たセリフ'].map((k) => [k, 0]));
+const 見た = Object.fromEntries(['常連（部をまたぐ人）', '並び順を比べた組', '初めての人', '隣が目当ての人', '隣が目当ての人のしぐさ', '子ども連れの組', '往復の回', '滑り込むスーツの人', '仕事を抜けてきた人', '友達の組の答え', '前の話がある続き', '話の続き', '突っ込み・同じ答えの一言', '予定のセリフ', '画面に出たセリフ'].map((k) => [k, 0]));
 const 見 = (k, n = 1) => { if (!(k in 見た)) throw new Error('数える名前が違う ' + k); 見た[k] += n; };
 const 常連 = (e) => ['story', 'trait', 'friend'].includes(e.k);
 
@@ -63,11 +63,12 @@ function 一日(d) {
     const z = [e.say, ...(P[e.part].heard || []).filter((h) => h.i === e.i).map((h) => h.t)].filter(Boolean).map((t) => (話題(t) || [])[0]).find(Boolean);
     if (z) topicOf.set(e.pair + '|' + e.part, z);
   }
-  const 答え = (pair, before) => { // before のすぐ前の部で出した、2人への答え
-    const r = [null, null], t = topicOf.get(pair + '|' + (before - 1));
-    for (let k = before - 1; k >= 1 && k < before; k++) { const a = P[k] && P[k].ans && P[k].ans[pair]; if (!a) continue; [0, 1].forEach((s) => { const v = 番号(a[s], t, s); if (v === undefined) { where = `種${d.seed} ${k}部`; ng('記録の形', `組${pair}の答えが読めない ${JSON.stringify(a[s])}`); } else if (v !== null) r[s] = v; }); }
+  const 答え = (pair, k) => { // この部で出した、2人への答え
+    const r = [null, null], t = topicOf.get(pair + '|' + k), a = P[k] && P[k].ans && P[k].ans[pair];
+    if (a) [0, 1].forEach((s) => { const v = 番号(a[s], t, s); if (v === undefined) { where = `種${d.seed} ${k}部`; ng('記録の形', `組${pair}の答えが読めない ${JSON.stringify(a[s])}`); } else r[s] = v; });
     return r;
   };
+  for (const p of d.parts) 近さ(d, p);
 
   for (const [id, a] of ppl) 一人(d, P, id, a, 答え, topicOf);
   突っ込み漏れ(d, P, ppl, 答え, topicOf);
@@ -113,7 +114,7 @@ function 形(d, p, cnt) {
   見('往復の回', sh.length);
   if (!tail.length) ng('往復する人がいない', '往復が始まる番号 ' + p.shAt);
   if (tail.some((e) => e.k !== 'shuttle') || new Set(tail.map((e) => e.id)).size > 1) ng('往復の中に別の人がいる', tail.filter((e) => e.k !== 'shuttle' || e.id !== tail[0].id).map((e) => `${e.i}番 ${e.id}`).join('、'));
-  if (sh.some((e) => e.i < p.shAt)) ng('往復する人が往復より前にもいる', sh.filter((e) => e.i < p.shAt).map((e) => e.i).join(','));
+  const 先 = sh.filter((e) => e.i < p.shAt); if (p.part === 3 ? 先.length !== 1 || norm(先[0].say || '') !== norm(D.PANQ.q) || 先[0].i >= p.end : 先.length) ng('往復する人が往復より前に来る回数', `${p.part}部 ${先.map((e) => e.i + '番 ' + e.say).join('、')}`);
   // 滑り込むスーツの人
   const su = S.filter((e) => e.k === 'late' && e.suit), ids = new Set(su.map((e) => e.id));
   見('滑り込むスーツの人', su.length);
@@ -211,11 +212,11 @@ function 言葉(d, P, base, a, list, 名, ほんと, 答え, topicOf) {
         const [topic, kind] = f.突っ込み, [A, B] = e.pair == null ? [null, null] : ((z) => [z[e.side], z[1 - e.side]])(答え(e.pair, e.part));
         where = `${base} ${e.part}部${e.i}番`;
         const real = A === 0 && B === 1 ? 'xy' : A === 1 && B === 0 ? 'yx' : A !== null && A === B && A < 2 ? '同じ' : 'どれでもない';
-        if (real !== kind) no('突っ込みが前の部の答えと合わない', `文は${kind} 答えは本人${A}・友達${B}`);
-        const tp = topicOf.get(e.pair + '|' + (e.part - 1)); if (tp && tp !== topic) no('突っ込みが前の部の答えと合わない', `聞いた話題は${tp} 突っ込みは${topic}`);
+        if (real !== kind) no('突っ込みが答えと合わない', `文は${kind} 答えは本人${A}・友達${B}`);
+        const tp = topicOf.get(e.pair + '|' + e.part); if (tp && tp !== topic) no('突っ込みが答えと合わない', `聞いた話題は${tp} 突っ込みは${topic}`);
       }
       if (f.食い違い) {
-        const hit = [...topicOf].some(([k, t]) => { const [pr, pt] = k.split('|'); if (t !== f.食い違い || +pt > e.part) return false; const z = 答え(pr, +pt + 1); return (z[0] === 0 && z[1] === 1) || (z[0] === 1 && z[1] === 0); });
+        const hit = [...topicOf].some(([k, t]) => { const [pr, pt] = k.split('|'); if (t !== f.食い違い || +pt !== e.part) return false; const z = 答え(pr, +pt); return (z[0] === 0 && z[1] === 1) || (z[0] === 1 && z[1] === 0); });
         where = `${base} ${e.part}部${e.i}番`;
         if (!hit) no('食い違っていないのに食い違いの話をする', f.食い違い);
       }
@@ -237,14 +238,32 @@ function 言葉(d, P, base, a, list, 名, ほんと, 答え, topicOf) {
   }
 }
 
-// 食い違う答えをしたのに、次の部で2人とも何も言わない
+// 話の続きが、覚えていられる近さにあるか。続き物の3つの言葉・友達同士の2つの質問と突っ込みは、同じ部の中で近くに並ぶ
+// 間に通る人は5人まで・間に返す人は4人まで【仮】。画面に出た時の間の秒も測る
+const 間人 = 5, 間返し = 4, 秒 = [], 次の段 = new Map();
+for (const x of D.STORY) x.l.forEach((t, j) => 次の段.set(norm(t), ['話' + x.id, j]));
+for (const x of Object.values(D.TOPIC)) x.q.forEach((t) => 次の段.set(norm(t), ['友', 0]));
+for (const t of [...TSU, ...Object.values(D.ATTA).map(norm)]) 次の段.set(t, ['友', 2]);
+function 近さ(d, p) {
+  const 出 = new Map(), 見る = (list, 名) => { const m = new Map(); for (const h of list) { const e = p.seq.find((z) => z.i === h.i); if (!e) continue; const z = 次の段.get(norm(h.t)); if (!z || (z[0] === '友' ? e.pair == null : e.k !== 'story')) continue; const k = z[0] === '友' ? '友' + e.pair : z[0] + e.id; if (!m.has(k)) m.set(k, []); m.get(k).push({ ...h, s: z[1], e }); } 出.set(名, m); };
+  見る(p.seq.filter((e) => e.say).map((e) => ({ i: e.i, t: e.say })), '予定'); 見る(p.heard, '実際');
+  where = `種${d.seed} ${p.part}部`;
+  for (const [k, a] of 出.get('予定')) if (k[0] === '話') { 見('話の続き'); if (a.map((z) => z.s).join('') !== '012') ng('話が同じ部の中で終わらない', `${k} ${a.map((z) => z.s + 1).join('→')}回目の言葉`); } else if (a.filter((z) => z.s === 0).length !== 2) ng('友達の組の質問が2つでない', k);/* 突っ込みは 遊んだ後に予定へ書き足される */
+  for (const [名, m] of 出) for (const [k, a] of m) for (let j = 1; j < a.length; j++) {
+    const A = a[j - 1], B = a[j], 人 = B.i - A.i - 1, 返 = p.seq.filter((e) => e.i > A.i && e.i < B.i && (e.eng || e.k === 'kid')).length;
+    if (人 > 間人 || 返 > 間返し) ng('話の続きが遠い', `${名} ${k}「${A.t}」から「${B.t}」まで 間に${人}人・返し${返}回`);
+    if (名 === '実際' && A.at != null) 秒.push((B.at - A.at) / 1000);
+  }
+}
+
+// 食い違う答えをしたのに、同じ部で何も言わない
 function 突っ込み漏れ(d, P, ppl, 答え, topicOf) {
-  for (const k of new Set([...topicOf.keys()].map((x) => x.split('|')[0]))) for (const p of [2, 3]) {
-    const before = P[p - 1] && P[p - 1].ans && P[p - 1].ans[k]; if (!before || !P[p] || !P[p].played) continue;
+  for (const k of new Set([...topicOf.keys()].map((x) => x.split('|')[0]))) for (const p of [1, 2, 3]) {
+    const before = P[p] && P[p].ans && P[p].ans[k]; if (!before || !P[p] || !P[p].played) continue;
     const z = 答え(k, p); if (!((z[0] === 0 && z[1] === 1) || (z[0] === 1 && z[1] === 0))) continue;
     const ids = new Set(P[p].seq.filter((e) => String(e.pair) === k).map((e) => e.id)); if (!ids.size) continue;
-    let out = false; for (let q = 2; q <= p; q++) if ((P[q].heard || []).some((h) => TSU.has(norm(h.t)) && [...ppl.get(h.id) || []].some((e) => String(e.pair) === k))) out = true;
-    where = `種${d.seed} ${p}部`; if (!out) ki('食い違う答えなのに突っ込みが出ていない', `組${k}`);
+    let out = false; if ((P[p].heard || []).some((h) => TSU.has(norm(h.t)) && [...ppl.get(h.id) || []].some((e) => String(e.pair) === k))) out = true;
+    where = `種${d.seed} ${p}部`; if (!out) ng('食い違う答えなのに突っ込みが出ていない', `組${k}`);
   }
 }
 
@@ -265,6 +284,7 @@ if (full) for (const [k, v] of Object.entries(見た)) if (!v && k !== '隣が�
 
 const show = (m, 名) => { let a = 0; for (const [k, v] of [...m].sort((x, y) => y[1].length - x[1].length)) { a += v.length; console.log(`\n■ ${名}　${k}　${v.length}件`); for (const x of few ? v.slice(0, 5) : v) console.log('  ' + x); if (few && v.length > 5) console.log(`  …ほか${v.length - 5}件`); } return a; };
 const s = show(soft, '気になる'), h = show(found, '矛盾');
+if (秒.length) { 秒.sort((a, b) => a - b); const q = (f) => 秒[Math.floor((秒.length - 1) * f)].toFixed(1); console.log(`\n話の続きまでの秒　${秒.length}回　真ん中${q(.5)}　長い方の5%は${q(.95)}以上　最長${q(1)}`); }
 console.log('\n見た数　' + Object.entries(見た).map(([k, v]) => k + v).join('／'));
 console.log(`\n${days}日分（最後まで遊んだ日 ${full}）　画面に出たセリフ ${heard}　矛盾 ${h}件　気になる ${s}件`);
 for (const [k, v] of found) console.log(`  矛盾　${k}　${v.length}件`);

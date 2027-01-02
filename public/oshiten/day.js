@@ -57,12 +57,12 @@ window.__DAY = (() => {
     const late = [0, 1, 2].map((i) => ({ id: 'l:' + i, k: 'late', pt: [3], first: 0, tgt: 'me', n: i, face: face(80000 + Math.floor(r() * 9000), (p) => p.age !== 'o') }));
     late.push({ id: 'l:suit', k: 'late', pt: [3], first: 0, tgt: 'me', suit: 1, face: face(80000 + Math.floor(r() * 9000), (p) => !p.female && p.age === 'm' && !p.glasses) });
     const sh = { id: 'sh', k: 'shuttle', pt: [1, 2, 3], first: 0, tgt: 'me', face: face(90000, (p) => !p.female && p.age === 'm' && p.glasses) };
-    return { v: VER, seed, next: 1, ppl: P, near: N, late, sh, ans: {}, rg: [], pan: 0, bd: 1 + Math.floor(r() * 3) };
+    return { v: VER, seed, next: 1, ppl: P, near: N, late, sh, rg: [], bd: 1 + Math.floor(r() * 3) };
   }
   // 記録を読み戻す。形が1つでも違えば null（1部から始める）。顔ぶれそのものを残してあるので、作り方が変わっても 続きの部は同じ人で遊べる
   function read(s) {
     try {
-      const d = JSON.parse(s); if (!d || d.v !== VER || ![1, 2, 3].includes(d.next) || !Number.isInteger(d.seed) || !Array.isArray(d.ppl) || d.ppl.length < 20 || d.ppl.length > 60 || !Array.isArray(d.near) || !Array.isArray(d.late) || !d.sh || !d.ans || typeof d.ans !== 'object' || !Array.isArray(d.rg)) return null;
+      const d = JSON.parse(s); if (!d || d.v !== VER || ![1, 2, 3].includes(d.next) || !Number.isInteger(d.seed) || !Array.isArray(d.ppl) || d.ppl.length < 20 || d.ppl.length > 60 || !Array.isArray(d.near) || !Array.isArray(d.late) || !d.sh || !Array.isArray(d.rg)) return null;
       for (const x of [...d.ppl, ...d.near, ...d.late, d.sh]) if (!x || typeof x.id !== 'string' || !Number.isInteger(x.face) || !Array.isArray(x.pt)) return null;
       if (d.near.length < 8 || d.late.length < 4 || !d.late.some((x) => x.suit) || d.ppl.filter((x) => x.feat).length !== 5) return null;
       for (const x of d.ppl) if (x.k === 'story' ? !story(x) : x.k === 'trait' ? !trait(x) : !(x.k === 'friend' && [0, 1, 2].includes(x.pair) && [0, 1].includes(x.side))) return null;
@@ -87,8 +87,8 @@ window.__DAY = (() => {
     if (f.local && (!one || mem.home)) return false; if (f.home && mem.local) return false; if (f.age && x.p.age !== f.age) return false; if (f.age2 && x.p.age === 'y') return false; return true;
   };
   const take = (x, t) => { const f = F[t], m = x.mem || (x.mem = {}); for (const q in f || {}) m[q] = f[q] === 1 ? t : f[q]; if (f && f.seat) m.seat = f.seat; };
-  // 前の部で 友達同士に違う答えをしたか。返り値は xy / yx（食い違い）・same（同じ）・null（聞かれていない、どちらとも言っていない）
+  // その部で 友達同士に違う答えをしたか。返り値は xy / yx（食い違い）・same（同じ）・null（聞かれていない、どちらとも言っていない）
   const clash = (d, part, pair) => { const a = d.ans[part] && d.ans[part][pair]; if (!a || a[0] == null || a[1] == null || a[0] > 1 || a[1] > 1) return null; return a[0] === a[1] ? 'same' : a[0] === 0 ? 'xy' : 'yx'; };
-  const anyClash = (d) => { for (const p of [1, 2]) for (const q of [0, 1, 2]) { const c = clash(d, p, q); if (c === 'xy' || c === 'yx') return topicOf(q, p); } return null; };
+  const anyClash = (d) => { for (const p of [1, 2]) for (const q of [2, 1, 0]) {/* 一番あとに聞かれた組から見る */ const c = clash(d, p, q); if (c === 'xy' || c === 'yx') return topicOf(q, p); } return null; };
   return { VER, F, TOPICAL, SIDE, TOP, topicOf, make, read, size, ok, take, clash, anyClash, story, trait, hash, mul, shf };
 })();

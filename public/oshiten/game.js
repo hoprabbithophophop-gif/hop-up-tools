@@ -572,7 +572,7 @@ async function story(lines,o={}){show('story');if(!Q.on||Q.cv!==$('#sq'))$('#sq'
 function prep(){try{const s=(Date.now()^Math.floor(Math.random()*1e9))>>>0,r=(DAY=null,runOf(TUNE.n,s)),d=DAY;startTx();Q.ppl.clear();Q.spr.clear();setLine(r,-1);PRE={total:TUNE.n,day:d,run:r,ready:Promise.all(r.seq.map(x=>sprite(x.per)))};$('#scat').innerHTML=r.feat.map((x,k)=>`<i style="--hh:${[16,11,20,13,18][k]}px;animation-duration:${[.58,.71,.52,.66,.61][k]}s;animation-delay:${[-.1,-.45,-.27,-.62,-.38][k]}s"><svg viewBox="37 ${(4+Math.max(0,172-x.p.h)*.95).toFixed(1)} 126 136" aria-hidden="true">${person(x.p,1)}</svg></i>`).join('');window.__placeScat&&window.__placeScat()}catch(e){PRE=null}}
 let stTok=0,stLate=0;function stShow(on){const b=$('#stbtn'),k=++stTok;if(!on){b.classList.remove('show');b.inert=true;return}const w=stLate?1200:600;stLate=0;setTimeout(()=>{if(k===stTok&&window.__tnWarm)window.__tnWarm()},120);setTimeout(()=>{if(k===stTok){b.inert=!$('#tndlg').hidden;b.classList.add('show')}},w)}  // 「とばす」を押して出た時は 長めに待つ（同じ場所を続けて押した指で開かないように）
 // 遊びを止める時の片付け（題名へ戻る時・途中でやめて「ここまでのお見送り」を出す時）
-function leaveRun(){++runId;CLIP.tok++;clkStop();$("#hands").classList.remove("look");Q.cheerOK=false;$("#main").classList.remove("open");queueOff();awake(false);OTO.bgm('');OTO.zawa(false);OTO.rest();yoiOff();sideOff();{const b=$('#blog');if(b)b.remove()}$('#edsc').textContent='';PAUSED=false;$('#pause').classList.remove('show');$('#over').className='';
+function leaveRun(){++runId;taps.clear();$('#odlg').hidden=false;CLIP.tok++;clkStop();$("#hands").classList.remove("look");Q.cheerOK=false;$("#main").classList.remove("open");queueOff();awake(false);OTO.bgm('');OTO.zawa(false);OTO.rest();yoiOff();sideOff();{const b=$('#blog');if(b)b.remove()}$('#edsc').textContent='';PAUSED=false;$('#pause').classList.remove('show');$('#over').className='';
   guideOff();bubbleOff();inner('');memo('');{const b=$('#quit');delete b.dataset.arm;b.textContent='やめる'}$('#mgr').classList.remove('glare');$('#ochoices').innerHTML='';document.querySelectorAll('.qfing').forEach(x=>x.remove());/* 【2026-12-03】やめた回の声や札を 次の回に残さない */}
 // 「はじめる」と「設定」は ムービーの途中から押せる（初めての人も。設定は 2026-12-25 から。前は 演出が終わるまで3秒ほど出なかった）。「とばす」は 長い版の時だけ出す
 function title(){leaveRun();show('title');OTO.bgm('a');if(OTO.ac)OTO.wake();/* 入口でも BGM を流す（Hop 決定 2026-12-28）。設定で大きさを確かめられるように */$('#sq').hidden=true;prep();$('#scat').classList.remove('show');$('#tbtn').classList.add('show');stShow(false);
@@ -713,30 +713,54 @@ function buildRun(total,seed,day,part=1){
   if(part===3){const ty=regs.filter(x=>x.k==='trait'&&!x.cd10&&!X.trait(x.x).s),own=new Map();if(!ty.length)ty.push(...people.filter(x=>x.k==='one'&&!x.tl&&!x.pal&&!x.stall));
     // 話し方に決まりのある常連は 自分の文の数（6つ）までしか来ない。多い分も 同じように回す
     for(let i=0;i<shAt;i++){const x=seq[i].per;if(x.k!=='trait'||!X.trait(x.x).s||x.id==='t:shizuka')continue;const c=(own.get(x)||0)+1;own.set(x,c);if(c<=6||!ty.length)continue;const a=ty.filter(y=>y!==seq[i-1].per&&(!seq[i+1]||y!==seq[i+1].per));if(!a.length)continue;const y=a[i%a.length];seq[i].per=y;y.laps++;x.laps--}
-    for(let i=end;i<shAt;i++){const x=seq[i].per;if(x.k!=='story'||!ty.length)continue;let y=pick(ty);for(let t=0;t<20&&(y===seq[i-1].per||seq[i+1]&&y===seq[i+1].per);t++)y=pick(ty);seq[i].per=y;y.laps++;x.laps--}
     const c=new Map();seq.forEach(g=>{const n=(c.get(g.per)||0)+1;c.set(g.per,n);g.lap=n})}
   // 人数が少ない回の列の終わりで、同じ人が続けて来ないように入れ替える
-  {const fx=g=>!g||g.fam||g.sh!=null||g.stall||g.per.suit||g.per.pal||g.per.tl||part===3&&g.per.k==='story'||g.per.layer==='near',P=i=>seq[i]&&seq[i].per;let mv=0;
+  {const fx=g=>!g||g.fam||g.sh!=null||g.stall||g.per.suit||g.per.pal||g.per.tl||g.per.layer==='near',P=i=>seq[i]&&seq[i].per;let mv=0;
     for(let i=1;i<shAt;i++){if(P(i)!==P(i-1))continue;const a=fx(seq[i])?i-1:i;if(fx(seq[a]))continue;for(let j=a-3;j>5;j--){if(fx(seq[j])||P(j)===P(a)||[j-1,j+1].some(q=>P(q)===P(a))||[a-1,a+1].some(q=>P(q)===P(j)))continue;const t=seq[j].per;seq[j].per=seq[a].per;seq[a].per=t;mv=1;break}}
     if(mv){const c=new Map();seq.forEach(g=>{const n=(c.get(g.per)||0)+1;c.set(g.per,n);g.lap=n})}}
   // 友達と来た組は 全員が話しかけてくる（Hop 決定 2026-12-22）。tight＝次の連れがすぐ後ろに続く
   const can=i=>{const g=seq[i];return g&&i<end&&!g.fam&&g.sh==null&&g.per.layer!=='near'},slots=new Set(),add=i=>{if(can(i))slots.add(i)};
-  // 続き物の人が 話せる所に1回も来ない時は、1回だけ来る人と場所を替わる（1部の話が抜けて 2部で続きだけ言うのを防ぐ）
-  {const at=i=>i>4&&can(i)&&i!==breakAt&&i!==break2At;let mv=0;for(const x of regs){if(x.k!=='story'||seq.some((q,i)=>q.per===x&&at(i)))continue;const a=seq.findLastIndex?seq.findLastIndex(q=>q.per===x):seq.map(q=>q.per).lastIndexOf(x);if(a<0)continue;
-     const c=seq.map((q,i)=>i).filter(i=>at(i)&&!seq[i].stall&&seq[i].per.k==='one'&&!seq[i].per.tl&&!seq[i].per.pal&&seq[i].per.laps===1&&seq[i-1].per!==x&&(!seq[i+1]||seq[i+1].per!==x));if(!c.length)continue;const b=c[X.hash(x.id+seed)%c.length],t=seq[b].per;seq[b].per=x;seq[a].per=t;mv=1}
-   if(mv){const c=new Map();seq.forEach(g=>{const n=(c.get(g.per)||0)+1;c.set(g.per,n);g.lap=n})}}
+  // 話の続き【2027-01-02 Hop「人間の短期記憶のこと考慮して」】：続き物の常連と友達同士の話は、同じ部の中で 3回で終わらせる。1回目から3回目までを近くに置き、開いている話は いつも1つだけ。
+  // 間に挟まる人は 話しかける人が少ない所で4〜5人・全員が話しかけてくる所で3〜4人、間の返しは多くても4回【仮】。休憩・子ども連れ・友達の組・立ち止まる人をまたがない
+  const thAt=new Map(),thW=[];
+  {const rt=mul(seed+8181),sec=i=>SECP[part][0]<1&&i<s1||SECP[part][1]<1&&i>=s1&&i<s2?1:0,mv=g=>g&&!g.fam&&g.sh==null&&!g.stall&&!g.per.pal&&!g.per.tl&&!g.per.suit&&(g.per.k==='trait'||g.per.k==='one'&&g.per.laps===1),mv2=g=>mv(g)||g&&!g.fam&&g.sh==null&&!g.stall&&!g.per.pal&&!g.per.tl&&!g.per.suit&&g.per.layer!=='near'&&g.per.layer!=='late',clean=i=>{const g=seq[i];return g&&!g.fam&&!g.stall&&!g.per.pal};
+   const mine=day.ppl.filter(x=>x.k==='story'),T=[],fr=[0,1,2].filter(q=>regs.filter(x=>x.k==='friend'&&x.x.pair===q).length===2),st=regs.filter(x=>x.k==='story'&&mine.indexOf(x.x)%3===part-1);
+   fr.forEach((q,j)=>{const m=regs.filter(x=>x.k==='friend'&&x.x.pair===q),f=(X.hash('f'+day.seed+q)+part)%2/* 戻ってきて突っ込む人は 部ごとに替わる */;T.push({who:[m[f],m[1-f],m[f]],pair:q,at:fr.length<2?.5:[.12,.48,.86][j]+rt()*.06})});
+   st.forEach((x,j)=>T.push({who:[x,x,x],at:(j+.2+rt()*.6)/st.length}));
+   const swap=(i,j)=>{const t=seq[i].per;seq[i].per=seq[j].per;seq[j].per=t};
+   for(const t of T){const need=new Map();t.who.forEach(x=>need.set(x,(need.get(x)||0)+1));
+     // 枚数が足りない人には、特徴のある常連の分を回す
+     for(const [x,n] of need)for(let c=seq.filter(g=>g.per===x).length;c<n;c++){const o=seq.map((g,i)=>i).filter(i=>i>4&&i<end&&mv(seq[i])&&!thAt.has(i)&&(seq[i].per.k==='one'||!seq[i].per.cd10&&seq[i].per.laps>1)&&seq[i-1].per!==x&&(!seq[i+1]||seq[i+1].per!==x)),p=o.filter(i=>seq[i].per.k==='trait'),b=p.length?p:o;if(!b.length)break;const i=b[Math.floor(rt()*b.length)];seq[i].per.laps--;seq[i].per=x;x.laps++}
+     let done=0;for(const [dg,M,lo=3] of [[0,mv],[-1,mv],[0,mv2],[-1,mv2],[-2,mv2,2]]){if(done)break;const c=[];/* 人数が少ない回は 入れ替えてよい人を広げて探し直す */
+       for(let a=5;a<end-4;a++){const w=sec(a)&&sec(a+11),g1=(w?5:4)+dg+Math.floor(rt()*2),g2=(w?5:4)+dg+Math.floor(rt()*2);if(g1<lo||g2<lo)continue;const p=[a,a+g1,a+g1+g2];if(p[2]>=end)continue;let ok=1;
+         for(let i=a;i<=p[2]&&ok;i++)if(!clean(i)||i>a&&(i===breakAt||i===break2At)||thW.some(z=>i>=z[0]&&i<=z[1]))ok=0;
+         if(ok&&a!==breakAt&&a!==break2At&&p.every(i=>can(i)&&(M(seq[i])||need.has(seq[i].per))))c.push(p)}
+       c.sort((x,y)=>Math.abs(x[0]/end-t.at)-Math.abs(y[0]/end-t.at));
+       for(const p of c.slice(0,40)){const keep=seq.map(g=>g.per);let ok=1;
+         // 置きたい場所に その人を連れてくる。間に同じ人がほかにもいたら 外へ出す
+         const out=i=>i<p[0]-3||i>p[2]+3;
+         for(let j=0;j<3&&ok;j++){const x=t.who[j];if(seq[p[j]].per===x)continue;let s=-1;seq.forEach((g,i)=>{if(g.per===x&&g.sh==null&&!thAt.has(i)&&!p.slice(0,j).includes(i)&&!(p.includes(i)&&t.who[p.indexOf(i)]===x)&&(s<0||Math.abs(i-p[j])<Math.abs(s-p[j])))s=i});if(s<0||!M(seq[p[j]])&&!need.has(seq[p[j]].per))ok=0;else swap(s,p[j])}
+         if(ok)for(let i=Math.max(0,p[0]-3);i<=Math.min(shAt-1,p[2]+3)&&ok;i++){if(p.includes(i)||!need.has(seq[i].per))continue;const x=seq[i].per,f=seq.map((g,k)=>k).filter(k=>k>4&&k<shAt&&out(k)&&M(seq[k])&&!thAt.has(k)&&seq[k-1].per!==x&&(!seq[k+1]||seq[k+1].per!==x));if(!f.length){ok=0;break}swap(i,f[Math.floor(rt()*f.length)])}
+         if(ok)for(let i=1;i<shAt&&ok;i++)if(seq[i].per===seq[i-1].per&&keep[i]!==keep[i-1])ok=0;
+         if(ok&&thW.some(z=>{const w=new Set();for(let i=z[0];i<=z[1];i++)if(thAt.has(i))w.add(seq[i].per);for(let i=z[0];i<=z[1];i++)if(!thAt.has(i)&&w.has(seq[i].per))return true}))ok=0;
+         if(!ok){seq.forEach((g,i)=>{g.per=keep[i]});continue}
+         const q=thW.length;thW.push([p[0],p[2]]);p.forEach((i,j)=>{seq[i].th={q,step:j,pair:t.pair};thAt.set(i,q);add(i)});done=1;break}}}
+   // 3部：往復する人が 入れ替わりが解ける少し前に1回だけ来て、パンの話をする。終わりの場面で この話の続きが出る
+   if(part===3){let b=-1;for(let d=9;d<40&&b<0;d++){const i=end-d;if(i>4&&mv(seq[i])&&!thAt.has(i)&&seq[i].per.k==='one')b=i}for(let d=7;d<60&&b<0;d++){const i=end-d;if(i>4&&mv(seq[i])&&!thAt.has(i))b=i}
+     if(b>=0){const o=seq[b].per;o.laps--;if(!o.laps)people.splice(people.indexOf(o),1);seq[b].per=sh;seq[b].pq=1;sh.laps++;add(b)}}
+   const c=new Map();seq.forEach(g=>{const n=(c.get(g.per)||0)+1;c.set(g.per,n);g.lap=n})}
+  const inW=i=>thW.find(z=>i>z[0]&&i<z[1]),roomy=i=>{const z=inW(i);if(!z||thAt.has(i))return true;let a=i,b=i,n=0;while(!thAt.has(--a))if(slots.has(a))n++;while(!thAt.has(++b))if(slots.has(b))n++;return n<3};
   seq.forEach((x,i)=>{const q=x.per.pal;if(x.stall)add(i);if(!q)return;x.pm=1;x.grp=1;add(i);const nx=seq[i+1];if(nx&&nx.per.pal===q)x.tight=1});
   for(let i=3;i<end;i++)if(can(i)){add(i);break}
   const feat=people.filter(x=>x.feat);
-  // 部をまたいで話が続く人といつもの5人は 必ず1回、友達同士の人は 2回 話しかけてくる
+  // 常連は 必ず1回、友達同士の人は 2回 話しかけてくる
   const vis=x=>seq.map((q,i)=>q.per===x?i:-1).filter(i=>i>4&&can(i)&&i!==breakAt&&i!==break2At);
-  if(part===3)regs.forEach(x=>{if(x.k==='story'){const v=vis(x);if(v.length){x.lastV=v[v.length-1];add(x.lastV)}}});/* 3部の続き物は 帰る前の一言なので、目の前に来る最後の回に言う */
-  regs.forEach(x=>{const nV=x.k==='friend'?2:1,m=shf(vis(x).filter(i=>!slots.has(i)));let h=vis(x).filter(i=>slots.has(i)).length;while(h<nV&&m.length){add(m.pop());h++}});
+  regs.forEach(x=>{const nV=x.k==='friend'?2:1,m=shf(vis(x).filter(i=>!slots.has(i)&&!inW(i)));let h=vis(x).filter(i=>slots.has(i)).length;while(h<nV&&m.length){add(m.pop());h++}});
   for(const [a,b,pc] of [[0,s1,SECP[part][0]],[s1,s2,SECP[part][1]],[s2,end,1]]){const all=[];for(let i=a;i<b;i++)if(can(i))all.push(i);if(pc===1){all.forEach(add);continue}
-    const want=Math.round(all.length*pc),rest=shf(all.filter(i=>!slots.has(i)&&i>3));let have=all.length-all.filter(i=>!slots.has(i)).length;while(have<want&&rest.length){add(rest.pop());have++}}
+    const want=Math.round(all.length*pc),rest=shf(all.filter(i=>!slots.has(i)&&i>3));let have=all.length-all.filter(i=>!slots.has(i)).length;while(have<want&&rest.length){const i=rest.pop();if(roomy(i)){add(i);have++}}}
   const nE0=slots.size;
   // 始まる前に手を振りまくった分だけ 前半に話しかけてくる人が増える。その候補（実際に話しかけるかは始まった時に決める）。予定表に話がある人は選ばない
-  if(part<3){const nB=Math.max(6,Math.round(20*k)),c=shf([...Array(Math.max(1,Math.floor(N*.35)-4)).keys()].map(i=>i+4).filter(i=>can(i)&&!slots.has(i)&&seq[i].per.k==='one'&&!seq[i].per.tl&&!seq[i].per.pal)).slice(0,nB).sort((a,b)=>a-b);c.forEach((i,j)=>{add(i);seq[i].bonus=j+1})}
+  if(part<3){const nB=Math.max(6,Math.round(20*k)),c=shf([...Array(Math.max(1,Math.floor(N*.35)-4)).keys()].map(i=>i+4).filter(i=>can(i)&&!slots.has(i)&&!inW(i)&&seq[i].per.k==='one'&&!seq[i].per.tl&&!seq[i].per.pal)).slice(0,nB).sort((a,b)=>a-b);c.forEach((i,j)=>{add(i);seq[i].bonus=j+1})}
   // ---- 服の色。常連は 部が変わっても同じ服になるよう、その人の姿の種で決める
   const fc=x=>x.x?x.x.face:x.face||1,all=[...people,sh];
   {const safe=['#6B7280','#2F3A56','#F4F1EC','#C9B89A','#33383F','#8FA3B8'].filter(c=>!nearMC(c));all.forEach(x=>{if(nearMC(x.p.cloth))x.p.cloth=safe[fc(x)%safe.length];if(nearMC(x.p.inn))x.p.inn=calm('#F4F0EA')})}
@@ -757,7 +781,7 @@ function buildRun(total,seed,day,part=1){
   // ---- セリフ：同じ回でなるべく同じ物を言わせない。予定表に合わない物・その人がもう言った物は選ばない
   const bags=new Map(),bag=(key,a)=>{let b=bags.get(key);if(!b||!b.length){b=shf(a.slice());bags.set(key,b)}return b.pop()};
   const take=(key,a,per,lap,f=t=>t)=>{let b=bags.get(key)||[];const ok=t=>X.ok(per,f(t),lap)&&!per.said.has(f(t));let i=b.findLastIndex?b.findLastIndex(ok):b.map(ok).lastIndexOf(true);if(i<0){b=shf(a.slice()).filter(t=>!b.includes(t)).concat(b);i=b.map(ok).lastIndexOf(true)}bags.set(key,b);if(i<0)return null;return b.splice(i,1)[0]};
-  const both=q=>regs.filter(x=>x.k==='friend'&&x.x.pair===q).length===2,was=x=>(day.rg||[]).slice(0,part-1).every(n=>day.ppl.indexOf(x.x)<n),tsu=new Set(),clash=q=>X.clash(day,part-1,q);
+  const was=x=>(day.rg||[]).slice(0,part-1).every(n=>day.ppl.indexOf(x.x)<n),frL=(x,i)=>{const q=x.x.pair,pos=j=>seq.some((y,n)=>y.per.k==='friend'&&y.per.x.pair===q&&y.per.x.side!==x.x.side&&(j>0?n>i:n<i));return DL.FRIEND[q].l.slice(part-1,part<3?part:4).find(t=>!x.said.has(t)&&(!DL.FRIENDPOS[t]||pos(DL.FRIENDPOS[t])))};
   let firstE=true;
   seq.forEach((g,i)=>{g.i=i;const per=g.per,p=per.p;
     if(g.lap>=3&&['cardigan','blazer','check'].includes(p.top)&&!per.mc&&!per.tl&&r()<.08){if(!per.alt)per.alt=Object.assign({},p,{top:'tee',cloth:p.inn&&p.inn!=='#F4F0EA'?p.inn:calm('#D8D4CC'),print:0,short:1,collarIn:0});g.alt=1}
@@ -771,13 +795,12 @@ function buildRun(total,seed,day,part=1){
     else if(e.staller){const w=bag('stall',LNS0.STALL);put('深',w.a);e.say2=w.b}
     else if(g.grp){put('ネタ',bag('grp',GRPSAY));e.kind='grp';e.pace='normal'}
     else if(per.k==='late')put('軽',DL.LATE.l[per.x.n]);
-    else if(per.k==='story'&&(part===3?i===per.lastV:vc===1)&&was(per)){const s=X.story(per.x);put(s.t[part-1],s.l[part-1]);if(part>1&&!per.feat&&r()<.5)e.inner='（前の部でも 話した人だ）'}
+    else if(g.pq)Object.assign(e,{q:'ask',w:DL.PANQ,say:DL.PANQ.q,tone:'ask',fix:1,nosc:1,pace:'normal',pq:1});
+    else if(g.th&&per.k==='story'){const s=X.story(per.x),j=g.th.step;put(s.t[j],s.l[j]);if(j)e.inner='（さっきの話の 続きだ）'}
+    else if(g.th){const q=g.th.pair,sd=per.x.side,t=X.topicOf(q,part),T=DL.TOPIC[t];if(g.th.step<2)Object.assign(e,{q:'ask',w:{q:T.q[sd],a:T.a[sd]},say:T.q[sd],tone:'ask',fix:1,nosc:1,pace:'normal',tp:[q,sd]});
+      else{const l=frL(per,i);if(l)put('軽',l);e.fix=1;e.dyn=[q,sd,t]}/* 2人への答えが食い違ったかは 遊んでみないと分からないので、言葉は 来た時に決める（friendSay） */}
     else if(per.k==='trait'&&vc&&was(per)&&(vc===1||part===3&&(vc<=3||X.trait(per.x).s))&&X.trait(per.x).l[part-2+vc])put(X.trait(per.x).t,X.trait(per.x).l[part-2+vc]);
-    else if(per.k==='friend'&&vc){const q=per.x.pair,sd=per.x.side,c=part>1?clash(q):null,ask=(w,o)=>Object.assign(e,{q:'ask',w,say:w.q,tone:'ask',fix:1,nosc:1,pace:'normal'},o);
-      if(both(q)&&vc===1&&!tsu.has(q)&&(c==='xy'||c==='yx')){tsu.add(q);const t=X.topicOf(q,part-1),v=sd?(c==='xy'?'yx':'xy'):c;ask(DL.TSUKKOMI[t][v],{tsu:t})}
-      else if(both(q)&&vc===1&&!tsu.has(q)&&c==='same'){tsu.add(q);put('軽',DL.ATTA[X.topicOf(q,part-1)])}
-      else if(both(q)&&part<3&&(part===1?vc===1:!per.asked)&&(part===1||vc===2||!c||tsu.has(q))){per.asked=1;const t=X.topicOf(q,part),T=DL.TOPIC[t];ask({q:T.q[sd],a:T.a[sd]},{tp:[q,sd]})}
-      else if(vc<=2){const pos=j=>seq.some((y,n)=>y.per.k==='friend'&&y.per.x.pair===q&&y.per.x.side!==sd&&(j>0?n>i:n<i)),l=DL.FRIEND[q].l.slice(part-1,part<3?part:4).find(t=>!per.said.has(t)&&(!DL.FRIENDPOS[t]||pos(DL.FRIENDPOS[t])));if(l)put('軽',l)}}
+    else if(per.k==='friend'&&vc&&vc<=2){const l=frL(per,i);if(l)put('軽',l)}
     if(!e.say&&per.k==='trait'&&X.trait(per.x).s){const t=X.trait(per.x),c=[...(t.id==='shizuka'?t.l:[]),...SAY.静],w=part===3&&t.id!=='shizuka'&&t.l.slice(2).find(s=>!per.said.has(s));e.fix=1;e.tone=w?t.t:'静';e.say=w||c.map((s,j)=>c[(j+part)%c.length]).find(s=>!per.said.has(s))||c[(vc+part)%c.length]}
     if(!e.say){const go=(t,a)=>{const s=take(t,a,per,lap);if(s==null)return false;e.tone=t;e.say=s;X.take(per,s);return true};
       if(per.k==='one'&&per.first&&!rep){if(e.tone==='静')e.say='（緊張した顔で 小さく会釈）';else{const w=bag('new',[...NEWSAY.map(t=>['軽',t]),...Object.entries(SAY).flatMap(([t,a])=>a.filter(s=>X.F[s]&&X.F[s].first).map(s=>[t,s]))]);e.tone=w[0];e.say=w[1];X.take(per,e.say)}e.kind='new'}
@@ -809,7 +832,7 @@ function buildRun(total,seed,day,part=1){
   {const rm=mul(seed+7373),ok=(g,w)=>{const e=g.eng,q=g.per;if(!e||g.bonus||e.first||e.staller||e.kind==='grp'||q.tl||e.fix)return false;if(w<2&&(e.q||e.hasMC||q.feat||g.i>=s2))return false;return w||(!e.kind&&!e.ann&&!e.repeat)};
    let c=[];for(let w=0;w<3&&!c.length;w++)c=seq.filter(g=>ok(g,w));if(!c.length)c=seq.filter(g=>g.eng&&!g.bonus&&!g.eng.first&&!g.eng.staller&&!g.eng.q);
    if(c.length)c[Math.floor(rm()*c.length)].eng.mineSlot=1}
-  return{seq,N,part,day,breakAt,kidsAt,kidsN:nKid,break2At,hardAt:s2,midAt:s1,shAt,snapAt,end,suit,lateAt:part===3?Math.max(8,snapAt-Math.round(N*.1)):-1,nReal:new Set(seq.map(g=>g.per)).size,nE:nE0,L,feat,regN:S.reg}}
+  return{seq,N,part,day,breakAt,kidsAt,kidsN:nKid,break2At,hardAt:s2,midAt:s1,shAt,snapAt,end,suit,lateAt:part===3?Math.max(8,snapAt-Math.round(N*.1)):-1,nReal:new Set(seq.map(g=>g.per)).size,nE:nE0,L,feat,regN:S.reg,thN:thW.length}}
 window.__buildRun=buildRun;window.__gen=gen;window.__feat=featFaces;
 // ---- 列（背景）: いま実際に並んでいる人を、蛇腹の列として奥まで描く
 const Q={spr:new Map(),ppl:new Map(),order:[],cv:null,on:false,t0:0};
@@ -1102,6 +1125,7 @@ async function engageBody(g,decided){const e=g.eng,el=spawn(g),R=G,_w=walkIn(el,
     else{out='bad';S.mismatch++;txt=e.q==='slip'?'（しょんぼりして帰っていった）':'（一瞬 間があった）';if(e.q==='slip')el.classList.add('sad');
       if(e.kind==='new'&&choice==='k'){txt='（「誰かと間違えてる…？」って顔をした）';if(kp)addSus(5*R.sk,'new-individual');if(!G.toldNew){G.toldNew=1;setTimeout(()=>gone()||inner('（初めての人に 知ってる風は変か…）'),600)}}
       if(e.kind==='grp'&&choice==='k'){txt='（連れの子たちが 後ろで待たされていた）';if(!G.toldGrp){G.toldGrp=1;setTimeout(()=>gone()||inner('（連れの子には 軽く返すのがいいのか）'),600)}}}
+    if(e.pq&&choice==='s'){R.pan=1;R.guided.panq=0;sleep(500/SPEED).then(()=>gone()||guide('panq',DL.PANQ.v))}
     if(e.tp){const a=R.ans[e.tp[0]]=R.ans[e.tp[0]]||[null,null];a[e.tp[1]]={s:0,k:1,n:2}[choice]}
     if(e.tsu){const J=DL.TSUJI;fol=out==='good'?R.part>2?J.ok3:J.ok:R.part>2?J.ng3:J.ng;txt=out==='good'?J.okm:J.ngm;if(out!=='good'){addSus(4,'clash');sleep(700).then(()=>gone()||inner(J.sus))}}
     if(out==='good'&&e.kind==='grp')txt='（みんなで笑いながら出ていった）';
@@ -1161,7 +1185,6 @@ async function doBreak(){const o=$('#over'),R=G;o.className='show';$('#ochoices'
   if(c==='silence'){addSus(10,'break');await osay(R,'マネージャー','「…黙るんですね。分かりました」')}else await osay(R,'マネージャー',hot?'「…そうですか。お水 置いておきますね あとで少し話しましょう」':'「そうですか …お水 置いておきますね」');
   $('#mgr').classList.remove('glare');
   await osay(R,'','（冷たい …生き返る） 列は止まったままこっちを見てる');
-  await osay(R,'','（あの子のスマホに ブログの画面が出てる）');await blog(DL.BLOG.mid);if(R!==G||R.id!==runId)return stuck();
   hands('two');await osay(R,'','（列の前の方の人たちが いっせいに手を振り返してくれた）');
   await osay(R,'スタッフ','「再開しまーす！」');o.className=''}
 // 【設定 2026-11-29】2回目の休憩：マネージャーの追及は無く、水を飲んで列に手を振り返されるだけ。文は1回目の休憩にある物だけを使う
@@ -1218,9 +1241,11 @@ async function blog(B){const d=document.createElement('div');d.id='blog';d.setAt
 async function snapFx(){const st=$('#main'),e=document.createElement('div');e.className='snapfx';st.appendChild(e);await sleep(700);bubbleOff();guideOff();inner('');memo('');queueOff();stage().querySelectorAll('.fan').forEach(x=>x.remove());e.remove()}
 // ---- 最後の1人の往復（1部と2部）：列がいなくなった後に 同じ人が枚数分 何度も来て、会話が続いていく。答えは3つ。点には入れない
 // a の種類：b＝ブログに書いてあった話／o＝中身のヲタクの話／x＝ふつうの返事／h＝言い淀む（流れていきそうになった頃に、聞き覚えのある声が助けてくれる）
-async function doShuttle(run){const R=G,gone=()=>G!==R||R.id!==runId,S=DL.SHUTTLE,IX={s:0,k:1,n:2};R.soft=1;OTO.bgm('a');yoiOff();inner('（列が もういない …ひとりだけ 走って戻ってきた）');await sleep(1100/SPEED);
+async function doShuttle(run){const R=G,gone=()=>G!==R||R.id!==runId,S=DL.SHUTTLE,IX={s:0,k:1,n:2};R.soft=1;OTO.bgm('a');yoiOff();
+  /* ブログは 往復が始まるすぐ前に見せる。往復する人が この話を聞いてくるので、覚えていられる近さに置く */{const o=$('#over');o.className='show';$('#ochoices').innerHTML='';inner('');memo('');await osay(R,'','（あの子のスマホに ブログの画面が出てる）');if(gone())return;o.className='';await blog(DL.BLOG[run.part===1?'mid':'b12']);if(gone())return}
+  inner('（列が もういない …ひとりだけ 走って戻ってきた）');await sleep(1100/SPEED);
   for(let j=0;j<run.N-run.shAt;j++){if(gone())return;const i=run.shAt+j,g=run.seq[i];R.i=i;setLine(run,i);went(g);
-    let it=S[run.part][g.si];if(it.chigau){const t=X.anyClash({ans:{1:run.day.ans[1],2:R.ans}});if(t)it=Object.assign({},it,it.chigau[t],{pan:null})}if(it.pan&&R.pan)it=Object.assign({},it,it.pan);
+    let it=S[run.part][g.si];if(it.chigau){const t=X.anyClash({ans:{[run.part]:R.ans}});if(t)it=Object.assign({},it,it.chigau[t],{pan:null})}if(it.pan&&R.pan)it=Object.assign({},it,it.pan);
     const el=spawn(g),e={q:'ask',w:{q:'sh'+run.part+j,a:it.a.map(x=>x[1])},say:it.q,tone:'ask'},T={g,e,el,b:null,done:false};TALK.push(T);walkIn(el);let pk=new Promise(r=>T.res=r);
     await move(el,125,66,620,'ease-out');if(gone())return;el.classList.add('cling');const mv=move(el,66,-6,4600).then(()=>null);talkSay(T,it.q);hear(R,it.q,g);talkSync();
     let c=await Promise.race([pk,mv]),a=c==null?null:it.a[IX[c]];if(gone())return;
@@ -1266,13 +1291,15 @@ async function tutorial(id){const ok=()=>id===runId,st0=JSON.stringify(G.st),r=m
 // ---- 1回の流れ
 // 部ごとの速さ【仮】：3部は 終わりの時間を動かせないのに人が多いので、足早に流れる
 const PSP={1:1,2:1.04,3:1.12};
+// 友達同士の人が戻ってきた時の言葉。この部で 2人に違う答えをしていたら突っ込み、同じ答えなら そう言う。どちらとも言っていない時は 元の一言のまま
+function friendSay(R,g){const e=g.eng,[q,sd,t]=e.dyn,c=X.clash({ans:{1:R.ans}},1,q);if(c==='xy'||c==='yx'){const w=DL.TSUKKOMI[t][sd?(c==='xy'?'yx':'xy'):c];Object.assign(e,{q:'ask',w,say:w.q,tone:'ask',nosc:1,tsu:t,kind:null,silent:false,ann:0,pace:'normal',windowMs:2300,approach:950,inner:''})}
+  else if(c==='same')Object.assign(e,{say:DL.ATTA[t],tone:'軽',kind:null,silent:false,ann:0})}
 async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();yoiOff();if(!DAY)DAY=dayLoad()||dayNew();const day=DAY,part=day.next;SPEED=(window.__speed||1)*TUNE.sp*PSP[part];
   const seed=(Date.now()^Math.floor(Math.random()*1e9))>>>0;
   let run0,ready;if(PRE&&PRE.total===total&&PRE.day===day){run0=PRE.run;ready=PRE.ready;PRE=null}else{run0=buildRun(total,seed,day,part);Q.ppl.clear();Q.spr.clear();setLine(run0,-1);ready=Promise.all(run0.seq.map(x=>sprite(x.per)))}
-  G={id,seed,total,part,day,ans:{},pan:day.pan,sc:[],went:[],tw:[],heard:[],sk:Math.min(1,43*total/300/run0.nE),/* 話しかけてくる人が前より増えた分、返し方の外れ1回で上がる怪しまれ度を小さくして、1回の遊びの合計を前と同じくらいにする【仮】 */guided:o.skipIntro&&G&&G.guided?{...G.guided}:{},rev:[],run:run0,i:0,sus:0,susMax:0,log:[],recent:[],streak:0,mcSeen:0,st:{good:0,neutral:0,mismatch:0,pass:0,pushed:0,omai:0,omaiTotal:0,mcHit:0,mcTotal:0,acHit:0,acTotal:0,flowTap:0,flowMiss:0,flowTotal:0,repeatHit:0,repeatTotal:0,engTotal:0,cn:{t:[0,0,0,0],q:[0,0,0,0],tl:[0,0,0,0],ql:[0,0,0,0]}}};
+  G={id,seed,total,part,day,ans:{},pan:0,sc:[],went:[],tw:[],heard:[],sk:Math.min(1,43*total/300/run0.nE),/* 話しかけてくる人が前より増えた分、返し方の外れ1回で上がる怪しまれ度を小さくして、1回の遊びの合計を前と同じくらいにする【仮】 */guided:o.skipIntro&&G&&G.guided?{...G.guided}:{},rev:[],run:run0,i:0,sus:0,susMax:0,log:[],recent:[],streak:0,mcSeen:0,st:{good:0,neutral:0,mismatch:0,pass:0,pushed:0,omai:0,omaiTotal:0,mcHit:0,mcTotal:0,acHit:0,acTotal:0,flowTap:0,flowMiss:0,flowTotal:0,repeatHit:0,repeatTotal:0,engTotal:0,cn:{t:[0,0,0,0],q:[0,0,0,0],tl:[0,0,0,0],ql:[0,0,0,0]}}};
   window.__G=G;cnt('start');countStart();FLOW.length=0;awake(true);histPush();G.tut=part===1&&!o.skipIntro&&(window.__tut!=null?!!window.__tut:!store.get('oshiten_tut'))?1:0;setBtn(G.tut?'s':null);store.set('oshiten_seen','1');
   setLine(run0,-1);queueOn($('#qcv'));
-  if(part===2){OTO.bgm('a');show('story');$('#sbg').className='bg room';$('#sdlg').hidden=true;await blog(DL.BLOG.b12);if(id!==runId)return;$('#sdlg').hidden=false}/* 1部と2部の間に出たブログ。往復する人の話に出てくる */
   sideOn(run0);OTO.zawa(true);
   OTO.bgm('a');  // BGM は 最後の人を見送るまで【仮】。入口から始めた時は、流れている曲をそのまま続ける
   show('main');stage().querySelectorAll('.fan').forEach(e=>e.remove());bubbleOff();inner('');memo('');$('#cards').classList.remove('show');$('#over').className='';$("#wave .hint").classList.toggle("show",!!o.skipIntro&&part===1);clkStart(part>1?40:o.skipIntro?50:30);
@@ -1293,7 +1320,7 @@ async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();yoiOff(
     if(!lateSaid&&i>run.N*.8&&!isEng(g)){lateSaid=true;inner('（後半 知ってる顔ばっかりだ）')}
     if(isEng(g)){
       // 話しかけてくる人の間隔【仮】：最初の区間は1人ずつ。次の区間は 返し終わる前に次の人が来る。最後の区間は 約1秒ごとに来て、3人前後が重なる。立ち止まる人・最初と最後の人・自分のひとことの人は いつも1人だけで来る
-      if(solo(g)||i<run.midAt&&!(i&&run.seq[i-1].tight))await solow();while(full()&&id===runId)await sleep(60);if(id!==runId)return;
+      if(solo(g)||i<run.midAt&&!(i&&run.seq[i-1].tight))await solow();while((full()||g.th&&TALK.some(t=>t.g.th&&t.g.th.q===g.th.q))&&id===runId)await sleep(60);if(id!==runId)return;if(g.eng.dyn)friendSay(G,g);/* 前の話が済んでから 続きの人が来る */
       G.i=i;setLine(run,i);g.per.passed=1;if(!hardSaid&&i>=run.hardAt){hardSaid=true;OTO.bgm('r');if(part<3)guide('hard','ここからは みんな話しかけてくるよ！')}
       const E=doEngage(g);pend.add(E.done);E.done.then(()=>pend.delete(E.done));
       if(solo(g)||i<run.midAt&&!g.tight){await E.dp;if(id!==runId)return;await sleep((240+Math.random()*460)/SPEED)}
@@ -1316,8 +1343,8 @@ async function runGame(total,o={}){const id=++runId;CLIP.tok++;TM.stop();yoiOff(
   $('#sdlg .nx').hidden=true;const ans=await choose($('#schoices'),[{t:'引き受ける',v:'yes',pri:1},{t:'少し考えさせて',v:'later'}]);$('#sdlg .nx').hidden=false;if(id!==runId)return;
   if(!await story([{bg:'out',who:'推しの声',t:ans==='yes'?'「…ありがとう 次も お願いね」':'「…うん 待ってるね」'}])||id!==runId)return;
   result(ans)}
-// 部を隠し通した時だけ、答えた事と次の部を1回でまとめて端末に残す。3部まで終えたら 記録を消す
-function dayDone(){const d=G.day,p=G.part;d.ans[p]=G.ans;d.pan=G.pan?1:0;d.rg=(d.rg||[]).slice(0,p-1).concat(G.run.regN);if(p<3){d.next=p+1;G.kept=daySave(d)}else{daySave(null);DAY=null}}
+// 部を隠し通した時だけ、次の部と顔ぶれを端末に残す。3部まで終えたら 記録を消す
+function dayDone(){const d=G.day,p=G.part;delete d.ans;delete d.pan;/* 答えた事は その部の中だけで使い、端末に残さない */d.rg=(d.rg||[]).slice(0,p-1).concat(G.run.regN);if(p<3){d.next=p+1;G.kept=daySave(d)}else{daySave(null);DAY=null}}
 const CARD={s:'笑顔',k:'個別',n:'ノリ',l:'聞く',mc:'服をタップ',mch:'髪留めをタップ',mce:'イヤリングをタップ',mcb:'バッジをタップ',any:'どれを選んでも正解'};
 // 推し色の小物：服の文の「服」を その人が付けている物の名前に入れ替える（ak: ''=服 / h=髪留め / e=イヤリング / b=バッジ）
 const ACN={h:'髪留め',e:'イヤリング',b:'バッジ'},akOf=g=>(g&&g.per&&g.per.ak)||'',mcThing=k=>ACN[k]||'服';
@@ -1339,7 +1366,7 @@ async function showScore(g){if(g.asking||g.pt!=null)return;g.asking=1;const b=$(
   const re=document.createElement('button');re.type='button';re.className='sub';re.textContent='もう一度 点を出す';re.onclick=()=>showScore(g);b.textContent='点を出せませんでした';b.appendChild(re)}
 addEventListener('online',()=>{if(G&&!G.quit&&$('#rscore').querySelector('button')&&!$('#result').hidden)showScore(G)});
 // ---- 聞けたひと言：この端末の中にだけ残す（文ではなく 行の印だけ。サーバーには送らない）
-const DAYSAY=()=>[...DL.STORY.flatMap(x=>x.l),...DL.TRAIT.flatMap(x=>x.l),...DL.FRIEND.flatMap(x=>x.l),...Object.values(DL.TOPIC).flatMap(x=>x.q),...Object.values(DL.TSUKKOMI).flatMap(x=>[x.xy.q,x.yx.q]),...Object.values(DL.ATTA),...DL.LATE.l,...DL.KIDS.flatMap(x=>x.q),...[1,2].flatMap(p=>DL.SHUTTLE[p].flatMap(x=>[x.q,...(x.pan?[x.pan.q]:[]),...Object.values(x.chigau||{}).map(y=>y.q)]))];
+const DAYSAY=()=>[...DL.STORY.flatMap(x=>x.l),...DL.TRAIT.flatMap(x=>x.l),...DL.FRIEND.flatMap(x=>x.l),...Object.values(DL.TOPIC).flatMap(x=>x.q),...Object.values(DL.TSUKKOMI).flatMap(x=>[x.xy.q,x.yx.q]),...Object.values(DL.ATTA),...DL.LATE.l,DL.PANQ.q,...DL.KIDS.flatMap(x=>x.q),...[1,2].flatMap(p=>DL.SHUTTLE[p].flatMap(x=>[x.q,...(x.pan?[x.pan.q]:[]),...Object.values(x.chigau||{}).map(y=>y.q)]))];
 function heardBox(){const box=$('#rheard'),old=new Set((()=>{try{const a=JSON.parse(store.get('oshiten_heard')||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch(e){return []}})()),L=LNS0,all=[...Object.values(L.SAY).flat(),...L.NEW,...L.GRP,...L.REP,...L.ASK.map(x=>x.q),...L.DRIFT.flatMap(x=>[x.b,x.t]),...L.SLIP.flatMap(x=>[x.q,x.f]),...Object.values(L.MORE),...L.STALL.flatMap(x=>[x.a,x.b]),'今日ちょっと特別な日で','ギリ間に合った…','今日 来てよかったです',...DAYSAY()].filter(x=>!x.startsWith('（')),known=new Set(all.map(trId));
   const now=G.heard.filter(t=>known.has(trId(t))),nw=now.filter(t=>!old.has(trId(t)));nw.forEach(t=>old.add(trId(t)));const have=[...old].filter(x=>known.has(x));store.set('oshiten_heard',JSON.stringify(have));
   // 珍しい物から並べる：めったに出ない失言 → ノリで拾えた時だけの続き → 口がすべった人 → 言い切れなかった人 → 聞いてくる人 → ほか
