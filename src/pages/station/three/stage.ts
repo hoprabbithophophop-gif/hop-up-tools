@@ -641,6 +641,19 @@ export function createStationStage(
       ch.port2.postMessage(0);
     });
   const alive = () => !disposed && !lost;
+  // 最後に画面へ触った時。隠れている面の下ごしらえは、触っている間と、触ってから CALM_MS の間は手を止める
+  // （止めないと、電車を払い始めた所に重なって、払いの方が 0.4〜0.5 秒止まる。手元の遅い端末のまね、2027-01-02）
+  const CALM_MS = 1000;
+  const TOUCHES = ["pointerdown", "pointerup", "click", "wheel", "keydown", "touchmove"] as const;
+  let touched = performance.now();
+  const onTouch = () => {
+    touched = performance.now();
+  };
+  for (const k of TOUCHES) window.addEventListener(k, onTouch, { capture: true, passive: true });
+  const calm = async () => {
+    while (alive() && performance.now() - touched < CALM_MS) await new Promise((r) => window.setTimeout(r, 150));
+    return alive();
+  };
   type ProgramLike = { isReady(): boolean; getUniforms(): unknown };
 
   /** 場面の中の描く物を、描き方が同じになる物は1つにまとめて並べる（材質・物の種類・形の持つ値の組で分かれる） */
@@ -666,9 +679,13 @@ export function createStationStage(
   }
 
   /** 場面の描き方の部品を小分けで用意し、模様も先に送っておく。KHR_parallel_shader_compile がある所では、出来上がりを待つ間も手を止めない */
-  async function warmScenes(jobs: [THREE.Object3D, THREE.Camera, THREE.Scene?][], more: THREE.Texture[] = []): Promise<boolean> {
+  async function warmScenes(jobs: [THREE.Object3D, THREE.Camera, THREE.Scene?][], more: THREE.Texture[] = [], quietly = false): Promise<boolean> {
     let t0 = performance.now();
     const breathe = async () => {
+      if (quietly && performance.now() - touched < CALM_MS) {
+        if (!(await calm())) return false;
+        t0 = performance.now();
+      }
       if (performance.now() - t0 < SLICE_MS) return alive();
       await yieldTask();
       t0 = performance.now();
@@ -739,14 +756,14 @@ export function createStationStage(
     // 平らな絵から立体へ替わる間（約 0.5 秒）は重ねない
     await new Promise((r) => window.setTimeout(r, 700));
     for (const el of root.querySelectorAll<HTMLElement>("[hidden] [data-3d]")) {
-      if (!alive()) return;
+      if (!(await calm())) return;
       // 駅の世界を借りる面だけ（うさぎや案内端末は、見えた時に作っても止まらない）
       if (el.dataset["3d"] !== "mise-back" || byEl.has(el)) continue;
       const e = entryFor(el, "mise-back");
       await yieldTask();
       const got = alive() && live.has(e!) ? await e!.inst.ahead?.() : undefined;
       if (!got || !alive() || !live.has(e!)) continue;
-      await warmScenes(got.objects.map((o) => [o, e!.inst.camera, e!.inst.scene]), got.textures);
+      await warmScenes(got.objects.map((o) => [o, e!.inst.camera, e!.inst.scene]), got.textures, true);
     }
   }
 
@@ -918,6 +935,7 @@ export function createStationStage(
       cancelWarm();
       if (raf) cancelAnimationFrame(raf);
       window.clearTimeout(lostTimer);
+      for (const k of TOUCHES) window.removeEventListener(k, onTouch, { capture: true });
       document.removeEventListener("visibilitychange", onVis);
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
